@@ -11,24 +11,44 @@ Written 2026-12-11 at the end of the session that built tickets #2–#7. You are
 
 ## Tasks, in order
 
-### 1. Keep local runs off production (do this first)
+### 0. Boot a local version for the human, before anything else
+
+The human wants to test locally straight away, so do this first. Don't wait on any other task.
+
+1. Free port 5173 if a stale Vite holds it: `ss -ltnp | grep 5173`, then kill that pid.
+2. In the background, run the emulators and Vite with the demo project id given explicitly. Task 1 explains why it must be explicit.
+
+   ```
+   npx firebase emulators:exec --project demo-mitsein --only auth,database "vite --port 5173 --strictPort"
+   ```
+
+3. Wait for the `Local:` line.
+4. Open `http://localhost:5173/?as=alice#/` once in `pw-desktop` to confirm the page loads with no console errors.
+5. Tell the human:
+   - It's running at `http://localhost:5173/`.
+   - Add `?as=<any name>` to sign in as a fake person, with no Google popup.
+   - To see two people at once, open the share link in a second browser or a private window with a different name, e.g. `?as=bob`.
+   - Data lives only in the local emulators and is lost when they stop.
+6. Leave it running while you work. Tests started with `npm test` launch their own emulators on the same ports (9000, 9099), so they will clash with this server. While it's up, run tests against it with `npx vitest run` instead.
+
+### 1. Keep local runs off production
 
 `npx firebase projects:list` reports `mitsein-71d62` as the **current** project, because the human ran `firebase use`. `.firebaserc` still says `demo-mitsein`, but the CLI's active project wins. Without a flag, `npm test` and `npm run dev:emu` start emulators under the real project id. The app and tests talk to the `demo-mitsein-default-rtdb` namespace, so the rules may not load for it.
 
 - Add `--project demo-mitsein` to the `firebase emulators:exec` calls in the `test` and `dev:emu` scripts in `package.json`.
-- Then run `npm test`. Expect 52 passing tests.
+- Then run the tests. Expect 52 passing. While the task 0 server is up, use `npx vitest run`; `npm test` would clash on the emulator ports.
 - Commit.
 - Never point the app or tests at `mitsein-71d62`.
 
-### 2. Boot a local version and check it by eye
+### 2. Check the local version by eye
 
-1. `npm run dev:emu`. This runs the Auth and Database emulators plus Vite on `http://localhost:5173`, with `--strictPort`.
-2. If port 5173 is taken, a stale Vite from an earlier run is usually holding it. Check with `ss -ltnp | grep 5173` and kill that pid.
-3. Run `dev:emu` in the background and wait for the `Local:` line before you browse.
-4. Open the Room as two people, following CLAUDE.md:
+Use the server from task 0. If you restart it after task 1, use `npm run dev:emu`.
+
+1. Open the Room as two people, following CLAUDE.md:
    - `pw-desktop` at `http://localhost:5173/?as=alice#/`. Create a Room, copy the share link, enter the Room.
    - `pw-mobile` at `http://localhost:5173/?as=bob#/j/<joinKey>`.
-5. Exercise each ticket's acceptance criteria on both sides:
+   - Use names other than the human's, so you don't land in Rooms they are testing.
+2. Exercise each ticket's acceptance criteria on both sides:
    - Presence chips; closing one side shows Offline on the other.
    - Mug Refill.
    - Send a hug, see it fly in, react from the bubble, see the Reaction come back.
@@ -36,11 +56,11 @@ Written 2026-12-11 at the end of the session that built tickets #2–#7. You are
    - Start a Break, join it from the other side, watch both Characters walk out and back.
    - Character editor, rename, reset link, leave.
    - Pop out (Chrome only).
-6. Take a screenshot and read the console after each step.
+3. Take a screenshot and read the console after each step.
 
 Expected noise to ignore: when someone joins, Firebase logs `update at / failed: permission_denied` as a **warning**. A non-Member can't read which Desks are free, so `joinRoom` tries each Desk slot in turn (`src/room-client.ts`). Anything logged as an **error** is a failure.
 
-Leave the dev server running for the human at the end, and tell them the URL and the `?as=<name>` trick.
+Leave the dev server running for the human at the end.
 
 ### 3. Code review
 
