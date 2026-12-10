@@ -1,0 +1,78 @@
+// One party-frame chip per Member: portrait, name, presence, device,
+// timer and Mug level. Tapping a chip selects that Member.
+import { icons } from "./assets";
+import { h, svg } from "./dom";
+import { characterSprite, mugSprite, presenceLabel, setMug } from "./room-scene";
+import type { MemberView, RoomView } from "./view-model";
+
+interface Chip {
+  el: HTMLButtonElement;
+  portrait: HTMLElement;
+  name: HTMLElement;
+  presence: HTMLElement;
+  device: HTMLElement;
+  timer: HTMLElement;
+  mug: HTMLElement;
+  bar: HTMLElement;
+  key: string;
+}
+
+/** Extra text for a Member's timer slot; filled in by the timer feature. */
+export type TimerText = (m: MemberView, now: number) => string;
+
+export function createStrip(el: HTMLElement, onSelect: (uid: string) => void, timerText: TimerText = () => "") {
+  const chips = new Map<string, Chip>();
+
+  function chipFor(m: MemberView) {
+    let c = chips.get(m.uid);
+    if (c) return c;
+    const portrait = h("span", { class: "portrait" });
+    const name = h("span", { class: "chip-name" });
+    const presence = h("span", { class: "chip-presence" });
+    const device = h("span", { class: "chip-device" });
+    const timer = h("span", { class: "chip-timer" });
+    const mug = mugSprite();
+    const bar = h("span", { class: "bar-fill" });
+    const el = h(
+      "button",
+      { class: "chip", role: "listitem", onclick: () => onSelect(m.uid) },
+      portrait,
+      h("span", { class: "chip-body" }, h("span", { class: "chip-top" }, name, device), presence, timer, h("span", { class: "chip-mug" }, mug, h("span", { class: "bar" }, bar))),
+    );
+    c = { el, portrait, name, presence, device, timer, mug, bar, key: "" };
+    chips.set(m.uid, c);
+    return c;
+  }
+
+  return {
+    update(view: RoomView, selected: string | null, now: number) {
+      const order: HTMLElement[] = [];
+      for (const m of view.members) {
+        const c = chipFor(m);
+        order.push(c.el);
+        const key = JSON.stringify(m.character);
+        if (key !== c.key) {
+          c.key = key;
+          c.portrait.replaceChildren(characterSprite(m.character));
+        }
+        c.name.textContent = m.isMe ? `${m.name} (you)` : m.name;
+        const presence = presenceLabel(m, now);
+        c.presence.textContent = presence.replace("Offline, last here", "Offline ·");
+        c.el.className = `chip presence-${m.presence}${selected === m.uid ? " selected" : ""}${m.isMe ? " me" : ""}`;
+        c.device.replaceChildren(m.device && m.presence !== "offline" ? svg(icons[m.device]) : "");
+        c.device.title = m.device && m.presence !== "offline" ? `On ${m.device}` : "";
+        const timer = timerText(m, now);
+        c.timer.textContent = timer;
+        setMug(c.mug, m.mug);
+        c.bar.style.width = `${Math.round(m.mug.level * 100)}%`;
+        c.el.classList.toggle("cold", m.mug.cold);
+        const mug = m.mug.cold ? "Mug cold" : `Mug ${Math.round(m.mug.level * 100)}% full`;
+        const device = m.device && m.presence !== "offline" ? `, on ${m.device}` : "";
+        c.el.setAttribute("aria-label", `${m.name}${m.isMe ? " (you)" : ""}: ${presence}${device}${timer ? `, ${timer}` : ""}, ${mug}`);
+        if (!m.isMe) c.el.setAttribute("aria-pressed", String(selected === m.uid));
+      }
+      for (const [uid, c] of chips) if (!view.members.some((m) => m.uid === uid)) (c.el.remove(), chips.delete(uid));
+      if (order.some((e, i) => el.children[i] !== e)) el.replaceChildren(...order);
+    },
+  };
+}

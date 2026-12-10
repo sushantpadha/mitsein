@@ -2,11 +2,12 @@
 import type { Auth } from "firebase/auth";
 import {
   get,
-  set,
+  onDisconnect,
   onValue,
   push,
   ref,
   serverTimestamp,
+  set,
   update,
   type Database,
 } from "firebase/database";
@@ -24,14 +25,23 @@ export interface Profile {
   character: Character;
   rooms?: Record<string, true>;
 }
+export type Device = "phone" | "desktop";
 export interface RawMember {
   desk: string;
   joinedAt: number;
+  lastSeen?: number;
+  manualAway?: boolean;
+}
+export interface RawConnection {
+  device: Device;
+  lastActive: number;
 }
 export interface RawRoom {
   meta: { name: string; createdAt: number; joinKey: string };
   desks: Record<string, string> | string[];
   members: Record<string, RawMember>;
+  connections?: Record<string, Record<string, RawConnection>>;
+  mugs?: Record<string, { refilledAt: number }>;
 }
 /** Everything a Member's client streams about one Room. */
 export interface RoomState {
@@ -42,7 +52,7 @@ export interface RoomState {
 export const defaultCharacter: Character = { base: "cat", tint: "#f2c48d", head: "", face: "", neck: "" };
 
 /** Per-Member branches of a Room, cleared when a Member leaves. */
-const memberParts = ["members"];
+const memberParts = ["members", "connections", "mugs"];
 
 export type RoomErrorCode = "full" | "invalid-link" | "already-member";
 export class RoomError extends Error {
@@ -59,6 +69,13 @@ function newJoinKey() {
   return Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => abc[b % abc.length]).join("");
 }
 
+export interface Presence {
+  /** Marks this connection as just used (call on activity, throttled). */
+  markActive(): Promise<void>;
+  /** Closes this connection's presence and stamps last seen. */
+  disconnect(): Promise<void>;
+}
+
 export type RoomClient = ReturnType<typeof roomClient>;
 
 export function roomClient(auth: Auth, db: Database) {
@@ -68,8 +85,15 @@ export function roomClient(auth: Auth, db: Database) {
     return u.uid;
   };
   const r = (path: string) => (path ? ref(db, path) : ref(db));
+  /** This client's open presence connections, by roomId. */
+  const presences = new Map<string, Presence>();
+  let serverOffset = 0;
+  onValue(r(".info/serverTimeOffset"), (s) => (serverOffset = s.val() ?? 0));
 
   return {
+    /** The server's clock, as best this client knows it. */
+    now: () => Date.now() + serverOffset,
+
     /** Creates the profile on first sign-in. */
     async ensureProfile() {
       const me = uid();
@@ -89,6 +113,7 @@ export function roomClient(auth: Auth, db: Database) {
           meta: { name, createdAt: serverTimestamp(), joinKey },
           desks: { 0: me },
           members: { [me]: { desk: "0", joinedAt: serverTimestamp(), joinKey } },
+          mugs: { [me]: { refilledAt: serverTimestamp() } },
         },
         [`joinKeys/${joinKey}`]: roomId,
         [`profiles/${me}/rooms/${roomId}`]: true,
@@ -109,6 +134,7 @@ export function roomClient(auth: Auth, db: Database) {
           await update(r(""), {
             [`rooms/${roomId}/desks/${desk}`]: me,
             [`rooms/${roomId}/members/${me}`]: { desk: String(desk), joinedAt: serverTimestamp(), joinKey },
+            [`rooms/${roomId}/mugs/${me}`]: { refilledAt: serverTimestamp() },
             [`profiles/${me}/rooms/${roomId}`]: true,
           });
           return roomId;
@@ -157,6 +183,7 @@ export function roomClient(auth: Auth, db: Database) {
     /** Leaves the Room, freeing my Desk. The last Member out deletes the Room. */
     async leaveRoom(roomId: string) {
       const me = uid();
+      await presences.get(roomId)?.disconnect();
       const room: RawRoom | null = (await get(r(`rooms/${roomId}`))).val();
       const changes: Record<string, null> = { [`profiles/${me}/rooms/${roomId}`]: null };
       const mine = room?.members?.[me];
@@ -171,6 +198,49 @@ export function roomClient(auth: Auth, db: Database) {
         }
       }
       await update(r(""), changes);
+    },
+
+    async setManualAway(roomId: string, away: boolean) {
+      await set(r(`rooms/${roomId}/members/${uid()}/manualAway`), away);
+    },
+
+    async refill(roomId: string) {
+      await set(r(`rooms/${roomId}/mugs/${uid()}/refilledAt`), serverTimestamp());
+    },
+
+    /**
+     * Registers presence for this connection. The server removes it (and
+     * stamps lastSeen) if the connection drops, even if the client crashed.
+     */
+    connect(roomId: string, device: Device): Presence {
+      const me = uid();
+      const conn = push(r(`rooms/${roomId}/connections/${me}`));
+      const lastSeen = r(`rooms/${roomId}/members/${me}/lastSeen`);
+      const announce = () => set(conn, { device, lastActive: serverTimestamp() });
+      const stop = onValue(r(".info/connected"), async (snap) => {
+        if (!snap.val()) return;
+        try {
+          await onDisconnect(conn).remove();
+          await onDisconnect(lastSeen).set(serverTimestamp());
+          await announce();
+        } catch {
+          // Not a Member any more; nothing to announce.
+        }
+      });
+      const presence: Presence = {
+        markActive: () => announce(),
+        async disconnect() {
+          if (presences.get(roomId) === presence) presences.delete(roomId);
+          stop();
+          await Promise.all([onDisconnect(conn).cancel(), onDisconnect(lastSeen).cancel()]);
+          await update(r(""), {
+            [`rooms/${roomId}/connections/${me}/${conn.key}`]: null,
+            [`rooms/${roomId}/members/${me}/lastSeen`]: serverTimestamp(),
+          }).catch(() => {}); // already gone if we just left
+        },
+      };
+      presences.set(roomId, presence);
+      return presence;
     },
 
     /** Streams the raw Room state plus every Member's profile. Returns unsubscribe. */

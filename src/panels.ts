@@ -49,8 +49,9 @@ function characterEditor(): Panel {
   return {
     el,
     update(view) {
-      current = view.members.find((m) => m.isMe)?.character;
-      preview.replaceChildren(characterSprite(current));
+      const next = view.members.find((m) => m.isMe)?.character;
+      if (JSON.stringify(next) !== JSON.stringify(current)) preview.replaceChildren(characterSprite(next));
+      current = next;
       choices.forEach((c) => c.sync());
     },
   };
@@ -128,8 +129,21 @@ function stack(...panels: Panel[]): Panel {
   return { el: h("div", { class: "panel-stack" }, ...panels.map((p) => p.el)), update: (v) => panels.forEach((p) => p.update(v)) };
 }
 
+function you(ctx: RoomContext): Panel {
+  let away = false;
+  const awayBtn = h("button", { class: "btn small", onclick: () => client.setManualAway(ctx.roomId, !away) }, "Appear Away");
+  const refill = h("button", { class: "btn small", onclick: () => client.refill(ctx.roomId) }, "Refill Mug");
+  return {
+    el: section("You", h("div", { class: "row" }, refill, awayBtn)),
+    update(view) {
+      away = !!view.members.find((m) => m.isMe)?.manualAway;
+      awayBtn.setAttribute("aria-pressed", String(away));
+    },
+  };
+}
+
 export function mePanel(ctx: RoomContext): Panel {
-  return stack(characterEditor(), roomSettings(ctx));
+  return stack(you(ctx), characterEditor(), roomSettings(ctx));
 }
 
 export function placeholderPanel(title: string, text: string): Panel {

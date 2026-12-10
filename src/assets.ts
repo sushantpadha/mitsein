@@ -138,3 +138,10 @@ export const furniture = {
 };
 // The slash Desk is the backslash Desk mirrored; the renderer flips it.
 furniture.slash = furniture.backslash;
+
+export const icons = {
+  phone: pix(["ooooo", "owwwo", "owwwo", "owwwo", "ooooo"].map((r) => r), {}),
+  desktop: pix(["ooooooo", "owwwwwo", "owwwwwo", "ooooooo", "..ooo.."]),
+  // A Mug, 7x7; its fill is drawn by CSS from the level.
+  mug: pix(["o....o.", "o....oo", "o....o.o", "o....oo", "o....o.", ".oooo..", "......."]),
+};

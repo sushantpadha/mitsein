@@ -1,7 +1,8 @@
 // Draws the Room from the view model: floor, Desks, chairs, monitors,
-// Characters and name tags, as absolutely positioned DOM in a 176x144
-// logical area scaled by a whole number.
-import { accessories, bases, furniture, type Slot } from "./assets";
+// Characters, Mugs and name tags, as absolutely positioned DOM in a 176x144
+// logical area scaled by a whole number. Elements are kept per Member and
+// updated in place, so animations survive the once-a-second refresh.
+import { accessories, bases, furniture, icons, type Slot } from "./assets";
 import { h, svg } from "./dom";
 import type { Character } from "./room-client";
 import type { MemberView, RoomView } from "./view-model";
@@ -22,47 +23,127 @@ export function characterSprite(c: Character | undefined) {
   return el;
 }
 
+export function mugSprite() {
+  const el = h("span", { class: "mug-sprite" }, h("span", { class: "mug-fill" }));
+  el.append(svg(icons.mug));
+  return el;
+}
+
+export function setMug(el: HTMLElement, mug: MemberView["mug"]) {
+  el.style.setProperty("--level", String(mug.level));
+  el.classList.toggle("cold", mug.cold);
+}
+
+export const presenceLabel = (m: MemberView, now: number) =>
+  m.presence === "online" ? "Online" : m.presence === "away" ? "Away" : m.lastSeen ? `Offline, last here ${ago(now - m.lastSeen)}` : "Offline";
+
+export function ago(ms: number) {
+  const min = Math.round(ms / 60_000);
+  if (min < 1) return "just now";
+  if (min < 60) return `${min}m ago`;
+  const hr = Math.round(min / 60);
+  return hr < 48 ? `${hr}h ago` : `${Math.round(hr / 24)}d ago`;
+}
+
 export interface SceneHandlers {
-  onSelect?(uid: string): void;
+  onSelect(uid: string): void;
+  onRefill(): void;
 }
 
-export function renderScene(view: RoomView, handlers: SceneHandlers = {}) {
-  const scene = h("div", { class: "scene", role: "group", "aria-label": `${view.name} Room` });
-  for (const m of view.members) {
-    const { desk, seat, shape, facing } = m.spot;
-    const deskEl = h("div", {
-      class: `desk desk-${shape}`,
-      style: { left: px(desk.x), top: px(desk.y), width: px(desk.w), height: px(desk.h) },
-    });
-    deskEl.append(svg(furniture[shape]));
-    const monitor = h("span", { class: "monitor" });
-    monitor.append(svg(furniture.monitor));
-    deskEl.append(monitor);
-    scene.append(deskEl);
+interface Parts {
+  desk: HTMLElement;
+  chair: HTMLElement;
+  character: HTMLButtonElement;
+  sprite: HTMLElement;
+  tag: HTMLElement;
+  mug: HTMLButtonElement;
+  key: string;
+  refilledAt?: number;
+}
 
-    const chair = h("span", { class: "chair", style: { left: px(seat.x), top: px(seat.y + 0.4) } });
+export function createScene(handlers: SceneHandlers) {
+  const el = h("div", { class: "scene", role: "group" });
+  const parts = new Map<string, Parts>();
+
+  function partsFor(m: MemberView): Parts {
+    let p = parts.get(m.uid);
+    if (p) return p;
+    const desk = h("div", { class: "desk" });
+    const chair = h("span", { class: "chair" });
     chair.append(svg(furniture.chair));
-    scene.append(chair);
-
-    scene.append(characterButton(m, seat, facing, handlers));
+    const tag = h("span", { class: "name-tag" });
+    const character = h("button", { class: "character-btn", onclick: () => handlers.onSelect(m.uid) }, tag);
+    const mug = h("button", { class: "mug", onclick: () => (m.isMe ? handlers.onRefill() : handlers.onSelect(m.uid)) }, mugSprite());
+    p = { desk, chair, character, sprite: h("span"), tag, mug, key: "" };
+    character.prepend(p.sprite);
+    el.append(desk, chair, character, mug);
+    parts.set(m.uid, p);
+    return p;
   }
-  return scene;
-}
 
-function characterButton(m: MemberView, seat: { x: number; y: number }, facing: string, handlers: SceneHandlers) {
-  const btn = h(
-    "button",
-    {
-      class: `character-btn face-${facing}${m.isMe ? " me" : ""}`,
-      style: { left: px(seat.x), top: px(seat.y) },
-      "aria-label": m.isMe ? `${m.name} (you)` : m.name,
-      "data-uid": m.uid,
-      onclick: () => handlers.onSelect?.(m.uid),
+  return {
+    el,
+    update(view: RoomView, selected: string | null, now: number) {
+      el.setAttribute("aria-label", `${view.name} Room`);
+      const seen = new Set<string>();
+      for (const m of view.members) {
+        seen.add(m.uid);
+        const p = partsFor(m);
+        const { desk, seat, shape, facing } = m.spot;
+        // Rebuild the Desk and sprite only when what they show changes.
+        const key = JSON.stringify([shape, desk, m.character]);
+        if (key !== p.key) {
+          p.key = key;
+          p.desk.className = `desk desk-${shape}`;
+          Object.assign(p.desk.style, { left: px(desk.x), top: px(desk.y), width: px(desk.w), height: px(desk.h) });
+          const monitor = h("span", { class: "monitor" });
+          monitor.append(svg(furniture.monitor));
+          p.desk.replaceChildren(svg(furniture[shape]), monitor);
+          const sprite = characterSprite(m.character);
+          p.sprite.replaceWith(sprite);
+          p.sprite = sprite;
+        }
+        Object.assign(p.chair.style, { left: px(seat.x), top: px(seat.y + 0.4) });
+        Object.assign(p.character.style, { left: px(seat.x), top: px(seat.y) });
+        p.character.className = `character-btn face-${facing} presence-${m.presence}${m.isMe ? " me" : ""}${selected === m.uid ? " selected" : ""}`;
+        p.character.setAttribute(
+          "aria-label",
+          `${m.name}${m.isMe ? " (you)" : ""}, ${presenceLabel(m, now)}${m.isMe ? "" : selected === m.uid ? ", selected" : ", select"}`,
+        );
+        if (!m.isMe) p.character.setAttribute("aria-pressed", String(selected === m.uid));
+        p.tag.textContent = m.name;
+
+        // The Mug sits on the Desk, at the end nearest the Character.
+        const mugX = shape === "bar" ? desk.x + desk.w - 0.7 : facing === "right" ? desk.x + 0.15 : desk.x + desk.w - 0.6;
+        const mugY = shape === "bar" ? desk.y - 0.25 : desk.y + 0.1;
+        Object.assign(p.mug.style, { left: px(mugX), top: px(mugY) });
+        setMug(p.mug, m.mug);
+        const pct = Math.round(m.mug.level * 100);
+        p.mug.setAttribute("aria-label", m.isMe ? `Your Mug, ${pct}% full. Refill` : `${m.name}'s Mug, ${m.mug.cold ? "cold" : `${pct}% full`}`);
+
+        // A Refill plays a short drinking animation, on every client.
+        const refilledAt = m.mug.refilledAt;
+        if (p.refilledAt !== undefined && refilledAt !== undefined && refilledAt > p.refilledAt) {
+          const sprite = p.sprite;
+          sprite.classList.remove("drinking");
+          void sprite.offsetWidth;
+          sprite.classList.add("drinking");
+          setTimeout(() => sprite.classList.remove("drinking"), 1500);
+        }
+        p.refilledAt = refilledAt;
+      }
+      for (const [uid, p] of parts) {
+        if (seen.has(uid)) continue;
+        p.desk.remove();
+        p.chair.remove();
+        p.character.remove();
+        p.mug.remove();
+        parts.delete(uid);
+      }
     },
-    characterSprite(m.character),
-    h("span", { class: "name-tag" }, m.name),
-  );
-  return btn;
+    /** The Character button for a Member, for animations. */
+    characterOf: (uid: string) => parts.get(uid)?.character,
+  };
 }
 
 /** Largest whole-number scale at which the Room fits `w` x `h`. */
