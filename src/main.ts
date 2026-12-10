@@ -128,6 +128,8 @@ async function route() {
   return landing();
 }
 
+if (import.meta.env.PROD && "serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+
 window.addEventListener("hashchange", route);
 me = await currentUser();
 if (me) await client.ensureProfile();

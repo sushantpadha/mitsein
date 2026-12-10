@@ -127,7 +127,8 @@ h1, h2 { font-size: 1rem; margin: 0.6em 0; }
   font-size: 4px;
 }
 .scene svg { display: block; }
-.desk { position: absolute; }
+.desk { position: absolute; padding: 0; border: 0; background: none; cursor: pointer; display: block; }
+.scene button:focus-visible { outline: 1px solid var(--accent); outline-offset: 0; }
 .desk-slash > svg { transform: scaleX(-1); }
 .desk .monitor { position: absolute; left: 9px; top: 2px; }
 .desk-slash .monitor { left: auto; right: 10px; }

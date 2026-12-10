@@ -37,7 +37,13 @@ const store = {
 export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { gone(): void; signOut(): void }) {
   let state: RoomState | null = null;
   let view: RoomView | null = null;
-  const ctx = { roomId, shareLink, signOut: opts.signOut, target: () => (view ? target(view) : null) };
+  const ctx = {
+    roomId,
+    shareLink,
+    signOut: opts.signOut,
+    target: () => (view ? target(view) : null),
+    popOut: "documentPictureInPicture" in window ? () => void popOut() : undefined,
+  };
   const panels: Record<Tab, Panel> = {
     send: sendPanel(ctx),
     timer: timerPanel(ctx),
@@ -65,8 +71,9 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
   const stripEl = h("div", { class: "strip", role: "list", "aria-label": "Members" });
   const stage = h("div", { class: "stage" });
   const panel = h("div", { class: "panel frame", role: "tabpanel" });
+  panel.id = "room-panel";
   const tabButtons = (Object.keys(panels) as Tab[]).map((t) =>
-    h("button", { class: "tab", role: "tab", "data-tab": t, onclick: () => selectTab(t) }, t[0].toUpperCase() + t.slice(1)),
+    h("button", { class: "tab", role: "tab", id: `tab-${t}`, "aria-controls": "room-panel", "data-tab": t, onclick: () => selectTab(t) }, t[0].toUpperCase() + t.slice(1)),
   );
   const tabbar = h("nav", { class: "tabbar", role: "tablist", "aria-label": "Panels" }, ...tabButtons);
   const overlay = h("div", { class: "overlay" });
@@ -100,6 +107,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     tab = t;
     store.set(TAB_KEY, t);
     for (const b of tabButtons) b.setAttribute("aria-selected", String(b.dataset.tab === t));
+    panel.setAttribute("aria-labelledby", `tab-${t}`);
     panel.replaceChildren(panels[t].el);
   }
   selectTab(tab);
@@ -195,7 +203,44 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
   for (const e of activity) addEventListener(e, active, { passive: true });
   document.addEventListener("visibilitychange", onVisible);
 
+  // Pop out: move the whole Room screen into an always-on-top Document
+  // Picture-in-Picture window, and back when it closes.
+  let pip: Window | null = null;
+  async function popOut() {
+    if (pip) return pip.focus();
+    const w: Window = await (window as any).documentPictureInPicture.requestWindow({ width: 360, height: 600 });
+    pip = w;
+    for (const sheet of [...document.styleSheets]) {
+      try {
+        w.document.head.append(Object.assign(w.document.createElement("style"), { textContent: [...sheet.cssRules].map((r) => r.cssText).join("\n") }));
+      } catch {
+        if (sheet.href) w.document.head.append(Object.assign(w.document.createElement("link"), { rel: "stylesheet", href: sheet.href }));
+      }
+    }
+    w.document.title = document.title;
+    const placeholder = h(
+      "main",
+      { class: "landing" },
+      h("div", { class: "frame" }, h("p", {}, "Mitsein is in the mini window."), h("button", { class: "btn", onclick: () => w.close() }, "Bring it back")),
+    );
+    root.append(placeholder);
+    w.document.body.append(screen);
+    w.addEventListener("resize", fit);
+    for (const e of activity) w.addEventListener(e, active, { passive: true });
+    w.addEventListener("pagehide", () => {
+      pip = null;
+      placeholder.remove();
+      if (closed) return;
+      root.append(screen);
+      requestAnimationFrame(fit);
+    });
+    requestAnimationFrame(fit);
+  }
+
+  let closed = false;
   return () => {
+    closed = true;
+    pip?.close();
     stop();
     clearInterval(tick);
     ro.disconnect();

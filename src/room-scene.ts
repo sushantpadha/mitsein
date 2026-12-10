@@ -57,7 +57,7 @@ const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").match
 export const glyph = (kind: string) => actionArt[kind]?.glyph ?? "?";
 
 interface Parts {
-  desk: HTMLElement;
+  desk: HTMLButtonElement;
   chair: HTMLElement;
   character: HTMLButtonElement;
   sprite: HTMLElement;
@@ -80,7 +80,7 @@ export function createScene(handlers: SceneHandlers) {
   function partsFor(m: MemberView): Parts {
     let p = parts.get(m.uid);
     if (p) return p;
-    const desk = h("div", { class: "desk" });
+    const desk = h("button", { class: "desk", onclick: () => handlers.onSelect(m.uid) });
     const chair = h("span", { class: "chair" });
     chair.append(svg(furniture.chair));
     const tag = h("span", { class: "name-tag" });
@@ -156,6 +156,7 @@ export function createScene(handlers: SceneHandlers) {
         );
         if (!m.isMe) p.character.setAttribute("aria-pressed", String(selected === m.uid));
         p.tag.textContent = m.name;
+        p.desk.setAttribute("aria-label", m.isMe ? "Your Desk" : `${m.name}'s Desk, select ${m.name}`);
 
         // The Mug sits on the Desk, at the end nearest the Character.
         const mugX = shape === "bar" ? desk.x + desk.w - 0.7 : facing === "right" ? desk.x + 0.15 : desk.x + desk.w - 0.6;

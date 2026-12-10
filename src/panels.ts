@@ -19,6 +19,8 @@ export interface RoomContext {
   target(): string | null;
   shareLink(joinKey: string): string;
   signOut(): void;
+  /** Opens the Room in an always-on-top mini window; absent where unsupported. */
+  popOut?: () => void;
 }
 
 const section = (title: string, ...kids: (Node | string)[]) => h("section", { class: "panel-section" }, h("h2", {}, title), ...kids);
@@ -122,7 +124,7 @@ function roomSettings(ctx: RoomContext): Panel {
     el,
     update(v) {
       view = v;
-      if (document.activeElement !== name) name.value = v.name;
+      if (name.ownerDocument.activeElement !== name) name.value = v.name;
       link.value = ctx.shareLink(v.joinKey);
     },
   };
@@ -144,7 +146,10 @@ function you(ctx: RoomContext): Panel {
     notify.textContent = p === "granted" ? "Notifications on" : p === "denied" ? "Notifications blocked" : "Enable notifications";
   };
   return {
-    el: section("You", h("div", { class: "row" }, refill, awayBtn, notify)),
+    el: section(
+      "You",
+      h("div", { class: "row" }, refill, awayBtn, notify, ctx.popOut ? h("button", { class: "btn small", onclick: ctx.popOut }, "Pop out") : null),
+    ),
     update(view) {
       away = !!view.members.find((m) => m.isMe)?.manualAway;
       awayBtn.setAttribute("aria-pressed", String(away));
@@ -234,7 +239,7 @@ export function timerPanel(ctx: RoomContext): Panel {
       startBreak.textContent = t.phase === "focus" ? "End Focus, take a Break" : t.phase === "break" ? "Restart Break" : "Start Break";
       stop.textContent = t.phase === "break" ? "End Break" : "Stop";
       stop.disabled = t.phase === "idle";
-      for (const [input, v] of [[focusLen, t.focusMin], [breakLen, t.breakMin]] as const) if (document.activeElement !== input) input.value = String(v);
+      for (const [input, v] of [[focusLen, t.focusMin], [breakLen, t.breakMin]] as const) if (input.ownerDocument.activeElement !== input) input.value = String(v);
       const key = JSON.stringify(view.invitations.map((i) => i.host));
       if (key !== invitesKey) {
         invitesKey = key;
