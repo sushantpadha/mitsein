@@ -1,9 +1,10 @@
 // The Send, Timer and Me panels. Each is built once and updated with the
 // latest view, so inputs keep focus while the Room streams changes.
-import { accessories, baseNames, tints, type Slot } from "./assets";
+import { accessories, actionArt, baseNames, tints, type Slot } from "./assets";
 import { h } from "./dom";
 import { client } from "./firebase";
-import type { Character } from "./room-client";
+import { notifier } from "./notifier";
+import { actionKinds, type Character } from "./room-client";
 import { characterSprite } from "./room-scene";
 import type { RoomView } from "./view-model";
 
@@ -14,6 +15,8 @@ export interface Panel {
 
 export interface RoomContext {
   roomId: string;
+  /** Who my next Action goes to, if anyone. */
+  target(): string | null;
   shareLink(joinKey: string): string;
   signOut(): void;
 }
@@ -133,11 +136,44 @@ function you(ctx: RoomContext): Panel {
   let away = false;
   const awayBtn = h("button", { class: "btn small", onclick: () => client.setManualAway(ctx.roomId, !away) }, "Appear Away");
   const refill = h("button", { class: "btn small", onclick: () => client.refill(ctx.roomId) }, "Refill Mug");
+  const notify = h("button", { class: "btn small", onclick: async () => (await notifier.request(), syncNotify()) }, "Enable notifications");
+  const syncNotify = () => {
+    const p = notifier.permission();
+    notify.hidden = !notifier.supported();
+    notify.disabled = p !== "default";
+    notify.textContent = p === "granted" ? "Notifications on" : p === "denied" ? "Notifications blocked" : "Enable notifications";
+  };
   return {
-    el: section("You", h("div", { class: "row" }, refill, awayBtn)),
+    el: section("You", h("div", { class: "row" }, refill, awayBtn, notify)),
     update(view) {
       away = !!view.members.find((m) => m.isMe)?.manualAway;
       awayBtn.setAttribute("aria-pressed", String(away));
+      syncNotify();
+    },
+  };
+}
+
+export function sendPanel(ctx: RoomContext): Panel {
+  let to: string | null = null;
+  const heading = h("p", { class: "muted", "aria-live": "polite" });
+  const buttons = actionKinds.map((kind) =>
+    h(
+      "button",
+      { class: "btn action", "data-kind": kind, onclick: () => to && client.sendAction(ctx.roomId, to, kind) },
+      h("span", { class: "glyph", "aria-hidden": "true" }, actionArt[kind].glyph),
+      h("span", {}, actionArt[kind].label),
+    ),
+  );
+  return {
+    el: section("Send", heading, h("div", { class: "action-grid" }, ...buttons)),
+    update(view) {
+      to = ctx.target();
+      const name = view.members.find((m) => m.uid === to)?.name;
+      heading.textContent = name ? `To ${name}` : view.members.length < 2 ? "Invite someone to send them Actions." : "Tap a Member to choose who to send to.";
+      for (const b of buttons) {
+        b.disabled = !name;
+        b.setAttribute("aria-label", name ? `Send ${actionArt[b.dataset.kind!].label} to ${name}` : actionArt[b.dataset.kind!].label);
+      }
     },
   };
 }

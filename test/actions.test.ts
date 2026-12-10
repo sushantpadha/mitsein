@@ -1,0 +1,153 @@
+import { push, ref, serverTimestamp, set } from "firebase/database";
+import { describe, expect, it } from "vitest";
+import { roomWith, signInAs } from "./people";
+import type { RoomView } from "../src/view-model";
+
+const DAY = 24 * 60 * 60_000;
+const mine = (v: RoomView) => v.members.find((m) => m.isMe)!;
+const inboxTotal = (v: RoomView) => v.inbox.reduce((n, g) => n + g.count, 0);
+
+describe("Actions", () => {
+  it("an Action reaches its receiver, and everyone sees it over the receiver", async () => {
+    const { roomId, people } = await roomWith("alice", "bob");
+    const [alice, bob] = people;
+    await alice.client.sendAction(roomId, bob.uid, "hug");
+    const v = await bob.see(roomId, (v) => v.inbox.length === 1);
+    expect(v.inbox[0]).toMatchObject({ from: alice.uid, fromName: "Alice", kind: "hug", count: 1 });
+    await alice.see(roomId, (v) => v.members.some((m) => m.uid === bob.uid && m.pending.some((p) => p.kind === "hug" && p.count === 1)));
+    const seen = await alice.see(roomId, (v) => v.events.length === 1);
+    expect(seen.events[0]).toMatchObject({ type: "action", from: alice.uid, to: bob.uid, kind: "hug" });
+  });
+
+  it("repeated Actions stack", async () => {
+    const { roomId, people } = await roomWith("alice", "bob");
+    const [alice, bob] = people;
+    for (let i = 0; i < 3; i++) await alice.client.sendAction(roomId, bob.uid, "heart");
+    const v = await bob.see(roomId, (v) => inboxTotal(v) === 3);
+    expect(v.inbox).toHaveLength(1);
+    expect(mine(v).pending).toEqual([expect.objectContaining({ kind: "heart", count: 3 })]);
+  });
+
+  it("nobody can send an Action to themselves", async () => {
+    const { roomId, people } = await roomWith("alice", "bob");
+    await expect(people[0].client.sendAction(roomId, people[0].uid, "smile")).rejects.toThrow();
+  });
+
+  it("an Action with a forged sender is rejected, as is one to a non-Member", async () => {
+    const { roomId, people } = await roomWith("alice", "bob");
+    const [alice, bob] = people;
+    const eve = await signInAs("eve");
+    const forged = { type: "action", from: alice.uid, to: bob.uid, kind: "kiss", at: serverTimestamp() };
+    await expect(push(ref(bob.db, `rooms/${roomId}/events`), { ...forged, to: alice.uid })).rejects.toThrow(/permission/i);
+    await expect(push(ref(alice.db, `rooms/${roomId}/events`), { ...forged, to: eve.uid })).rejects.toThrow(/permission/i);
+  });
+
+  it("a marshmallow floats in the receiver's Mug until they Refill", async () => {
+    const { roomId, people } = await roomWith("alice", "bob");
+    const [alice, bob] = people;
+    await alice.client.sendAction(roomId, bob.uid, "marshmallow");
+    await alice.see(roomId, (v) => v.members.some((m) => m.uid === bob.uid && m.mug.marshmallow));
+    await bob.client.refill(roomId);
+    await alice.see(roomId, (v) => v.members.some((m) => m.uid === bob.uid && !m.mug.marshmallow));
+  });
+});
+
+describe("Reactions", () => {
+  it("a Reaction resolves the Action and flies back to the sender", async () => {
+    const { roomId, people } = await roomWith("alice", "bob");
+    const [alice, bob] = people;
+    await alice.client.sendAction(roomId, bob.uid, "smile");
+    const [group] = (await bob.see(roomId, (v) => v.inbox.length === 1)).inbox;
+    await bob.client.react(roomId, group.ids, "aww");
+    await bob.see(roomId, (v) => v.inbox.length === 0 && mine(v).pending.length === 0);
+    const v = await alice.see(roomId, (v) => v.events.some((e) => e.type === "reaction"));
+    expect(v.events.find((e) => e.type === "reaction")).toMatchObject({ from: bob.uid, to: alice.uid, kind: "aww", replyTo: group.ids[0] });
+  });
+
+  it("return-it sends the same Action back", async () => {
+    const { roomId, people } = await roomWith("alice", "bob");
+    const [alice, bob] = people;
+    await alice.client.sendAction(roomId, bob.uid, "hug");
+    const [group] = (await bob.see(roomId, (v) => v.inbox.length === 1)).inbox;
+    await bob.client.react(roomId, group.ids, "return-it");
+    const v = await alice.see(roomId, (v) => v.inbox.length === 1);
+    expect(v.inbox[0]).toMatchObject({ from: bob.uid, kind: "hug", count: 1 });
+  });
+
+  it("an Action takes only one Reaction", async () => {
+    const { roomId, people } = await roomWith("alice", "bob");
+    const [alice, bob] = people;
+    await alice.client.sendAction(roomId, bob.uid, "kiss");
+    const [group] = (await bob.see(roomId, (v) => v.inbox.length === 1)).inbox;
+    await bob.client.react(roomId, group.ids, "thanks");
+    await expect(bob.client.react(roomId, group.ids, "haha")).rejects.toThrow();
+  });
+
+  it("only the receiver can react to an Action", async () => {
+    const { roomId, people } = await roomWith("alice", "bob", "carol");
+    const [alice, bob, carol] = people;
+    await alice.client.sendAction(roomId, bob.uid, "kiss");
+    const [group] = (await bob.see(roomId, (v) => v.inbox.length === 1)).inbox;
+    await expect(carol.client.react(roomId, group.ids, "haha")).rejects.toThrow();
+    const forged = { type: "reaction", from: carol.uid, to: alice.uid, kind: "haha", at: serverTimestamp(), replyTo: group.ids[0] };
+    await expect(set(ref(carol.db, `rooms/${roomId}/events/${group.ids[0]}_r`), forged)).rejects.toThrow(/permission/i);
+  });
+});
+
+describe("Inbox", () => {
+  it("groups unreacted Actions by sender and kind, newest group first", async () => {
+    const { roomId, people } = await roomWith("alice", "bob", "carol");
+    const [alice, bob, carol] = people;
+    await alice.client.sendAction(roomId, bob.uid, "heart");
+    await alice.client.sendAction(roomId, bob.uid, "hug");
+    await alice.client.sendAction(roomId, bob.uid, "heart");
+    await carol.client.sendAction(roomId, bob.uid, "heart");
+    const v = await bob.see(roomId, (v) => inboxTotal(v) === 4);
+    expect(v.inbox.map((g) => [g.fromName, g.kind, g.count])).toEqual([
+      ["Carol", "heart", 1],
+      ["Alice", "heart", 2],
+      ["Alice", "hug", 1],
+    ]);
+  });
+
+  it("holds only the newest 20 Actions", async () => {
+    const { roomId, people } = await roomWith("alice", "bob");
+    const [alice, bob] = people;
+    await Promise.all(Array.from({ length: 22 }, () => alice.client.sendAction(roomId, bob.uid, "drink-water")));
+    const v = await bob.see(roomId, (v) => v.events.length === 22);
+    expect(inboxTotal(v)).toBe(20);
+  });
+
+  it("drops Actions older than 7 days", async () => {
+    const { roomId, people } = await roomWith("alice", "bob");
+    const [alice, bob] = people;
+    await alice.client.sendAction(roomId, bob.uid, "smile");
+    await bob.see(roomId, (v) => v.inbox.length === 1);
+    await bob.see(roomId, (v) => v.events.length === 1 && v.inbox.length === 0, () => Date.now() + 7 * DAY + 1000);
+  });
+
+  it("reacting to everything at once clears it", async () => {
+    const { roomId, people } = await roomWith("alice", "bob", "carol");
+    const [alice, bob, carol] = people;
+    await alice.client.sendAction(roomId, bob.uid, "heart");
+    await carol.client.sendAction(roomId, bob.uid, "smile");
+    const v = await bob.see(roomId, (v) => v.inbox.length === 2);
+    await bob.client.react(roomId, v.inbox.flatMap((g) => g.ids), "thanks");
+    await bob.see(roomId, (v) => v.inbox.length === 0);
+    await carol.see(roomId, (v) => v.events.some((e) => e.type === "reaction" && e.to === carol.uid));
+  });
+
+  it("dismissing clears it on every device without reacting", async () => {
+    const { roomId, people } = await roomWith("alice", "bob");
+    const [alice, bob] = people;
+    const bobLaptop = await signInAs("bob");
+    await alice.client.sendAction(roomId, bob.uid, "heart");
+    await bobLaptop.see(roomId, (v) => v.inbox.length === 1);
+    await bob.client.dismissInbox(roomId);
+    const v = await bobLaptop.see(roomId, (v) => v.inbox.length === 0);
+    expect(v.events.some((e) => e.type === "reaction")).toBe(false);
+    // Anything new after dismissing shows up again.
+    await alice.client.sendAction(roomId, bob.uid, "kiss");
+    await bobLaptop.see(roomId, (v) => v.inbox.length === 1 && v.inbox[0].kind === "kiss");
+  });
+});

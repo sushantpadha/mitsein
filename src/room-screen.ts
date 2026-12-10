@@ -4,8 +4,11 @@
 import type { User } from "firebase/auth";
 import { h } from "./dom";
 import { client } from "./firebase";
-import { mePanel, placeholderPanel, type Panel } from "./panels";
-import type { RoomState } from "./room-client";
+import { inboxCard, reactionPopover } from "./inbox";
+import { notifier } from "./notifier";
+import { mePanel, placeholderPanel, sendPanel, type Panel } from "./panels";
+import { actionArt } from "./assets";
+import type { ReactionKind, RoomState } from "./room-client";
 import { createScene, fitScale, ROOM_H, ROOM_W } from "./room-scene";
 import { createStrip } from "./status-strip";
 import { roomView, type RoomView } from "./view-model";
@@ -34,9 +37,9 @@ const store = {
 export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { gone(): void; signOut(): void }) {
   let state: RoomState | null = null;
   let view: RoomView | null = null;
-  const ctx = { roomId, shareLink, signOut: opts.signOut };
+  const ctx = { roomId, shareLink, signOut: opts.signOut, target: () => (view ? target(view) : null) };
   const panels: Record<Tab, Panel> = {
-    send: placeholderPanel("Send", "Actions arrive soon."),
+    send: sendPanel(ctx),
     timer: placeholderPanel("Timer", "Focus timers arrive soon."),
     me: mePanel(ctx),
   };
@@ -66,10 +69,24 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     h("button", { class: "tab", role: "tab", "data-tab": t, onclick: () => selectTab(t) }, t[0].toUpperCase() + t.slice(1)),
   );
   const tabbar = h("nav", { class: "tabbar", role: "tablist", "aria-label": "Panels" }, ...tabButtons);
-  const scene = createScene({ onSelect: select, onRefill: () => client.refill(roomId) });
+  const overlay = h("div", { class: "overlay" });
+  const closeOverlay = () => overlay.replaceChildren();
+  const react = async (ids: string[], kind: ReactionKind) => {
+    closeInbox();
+    await client.react(roomId, ids, kind);
+  };
+  const scene = createScene({
+    onSelect: select,
+    onRefill: () => client.refill(roomId),
+    onBubble: (g) => {
+      inboxKey = null;
+      overlay.replaceChildren(reactionPopover(g.kind, g.count, (k) => react(g.ids, k), closeOverlay));
+      overlay.querySelector("button")?.focus();
+    },
+  });
   const sceneBox = h("div", { class: "scene-box" }, scene.el);
   const strip = createStrip(stripEl, select);
-  stage.append(sceneBox);
+  stage.append(sceneBox, overlay);
   const screen = h(
     "div",
     { class: "room-screen" },
@@ -102,22 +119,64 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     view = roomView(state, me.uid, now);
     const sel = target(view);
     title.textContent = view.name;
-    document.title = `${view.name} · Mitsein`;
+    notifier.setTitle(`${view.name} · Mitsein`);
     scene.update(view, sel, now);
     strip.update(view, sel, now);
     for (const p of Object.values(panels)) p.update(view);
   }
   const tick = setInterval(refresh, 1000);
 
+  // Events already here when the Room opens are history; later ones animate.
+  let seen: Set<string> | null = null;
   const stop = client.subscribe(
     roomId,
     (s) => {
       if (!s.room?.members?.[me.uid]) return opts.gone();
       state = s;
       refresh();
+      if (!view) return;
+      if (!seen) {
+        seen = new Set(view.events.map((e) => e.id));
+        if (view.inbox.length) showInbox();
+        return;
+      }
+      if (inboxKey !== null) showInbox();
+      for (const e of view.events) {
+        if (seen.has(e.id)) continue;
+        seen.add(e.id);
+        scene.fly(e, view);
+        if (e.to === me.uid) {
+          const from = view.members.find((m) => m.uid === e.from)?.name ?? "Someone";
+          notifier.notify(`${from}: ${actionArt[e.kind]?.label ?? e.kind}`);
+        }
+      }
     },
     () => opts.gone(),
   );
+
+  // The Inbox card shows on open and follows the Inbox until it empties or is dismissed.
+  let inboxKey: string | null = null;
+  function showInbox() {
+    const key = JSON.stringify(view?.inbox.map((g) => g.ids));
+    if (key === inboxKey) return;
+    inboxKey = key;
+    if (!view?.inbox.length) return closeInbox();
+    overlay.replaceChildren(
+      inboxCard(
+        view.inbox,
+        (ids, k) => client.react(roomId, ids, k),
+        async () => {
+          closeInbox();
+          await client.dismissInbox(roomId);
+        },
+      ),
+    );
+  }
+  function closeInbox() {
+    inboxKey = null;
+    closeOverlay();
+  }
+  client.trimEvents(roomId).catch(() => {});
 
   // Presence: Online while open; activity keeps it fresh, at most once a minute.
   const presence = client.connect(roomId, matchMedia("(pointer: coarse)").matches ? "phone" : "desktop");
@@ -143,6 +202,6 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     presence.disconnect();
     for (const e of activity) removeEventListener(e, active);
     document.removeEventListener("visibilitychange", onVisible);
-    document.title = "Mitsein";
+    notifier.setTitle("Mitsein");
   };
 }

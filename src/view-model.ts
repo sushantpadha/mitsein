@@ -1,9 +1,10 @@
 // Pure functions: raw Room state + who I am + `now` -> what the UI shows.
 import { deskLayout, type DeskSpot } from "./desk-layout";
-import type { Character, Device, RawRoom, RoomState } from "./room-client";
+import { EVENT_TTL, reactionKey, type ActionKind, type Character, type Device, type RawEvent, type RawRoom, type RoomState } from "./room-client";
 
 export const AWAY_AFTER = 5 * 60_000;
 export const MUG_DRAIN = 60 * 60_000;
+export const INBOX_CAP = 20;
 
 export type Presence = "online" | "away" | "offline";
 
@@ -21,13 +22,30 @@ export interface MemberView {
   lastSeen?: number;
   /** The device of their most recently active connection. */
   device?: Device;
-  mug: { level: number; cold: boolean; refilledAt?: number };
+  mug: { level: number; cold: boolean; refilledAt?: number; marshmallow: boolean };
+  /** Unreacted Actions waiting over this Member, stacked by kind. */
+  pending: { kind: ActionKind; count: number; ids: string[] }[];
+}
+
+export type EventView = RawEvent & { id: string };
+
+/** Unreacted Actions to me, grouped by sender and kind. */
+export interface InboxGroup {
+  from: string;
+  fromName: string;
+  kind: ActionKind;
+  count: number;
+  ids: string[];
+  latestAt: number;
 }
 
 export interface RoomView {
   name: string;
   joinKey: string;
   members: MemberView[];
+  /** Every event in the Room, oldest first. */
+  events: EventView[];
+  inbox: InboxGroup[];
 }
 
 const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
@@ -46,7 +64,19 @@ function presenceOf(room: RawRoom, uid: string, now: number) {
 
 export function roomView(state: RoomState, me: string, now: number): RoomView {
   const room = state.room;
-  if (!room) return { name: "", joinKey: "", members: [] };
+  if (!room) return { name: "", joinKey: "", members: [], events: [], inbox: [] };
+  const events: EventView[] = Object.entries(room.events ?? {})
+    .map(([id, e]) => ({ ...e, id }))
+    .sort((a, b) => a.at - b.at || (a.id < b.id ? -1 : 1));
+  const actions = events.filter((e) => e.type === "action");
+  /** The Inbox of `uid`: Actions to them, newest first, capped. */
+  const waiting = (uid: string) => {
+    const clearedAt = room.members[uid]?.inboxClearedAt ?? 0;
+    return actions
+      .filter((a) => a.to === uid && a.at > clearedAt && now - a.at < EVENT_TTL && !room.events?.[reactionKey(a.id)])
+      .reverse()
+      .slice(0, INBOX_CAP);
+  };
   const members: MemberView[] = Object.entries(room.members ?? {})
     .map(([uid, m]) => {
       const profile = state.profiles[uid];
@@ -65,11 +95,31 @@ export function roomView(state: RoomState, me: string, now: number): RoomView {
           level: refilledAt === undefined ? 0 : clamp01(1 - (now - refilledAt) / MUG_DRAIN),
           cold: p.presence === "offline",
           refilledAt,
+          marshmallow: actions.some((a) => a.to === uid && a.kind === "marshmallow" && a.at > (refilledAt ?? 0)),
         },
+        pending: group(waiting(uid), (a) => a.kind).map((g) => ({ kind: g[0].kind, count: g.length, ids: g.map((a) => a.id) })),
       };
     })
     .sort((a, b) => a.desk - b.desk);
   const spots = deskLayout(members.length);
   members.forEach((m, i) => (m.spot = spots[i]));
-  return { name: room.meta.name, joinKey: room.meta.joinKey, members };
+  const inbox = group(waiting(me), (a) => `${a.from} ${a.kind}`).map((g) => ({
+    from: g[0].from,
+    fromName: state.profiles[g[0].from]?.name ?? "Someone",
+    kind: g[0].kind,
+    count: g.length,
+    ids: g.map((a) => a.id),
+    latestAt: g[0].at,
+  }));
+  return { name: room.meta.name, joinKey: room.meta.joinKey, members, events, inbox };
+}
+
+/** Groups items by key, keeping first-seen order of groups and items. */
+function group<T>(items: T[], key: (t: T) => string): T[][] {
+  const groups = new Map<string, T[]>();
+  for (const t of items) {
+    const k = key(t);
+    groups.set(k, [...(groups.get(k) ?? []), t]);
+  }
+  return [...groups.values()];
 }

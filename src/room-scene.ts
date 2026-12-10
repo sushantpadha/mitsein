@@ -2,10 +2,10 @@
 // Characters, Mugs and name tags, as absolutely positioned DOM in a 176x144
 // logical area scaled by a whole number. Elements are kept per Member and
 // updated in place, so animations survive the once-a-second refresh.
-import { accessories, bases, furniture, icons, type Slot } from "./assets";
+import { accessories, actionArt, bases, furniture, icons, type Slot } from "./assets";
 import { h, svg } from "./dom";
 import type { Character } from "./room-client";
-import type { MemberView, RoomView } from "./view-model";
+import type { EventView, MemberView, RoomView } from "./view-model";
 
 export const TILE = 16;
 export const ROOM_W = 11 * TILE;
@@ -48,7 +48,12 @@ export function ago(ms: number) {
 export interface SceneHandlers {
   onSelect(uid: string): void;
   onRefill(): void;
+  /** Tapped an Action bubble over my own Character. */
+  onBubble(pending: MemberView["pending"][number]): void;
 }
+
+const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+export const glyph = (kind: string) => actionArt[kind]?.glyph ?? "?";
 
 interface Parts {
   desk: HTMLElement;
@@ -57,7 +62,10 @@ interface Parts {
   sprite: HTMLElement;
   tag: HTMLElement;
   mug: HTMLButtonElement;
+  bubbles: HTMLElement;
+  marshmallow: HTMLElement;
   key: string;
+  bubbleKey: string;
   refilledAt?: number;
 }
 
@@ -73,10 +81,12 @@ export function createScene(handlers: SceneHandlers) {
     chair.append(svg(furniture.chair));
     const tag = h("span", { class: "name-tag" });
     const character = h("button", { class: "character-btn", onclick: () => handlers.onSelect(m.uid) }, tag);
-    const mug = h("button", { class: "mug", onclick: () => (m.isMe ? handlers.onRefill() : handlers.onSelect(m.uid)) }, mugSprite());
-    p = { desk, chair, character, sprite: h("span"), tag, mug, key: "" };
+    const marshmallow = h("span", { class: "marshmallow", "aria-hidden": "true" });
+    const mug = h("button", { class: "mug", onclick: () => (m.isMe ? handlers.onRefill() : handlers.onSelect(m.uid)) }, mugSprite(), marshmallow);
+    const bubbles = h("div", { class: "bubbles" });
+    p = { desk, chair, character, sprite: h("span"), tag, mug, bubbles, marshmallow, key: "", bubbleKey: "" };
     character.prepend(p.sprite);
-    el.append(desk, chair, character, mug);
+    el.append(desk, chair, character, mug, bubbles);
     parts.set(m.uid, p);
     return p;
   }
@@ -121,6 +131,24 @@ export function createScene(handlers: SceneHandlers) {
         const pct = Math.round(m.mug.level * 100);
         p.mug.setAttribute("aria-label", m.isMe ? `Your Mug, ${pct}% full. Refill` : `${m.name}'s Mug, ${m.mug.cold ? "cold" : `${pct}% full`}`);
 
+        p.marshmallow.hidden = !m.mug.marshmallow;
+
+        // Unreacted Actions stack over the receiver ("♥ ×3"). Mine are buttons.
+        Object.assign(p.bubbles.style, { left: px(seat.x + 0.5), top: px(seat.y - 0.55) });
+        const bubbleKey = JSON.stringify(m.pending);
+        if (bubbleKey !== p.bubbleKey) {
+          p.bubbleKey = bubbleKey;
+          p.bubbles.replaceChildren(
+            ...m.pending.map((g) => {
+              const text = `${glyph(g.kind)}${g.count > 1 ? `×${g.count}` : ""}`;
+              const label = `${actionArt[g.kind]?.label ?? g.kind}${g.count > 1 ? ` ×${g.count}` : ""}`;
+              return m.isMe
+                ? h("button", { class: "bubble", "aria-label": `${label} for you. React`, onclick: () => handlers.onBubble(g) }, text)
+                : h("span", { class: "bubble", role: "img", "aria-label": `${label} for ${m.name}` }, text);
+            }),
+          );
+        }
+
         // A Refill plays a short drinking animation, on every client.
         const refilledAt = m.mug.refilledAt;
         if (p.refilledAt !== undefined && refilledAt !== undefined && refilledAt > p.refilledAt) {
@@ -138,11 +166,31 @@ export function createScene(handlers: SceneHandlers) {
         p.chair.remove();
         p.character.remove();
         p.mug.remove();
+        p.bubbles.remove();
         parts.delete(uid);
       }
     },
-    /** The Character button for a Member, for animations. */
-    characterOf: (uid: string) => parts.get(uid)?.character,
+    /** Plays an Action or Reaction flying from sender to receiver, then popping. */
+    fly(e: EventView, view: RoomView) {
+      const from = view.members.find((m) => m.uid === e.from)?.spot.seat;
+      const to = view.members.find((m) => m.uid === e.to)?.spot.seat;
+      if (!from || !to) return;
+      const at = (s: { x: number; y: number }) => ({ left: `${s.x * TILE + 8}px`, top: `${s.y * TILE + 2}px` });
+      const pop = () => {
+        const p = h("span", { class: `pop ${e.type}`, style: at(to), "aria-hidden": "true" }, glyph(e.kind));
+        el.append(p);
+        setTimeout(() => p.remove(), 1200);
+      };
+      if (reducedMotion()) return pop();
+      const shot = h("span", { class: `projectile ${e.type}`, style: at(from), "aria-hidden": "true" }, glyph(e.kind));
+      el.append(shot);
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          Object.assign(shot.style, at(to));
+          setTimeout(() => (shot.remove(), pop()), 700);
+        }),
+      );
+    },
   };
 }
 

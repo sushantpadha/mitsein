@@ -145,3 +145,17 @@ export const icons = {
   // A Mug, 7x7; its fill is drawn by CSS from the level.
   mug: pix(["o....o.", "o....oo", "o....o.o", "o....oo", "o....o.", ".oooo..", "......."]),
 };
+
+/** Glyphs for Actions and Reactions (placeholders for sprite icons). */
+export const actionArt: Record<string, { glyph: string; label: string }> = {
+  smile: { glyph: "☺", label: "Smile" },
+  heart: { glyph: "♥", label: "Heart" },
+  hug: { glyph: "⊂⊃", label: "Hug" },
+  kiss: { glyph: "💋", label: "Kiss" },
+  "drink-water": { glyph: "💧", label: "Drink water" },
+  marshmallow: { glyph: "☁", label: "Marshmallow" },
+  aww: { glyph: "🥹", label: "Aww" },
+  haha: { glyph: "😆", label: "Haha" },
+  thanks: { glyph: "🙏", label: "Thanks" },
+  "return-it": { glyph: "↩", label: "Return it" },
+};

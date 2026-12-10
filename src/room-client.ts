@@ -1,10 +1,13 @@
 // The only module that talks to Firebase about Rooms.
 import type { Auth } from "firebase/auth";
 import {
+  endAt,
   get,
   onDisconnect,
   onValue,
+  orderByChild,
   push,
+  query,
   ref,
   serverTimestamp,
   set,
@@ -31,23 +34,37 @@ export interface RawMember {
   joinedAt: number;
   lastSeen?: number;
   manualAway?: boolean;
+  inboxClearedAt?: number;
 }
 export interface RawConnection {
   device: Device;
   lastActive: number;
 }
+export const actionKinds = ["smile", "heart", "hug", "kiss", "drink-water", "marshmallow"] as const;
+export type ActionKind = (typeof actionKinds)[number];
+export const reactionKinds = ["aww", "haha", "thanks", "return-it"] as const;
+export type ReactionKind = (typeof reactionKinds)[number];
+export type RawEvent =
+  | { type: "action"; from: string; to: string; kind: ActionKind; at: number }
+  | { type: "reaction"; from: string; to: string; kind: ReactionKind; at: number; replyTo: string };
+
 export interface RawRoom {
   meta: { name: string; createdAt: number; joinKey: string };
   desks: Record<string, string> | string[];
   members: Record<string, RawMember>;
   connections?: Record<string, Record<string, RawConnection>>;
   mugs?: Record<string, { refilledAt: number }>;
+  events?: Record<string, RawEvent>;
 }
 /** Everything a Member's client streams about one Room. */
 export interface RoomState {
   room: RawRoom | null;
   profiles: Record<string, Profile>;
 }
+
+export const EVENT_TTL = 7 * 24 * 60 * 60_000;
+/** A Reaction's key is derived from its Action's, so the rules allow only one. */
+export const reactionKey = (actionId: string) => `${actionId}_r`;
 
 export const defaultCharacter: Character = { base: "cat", tint: "#f2c48d", head: "", face: "", neck: "" };
 
@@ -241,6 +258,40 @@ export function roomClient(auth: Auth, db: Database) {
       };
       presences.set(roomId, presence);
       return presence;
+    },
+
+    async sendAction(roomId: string, to: string, kind: ActionKind) {
+      const me = uid();
+      if (to === me) throw new Error("can't send an Action to yourself");
+      await push(r(`rooms/${roomId}/events`), { type: "action", from: me, to, kind, at: serverTimestamp() });
+    },
+
+    /** Reacts to one or more Actions sent to me. return-it also sends each Action back. */
+    async react(roomId: string, actionIds: string[], kind: ReactionKind) {
+      const me = uid();
+      const actions = await Promise.all(actionIds.map(async (id) => [id, (await get(r(`rooms/${roomId}/events/${id}`))).val() as RawEvent | null] as const));
+      const changes: Record<string, unknown> = {};
+      for (const [id, a] of actions) {
+        if (a?.type !== "action" || a.to !== me) throw new Error("not an Action sent to me");
+        changes[`rooms/${roomId}/events/${reactionKey(id)}`] = { type: "reaction", from: me, to: a.from, kind, at: serverTimestamp(), replyTo: id };
+        if (kind === "return-it") {
+          changes[`rooms/${roomId}/events/${push(r(`rooms/${roomId}/events`)).key}`] = { type: "action", from: me, to: a.from, kind: a.kind, at: serverTimestamp() };
+        }
+      }
+      await update(r(""), changes);
+    },
+
+    /** Clears my Inbox without reacting, on every device. */
+    async dismissInbox(roomId: string) {
+      await set(r(`rooms/${roomId}/members/${uid()}/inboxClearedAt`), serverTimestamp());
+    },
+
+    /** Housekeeping on opening a Room: deletes events older than 7 days. */
+    async trimEvents(roomId: string) {
+      const old = await get(query(r(`rooms/${roomId}/events`), orderByChild("at"), endAt(Date.now() + serverOffset - EVENT_TTL)));
+      const changes: Record<string, null> = {};
+      old.forEach((e) => void (changes[`rooms/${roomId}/events/${e.key}`] = null));
+      if (Object.keys(changes).length) await update(r(""), changes);
     },
 
     /** Streams the raw Room state plus every Member's profile. Returns unsubscribe. */

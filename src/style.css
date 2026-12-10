@@ -256,3 +256,58 @@ h1, h2 { font-size: 1rem; margin: 0.6em 0; }
 @media (prefers-reduced-motion: reduce) {
   .presence-online .character, .character.drinking, .character-btn.presence-offline::after { animation: none; }
 }
+
+/* Actions: bubbles over receivers, projectiles, pops. */
+.stage { position: relative; }
+.overlay { position: absolute; left: 8px; right: 8px; top: 8px; display: grid; justify-items: center; pointer-events: none; z-index: 5; }
+.overlay > * { pointer-events: auto; max-width: 440px; width: 100%; max-height: 70dvh; overflow-y: auto; }
+.card p { margin: 0 0 6px; font-size: 12px; }
+.card h2 { color: var(--accent); font-size: 12px; margin-top: 0; }
+.inbox-list { list-style: none; padding: 0; margin: 0 0 8px; display: grid; gap: 10px; }
+.reactions { margin-bottom: 6px; }
+.bubbles {
+  position: absolute;
+  display: flex;
+  gap: 1px;
+  transform: translate(-50%, -100%);
+  z-index: 2;
+}
+.bubble {
+  font: inherit;
+  font-size: 5px;
+  line-height: 6px;
+  padding: 1px 2px;
+  color: var(--ink);
+  background: var(--line);
+  border: 1px solid var(--ink);
+  border-radius: 2px;
+  white-space: nowrap;
+  animation: pop-in 0.4s steps(3);
+}
+button.bubble { cursor: pointer; box-shadow: 0 0 0 1px var(--accent); }
+.projectile, .pop {
+  position: absolute;
+  font-size: 7px;
+  line-height: 1;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  z-index: 4;
+  color: #ff6b8a;
+}
+.projectile { transition: left 0.7s linear, top 0.7s cubic-bezier(0.3, -0.8, 0.7, 1); }
+.projectile.reaction, .pop.reaction { color: var(--accent); }
+.pop { animation: pop 1.2s ease-out forwards; }
+@keyframes pop { 0% { transform: translate(-50%, -50%) scale(0.5); } 25% { transform: translate(-50%, -80%) scale(1.6); } 100% { transform: translate(-50%, -140%) scale(1); opacity: 0; } }
+@keyframes pop-in { 0% { transform: scale(0.4); } 100% { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) {
+  .pop { animation: fade 1.2s ease-out forwards; }
+  .bubble { animation: none; }
+}
+@keyframes fade { 0% { opacity: 0; } 30% { opacity: 1; } 100% { opacity: 0; } }
+.marshmallow { position: absolute; left: 2px; top: 0; width: 3px; height: 2px; background: #fff; border-radius: 1px; }
+.marshmallow[hidden] { display: none; }
+
+/* Send tab */
+.action-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.btn.action { display: grid; justify-items: center; gap: 4px; padding: 10px 4px; font-size: 10px; }
+.btn.action .glyph { font-size: 20px; line-height: 1; }
