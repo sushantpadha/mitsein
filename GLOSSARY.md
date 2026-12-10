@@ -1,0 +1,78 @@
+# Mitsein
+
+A shared pixel-art room where a small group (usually a couple) keeps each other quiet company while each works on their own thing.
+
+## Rooms and people
+
+**Room**:
+A persistent shared space that a small group returns to over time. Holds up to four Members.
+_Avoid_: Session, lobby, space
+
+**Member**:
+A person who has joined a Room and stays part of it until they leave or are removed, whether or not they are currently there.
+_Avoid_: User, participant, guest
+
+**Desk**:
+A Member's fixed spot in a Room, where their Character sits.
+_Avoid_: Seat, slot
+
+**Character**:
+The small cute figure that represents a Member in the Room: one Base dressed with Accessories.
+_Avoid_: Mascot, avatar, pet
+
+**Base**:
+One of the three Character designs: a cat, a dog or a blue octopus.
+_Avoid_: Species, skin
+
+**Accessory**:
+A small item worn on top of a Base, such as a hat, sunglasses, a tie or a bow. Characters wear accessories, never full outfits.
+_Avoid_: Clothing, outfit, cosmetic
+
+## Presence
+
+**Online**:
+A Member who is connected and has been active recently.
+
+**Away**:
+A Member who is connected but idle or hidden for a while, or who chose to appear away.
+_Avoid_: Idle, busy
+
+**Offline**:
+A Member who is not connected. Their Desk stays, with their Character asleep.
+
+## Interactions
+
+**Action**:
+A small gesture one Member sends to another: a smile, heart, hug, kiss, "drink water" or a marshmallow in their mug.
+_Avoid_: Poke, reaction (for the sent gesture), message
+
+**Reaction**:
+What the receiving Member does in response to an Action, either live or later when they come back to it.
+_Avoid_: Reply, acknowledgement
+
+**Inbox**:
+The Actions a Member received but has not yet reacted to or dismissed, shown when they next open the Room.
+_Avoid_: Notifications, missed messages
+
+## Mugs
+
+**Mug**:
+A Member's drink on their Desk, which slowly empties over time until they refill it.
+_Avoid_: Cup, coffee
+
+**Refill**:
+Filling one's own Mug back to full.
+
+## Focus and breaks
+
+**Focus**:
+A stretch of work time on a Member's own timer.
+_Avoid_: Session, pomodoro, work block
+
+**Break**:
+A rest period that one Member starts and others may join, sharing its end time.
+_Avoid_: Pause
+
+**Break Invitation**:
+The offer a Member's Character makes to the Room when that Member starts a Break.
+_Avoid_: Break request, break notification

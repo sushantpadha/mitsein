@@ -1,0 +1,126 @@
+// UI shell: hash routes for the landing page, the join flow and the Room.
+//   #/          landing: sign in, my Rooms, create a Room
+//   #/j/<key>   join a Room by share link
+//   #/r/<id>    a Room
+import "./style.css";
+import type { User } from "firebase/auth";
+import { h } from "./dom";
+import { client, currentUser, signIn, signOutNow } from "./firebase";
+import { RoomError } from "./room-client";
+import { openRoom, shareLink } from "./room-screen";
+
+const root = document.getElementById("app")!;
+const LAST_ROOM = "mitsein:lastRoom";
+let me: User | null = null;
+let closeRoom: (() => void) | null = null;
+
+export const go = (hash: string) => {
+  if (location.hash === hash) route();
+  else location.hash = hash;
+};
+
+function show(...kids: Node[]) {
+  closeRoom?.();
+  closeRoom = null;
+  root.replaceChildren(...kids);
+}
+
+function card(...kids: (Node | string)[]) {
+  return h("main", { class: "landing" }, h("h1", { class: "logo" }, "Mitsein"), h("div", { class: "frame" }, ...kids));
+}
+
+function signInPage(message?: string) {
+  show(
+    card(
+      message ? h("p", {}, message) : h("p", {}, "A quiet shared Room to keep each other company."),
+      h(
+        "button",
+        {
+          class: "btn primary",
+          onclick: async () => {
+            me = await signIn();
+            await client.ensureProfile();
+            route();
+          },
+        },
+        "Sign in with Google",
+      ),
+    ),
+  );
+}
+
+async function landing() {
+  const list = h("ul", { class: "room-list" }, h("li", {}, "Loading…"));
+  const name = h("input", { class: "input", placeholder: "Room name", maxLength: 60, "aria-label": "Room name", required: true });
+  const shareOut = h("div", {});
+  show(
+    card(
+      h("p", {}, `Signed in as ${me!.displayName ?? me!.email}`),
+      h("h2", {}, "Your Rooms"),
+      list,
+      h("h2", {}, "Create a Room"),
+      h(
+        "form",
+        {
+          class: "row",
+          onsubmit: async (e: Event) => {
+            e.preventDefault();
+            const { roomId, joinKey } = await client.createRoom(name.value.trim() || "Our Room");
+            const link = shareLink(joinKey);
+            shareOut.replaceChildren(
+              h("p", {}, "Share this link to invite someone:"),
+              h("input", { class: "input", readOnly: true, value: link, "aria-label": "Share link", onfocus: (ev: Event) => (ev.target as HTMLInputElement).select() }),
+              h("div", { class: "row" }, h("button", { class: "btn", onclick: () => navigator.clipboard?.writeText(link) }, "Copy link"), h("a", { class: "btn primary", href: `#/r/${roomId}` }, "Enter Room")),
+            );
+          },
+        },
+        name,
+        h("button", { class: "btn primary", type: "submit" }, "Create"),
+      ),
+      shareOut,
+      h("button", { class: "btn quiet", onclick: async () => (await signOutNow(), (me = null), go("#/")) }, "Sign out"),
+    ),
+  );
+  const rooms = await client.listMyRooms();
+  list.replaceChildren(
+    ...(rooms.length ? rooms.map((r) => h("li", {}, h("a", { class: "btn", href: `#/r/${r.roomId}` }, r.name))) : [h("li", { class: "muted" }, "No Rooms yet.")]),
+  );
+}
+
+async function join(key: string) {
+  show(card(h("p", {}, "Joining…")));
+  try {
+    const roomId = await client.joinRoom(key);
+    go(`#/r/${roomId}`);
+  } catch (e) {
+    if (e instanceof RoomError && e.code === "already-member") return go(`#/r/${e.roomId}`);
+    const msg = e instanceof RoomError && e.code === "full" ? "This Room is full." : e instanceof RoomError && e.code === "invalid-link" ? "This link is no longer valid. Ask for a new one." : `Couldn't join: ${e}`;
+    show(card(h("p", { role: "alert" }, msg), h("a", { class: "btn", href: "#/" }, "Go to my Rooms")));
+  }
+}
+
+function room(roomId: string) {
+  localStorage.setItem(LAST_ROOM, roomId);
+  show();
+  closeRoom = openRoom(root, roomId, me!, {
+    gone: () => {
+      if (localStorage.getItem(LAST_ROOM) === roomId) localStorage.removeItem(LAST_ROOM);
+      go("#/");
+    },
+  });
+}
+
+async function route() {
+  const [, kind, arg] = location.hash.match(/^#\/(j|r)\/([^/?]+)/) ?? [];
+  if (!me) return signInPage(kind === "j" ? "Sign in to join this Room." : undefined);
+  if (kind === "j") return join(arg);
+  if (kind === "r") return room(arg);
+  const last = localStorage.getItem(LAST_ROOM);
+  if (!location.hash && last) return go(`#/r/${last}`);
+  return landing();
+}
+
+window.addEventListener("hashchange", route);
+me = await currentUser();
+if (me) await client.ensureProfile();
+route();

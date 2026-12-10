@@ -1,0 +1,30 @@
+{
+  "mcpServers": {
+    "pw-desktop": {
+      "type": "stdio",
+      "command": "npx",
+      "args": [
+        "@playwright/mcp@latest",
+        "--browser",
+        "chrome",
+        "--viewport-size",
+        "1440x900",
+        "--isolated"
+      ],
+      "env": {}
+    },
+    "pw-mobile": {
+      "type": "stdio",
+      "command": "npx",
+      "args": [
+        "@playwright/mcp@latest",
+        "--browser",
+        "chrome",
+        "--device",
+        "Pixel 7",
+        "--isolated"
+      ],
+      "env": {}
+    }
+  }
+}

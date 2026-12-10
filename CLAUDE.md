@@ -1,0 +1,20 @@
+## Agent skills
+
+### Issue tracker
+
+Issues are tracked in GitHub Issues (`sushantpadha/mitsein`) via the `gh` CLI. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Default five-role vocabulary: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: one `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
+
+## Visual testing
+
+- Run `npm run dev:emu` (Firebase emulators plus the Vite dev server). Never point automated browsers at production Firebase.
+- After every UI change, check it in **both** `pw-desktop` and `pw-mobile`: take a screenshot and read the console. Treat console errors as failures.
+- Sign in with `?as=<name>` (dev-only fake Google account through the Auth emulator).
+- Test multiplayer by opening the same Room in both browsers as different people, e.g. `pw-desktop` as `?as=alice` and `pw-mobile` as `?as=bob`, then confirm each side sees the other's changes.

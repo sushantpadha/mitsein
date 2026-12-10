@@ -1,0 +1,61 @@
+{
+  "rules": {
+    "profiles": {
+      "$uid": {
+        ".read": "auth != null",
+        ".write": "auth != null && auth.uid == $uid",
+        "name": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 60" },
+        "character": {
+          ".validate": "newData.hasChildren(['base', 'tint', 'head', 'face', 'neck'])",
+          "base": { ".validate": "newData.val() == 'cat' || newData.val() == 'dog' || newData.val() == 'octopus'" },
+          "tint": { ".validate": "newData.isString() && newData.val().matches(/^#[0-9a-fA-F]{6}$/)" },
+          "head": { ".validate": "newData.isString() && newData.val().length <= 20" },
+          "face": { ".validate": "newData.isString() && newData.val().length <= 20" },
+          "neck": { ".validate": "newData.isString() && newData.val().length <= 20" },
+          "$other": { ".validate": false }
+        },
+        "rooms": { "$roomId": { ".validate": "newData.val() == true" } },
+        "$other": { ".validate": false }
+      }
+    },
+    "joinKeys": {
+      "$key": {
+        ".read": "auth != null",
+        ".write": "auth != null && (newData.exists() ? (!data.exists() && newData.parent().parent().child('rooms').child(newData.val()).child('meta/joinKey').val() == $key && newData.parent().parent().child('rooms').child(newData.val()).child('members').child(auth.uid).exists()) : (root.child('rooms').child(data.val()).child('members').child(auth.uid).exists() && newData.parent().parent().child('rooms').child(data.val()).child('meta/joinKey').val() != $key))",
+        ".validate": "newData.isString()"
+      }
+    },
+    "rooms": {
+      "$roomId": {
+        ".read": "auth != null && data.child('members').child(auth.uid).exists()",
+        ".write": "auth != null && ((!data.exists() && newData.child('desks/0').val() == auth.uid && !newData.child('desks/1').exists() && !newData.child('desks/2').exists() && !newData.child('desks/3').exists()) || (!newData.exists() && data.child('members').child(auth.uid).exists() && (!data.child('desks/0').exists() || data.child('desks/0').val() == auth.uid) && (!data.child('desks/1').exists() || data.child('desks/1').val() == auth.uid) && (!data.child('desks/2').exists() || data.child('desks/2').val() == auth.uid) && (!data.child('desks/3').exists() || data.child('desks/3').val() == auth.uid)))",
+        "meta": {
+          ".write": "auth != null && data.parent().child('members').child(auth.uid).exists()",
+          ".validate": "newData.hasChildren(['name', 'createdAt', 'joinKey'])",
+          "name": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 60" },
+          "createdAt": { ".validate": "newData.isNumber() && (!data.exists() || newData.val() == data.val())" },
+          "joinKey": { ".validate": "newData.isString() && newData.val().length >= 8" },
+          "$other": { ".validate": false }
+        },
+        "desks": {
+          "$i": {
+            ".write": "auth != null && ((!data.exists() && newData.val() == auth.uid && newData.parent().parent().child('members').child(auth.uid).child('desk').val() == $i) || (data.val() == auth.uid && !newData.exists()))",
+            ".validate": "$i.matches(/^[0-3]$/) && newData.isString()"
+          }
+        },
+        "members": {
+          "$uid": {
+            ".read": "auth != null && auth.uid == $uid",
+            ".write": "auth != null && auth.uid == $uid && (data.exists() || (newData.child('joinKey').val() == data.parent().parent().child('meta/joinKey').val() && newData.parent().parent().child('desks').child(newData.child('desk').val()).val() == auth.uid))",
+            ".validate": "newData.hasChildren(['desk', 'joinedAt']) && newData.parent().parent().child('desks').child(newData.child('desk').val()).val() == $uid",
+            "desk": { ".validate": "newData.isString() && newData.val().matches(/^[0-3]$/) && (!data.exists() || newData.val() == data.val())" },
+            "joinedAt": { ".validate": "newData.isNumber()" },
+            "joinKey": { ".validate": "newData.isString()" },
+            "$other": { ".validate": false }
+          }
+        },
+        "$other": { ".validate": false }
+      }
+    }
+  }
+}
