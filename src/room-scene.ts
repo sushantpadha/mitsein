@@ -2,7 +2,6 @@
 // Characters and name tags, as absolutely positioned DOM in a 176x144
 // logical area scaled by a whole number.
 import { accessories, bases, furniture, type Slot } from "./assets";
-import { deskLayout } from "./desk-layout";
 import { h, svg } from "./dom";
 import type { Character } from "./room-client";
 import type { MemberView, RoomView } from "./view-model";
@@ -29,13 +28,10 @@ export interface SceneHandlers {
 
 export function renderScene(view: RoomView, handlers: SceneHandlers = {}) {
   const scene = h("div", { class: "scene", role: "group", "aria-label": `${view.name} Room` });
-  const spots = deskLayout(view.members.length);
-  view.members.forEach((m, i) => {
-    const spot = spots[i];
-    if (!spot) return;
-    const { desk, seat, shape, facing } = spot;
+  for (const m of view.members) {
+    const { desk, seat, shape, facing } = m.spot;
     const deskEl = h("div", {
-      class: `desk desk-${shape}${m.isMe ? " mine" : ""}`,
+      class: `desk desk-${shape}`,
       style: { left: px(desk.x), top: px(desk.y), width: px(desk.w), height: px(desk.h) },
     });
     deskEl.append(svg(furniture[shape]));
@@ -49,7 +45,7 @@ export function renderScene(view: RoomView, handlers: SceneHandlers = {}) {
     scene.append(chair);
 
     scene.append(characterButton(m, seat, facing, handlers));
-  });
+  }
   return scene;
 }
 

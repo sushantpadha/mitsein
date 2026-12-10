@@ -66,12 +66,53 @@ h1, h2 { font-size: 1rem; margin: 0.6em 0; }
 .logo { font-size: 1.4rem; text-align: center; color: var(--accent); }
 .room-list { list-style: none; padding: 0; display: grid; gap: 6px; }
 
-/* Room screen */
+/* Room screen: Compact by default, Wide from 600px. */
 .room-screen { height: 100%; display: flex; flex-direction: column; }
-.room-header { display: flex; align-items: center; gap: 8px; padding: 6px 8px; }
+.room-header { display: flex; align-items: center; gap: 8px; padding: 6px 8px; order: 0; }
 .room-name { flex: 1; font-size: 12px; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.stage { flex: 1; min-height: 0; display: grid; place-items: center; overflow: hidden; }
+.side { display: contents; }
+.strip { order: 1; display: flex; gap: 6px; padding: 0 8px; overflow-x: auto; }
+.strip:empty { display: none; }
+.stage { order: 2; flex: 1; min-height: 144px; display: grid; place-items: center; overflow: hidden; }
 .scene-box { width: var(--scene-w); height: var(--scene-h); }
+.panel { order: 3; max-height: 42dvh; overflow-y: auto; margin: 0 8px 6px; }
+.tabbar { order: 4; display: flex; border-top: 2px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
+.tab {
+  flex: 1;
+  font: inherit;
+  font-size: 12px;
+  padding: 12px 4px;
+  background: var(--panel);
+  color: var(--muted);
+  border: 0;
+  cursor: pointer;
+}
+.tab[aria-selected="true"] { color: var(--accent); background: var(--panel-hi); }
+@media (min-width: 600px) {
+  .room-screen {
+    display: grid;
+    grid-template-columns: 1fr minmax(300px, 360px);
+    grid-template-rows: auto 1fr;
+    grid-template-areas: "header side" "stage side";
+  }
+  .room-header { grid-area: header; }
+  .stage { grid-area: stage; }
+  .side { grid-area: side; display: flex; flex-direction: column; gap: 8px; padding: 8px; min-height: 0; border-left: 2px solid var(--panel-hi); }
+  .strip { order: 0; flex-direction: column; overflow: visible; padding: 0; }
+  .tabbar { order: 1; border: 2px solid var(--line); }
+  .panel { order: 2; flex: 1; max-height: none; margin: 0; }
+}
+
+/* Panels */
+.panel-stack { display: grid; gap: 14px; }
+.panel-section h2 { font-size: 12px; margin: 0 0 8px; color: var(--accent); }
+.panel-section .row { margin-bottom: 6px; }
+.label { font-size: 10px; color: var(--muted); width: 3.5em; }
+.choice { text-transform: capitalize; }
+.choice[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+.swatch { display: inline-block; width: 12px; height: 12px; border: 1px solid var(--ink); vertical-align: middle; }
+.preview { width: 64px; height: 64px; margin-bottom: 8px; }
+.preview .character { transform: scale(4); transform-origin: 0 0; }
 
 /* The scene: 176x144 logical pixels, scaled by a whole number. */
 .scene {
@@ -88,18 +129,20 @@ h1, h2 { font-size: 1rem; margin: 0.6em 0; }
 .scene svg { display: block; }
 .desk { position: absolute; }
 .desk-slash > svg { transform: scaleX(-1); }
-.desk .monitor { position: absolute; left: 10px; top: 0; }
+.desk .monitor { position: absolute; left: 9px; top: 2px; }
 .desk-slash .monitor { left: auto; right: 10px; }
-.desk-bar .monitor { left: 20px; top: -6px; }
-.desk.mine::after {
+.desk-bar .monitor { left: 4px; top: -5px; }
+/* My own Desk: a glowing rug under my chair. */
+.character-btn.me::before {
   content: "";
   position: absolute;
-  left: 50%;
+  left: -2px;
+  right: -2px;
   bottom: -3px;
-  width: 6px;
-  height: 2px;
-  margin-left: -3px;
+  height: 5px;
+  border-radius: 50%;
   background: var(--me);
+  opacity: 0.45;
 }
 .chair { position: absolute; margin: 6px 0 0 4px; }
 .character-btn {

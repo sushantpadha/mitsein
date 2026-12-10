@@ -103,31 +103,21 @@ export const accessories = {
 } as const;
 export type Slot = keyof typeof accessories;
 
+/** A 32x32 diagonal Desk top on short legs, running top-left to bottom-right. */
+function diagonalDesk() {
+  const g = Array.from({ length: 32 }, () => Array(32).fill("."));
+  for (let x = 0; x < 32; x++) {
+    const top = 3 + Math.floor(x * 0.55);
+    for (let t = 0; t <= 6; t++) g[top + t][x] = x === 0 || x === 31 || t === 0 || t === 6 ? "o" : t >= 4 ? "d" : "l";
+  }
+  for (const x of [2, 15, 28]) for (let t = 7; t < 12; t++) g[3 + Math.floor(x * 0.55) + t][x] = "o";
+  return g.map((r) => r.join(""));
+}
+
 const wood = { d: "#8a5a3b", l: "#b37a4c", m: "#3b3f58", s: "#7fd3f5" };
 export const furniture = {
   // Diagonal Desks on short legs, 32x32, each with a monitor on top.
-  backslash: pix(
-    [
-      "................................",
-      "..oooo..........................",
-      ".ollllooo.......................",
-      ".oldllllloo.....................",
-      "..odddllllloo...................",
-      "..o.oodddllllloo................",
-      "..o...oodddllllloo..............",
-      "..o.....oodddllllloo............",
-      ".........o.oodddllllloo.........",
-      ".........o...oodddllllloo.......",
-      ".........o.....oodddllllloo.....",
-      "................oodddlllllloo...",
-      "................o.oodddllllllo..",
-      "................o...ooddddddo...",
-      "................o.....oooooo....",
-      "........................o.......",
-      "........................o.......",
-    ].map((r) => r.padEnd(32, ".")),
-    wood,
-  ),
+  backslash: pix(diagonalDesk(), wood),
   slash: "",
   bar: pix(
     [

@@ -2,6 +2,7 @@
 import type { Auth } from "firebase/auth";
 import {
   get,
+  set,
   onValue,
   push,
   ref,
@@ -39,6 +40,9 @@ export interface RoomState {
 }
 
 export const defaultCharacter: Character = { base: "cat", tint: "#f2c48d", head: "", face: "", neck: "" };
+
+/** Per-Member branches of a Room, cleared when a Member leaves. */
+const memberParts = ["members"];
 
 export type RoomErrorCode = "full" | "invalid-link" | "already-member";
 export class RoomError extends Error {
@@ -128,6 +132,45 @@ export function roomClient(auth: Auth, db: Database) {
         }),
       );
       return rooms.filter((x) => x !== null);
+    },
+
+    async setCharacter(character: Character) {
+      await set(r(`profiles/${uid()}/character`), character);
+    },
+
+    async renameRoom(roomId: string, name: string) {
+      await set(r(`rooms/${roomId}/meta/name`), name);
+    },
+
+    /** Replaces the share link; the old one stops working. Returns the new joinKey. */
+    async resetLink(roomId: string) {
+      const old: string = (await get(r(`rooms/${roomId}/meta/joinKey`))).val();
+      const joinKey = newJoinKey();
+      await update(r(""), {
+        [`rooms/${roomId}/meta/joinKey`]: joinKey,
+        [`joinKeys/${joinKey}`]: roomId,
+        [`joinKeys/${old}`]: null,
+      });
+      return joinKey;
+    },
+
+    /** Leaves the Room, freeing my Desk. The last Member out deletes the Room. */
+    async leaveRoom(roomId: string) {
+      const me = uid();
+      const room: RawRoom | null = (await get(r(`rooms/${roomId}`))).val();
+      const changes: Record<string, null> = { [`profiles/${me}/rooms/${roomId}`]: null };
+      const mine = room?.members?.[me];
+      if (room && mine) {
+        // ponytail: two last Members leaving at the same instant can strand an empty Room; fine at this scale.
+        if (Object.keys(room.members).length === 1) {
+          changes[`rooms/${roomId}`] = null;
+          changes[`joinKeys/${room.meta.joinKey}`] = null;
+        } else {
+          for (const part of memberParts) changes[`rooms/${roomId}/${part}/${me}`] = null;
+          changes[`rooms/${roomId}/desks/${mine.desk}`] = null;
+        }
+      }
+      await update(r(""), changes);
     },
 
     /** Streams the raw Room state plus every Member's profile. Returns unsubscribe. */

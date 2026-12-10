@@ -25,6 +25,13 @@ function show(...kids: Node[]) {
   root.replaceChildren(...kids);
 }
 
+async function doSignOut() {
+  await signOutNow();
+  me = null;
+  localStorage.removeItem(LAST_ROOM);
+  go("#/");
+}
+
 function card(...kids: (Node | string)[]) {
   return h("main", { class: "landing" }, h("h1", { class: "logo" }, "Mitsein"), h("div", { class: "frame" }, ...kids));
 }
@@ -78,7 +85,7 @@ async function landing() {
         h("button", { class: "btn primary", type: "submit" }, "Create"),
       ),
       shareOut,
-      h("button", { class: "btn quiet", onclick: async () => (await signOutNow(), (me = null), go("#/")) }, "Sign out"),
+      h("button", { class: "btn quiet", onclick: doSignOut }, "Sign out"),
     ),
   );
   const rooms = await client.listMyRooms();
@@ -103,6 +110,7 @@ function room(roomId: string) {
   localStorage.setItem(LAST_ROOM, roomId);
   show();
   closeRoom = openRoom(root, roomId, me!, {
+    signOut: doSignOut,
     gone: () => {
       if (localStorage.getItem(LAST_ROOM) === roomId) localStorage.removeItem(LAST_ROOM);
       go("#/");
