@@ -190,7 +190,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
   const presence = client.connect(roomId, matchMedia("(pointer: coarse)").matches ? "phone" : "desktop");
   let lastActive = Date.now();
   const active = () => {
-    if (document.hidden || Date.now() - lastActive < ACTIVE_EVERY) return;
+    if ((document.hidden && !pip) || Date.now() - lastActive < ACTIVE_EVERY) return;
     lastActive = Date.now();
     presence.markActive();
   };
@@ -245,9 +245,9 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     stop();
     clearInterval(tick);
     ro.disconnect();
-    presence.disconnect();
     for (const e of activity) removeEventListener(e, active);
     document.removeEventListener("visibilitychange", onVisible);
     notifier.setTitle("Mitsein");
+    return presence.disconnect();
   };
 }

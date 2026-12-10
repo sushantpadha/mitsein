@@ -109,4 +109,18 @@ describe("Mugs", () => {
     const [alice, bob] = people;
     await expect(set(ref(bob.db, `rooms/${roomId}/mugs/${alice.uid}/refilledAt`), Date.now())).rejects.toThrow(/permission/i);
   });
+
+  it("leaving right after opening leaves no connection behind", async () => {
+    const { roomId, people } = await roomWith("alice", "bob");
+    const [alice, bob] = people;
+    // Leave at a spread of moments, to land inside the connect handler's awaits.
+    for (let ms = 0; ms < 40; ms += 2) {
+      const presence = bob.client.connect(roomId, "desktop");
+      await new Promise((r) => setTimeout(r, ms));
+      await presence.disconnect();
+    }
+    await new Promise((r) => setTimeout(r, 500));
+    const v = await alice.see(roomId, () => true);
+    expect(v.members.find((m) => m.uid === bob.uid)?.presence).toBe("offline");
+  });
 });

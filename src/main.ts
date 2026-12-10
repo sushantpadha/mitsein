@@ -12,7 +12,7 @@ import { openRoom, shareLink } from "./room-screen";
 const root = document.getElementById("app")!;
 const LAST_ROOM = "mitsein:lastRoom";
 let me: User | null = null;
-let closeRoom: (() => void) | null = null;
+let closeRoom: (() => Promise<void>) | null = null;
 
 export const go = (hash: string) => {
   if (location.hash === hash) route();
@@ -26,6 +26,9 @@ function show(...kids: Node[]) {
 }
 
 async function doSignOut() {
+  // Clear presence while still signed in, or the rules reject the cleanup.
+  await closeRoom?.();
+  closeRoom = null;
   await signOutNow();
   me = null;
   localStorage.removeItem(LAST_ROOM);

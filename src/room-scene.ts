@@ -221,8 +221,9 @@ export function createScene(handlers: SceneHandlers) {
       if (reducedMotion()) return pop();
       const shot = h("span", { class: `projectile ${e.type}`, style: at(from), "aria-hidden": "true" }, glyph(e.kind));
       el.append(shot);
-      requestAnimationFrame(() =>
-        requestAnimationFrame(() => {
+      const win = el.ownerDocument.defaultView ?? window;
+      win.requestAnimationFrame(() =>
+        win.requestAnimationFrame(() => {
           Object.assign(shot.style, at(to));
           setTimeout(() => (shot.remove(), pop()), 700);
         }),

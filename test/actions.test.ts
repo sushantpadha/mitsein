@@ -190,4 +190,12 @@ describe("Review fixes", () => {
       await expect(set(ref(alice.db, `rooms/${roomId}`), room(extra))).rejects.toThrow(/permission/i);
     }
   });
+
+  it("an Action whose push key happens to end in _r is still accepted", async () => {
+    const { roomId, people } = await roomWith("alice", "bob");
+    const [alice, bob] = people;
+    const key = push(ref(alice.db, `rooms/${roomId}/events`)).key!.slice(0, 18) + "_r";
+    await set(ref(alice.db, `rooms/${roomId}/events/${key}`), { type: "action", from: alice.uid, to: bob.uid, kind: "smile", at: serverTimestamp() });
+    await bob.see(roomId, (v) => v.inbox.length === 1);
+  });
 });

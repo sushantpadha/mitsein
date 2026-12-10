@@ -108,4 +108,17 @@ describe("Breaks together", () => {
     await alice.client.stopTimer(roomId);
     await bob.see(roomId, (v) => v.invitations.length === 0);
   });
+
+  it("lengths can still be changed after the host of a joined Break leaves", async () => {
+    const { roomId, people } = await roomWith("alice", "bob");
+    const [alice, bob] = people;
+    await alice.client.startBreak(roomId);
+    await bob.see(roomId, (v) => v.invitations.length === 1);
+    await bob.client.joinBreak(roomId, alice.uid);
+    await alice.client.leaveRoom(roomId);
+    await bob.see(roomId, (v) => v.members.length === 1);
+    await bob.client.setTimerLengths(roomId, 30, 10);
+    const v = await bob.see(roomId, (v) => timerOf(v, bob.uid).focusMin === 30);
+    expect(timerOf(v, bob.uid)).toMatchObject({ phase: "break", breakMin: 10 });
+  });
 });

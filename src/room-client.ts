@@ -240,12 +240,14 @@ export function roomClient(auth: Auth, db: Database) {
       const conn = push(r(`rooms/${roomId}/connections/${me}`));
       const lastSeen = r(`rooms/${roomId}/members/${me}/lastSeen`);
       const announce = () => set(conn, { device, lastActive: serverTimestamp() });
+      let stopped = false;
       const stop = onValue(r(".info/connected"), async (snap) => {
         if (!snap.val()) return;
         try {
           await onDisconnect(conn).remove();
           await onDisconnect(lastSeen).set(serverTimestamp());
-          await announce();
+          // disconnect() may have run while we awaited; don't re-announce.
+          if (!stopped) await announce();
         } catch {
           // Not a Member any more; nothing to announce.
         }
@@ -254,6 +256,7 @@ export function roomClient(auth: Auth, db: Database) {
         markActive: () => announce(),
         async disconnect() {
           if (presences.get(roomId) === presence) presences.delete(roomId);
+          stopped = true;
           stop();
           await Promise.all([onDisconnect(conn).cancel(), onDisconnect(lastSeen).cancel()]);
           await update(r(""), {
@@ -335,7 +338,9 @@ export function roomClient(auth: Auth, db: Database) {
      */
     async setTimerLengths(roomId: string, focusMin: number, breakMin: number) {
       const t = deriveTimer((await get(r(`rooms/${roomId}/timers/${uid()}`))).val() ?? undefined, now());
-      const running = t.phase === "idle" ? {} : { startedAt: now(), endsAt: t.endsAt, ...(t.joinedBreakOf ? { joinedBreakOf: t.joinedBreakOf } : {}) };
+      // The rules only accept joinedBreakOf while the host is still a Member.
+      const host = t.joinedBreakOf && (await get(r(`rooms/${roomId}/members/${t.joinedBreakOf}`))).exists() ? { joinedBreakOf: t.joinedBreakOf } : {};
+      const running = t.phase === "idle" ? {} : { startedAt: now(), endsAt: t.endsAt, ...host };
       await set(r(`rooms/${roomId}/timers/${uid()}`), { phase: t.phase, ...running, focusMin, breakMin });
     },
 
