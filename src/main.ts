@@ -73,6 +73,7 @@ async function landing() {
           onsubmit: async (e: Event) => {
             e.preventDefault();
             const { roomId, joinKey } = await client.createRoom(name.value.trim() || "Our Room");
+            void showRooms();
             const link = shareLink(joinKey);
             shareOut.replaceChildren(
               h("p", {}, "Share this link to invite someone:"),
@@ -88,10 +89,13 @@ async function landing() {
       h("button", { class: "btn quiet", onclick: doSignOut }, "Sign out"),
     ),
   );
-  const rooms = await client.listMyRooms();
-  list.replaceChildren(
-    ...(rooms.length ? rooms.map((r) => h("li", {}, h("a", { class: "btn", href: `#/r/${r.roomId}` }, r.name))) : [h("li", { class: "muted" }, "No Rooms yet.")]),
-  );
+  await showRooms();
+  async function showRooms() {
+    const rooms = await client.listMyRooms();
+    list.replaceChildren(
+      ...(rooms.length ? rooms.map((r) => h("li", {}, h("a", { class: "btn", href: `#/r/${r.roomId}` }, r.name))) : [h("li", { class: "muted" }, "No Rooms yet.")]),
+    );
+  }
 }
 
 async function join(key: string) {
