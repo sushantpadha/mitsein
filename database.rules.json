@@ -158,6 +158,33 @@
             }
           }
         },
+        "timers": {
+          "$uid": {
+            ".write": "auth != null && auth.uid == $uid && (root.child('rooms').child($roomId).child('members').child(auth.uid).exists() || newData.parent().parent().child('members').child(auth.uid).exists())",
+            ".validate": "newData.hasChildren(['phase', 'focusMin', 'breakMin']) && (newData.child('phase').val() == 'idle' || newData.hasChildren(['startedAt', 'endsAt']))",
+            "phase": {
+              ".validate": "newData.val() == 'idle' || newData.val() == 'focus' || newData.val() == 'break'"
+            },
+            "startedAt": {
+              ".validate": "newData.isNumber()"
+            },
+            "endsAt": {
+              ".validate": "newData.isNumber()"
+            },
+            "focusMin": {
+              ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 180"
+            },
+            "breakMin": {
+              ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 60"
+            },
+            "joinedBreakOf": {
+              ".validate": "newData.isString() && newData.parent().parent().parent().child('members').child(newData.val()).exists()"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
         "$other": {
           ".validate": false
         }

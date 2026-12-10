@@ -6,7 +6,7 @@ import { h } from "./dom";
 import { client } from "./firebase";
 import { inboxCard, reactionPopover } from "./inbox";
 import { notifier } from "./notifier";
-import { mePanel, placeholderPanel, sendPanel, type Panel } from "./panels";
+import { mePanel, sendPanel, timerPanel, timerText, type Panel } from "./panels";
 import { actionArt } from "./assets";
 import type { ReactionKind, RoomState } from "./room-client";
 import { createScene, fitScale, ROOM_H, ROOM_W } from "./room-scene";
@@ -40,7 +40,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
   const ctx = { roomId, shareLink, signOut: opts.signOut, target: () => (view ? target(view) : null) };
   const panels: Record<Tab, Panel> = {
     send: sendPanel(ctx),
-    timer: placeholderPanel("Timer", "Focus timers arrive soon."),
+    timer: timerPanel(ctx),
     me: mePanel(ctx),
   };
   let tab = (store.get(TAB_KEY) as Tab) || "send";
@@ -85,7 +85,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     },
   });
   const sceneBox = h("div", { class: "scene-box" }, scene.el);
-  const strip = createStrip(stripEl, select);
+  const strip = createStrip(stripEl, select, (m) => timerText(m.timer));
   stage.append(sceneBox, overlay);
   const screen = h(
     "div",

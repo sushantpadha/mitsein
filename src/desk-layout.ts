@@ -32,3 +32,32 @@ const layouts: Record<number, DeskSpot[]> = {
 
 /** Spots for `count` Members, in Desk order. */
 export const deskLayout = (count: number): DeskSpot[] => layouts[Math.min(Math.max(count, 1), 4)];
+
+type Tile = { x: number; y: number };
+const BREAK_ROW = 7;
+const breakSpots: Tile[] = [
+  { x: 4, y: BREAK_ROW },
+  { x: 6, y: BREAK_ROW },
+  { x: 5, y: BREAK_ROW },
+  { x: 3, y: BREAK_ROW },
+];
+export const breakSpot = (i: number) => breakSpots[i % breakSpots.length];
+
+/**
+ * The tiles a Character steps through from its seat to its Break spot:
+ * out to the side aisle, down to the Break row, then along it.
+ */
+export function breakRoute(seat: Tile, spot: Tile): Tile[] {
+  const aisle = seat.x <= 5 ? 2 : 8;
+  const corners = [seat, { x: aisle, y: seat.y }, { x: aisle, y: spot.y }, spot];
+  const route: Tile[] = [seat];
+  for (let i = 1; i < corners.length; i++) {
+    const to = corners[i];
+    let at = route[route.length - 1];
+    while (at.x !== to.x || at.y !== to.y) {
+      at = { x: at.x + Math.sign(to.x - at.x), y: at.x === to.x ? at.y + Math.sign(to.y - at.y) : at.y };
+      route.push(at);
+    }
+  }
+  return route;
+}

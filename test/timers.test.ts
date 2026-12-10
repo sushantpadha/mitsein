@@ -1,0 +1,111 @@
+import { ref, set } from "firebase/database";
+import { describe, expect, it } from "vitest";
+import { roomWith, signInAs } from "./people";
+import type { RoomView } from "../src/view-model";
+
+const MIN = 60_000;
+const timerOf = (v: RoomView, uid: string) => v.members.find((m) => m.uid === uid)!.timer;
+
+describe("Focus timers", () => {
+  it("a Focus runs 25 minutes by default and everyone sees its phase and time left", async () => {
+    const { roomId, people } = await roomWith("alice", "bob");
+    const [alice, bob] = people;
+    const before = Date.now();
+    await alice.client.startFocus(roomId);
+    const v = await bob.see(roomId, (v) => timerOf(v, alice.uid).phase === "focus");
+    const t = timerOf(v, alice.uid);
+    expect(t.endsAt! - before).toBeGreaterThanOrEqual(25 * MIN - 2000);
+    expect(t.endsAt! - before).toBeLessThanOrEqual(25 * MIN + 2000);
+    const later = await bob.see(roomId, (v) => timerOf(v, alice.uid).phase === "focus", () => before + 10 * MIN);
+    expect(timerOf(later, alice.uid).leftMs).toBeGreaterThan(14 * MIN);
+    expect(timerOf(later, alice.uid).leftMs).toBeLessThan(16 * MIN);
+  });
+
+  it("when a Focus ends its owner moves into a Break, which then ends", async () => {
+    const { roomId, people } = await roomWith("alice", "bob");
+    const [alice, bob] = people;
+    await alice.client.startFocus(roomId);
+    const v = await bob.see(roomId, (v) => timerOf(v, alice.uid).phase === "focus");
+    const focusEnd = timerOf(v, alice.uid).endsAt!;
+    const inBreak = await bob.see(roomId, () => true, () => focusEnd + 1000);
+    expect(timerOf(inBreak, alice.uid)).toMatchObject({ phase: "break", endsAt: focusEnd + 5 * MIN });
+    await bob.see(roomId, (v) => timerOf(v, alice.uid).phase === "idle", () => focusEnd + 5 * MIN + 1000);
+  });
+
+  it("lengths can be changed and stick across devices", async () => {
+    const { roomId, people } = await roomWith("alice", "bob");
+    const [alice] = people;
+    await alice.client.setTimerLengths(roomId, 50, 10);
+    const aliceLaptop = await signInAs("alice");
+    const before = Date.now();
+    await aliceLaptop.client.startFocus(roomId);
+    const v = await alice.see(roomId, (v) => timerOf(v, alice.uid).phase === "focus");
+    const t = timerOf(v, alice.uid);
+    expect(t).toMatchObject({ focusMin: 50, breakMin: 10 });
+    expect(Math.abs(t.endsAt! - before - 50 * MIN)).toBeLessThan(2000);
+  });
+
+  it("a Focus can end early into a Break, and the timer can be stopped", async () => {
+    const { roomId, people } = await roomWith("alice", "bob");
+    const [alice, bob] = people;
+    await alice.client.startFocus(roomId);
+    await alice.client.startBreak(roomId);
+    await bob.see(roomId, (v) => timerOf(v, alice.uid).phase === "break");
+    await alice.client.stopTimer(roomId);
+    await bob.see(roomId, (v) => timerOf(v, alice.uid).phase === "idle");
+  });
+
+  it("nobody can write another Member's timer", async () => {
+    const { roomId, people } = await roomWith("alice", "bob");
+    const [alice, bob] = people;
+    await expect(
+      set(ref(bob.db, `rooms/${roomId}/timers/${alice.uid}`), { phase: "idle", focusMin: 25, breakMin: 5 }),
+    ).rejects.toThrow(/permission/i);
+  });
+});
+
+describe("Breaks together", () => {
+  it("a Break someone starts is an open Invitation to the others, not to themselves", async () => {
+    const { roomId, people } = await roomWith("alice", "bob");
+    const [alice, bob] = people;
+    await alice.client.startBreak(roomId);
+    const v = await bob.see(roomId, (v) => v.invitations.length === 1);
+    expect(v.invitations[0]).toMatchObject({ host: alice.uid, hostName: "Alice" });
+    const own = await alice.see(roomId, (v) => timerOf(v, alice.uid).phase === "break");
+    expect(own.invitations).toEqual([]);
+  });
+
+  it("a Focus that rolls into a Break also invites", async () => {
+    const { roomId, people } = await roomWith("alice", "bob");
+    const [alice, bob] = people;
+    await alice.client.startFocus(roomId);
+    const v = await bob.see(roomId, (v) => timerOf(v, alice.uid).phase === "focus");
+    expect(v.invitations).toEqual([]);
+    const end = timerOf(v, alice.uid).endsAt!;
+    await bob.see(roomId, (v) => v.invitations.some((i) => i.host === alice.uid), () => end + 1000);
+  });
+
+  it("joining a Break shares its end time and opens no new Invitation", async () => {
+    const { roomId, people } = await roomWith("alice", "bob", "carol");
+    const [alice, bob, carol] = people;
+    await alice.client.startBreak(roomId);
+    const v = await bob.see(roomId, (v) => v.invitations.length === 1);
+    await bob.client.joinBreak(roomId, alice.uid);
+    const joined = await carol.see(roomId, (v) => timerOf(v, bob.uid).phase === "break");
+    expect(timerOf(joined, bob.uid).endsAt).toBe(v.invitations[0].endsAt);
+    expect(timerOf(joined, bob.uid).joinedBreakOf).toBe(alice.uid);
+    expect(joined.invitations.map((i) => i.host)).toEqual([alice.uid]);
+    // Already in it: Bob no longer sees the Invitation.
+    await bob.see(roomId, (v) => v.invitations.length === 0);
+  });
+
+  it("an Invitation closes when the host's Break stops or ends", async () => {
+    const { roomId, people } = await roomWith("alice", "bob");
+    const [alice, bob] = people;
+    await alice.client.startBreak(roomId);
+    const v = await bob.see(roomId, (v) => v.invitations.length === 1);
+    await bob.see(roomId, (v) => v.invitations.length === 0, () => v.invitations[0].endsAt + 1);
+    await alice.client.stopTimer(roomId);
+    await bob.see(roomId, (v) => v.invitations.length === 0);
+  });
+});

@@ -1,5 +1,6 @@
 // Pure functions: raw Room state + who I am + `now` -> what the UI shows.
 import { deskLayout, type DeskSpot } from "./desk-layout";
+import { deriveTimer, type Timer } from "./timers";
 import { EVENT_TTL, reactionKey, type ActionKind, type Character, type Device, type RawEvent, type RawRoom, type RoomState } from "./room-client";
 
 export const AWAY_AFTER = 5 * 60_000;
@@ -23,6 +24,7 @@ export interface MemberView {
   /** The device of their most recently active connection. */
   device?: Device;
   mug: { level: number; cold: boolean; refilledAt?: number; marshmallow: boolean };
+  timer: Timer;
   /** Unreacted Actions waiting over this Member, stacked by kind. */
   pending: { kind: ActionKind; count: number; ids: string[] }[];
 }
@@ -46,6 +48,8 @@ export interface RoomView {
   /** Every event in the Room, oldest first. */
   events: EventView[];
   inbox: InboxGroup[];
+  /** Breaks other Members started themselves that I could join. */
+  invitations: { host: string; hostName: string; endsAt: number }[];
 }
 
 const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
@@ -64,7 +68,7 @@ function presenceOf(room: RawRoom, uid: string, now: number) {
 
 export function roomView(state: RoomState, me: string, now: number): RoomView {
   const room = state.room;
-  if (!room) return { name: "", joinKey: "", members: [], events: [], inbox: [] };
+  if (!room) return { name: "", joinKey: "", members: [], events: [], inbox: [], invitations: [] };
   const events: EventView[] = Object.entries(room.events ?? {})
     .map(([id, e]) => ({ ...e, id }))
     .sort((a, b) => a.at - b.at || (a.id < b.id ? -1 : 1));
@@ -97,6 +101,7 @@ export function roomView(state: RoomState, me: string, now: number): RoomView {
           refilledAt,
           marshmallow: actions.some((a) => a.to === uid && a.kind === "marshmallow" && a.at > (refilledAt ?? 0)),
         },
+        timer: deriveTimer(room.timers?.[uid], now),
         pending: group(waiting(uid), (a) => a.kind).map((g) => ({ kind: g[0].kind, count: g.length, ids: g.map((a) => a.id) })),
       };
     })
@@ -111,7 +116,11 @@ export function roomView(state: RoomState, me: string, now: number): RoomView {
     ids: g.map((a) => a.id),
     latestAt: g[0].at,
   }));
-  return { name: room.meta.name, joinKey: room.meta.joinKey, members, events, inbox };
+  const myTimer = members.find((m) => m.isMe)?.timer;
+  const invitations = members
+    .filter((m) => !m.isMe && m.timer.phase === "break" && !m.timer.joinedBreakOf && myTimer?.joinedBreakOf !== m.uid)
+    .map((m) => ({ host: m.uid, hostName: m.name, endsAt: m.timer.endsAt! }));
+  return { name: room.meta.name, joinKey: room.meta.joinKey, members, events, inbox, invitations };
 }
 
 /** Groups items by key, keeping first-seen order of groups and items. */

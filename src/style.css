@@ -311,3 +311,11 @@ button.bubble { cursor: pointer; box-shadow: 0 0 0 1px var(--accent); }
 .action-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .btn.action { display: grid; justify-items: center; gap: 4px; padding: 10px 4px; font-size: 10px; }
 .btn.action .glyph { font-size: 20px; line-height: 1; }
+
+/* Breaks: Characters step to the Break spot. */
+.character-btn { transition: opacity 0.4s; }
+.character-btn.fading { opacity: 0; }
+.character-btn.on-break .name-tag { color: #8fd18a; }
+.panel-section label { font-size: 10px; display: inline-flex; gap: 4px; align-items: center; }
+.input.num { width: 4.5em; flex: none; }
+.timer-status { font-size: 12px; }

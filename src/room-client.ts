@@ -15,6 +15,8 @@ import {
   type Database,
 } from "firebase/database";
 
+import { deriveTimer, type RawTimer } from "./timers";
+
 export type Base = "cat" | "dog" | "octopus";
 export interface Character {
   base: Base;
@@ -55,6 +57,7 @@ export interface RawRoom {
   connections?: Record<string, Record<string, RawConnection>>;
   mugs?: Record<string, { refilledAt: number }>;
   events?: Record<string, RawEvent>;
+  timers?: Record<string, RawTimer>;
 }
 /** Everything a Member's client streams about one Room. */
 export interface RoomState {
@@ -69,7 +72,7 @@ export const reactionKey = (actionId: string) => `${actionId}_r`;
 export const defaultCharacter: Character = { base: "cat", tint: "#f2c48d", head: "", face: "", neck: "" };
 
 /** Per-Member branches of a Room, cleared when a Member leaves. */
-const memberParts = ["members", "connections", "mugs"];
+const memberParts = ["members", "connections", "mugs", "timers"];
 
 export type RoomErrorCode = "full" | "invalid-link" | "already-member";
 export class RoomError extends Error {
@@ -106,10 +109,13 @@ export function roomClient(auth: Auth, db: Database) {
   const presences = new Map<string, Presence>();
   let serverOffset = 0;
   onValue(r(".info/serverTimeOffset"), (s) => (serverOffset = s.val() ?? 0));
+  const now = () => Date.now() + serverOffset;
+
+  const myTimer = async (roomId: string) => deriveTimer((await get(r(`rooms/${roomId}/timers/${uid()}`))).val() ?? undefined, 0);
 
   return {
     /** The server's clock, as best this client knows it. */
-    now: () => Date.now() + serverOffset,
+    now,
 
     /** Creates the profile on first sign-in. */
     async ensureProfile() {
@@ -288,10 +294,43 @@ export function roomClient(auth: Auth, db: Database) {
 
     /** Housekeeping on opening a Room: deletes events older than 7 days. */
     async trimEvents(roomId: string) {
-      const old = await get(query(r(`rooms/${roomId}/events`), orderByChild("at"), endAt(Date.now() + serverOffset - EVENT_TTL)));
+      const old = await get(query(r(`rooms/${roomId}/events`), orderByChild("at"), endAt(now() - EVENT_TTL)));
       const changes: Record<string, null> = {};
       old.forEach((e) => void (changes[`rooms/${roomId}/events/${e.key}`] = null));
       if (Object.keys(changes).length) await update(r(""), changes);
+    },
+
+    async startFocus(roomId: string) {
+      const { focusMin, breakMin } = await myTimer(roomId);
+      const t = now();
+      await set(r(`rooms/${roomId}/timers/${uid()}`), { phase: "focus", startedAt: t, endsAt: t + focusMin * 60_000, focusMin, breakMin });
+    },
+
+    /** Starts my own Break now, which invites the Room. Also ends a Focus early. */
+    async startBreak(roomId: string) {
+      const { focusMin, breakMin } = await myTimer(roomId);
+      const t = now();
+      await set(r(`rooms/${roomId}/timers/${uid()}`), { phase: "break", startedAt: t, endsAt: t + breakMin * 60_000, focusMin, breakMin });
+    },
+
+    /** Joins another Member's Break, sharing its end time. */
+    async joinBreak(roomId: string, host: string) {
+      const t = now();
+      const hostTimer = deriveTimer((await get(r(`rooms/${roomId}/timers/${host}`))).val() ?? undefined, t);
+      if (hostTimer.phase !== "break" || hostTimer.joinedBreakOf) throw new Error("no open Break to join");
+      const { focusMin, breakMin } = await myTimer(roomId);
+      await set(r(`rooms/${roomId}/timers/${uid()}`), { phase: "break", startedAt: t, endsAt: hostTimer.endsAt, focusMin, breakMin, joinedBreakOf: host });
+    },
+
+    async stopTimer(roomId: string) {
+      const { focusMin, breakMin } = await myTimer(roomId);
+      await set(r(`rooms/${roomId}/timers/${uid()}`), { phase: "idle", focusMin, breakMin });
+    },
+
+    /** Changes my Focus and Break lengths; a running timer keeps its end time. */
+    async setTimerLengths(roomId: string, focusMin: number, breakMin: number) {
+      const t = (await get(r(`rooms/${roomId}/timers/${uid()}`))).val() ?? { phase: "idle" };
+      await set(r(`rooms/${roomId}/timers/${uid()}`), { ...t, focusMin, breakMin });
     },
 
     /** Streams the raw Room state plus every Member's profile. Returns unsubscribe. */

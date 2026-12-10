@@ -182,6 +182,68 @@ export function mePanel(ctx: RoomContext): Panel {
   return stack(you(ctx), characterEditor(), roomSettings(ctx));
 }
 
-export function placeholderPanel(title: string, text: string): Panel {
-  return { el: section(title, h("p", { class: "muted" }, text)), update() {} };
+
+export const clock = (ms: number) => {
+  const s = Math.max(0, Math.ceil(ms / 1000));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+};
+export const timerText = (t: { phase: string; leftMs: number }) =>
+  t.phase === "focus" ? `Focus ${clock(t.leftMs)}` : t.phase === "break" ? `Break ${clock(t.leftMs)}` : "";
+
+export function timerPanel(ctx: RoomContext): Panel {
+  const status = h("p", { class: "timer-status", "aria-live": "off" });
+  const startFocus = h("button", { class: "btn", onclick: () => client.startFocus(ctx.roomId) }, "Start Focus");
+  const startBreak = h("button", { class: "btn", onclick: () => client.startBreak(ctx.roomId) }, "Start Break");
+  const stop = h("button", { class: "btn quiet", onclick: () => client.stopTimer(ctx.roomId) }, "Stop");
+  const invites = h("div", { class: "row" });
+  const focusLen = h("input", { class: "input num", type: "number", min: 1, max: 180, "aria-label": "Focus minutes" });
+  const breakLen = h("input", { class: "input num", type: "number", min: 1, max: 60, "aria-label": "Break minutes" });
+  let invitesKey = "";
+  const el = h(
+    "div",
+    { class: "panel-stack" },
+    section("Timer", status, h("div", { class: "row" }, startFocus, startBreak, stop)),
+    section("Breaks together", invites),
+    section(
+      "Lengths",
+      h(
+        "form",
+        {
+          class: "row",
+          onsubmit: (e: Event) => {
+            e.preventDefault();
+            const f = Math.min(180, Math.max(1, Math.round(Number(focusLen.value))));
+            const b = Math.min(60, Math.max(1, Math.round(Number(breakLen.value))));
+            client.setTimerLengths(ctx.roomId, f, b);
+          },
+        },
+        h("label", {}, "Focus ", focusLen),
+        h("label", {}, "Break ", breakLen),
+        h("button", { class: "btn small", type: "submit" }, "Save"),
+      ),
+    ),
+  );
+  return {
+    el,
+    update(view) {
+      const me = view.members.find((m) => m.isMe);
+      if (!me) return;
+      const t = me.timer;
+      status.textContent = t.phase === "idle" ? "No timer running." : `${timerText(t)} left${t.joinedBreakOf ? ` (with ${view.members.find((m) => m.uid === t.joinedBreakOf)?.name ?? "someone"})` : ""}`;
+      startFocus.textContent = t.phase === "focus" ? "Restart Focus" : "Start Focus";
+      startBreak.textContent = t.phase === "focus" ? "End Focus, take a Break" : t.phase === "break" ? "Restart Break" : "Start Break";
+      stop.textContent = t.phase === "break" ? "End Break" : "Stop";
+      stop.disabled = t.phase === "idle";
+      for (const [input, v] of [[focusLen, t.focusMin], [breakLen, t.breakMin]] as const) if (document.activeElement !== input) input.value = String(v);
+      const key = JSON.stringify(view.invitations.map((i) => i.host));
+      if (key !== invitesKey) {
+        invitesKey = key;
+        invites.replaceChildren(
+          ...(view.invitations.length
+            ? view.invitations.map((i) => h("button", { class: "btn primary", onclick: () => client.joinBreak(ctx.roomId, i.host) }, `Join ${i.hostName}'s Break`))
+            : [h("p", { class: "muted" }, "When someone starts a Break, you can join it here.")]),
+        );
+      }
+    },
+  };
 }

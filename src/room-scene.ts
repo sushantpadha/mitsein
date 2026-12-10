@@ -3,6 +3,7 @@
 // logical area scaled by a whole number. Elements are kept per Member and
 // updated in place, so animations survive the once-a-second refresh.
 import { accessories, actionArt, bases, furniture, icons, type Slot } from "./assets";
+import { breakRoute, breakSpot } from "./desk-layout";
 import { h, svg } from "./dom";
 import type { Character } from "./room-client";
 import type { EventView, MemberView, RoomView } from "./view-model";
@@ -66,6 +67,9 @@ interface Parts {
   marshmallow: HTMLElement;
   key: string;
   bubbleKey: string;
+  /** Where the Character is or is heading: its seat or its Break spot. */
+  place?: "seat" | "break";
+  walk?: number;
   refilledAt?: number;
 }
 
@@ -91,6 +95,26 @@ export function createScene(handlers: SceneHandlers) {
     return p;
   }
 
+  function walk(p: Parts, route: { x: number; y: number }[], end: { x: number; y: number }) {
+    clearInterval(p.walk);
+    p.walk = undefined;
+    const put = (t: { x: number; y: number }) => Object.assign(p.character.style, { left: px(t.x), top: px(t.y) });
+    if (!route.length) return put(end);
+    if (reducedMotion()) {
+      p.character.classList.add("fading");
+      setTimeout(() => (put(end), p.character.classList.remove("fading")), 400);
+      return;
+    }
+    let i = 0;
+    p.walk = window.setInterval(() => {
+      put(route[i++]);
+      if (i >= route.length) {
+        clearInterval(p.walk);
+        p.walk = undefined;
+      }
+    }, 220);
+  }
+
   return {
     el,
     update(view: RoomView, selected: string | null, now: number) {
@@ -114,8 +138,18 @@ export function createScene(handlers: SceneHandlers) {
           p.sprite = sprite;
         }
         Object.assign(p.chair.style, { left: px(seat.x), top: px(seat.y + 0.4) });
-        Object.assign(p.character.style, { left: px(seat.x), top: px(seat.y) });
-        p.character.className = `character-btn face-${facing} presence-${m.presence}${m.isMe ? " me" : ""}${selected === m.uid ? " selected" : ""}`;
+        const spot = breakSpot(view.members.indexOf(m));
+        const place = m.timer.phase === "break" ? "break" : "seat";
+        if (place !== p.place) {
+          const route = breakRoute(seat, spot);
+          // Snap on first sight; otherwise step tile by tile (or fade).
+          walk(p, p.place === undefined ? [] : place === "break" ? route : route.reverse(), place === "break" ? spot : seat);
+          p.place = place;
+        } else if (p.walk === undefined) {
+          const at = place === "break" ? spot : seat;
+          Object.assign(p.character.style, { left: px(at.x), top: px(at.y) });
+        }
+        p.character.className = `character-btn face-${p.walk !== undefined ? "down" : place === "break" ? "down" : facing} presence-${m.presence}${place === "break" ? " on-break" : ""}${m.isMe ? " me" : ""}${selected === m.uid ? " selected" : ""}`;
         p.character.setAttribute(
           "aria-label",
           `${m.name}${m.isMe ? " (you)" : ""}, ${presenceLabel(m, now)}${m.isMe ? "" : selected === m.uid ? ", selected" : ", select"}`,
@@ -134,7 +168,7 @@ export function createScene(handlers: SceneHandlers) {
         p.marshmallow.hidden = !m.mug.marshmallow;
 
         // Unreacted Actions stack over the receiver ("♥ ×3"). Mine are buttons.
-        Object.assign(p.bubbles.style, { left: px(seat.x + 0.5), top: px(seat.y - 0.55) });
+        Object.assign(p.bubbles.style, { left: `calc(${p.character.style.left} + 8px)`, top: `calc(${p.character.style.top} - 9px)` });
         const bubbleKey = JSON.stringify(m.pending);
         if (bubbleKey !== p.bubbleKey) {
           p.bubbleKey = bubbleKey;
@@ -167,6 +201,7 @@ export function createScene(handlers: SceneHandlers) {
         p.character.remove();
         p.mug.remove();
         p.bubbles.remove();
+        clearInterval(p.walk);
         parts.delete(uid);
       }
     },
