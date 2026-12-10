@@ -295,9 +295,10 @@ export function roomClient(auth: Auth, db: Database) {
     /** Housekeeping on opening a Room: deletes events older than 7 days. */
     async trimEvents(roomId: string) {
       const old = await get(query(r(`rooms/${roomId}/events`), orderByChild("at"), endAt(now() - EVENT_TTL)));
-      const changes: Record<string, null> = {};
-      old.forEach((e) => void (changes[`rooms/${roomId}/events/${e.key}`] = null));
-      if (Object.keys(changes).length) await update(r(""), changes);
+      const deletes: Promise<void>[] = [];
+      // One by one, so an event the server thinks is still fresh can't block the rest.
+      old.forEach((e) => void deletes.push(set(e.ref, null)));
+      await Promise.allSettled(deletes);
     },
 
     async startFocus(roomId: string) {
@@ -327,10 +328,15 @@ export function roomClient(auth: Auth, db: Database) {
       await set(r(`rooms/${roomId}/timers/${uid()}`), { phase: "idle", focusMin, breakMin });
     },
 
-    /** Changes my Focus and Break lengths; a running timer keeps its end time. */
+    /**
+     * Changes my Focus and Break lengths. A running timer keeps its end time:
+     * the current phase is written out as derived, so a Focus that already
+     * rolled into a Break doesn't move that Break's end (others may have joined it).
+     */
     async setTimerLengths(roomId: string, focusMin: number, breakMin: number) {
-      const t = (await get(r(`rooms/${roomId}/timers/${uid()}`))).val() ?? { phase: "idle" };
-      await set(r(`rooms/${roomId}/timers/${uid()}`), { ...t, focusMin, breakMin });
+      const t = deriveTimer((await get(r(`rooms/${roomId}/timers/${uid()}`))).val() ?? undefined, now());
+      const running = t.phase === "idle" ? {} : { startedAt: now(), endsAt: t.endsAt, ...(t.joinedBreakOf ? { joinedBreakOf: t.joinedBreakOf } : {}) };
+      await set(r(`rooms/${roomId}/timers/${uid()}`), { phase: t.phase, ...running, focusMin, breakMin });
     },
 
     /** Streams the raw Room state plus every Member's profile. Returns unsubscribe. */

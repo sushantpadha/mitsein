@@ -138,6 +138,7 @@ export function createScene(handlers: SceneHandlers) {
           p.sprite = sprite;
         }
         Object.assign(p.chair.style, { left: px(seat.x), top: px(seat.y + 0.4) });
+        p.chair.classList.toggle("mine", m.isMe);
         const spot = breakSpot(view.members.indexOf(m));
         const place = m.timer.phase === "break" ? "break" : "seat";
         if (place !== p.place) {

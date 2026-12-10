@@ -5,7 +5,7 @@
 import "./style.css";
 import type { User } from "firebase/auth";
 import { h } from "./dom";
-import { client, currentUser, signIn, signOutNow } from "./firebase";
+import { client, signedInPerson, signIn, signOutNow } from "./firebase";
 import { RoomError } from "./room-client";
 import { openRoom, shareLink } from "./room-screen";
 
@@ -131,6 +131,6 @@ async function route() {
 if (import.meta.env.PROD && "serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 
 window.addEventListener("hashchange", route);
-me = await currentUser();
+me = await signedInPerson();
 if (me) await client.ensureProfile();
 route();

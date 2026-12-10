@@ -26,7 +26,7 @@ export const client = roomClient(auth, db);
 const devName = import.meta.env.DEV ? new URLSearchParams(location.search).get("as") : null;
 
 /** Resolves with the signed-in person once auth has settled (null if signed out). */
-export function currentUser(): Promise<User | null> {
+export function signedInPerson(): Promise<User | null> {
   return new Promise((resolve) => {
     const stop = onAuthStateChanged(auth, async (u) => {
       stop();

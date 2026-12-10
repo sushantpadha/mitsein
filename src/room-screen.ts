@@ -78,9 +78,9 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
   const tabbar = h("nav", { class: "tabbar", role: "tablist", "aria-label": "Panels" }, ...tabButtons);
   const overlay = h("div", { class: "overlay" });
   const closeOverlay = () => overlay.replaceChildren();
-  const react = async (ids: string[], kind: ReactionKind) => {
+  const react = (ids: string[], kind: ReactionKind) => {
     closeInbox();
-    await client.react(roomId, ids, kind);
+    client.react(roomId, ids, kind).catch((e) => console.warn("Reaction not sent:", e));
   };
   const scene = createScene({
     onSelect: select,
@@ -172,7 +172,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     overlay.replaceChildren(
       inboxCard(
         view.inbox,
-        (ids, k) => client.react(roomId, ids, k),
+        (ids, k) => client.react(roomId, ids, k).catch((e) => console.warn("Reaction not sent:", e)),
         async () => {
           closeInbox();
           await client.dismissInbox(roomId);
@@ -226,6 +226,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     root.append(placeholder);
     w.document.body.append(screen);
     w.addEventListener("resize", fit);
+    notifier.watch(w);
     for (const e of activity) w.addEventListener(e, active, { passive: true });
     w.addEventListener("pagehide", () => {
       pip = null;

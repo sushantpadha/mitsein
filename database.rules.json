@@ -113,13 +113,14 @@
               "$other": {
                 ".validate": false
               }
-            }
+            },
+            ".validate": "$uid == auth.uid"
           }
         },
         "mugs": {
           "$uid": {
             ".write": "auth != null && auth.uid == $uid && (root.child('rooms').child($roomId).child('members').child(auth.uid).exists() || newData.parent().parent().child('members').child(auth.uid).exists())",
-            ".validate": "newData.hasChildren(['refilledAt'])",
+            ".validate": "$uid == auth.uid && newData.hasChildren(['refilledAt'])",
             "refilledAt": {
               ".validate": "newData.isNumber() && newData.val() <= now"
             },
@@ -134,7 +135,7 @@
           ],
           "$eventId": {
             ".write": "auth != null && root.child('rooms').child($roomId).child('members').child(auth.uid).exists() && ((!data.exists() && newData.child('from').val() == auth.uid) || (!newData.exists() && data.child('at').val() < now - 604800000))",
-            ".validate": "newData.hasChildren(['type', 'from', 'to', 'kind', 'at']) && newData.child('to').val() != auth.uid && newData.parent().parent().child('members').child(newData.child('to').val()).exists() && (newData.child('type').val() == 'action' ? !newData.hasChild('replyTo') : (newData.child('type').val() == 'reaction' && $eventId == newData.child('replyTo').val() + '_r' && root.child('rooms').child($roomId).child('events').child(newData.child('replyTo').val()).child('type').val() == 'action' && root.child('rooms').child($roomId).child('events').child(newData.child('replyTo').val()).child('to').val() == auth.uid && root.child('rooms').child($roomId).child('events').child(newData.child('replyTo').val()).child('from').val() == newData.child('to').val()))",
+            ".validate": "newData.child('from').val() == auth.uid && (!$eventId.endsWith('_r') || newData.child('type').val() == 'reaction') && newData.hasChildren(['type', 'from', 'to', 'kind', 'at']) && newData.child('to').val() != auth.uid && newData.parent().parent().child('members').child(newData.child('to').val()).exists() && (newData.child('type').val() == 'action' ? !newData.hasChild('replyTo') : (newData.child('type').val() == 'reaction' && $eventId == newData.child('replyTo').val() + '_r' && root.child('rooms').child($roomId).child('events').child(newData.child('replyTo').val()).child('type').val() == 'action' && root.child('rooms').child($roomId).child('events').child(newData.child('replyTo').val()).child('to').val() == auth.uid && root.child('rooms').child($roomId).child('events').child(newData.child('replyTo').val()).child('from').val() == newData.child('to').val()))",
             "type": {
               ".validate": "newData.val() == 'action' || newData.val() == 'reaction'"
             },
@@ -161,7 +162,7 @@
         "timers": {
           "$uid": {
             ".write": "auth != null && auth.uid == $uid && (root.child('rooms').child($roomId).child('members').child(auth.uid).exists() || newData.parent().parent().child('members').child(auth.uid).exists())",
-            ".validate": "newData.hasChildren(['phase', 'focusMin', 'breakMin']) && (newData.child('phase').val() == 'idle' || newData.hasChildren(['startedAt', 'endsAt']))",
+            ".validate": "$uid == auth.uid && newData.hasChildren(['phase', 'focusMin', 'breakMin']) && (newData.child('phase').val() == 'idle' || newData.hasChildren(['startedAt', 'endsAt']))",
             "phase": {
               ".validate": "newData.val() == 'idle' || newData.val() == 'focus' || newData.val() == 'break'"
             },

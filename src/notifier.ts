@@ -2,6 +2,8 @@
 // favicon, plus a system notification when allowed. Cleared on focus.
 // The permission is only ever requested from the Me tab button.
 let unread = 0;
+/** Windows showing Mitsein: the tab, plus the Pop out window while open. */
+const windows = new Set<Window>([window]);
 let baseTitle = document.title;
 const favicon = () => document.querySelector<HTMLLinkElement>('link[rel="icon"]');
 const plainIcon = favicon()?.href ?? "data:,";
@@ -24,7 +26,7 @@ export const notifier = {
   },
   /** Something reached me. Cues only if the tab isn't focused. */
   notify(text: string) {
-    if (document.hasFocus()) return;
+    if ([...windows].some((w) => w.document.hasFocus())) return;
     unread++;
     paint();
     if ("Notification" in window && Notification.permission === "granted") {
@@ -38,9 +40,16 @@ export const notifier = {
   supported: () => "Notification" in window,
   permission: () => ("Notification" in window ? Notification.permission : "denied"),
   request: () => Notification.requestPermission(),
+  /** Also treat focus in `w` (the Pop out window) as looking at Mitsein. */
+  watch(w: Window) {
+    windows.add(w);
+    w.addEventListener("focus", clear);
+    w.addEventListener("pagehide", () => windows.delete(w));
+  },
 };
 
-addEventListener("focus", () => {
+function clear() {
   unread = 0;
   paint();
-});
+}
+addEventListener("focus", clear);

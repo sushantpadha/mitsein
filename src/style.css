@@ -133,19 +133,20 @@ h1, h2 { font-size: 1rem; margin: 0.6em 0; }
 .desk .monitor { position: absolute; left: 9px; top: 2px; }
 .desk-slash .monitor { left: auto; right: 10px; }
 .desk-bar .monitor { left: 4px; top: -5px; }
-/* My own Desk: a glowing rug under my chair. */
-.character-btn.me::before {
+/* My own Desk: a glowing rug under my chair, which stays put on Breaks. */
+.chair.mine::before {
   content: "";
   position: absolute;
-  left: -2px;
-  right: -2px;
-  bottom: -3px;
+  left: -6px;
+  right: -6px;
+  bottom: -4px;
   height: 5px;
   border-radius: 50%;
   background: var(--me);
   opacity: 0.45;
 }
-.chair { position: absolute; margin: 6px 0 0 4px; }
+.chair { position: absolute; margin: 6px 0 0 4px; width: 8px; height: 5px; }
+.chair > svg { position: relative; }
 .character-btn {
   position: absolute;
   width: 16px;

@@ -77,7 +77,8 @@ export function roomView(state: RoomState, me: string, now: number): RoomView {
   const waiting = (uid: string) => {
     const clearedAt = room.members[uid]?.inboxClearedAt ?? 0;
     return actions
-      .filter((a) => a.to === uid && a.at > clearedAt && now - a.at < EVENT_TTL && !room.events?.[reactionKey(a.id)])
+      // Actions from someone who has left can't be reacted to, so they drop out.
+      .filter((a) => a.to === uid && a.at > clearedAt && now - a.at < EVENT_TTL && !room.events?.[reactionKey(a.id)] && room.members[a.from])
       .reverse()
       .slice(0, INBOX_CAP);
   };

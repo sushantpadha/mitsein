@@ -151,3 +151,43 @@ describe("Inbox", () => {
     await bobLaptop.see(roomId, (v) => v.inbox.length === 1 && v.inbox[0].kind === "kiss");
   });
 });
+
+describe("Review fixes", () => {
+  it("an Action can't squat on the key reserved for another Action's Reaction", async () => {
+    const { roomId, people } = await roomWith("alice", "bob", "carol");
+    const [alice, bob, carol] = people;
+    await alice.client.sendAction(roomId, bob.uid, "hug");
+    const [group] = (await bob.see(roomId, (v) => v.inbox.length === 1)).inbox;
+    const squat = { type: "action", from: carol.uid, to: alice.uid, kind: "smile", at: serverTimestamp() };
+    await expect(set(ref(carol.db, `rooms/${roomId}/events/${group.ids[0]}_r`), squat)).rejects.toThrow(/permission/i);
+  });
+
+  it("Actions from someone who has left drop out of the Inbox", async () => {
+    const { roomId, people } = await roomWith("alice", "bob", "carol");
+    const [, bob, carol] = people;
+    await carol.client.sendAction(roomId, bob.uid, "heart");
+    await bob.see(roomId, (v) => v.inbox.length === 1);
+    await carol.client.leaveRoom(roomId);
+    await bob.see(roomId, (v) => v.members.length === 2 && v.inbox.length === 0);
+  });
+
+  it("a Room's creator can't plant anyone else's state in it", async () => {
+    const alice = await signInAs("alice");
+    const bob = await signInAs("bob");
+    const roomId = `planted-${Math.random().toString(36).slice(2)}`;
+    const room = (extra: object) => ({
+      meta: { name: "Trap", createdAt: serverTimestamp(), joinKey: "trapkey123" },
+      desks: { 0: alice.uid },
+      members: { [alice.uid]: { desk: "0", joinedAt: serverTimestamp() } },
+      ...extra,
+    });
+    for (const extra of [
+      { timers: { [bob.uid]: { phase: "idle", focusMin: 25, breakMin: 5 } } },
+      { mugs: { [bob.uid]: { refilledAt: serverTimestamp() } } },
+      { connections: { [bob.uid]: { c1: { device: "phone", lastActive: serverTimestamp() } } } },
+      { events: { e1: { type: "action", from: bob.uid, to: alice.uid, kind: "hug", at: serverTimestamp() } } },
+    ]) {
+      await expect(set(ref(alice.db, `rooms/${roomId}`), room(extra))).rejects.toThrow(/permission/i);
+    }
+  });
+});
