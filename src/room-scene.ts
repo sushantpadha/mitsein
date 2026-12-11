@@ -4,9 +4,10 @@
 // logical area scaled by a whole number. Elements are kept per Member and
 // updated in place, so animations survive the once-a-second refresh.
 // Stacking: everything on the floor gets z-index = its feet's y.
-import { accessories, actionArt, bases, deskProps, furniture, icons, spriteSize, type AccessoryPlace } from "./assets";
+import { accessories, actionArt, bases, deskProps, furniture, icons, motionArt, spriteSize, type AccessoryPlace } from "./assets";
+import { motions, nextMotion, type Motion } from "./motion";
 import {
-  COUCH, couchSpot, DESK_H, footballFloor, footballSpot, iso, kickTarget, propPlaces, REFILL_MACHINE, REFILL_SPOT, ROOM_H, ROOM_W, roll, route, standSpot, steps,
+  COUCH, couchSpot, DESK_H, DESK_W, footballFloor, footballSpot, iso, kickTarget, propPlaces, REFILL_MACHINE, REFILL_SPOT, ROOM_H, ROOM_W, roll, route, standSpot, steps,
   WALL, WATER_SPOT, WATER_STATION,
 } from "./desk-layout";
 import { h, svg } from "./dom";
@@ -66,7 +67,16 @@ export interface SceneHandlers {
   onBubble(pending: MemberView["pending"][number]): void;
   /** Tapped the Football while my Break Activity is Football: its roll, bounce points then resting spot (Room px, its feet). */
   onKick?(path: Pt[]): void;
+  /** My Character's working motion took a sip from my Mug or Water Bottle. */
+  onSip?(drink: "mug" | "bottle"): void;
 }
+
+/** The Desk prop each working motion reaches for. */
+const motionProp: Record<Motion, keyof typeof propPlaces> = {
+  typing: "keyboard", still: "keyboard", notebook: "notebook", mug: "mug", bottle: "bottle", plant: "plant",
+};
+/** How far a seated Character reaches, from its top-left: paws stay inside this box, held drinks rise to `mouth`. Tunable. */
+const REACH = { x0: 0, x1: 16, y0: 10, y1: 12, mouth: 7 };
 
 const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 /** An Action or Reaction icon, drawn at its 16x16 size; CSS doubles it on the Send buttons. */
@@ -155,6 +165,18 @@ interface Parts {
   mugAt?: number;
   bottleAt?: number;
   seen: boolean;
+  /** The working-motion overlay on the Desk: paws, and a prop frame (lifted drink, page, watering can). */
+  paws: HTMLElement;
+  held: HTMLElement;
+  /** The working motion playing; undefined while busy (away from the Desk, walking, asleep). */
+  motion?: Motion;
+  motionTimer?: number;
+  /** Time since Typing last ended. */
+  awayMs: number;
+  /** A motion to play next, if it can (a received "drink water"). */
+  queued?: Motion;
+  /** Sips last seen, to play a drink when someone else's level drops. */
+  sips?: { mug: number; bottle: number };
 }
 
 export function createScene(handlers: SceneHandlers) {
@@ -199,18 +221,21 @@ export function createScene(handlers: SceneHandlers) {
     const bottle = h("span", { class: "bottle", role: "img" }, bottleSprite());
     onDesk(mug, icons.mug, propPlaces.mug);
     onDesk(bottle, icons.bottle, propPlaces.bottle);
+    const paws = h("span", { class: "paws", "aria-hidden": "true" });
+    paws.append(...motionArt.paws.map((f) => svg(f)));
+    const held = h("span", { class: "held", "aria-hidden": "true" });
     const desk = h("div", { class: "desk" }, deskTop, mug, bottle);
     const chair = sprite(furniture.chair, "chair");
     const tag = h("span", { class: "name-tag" });
     const character = h("button", { class: "character-btn", onclick: () => handlers.onSelect(m.uid) }, tag);
     const bubbles = h("div", { class: "bubbles" });
     p = {
-      desk, deskTop, chair, character, sprite: h("span"), tag, mug, bottle, bubbles, marshmallow,
+      desk, deskTop, chair, character, sprite: h("span"), tag, mug, bottle, bubbles, marshmallow, paws, held,
       deskKey: "", spriteKey: "", bubbleKey: "", pose: "desk", face: "front", state: "", pos: m.spot.atDesk,
-      walking: false, fading: false, seen: false,
+      walking: false, fading: false, seen: false, awayMs: 0,
     };
     character.prepend(p.sprite);
-    el.append(desk, chair, character, bubbles);
+    el.append(desk, chair, character, held, paws, bubbles);
     parts.set(m.uid, p);
     return p;
   }
@@ -267,6 +292,78 @@ export function createScene(handlers: SceneHandlers) {
     s.classList.add("drinking");
     setTimeout(() => s.classList.remove("drinking"), 1500);
   };
+
+  /** Walking or on a refill trip: no working motion. A Physical Action (B3) joins this flag. */
+  const busy = (p: Parts) => p.walking || p.walk !== undefined;
+
+  /** Draws working motion `motion` on `p`'s Desk: paws at its prop, and its prop frame. Undefined hides them. */
+  function show(p: Parts, m: MemberView, motion: Motion | undefined) {
+    p.paws.hidden = !motion;
+    p.paws.classList.toggle("still", motion === "still");
+    p.mug.classList.toggle("lifted", motion === "mug");
+    p.bottle.classList.toggle("lifted", motion === "bottle");
+    p.held.replaceChildren();
+    p.held.className = `held held-${motion}${m.spot.mirror ? " mirror" : ""}`;
+    p.paws.classList.toggle("mirror", m.spot.mirror);
+    if (!motion) return;
+    // The prop's anchor in Room px, pulled into the Character's reach. Drawn over the Character, which sits in front of the Desk.
+    const { desk, atDesk, mirror } = m.spot;
+    const [u, v] = propPlaces[motionProp[motion]];
+    const a = iso(u, v);
+    const ax = desk.x + (mirror ? DESK_W - a.x : a.x), ay = desk.y + a.y;
+    const z = atDesk.y + 25;
+    const near = (markup: string, y: number) => {
+      const { w, h: hh } = spriteSize(markup);
+      return [Math.round(Math.min(Math.max(ax, atDesk.x + REACH.x0), atDesk.x + REACH.x1) - w / 2), Math.round(y - hh)] as const;
+    };
+    const paw = near(motionArt.paws[0], Math.min(Math.max(ay, atDesk.y + REACH.y0), atDesk.y + REACH.y1) + 2);
+    place(p.paws, paw[0], paw[1], z + 1);
+    const hold = (els: Element[], markup: string, y: number) => {
+      p.held.append(...els);
+      const at = near(markup, y);
+      place(p.held, at[0], at[1], z);
+    };
+    if (motion === "mug" || motion === "bottle") {
+      const s = motion === "mug" ? mugSprite() : bottleSprite();
+      if (motion === "mug") setMug(s, m.mug);
+      else setBottle(s, m.bottle);
+      hold([s], icons[motion], atDesk.y + REACH.mouth + spriteSize(icons[motion]).h / 2);
+    } else if (motion === "notebook" || motion === "plant") {
+      const art = motion === "notebook" ? motionArt.page : motionArt.can;
+      hold(art.map((f) => svg(f)), art[0], paw[1] + 1);
+    }
+  }
+
+  /** Plays `motion` on `uid`'s Character, then picks the next when it ends. Mine takes the sips. */
+  function play(p: Parts, uid: string, motion: Motion) {
+    clearTimeout(p.motionTimer);
+    const m = last?.members.find((x) => x.uid === uid);
+    if (!m) return;
+    if (motion !== p.motion) show(p, m, motion);
+    p.motion = motion;
+    if (motion === "mug" || motion === "bottle") drink(p);
+    p.motionTimer = window.setTimeout(() => {
+      const m = last?.members.find((x) => x.uid === uid);
+      if (!m) return;
+      p.awayMs = motion === "typing" ? 0 : p.awayMs + motions[motion].ms;
+      // Only my client picks drinks; everyone else sees my level drop and plays it then.
+      const can = (k: Motion) => (k === "mug" || k === "bottle" ? m.isMe && m[k].sips > 0 : true);
+      const q = p.queued;
+      p.queued = undefined;
+      const next = q && can(q) ? q : nextMotion(motion, p.awayMs, can);
+      if (next === "mug" || next === "bottle") handlers.onSip?.(next);
+      play(p, uid, next);
+    }, motions[motion].ms);
+  }
+
+  /** Stops the working motions: sitting still with paws on the Desk, or nothing (away from the Desk, asleep). */
+  function rest(p: Parts, m: MemberView, still: boolean) {
+    clearTimeout(p.motionTimer);
+    p.motionTimer = p.motion = p.queued = undefined;
+    p.awayMs = 0;
+    const want = still ? "still" : undefined;
+    if (p.held.className !== `held held-${want}`) show(p, m, want);
+  }
 
   /** Where `m` should be and how: at their Desk, or a Break spot for their Break Activity. */
   function goalOf(m: MemberView, view: RoomView) {
@@ -348,6 +445,15 @@ export function createScene(handlers: SceneHandlers) {
           } else if (mugNew) drink(p);
         }
 
+        // Working motions while seated and awake. Walking (or any busy state) stops them at once; they restart at Typing.
+        p.paws.style.color = m.character?.tint ?? "#f2c48d";
+        const seated = p.pose === "desk" && !busy(p) && m.presence !== "offline";
+        const dropped = (["mug", "bottle"] as const).find((k) => p.sips && m[k].sips < p.sips[k] && p.motion !== k);
+        p.sips = { mug: m.mug.sips, bottle: m.bottle.sips };
+        if (!seated || reducedMotion()) rest(p, m, seated);
+        else if (dropped) play(p, m.uid, dropped);
+        else if (!p.motion) play(p, m.uid, "typing");
+
         p.state = `presence-${m.presence}${m.timer.phase === "break" ? " on-break" : ""}${m.isMe ? " me" : ""}${selected === m.uid ? " selected" : ""}`;
         paint(p);
         p.character.setAttribute(
@@ -386,7 +492,10 @@ export function createScene(handlers: SceneHandlers) {
         p.chair.remove();
         p.character.remove();
         p.bubbles.remove();
+        p.paws.remove();
+        p.held.remove();
         clearInterval(p.walk);
+        clearTimeout(p.motionTimer);
         parts.delete(uid);
       }
 
@@ -415,6 +524,11 @@ export function createScene(handlers: SceneHandlers) {
       const kickable = myKickable();
       ball.disabled = !kickable;
       ball.setAttribute("aria-label", kickable ? "Football. Kick it" : "Football");
+    },
+    /** Makes `motion` the next working motion of `uid`'s Character, if it is seated and can play it. */
+    queueMotion(uid: string, motion: Motion) {
+      const p = parts.get(uid);
+      if (p?.motion) p.queued = motion;
     },
     /** Plays an Action or Reaction flying from sender to receiver, then popping. Uses where the Characters are now. */
     fly(e: EventView, _view?: RoomView) {

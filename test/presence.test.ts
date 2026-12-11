@@ -80,34 +80,12 @@ describe("Presence", () => {
 });
 
 describe("Mugs", () => {
-  it("a Mug starts full, drains over 60 minutes and Refill fills it back up", async () => {
-    const { roomId, people } = await roomWith("alice", "bob");
-    const [alice, bob] = people;
-    const bobMug = (now: () => number, check: (level: number) => boolean) =>
-      alice.see(roomId, (v) => v.members.some((m) => m.uid === bob.uid && check(m.mug.level)), now);
-    await bobMug(() => Date.now(), (l) => l > 0.99);
-    await bobMug(() => Date.now() + 30 * MIN, (l) => Math.abs(l - 0.5) < 0.01);
-    await bobMug(() => Date.now() + 61 * MIN, (l) => l === 0);
-
-    const t = Date.now();
-    await new Promise((r) => setTimeout(r, 50));
-    await bob.client.refill(roomId);
-    // Viewed from 30 minutes after the start: Bob's refilled Mug is fuller than half.
-    await bobMug(() => t + 30 * MIN, (l) => l > 0.5);
-  });
-
   it("an Offline Member's Mug is cold; an Online one's is not", async () => {
     const { roomId, people } = await roomWith("alice", "bob");
     const [alice, bob] = people;
     await alice.see(roomId, (v) => v.members.some((m) => m.uid === bob.uid && m.mug.cold));
     bob.client.connect(roomId, "desktop");
     await alice.see(roomId, (v) => v.members.some((m) => m.uid === bob.uid && !m.mug.cold));
-  });
-
-  it("nobody can Refill another Member's Mug", async () => {
-    const { roomId, people } = await roomWith("alice", "bob");
-    const [alice, bob] = people;
-    await expect(set(ref(bob.db, `rooms/${roomId}/mugs/${alice.uid}/refilledAt`), Date.now())).rejects.toThrow(/permission/i);
   });
 
   it("leaving right after opening leaves no connection behind", async () => {

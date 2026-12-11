@@ -207,6 +207,16 @@ h1, h2 { font-size: 1rem; margin: 0.6em 0; }
   animation: zzz 2.4s linear infinite;
 }
 .character.drinking { animation: drink 1.4s steps(3); }
+/* Working motions at the Desk: paws (tinted by the Base colour) and prop frames, each a 2-frame loop. */
+.paws, .held { position: absolute; pointer-events: none; }
+.paws svg, .held svg { display: block; }
+.paws > svg + svg, .held > svg + svg { position: absolute; left: 0; top: 0; }
+.paws > svg, .held > svg:first-child:not(:only-child) { animation: frame-a 0.5s steps(1) infinite; }
+.paws > svg + svg, .held > svg + svg { animation: frame-a 0.5s steps(1) -0.25s infinite; }
+.paws.still > svg { animation: none; }
+.paws.still > svg + svg { display: none; }
+.mug.lifted, .bottle.lifted { visibility: hidden; }
+@keyframes frame-a { 50% { visibility: hidden; } }
 .character-btn.selected .name-tag { outline: 1px solid var(--accent); }
 .character-btn.selected:not(.presence-offline)::after {
   content: "";
@@ -290,7 +300,7 @@ h1, h2 { font-size: 1rem; margin: 0.6em 0; }
 .bar-fill { display: block; height: 100%; background: #c9874f; }
 .chip.cold .bar-fill { background: #6b7a8f; }
 @media (prefers-reduced-motion: reduce) {
-  .character-btn .character, .character.drinking, .character-btn.presence-offline::after, .football.rolling svg { animation: none !important; }
+  .character-btn .character, .character.drinking, .paws > svg, .held > svg, .character-btn.presence-offline::after, .football.rolling svg { animation: none !important; }
 }
 
 /* Actions: bubbles over receivers, projectiles, pops. */

@@ -1,12 +1,9 @@
 // Pure functions: raw Room state + who I am + `now` -> what the UI shows.
 import { deskLayout, type DeskSpot } from "./desk-layout";
 import { deriveTimer, type BreakActivity, type Timer } from "./timers";
-import { CHAT_SIZE, EVENT_TTL, GROUP_CHAT, pairId, reactionKey, type ActionKind, type Character, type ChatMessage, type Device, type RawChat, type RawEvent, type RawRoom, type RoomState } from "./room-client";
+import { BOTTLE_FULL, CHAT_SIZE, EVENT_TTL, GROUP_CHAT, MUG_FULL, pairId, reactionKey, type ActionKind, type Character, type ChatMessage, type Device, type RawChat, type RawEvent, type RawRoom, type RoomState } from "./room-client";
 
 export const AWAY_AFTER = 5 * 60_000;
-export const MUG_DRAIN = 60 * 60_000;
-/** The Water Bottle drains faster than the Mug. Tunable. */
-export const BOTTLE_DRAIN = 30 * 60_000;
 /** Where the Football rests before anyone has kicked it (Room px, its feet): right of the Couch and its Stand spot. */
 export const FOOTBALL_HOME = { x: 148, y: 118 };
 /** The most Actions in one Bundle; the next one of that sender and kind starts a new Bundle. */
@@ -28,8 +25,9 @@ export interface MemberView {
   lastSeen?: number;
   /** The device of their most recently active connection. */
   device?: Device;
-  mug: { level: number; cold: boolean; refilledAt?: number; marshmallow: boolean };
-  bottle: { level: number; refilledAt?: number };
+  /** `sips` left, 0..FULL; `level` is the same as a fraction, for the fill. */
+  mug: { sips: number; level: number; cold: boolean; refilledAt?: number; marshmallow: boolean };
+  bottle: { sips: number; level: number; refilledAt?: number };
   /** What they do on a Break; "couch" when not on one. */
   activity: BreakActivity;
   timer: Timer;
@@ -65,7 +63,11 @@ export interface RoomView {
   lastRead: Record<string, number>;
 }
 
-const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
+/** A drink's sips and fill; a missing level (a Room from before v3) reads as full. */
+const drink = (level: number | undefined, full: number) => {
+  const sips = level ?? full;
+  return { sips, level: sips / full };
+};
 
 function presenceOf(room: RawRoom, uid: string, now: number) {
   const conns = Object.values(room.connections?.[uid] ?? {});
@@ -125,12 +127,12 @@ export function roomView(state: RoomState, me: string, now: number): RoomView {
         ...p,
         manualAway: !!m.manualAway,
         mug: {
-          level: refilledAt === undefined ? 0 : clamp01(1 - (now - refilledAt) / MUG_DRAIN),
+          ...drink(room.mugs?.[uid]?.level, MUG_FULL),
           cold: p.presence === "offline",
           refilledAt,
           marshmallow: actions.some((a) => a.to === uid && a.kind === "marshmallow" && a.at > (refilledAt ?? 0)),
         },
-        bottle: { level: bottleAt === undefined ? 0 : clamp01(1 - (now - bottleAt) / BOTTLE_DRAIN), refilledAt: bottleAt },
+        bottle: { ...drink(room.bottles?.[uid]?.level, BOTTLE_FULL), refilledAt: bottleAt },
         timer,
         activity: timer.phase === "break" ? (room.timers?.[uid]?.activity ?? "couch") : "couch",
         pending: waiting(uid),

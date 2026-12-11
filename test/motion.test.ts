@@ -1,0 +1,37 @@
+import { describe, expect, it } from "vitest";
+import { motions, nextMotion, type Motion } from "../src/motion";
+
+/** A seeded random, so a failure repeats. */
+function seeded(seed: number) {
+  return () => ((seed = (seed * 1103515245 + 12345) % 2 ** 31) / 2 ** 31);
+}
+
+/** Plays `steps` motions and returns each motion's share of the time spent. */
+function run(steps: number, can: (m: Motion) => boolean = () => true) {
+  const rand = seeded(7);
+  const time: Record<string, number> = {};
+  let cur: Motion = "typing", away = 0, total = 0;
+  for (let i = 0; i < steps; i++) {
+    const ms = motions[cur].ms;
+    time[cur] = (time[cur] ?? 0) + ms;
+    total += ms;
+    away = cur === "typing" ? 0 : away + ms;
+    cur = nextMotion(cur, away, can, rand);
+  }
+  return Object.fromEntries(Object.keys(motions).map((m) => [m, (time[m] ?? 0) / total])) as Record<Motion, number>;
+}
+
+describe("working motions", () => {
+  it("come out within 3 points of the target split over 100,000 steps", () => {
+    const target = { typing: 0.55, notebook: 0.12, mug: 0.1, bottle: 0.1, plant: 0.05, still: 0.08 };
+    const share = run(100_000);
+    for (const [m, t] of Object.entries(target)) expect(Math.abs(share[m as Motion] - t), m).toBeLessThan(0.03);
+  });
+
+  it("never pick an empty drink, and its share goes to Typing", () => {
+    const share = run(100_000, (m) => m !== "mug");
+    expect(share.mug).toBe(0);
+    expect(Math.abs(share.typing - 0.65)).toBeLessThan(0.03);
+    expect(Math.abs(share.notebook - 0.12)).toBeLessThan(0.03);
+  });
+});

@@ -126,6 +126,9 @@
           "$uid": {
             ".write": "auth != null && auth.uid == $uid && (root.child('rooms').child($roomId).child('members').child(auth.uid).exists() || newData.parent().parent().child('members').child(auth.uid).exists())",
             ".validate": "$uid == auth.uid && newData.hasChildren(['refilledAt'])",
+            "level": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && (newData.val() == 8 || newData.val() == (data.exists() ? data.val() : 8) - 1)"
+            },
             "refilledAt": {
               ".validate": "newData.isNumber() && newData.val() <= now"
             },
@@ -138,6 +141,9 @@
           "$uid": {
             ".write": "auth != null && auth.uid == $uid && (root.child('rooms').child($roomId).child('members').child(auth.uid).exists() || newData.parent().parent().child('members').child(auth.uid).exists())",
             ".validate": "$uid == auth.uid && newData.hasChildren(['refilledAt'])",
+            "level": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && (newData.val() == 5 || newData.val() == (data.exists() ? data.val() : 5) - 1)"
+            },
             "refilledAt": {
               ".validate": "newData.isNumber() && newData.val() <= now"
             },

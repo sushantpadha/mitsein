@@ -2,7 +2,7 @@ import { ref, serverTimestamp, set, update } from "firebase/database";
 import { describe, expect, it } from "vitest";
 import { roomWith, waitFor } from "./people";
 import type { RawRoom } from "../src/room-client";
-import { BOTTLE_DRAIN, FOOTBALL_HOME, roomView, type RoomView } from "../src/view-model";
+import { FOOTBALL_HOME, roomView, type RoomView } from "../src/view-model";
 import { COUCH_BLOCK, footballFloor, footballSpot, roll } from "../src/desk-layout";
 
 const MIN = 60_000;
@@ -150,17 +150,20 @@ describe("view model: Bottle and Activity", () => {
       meta: { name: "R", createdAt: 0, joinKey: "k" },
       desks: { 0: "a" },
       members: { a: { desk: "0", joinedAt: 0 } },
-      bottles: { a: { refilledAt: now - BOTTLE_DRAIN / 4 } },
+      bottles: { a: { level: 2, refilledAt: now - MIN } },
       timers: { a: { phase, startedAt: now - MIN, endsAt: now + MIN, focusMin: 25, breakMin: 5, ...(activity ? { activity } : {}) } },
     } as RawRoom,
   });
 
-  it("drains the Bottle over BOTTLE_DRAIN and never below empty", () => {
-    expect(roomView(state(undefined, "break"), "a", now).members[0].bottle).toEqual({ level: 0.75, refilledAt: now - BOTTLE_DRAIN / 4 });
-    expect(roomView(state(undefined, "break"), "a", now + BOTTLE_DRAIN).members[0].bottle.level).toBe(0);
+  it("shows the Water Bottle's sips, which don't drain with time, and reads a missing level as full", () => {
+    expect(roomView(state(undefined, "break"), "a", now).members[0].bottle).toEqual({ sips: 2, level: 0.4, refilledAt: now - MIN });
+    expect(roomView(state(undefined, "break"), "a", now + 600 * MIN).members[0].bottle.sips).toBe(2);
+    const old = state(undefined, "break");
+    old.room.bottles = { a: { refilledAt: now } };
+    expect(roomView(old, "a", now).members[0].bottle).toEqual({ sips: 5, level: 1, refilledAt: now });
     const noBottle = state(undefined, "break");
     delete noBottle.room.bottles;
-    expect(roomView(noBottle, "a", now).members[0].bottle).toEqual({ level: 0, refilledAt: undefined });
+    expect(roomView(noBottle, "a", now).members[0]).toMatchObject({ bottle: { sips: 5, level: 1 }, mug: { sips: 8, level: 1 } });
   });
 
   it("shows the Activity only during a Break, couch by default", () => {

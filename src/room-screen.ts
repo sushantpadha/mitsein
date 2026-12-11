@@ -94,6 +94,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
   const scene = createScene({
     onSelect: select,
     onRefill: () => client.refill(roomId),
+    onSip: (drink) => client.sip(roomId, drink).catch((e) => console.warn("Sip not saved:", e)),
     onKick: (path) => client.kickFootball(roomId, path[path.length - 1].x, path[path.length - 1].y, path.slice(0, -1)).catch((e) => console.warn("Kick not sent:", e)),
     onBubble: (g) => {
       inboxKey = null;
@@ -165,6 +166,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
         seen.add(e.id);
         scene.fly(e, view);
         if (e.to === me.uid) {
+          if (e.type === "action" && e.kind === "drink-water") scene.queueMotion(me.uid, "bottle");
           const from = view.members.find((m) => m.uid === e.from)?.name ?? "Someone";
           notifier.notify(`${from}: ${actionArt[e.kind]?.label ?? e.kind}`);
         }

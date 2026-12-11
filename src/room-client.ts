@@ -8,6 +8,7 @@ import {
   orderByChild,
   push,
   query,
+  runTransaction,
   ref,
   serverTimestamp,
   set,
@@ -57,8 +58,9 @@ export interface RawRoom {
   desks: Record<string, string> | string[];
   members: Record<string, RawMember>;
   connections?: Record<string, Record<string, RawConnection>>;
-  mugs?: Record<string, { refilledAt: number }>;
-  bottles?: Record<string, { refilledAt: number }>;
+  /** `level` is sips left, 0..FULL; a Room from before v3 has none, which reads as full. */
+  mugs?: Record<string, { level?: number; refilledAt: number }>;
+  bottles?: Record<string, { level?: number; refilledAt: number }>;
   /** The one Football: where it rests (Room px, its feet), who kicked it last and when. */
   football?: { x: number; y: number; by: string; at: number; via?: { x: number; y: number }[] };
   events?: Record<string, RawEvent>;
@@ -91,6 +93,11 @@ export const pairId = (a: string, b: string) => [a, b].sort().join("_");
 export const chatPath = (roomId: string, chatId: string) => (chatId === GROUP_CHAT ? `rooms/${roomId}/chat/group` : `pairChats/${roomId}/${chatId}`);
 
 export const EVENT_TTL = 7 * 24 * 60 * 60_000;
+/** Sips in a full Mug and a full Water Bottle. */
+export const MUG_FULL = 8;
+export const BOTTLE_FULL = 5;
+const FULL = { mug: MUG_FULL, bottle: BOTTLE_FULL };
+
 /** A Reaction's key is derived from its Action's, so the rules allow only one. */
 export const reactionKey = (actionId: string) => `${actionId}_r`;
 
@@ -175,8 +182,8 @@ export function roomClient(auth: Auth, db: Database) {
           meta: { name, createdAt: serverTimestamp(), joinKey },
           desks: { 0: me },
           members: { [me]: { desk: "0", joinedAt: serverTimestamp(), joinKey } },
-          mugs: { [me]: { refilledAt: serverTimestamp() } },
-          bottles: { [me]: { refilledAt: serverTimestamp() } },
+          mugs: { [me]: { level: MUG_FULL, refilledAt: serverTimestamp() } },
+          bottles: { [me]: { level: BOTTLE_FULL, refilledAt: serverTimestamp() } },
         },
         [`joinKeys/${joinKey}`]: roomId,
         [`profiles/${me}/rooms/${roomId}`]: true,
@@ -197,8 +204,8 @@ export function roomClient(auth: Auth, db: Database) {
           await update(r(""), {
             [`rooms/${roomId}/desks/${desk}`]: me,
             [`rooms/${roomId}/members/${me}`]: { desk: String(desk), joinedAt: serverTimestamp(), joinKey },
-            [`rooms/${roomId}/mugs/${me}`]: { refilledAt: serverTimestamp() },
-            [`rooms/${roomId}/bottles/${me}`]: { refilledAt: serverTimestamp() },
+            [`rooms/${roomId}/mugs/${me}`]: { level: MUG_FULL, refilledAt: serverTimestamp() },
+            [`rooms/${roomId}/bottles/${me}`]: { level: BOTTLE_FULL, refilledAt: serverTimestamp() },
             [`profiles/${me}/rooms/${roomId}`]: true,
           });
           return roomId;
@@ -270,11 +277,18 @@ export function roomClient(auth: Auth, db: Database) {
     },
 
     async refill(roomId: string) {
-      await set(r(`rooms/${roomId}/mugs/${uid()}/refilledAt`), serverTimestamp());
+      await set(r(`rooms/${roomId}/mugs/${uid()}`), { level: MUG_FULL, refilledAt: serverTimestamp() });
     },
 
     async refillBottle(roomId: string): Promise<void> {
-      await set(r(`rooms/${roomId}/bottles/${uid()}/refilledAt`), serverTimestamp());
+      await set(r(`rooms/${roomId}/bottles/${uid()}`), { level: BOTTLE_FULL, refilledAt: serverTimestamp() });
+    },
+    /** Takes one sip from my Mug or Water Bottle. A missing level counts as full; an empty one stays empty. */
+    async sip(roomId: string, drink: "mug" | "bottle"): Promise<void> {
+      await runTransaction(r(`rooms/${roomId}/${drink}s/${uid()}/level`), (level: number | null) => {
+        const old = level ?? FULL[drink];
+        return old > 0 ? old - 1 : undefined;
+      });
     },
     /** Sets my Break Activity. Only while I'm on a Break. */
     async setBreakActivity(roomId: string, activity: BreakActivity): Promise<void> {

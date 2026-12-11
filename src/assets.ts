@@ -215,6 +215,20 @@ export const deskProps = {
   plant: pix(["..g.g..", ".ggggg.", "ggGgGgg", ".ggggg.", "..ggg..", "...g...", "ooooooo", ".ottto.", ".ottto.", "..ooo.."], { g: "#5fae5a", G: "#3d7f3f", t: "#c9724a" }),
 };
 
+/**
+ * Working motions at the Desk (C1): one paw overlay shared by every Base (b is the Base colour), as a 2-frame
+ * loop, plus prop frames. Drawn for the left-hand Desk; a right-hand Desk's overlay is mirrored.
+ */
+export const motionArt = {
+  paws: [pix([".....", "bb.bb", "oo.oo"]), pix(["...bb", "bb.oo", "oo..."])],
+  page: [pix(["..o", ".ow", "oww"]), pix(["o..", "wo.", "wwo"])],
+  // The watering can, its spout toward the plant; the second frame pours.
+  can: [
+    pix(["....oo..", "...o..o.", "o.oSSSSo", "ooSSSSSo", "..oSSSSo", "...oooo."], { S: "#7fa8b8" }),
+    pix(["....oo..", "oo.o..o.", ".ooSSSSo", "..oSSSSo", "u.oSSSSo", "u..oooo."], { S: "#7fa8b8", u: "#5fb7e5" }),
+  ],
+};
+
 export const icons = {
   phone: pix(["ooooo", "owwwo", "owwwo", "owwwo", "ooooo"].map((r) => r), {}),
   desktop: pix(["ooooooo", "owwwwwo", "owwwwwo", "ooooooo", "..ooo.."]),
