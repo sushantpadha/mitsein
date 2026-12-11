@@ -30,11 +30,16 @@ export const notifier = {
     unread++;
     paint();
     if ("Notification" in window && Notification.permission === "granted") {
-      try {
-        new Notification("Mitsein", { body: text, tag: "mitsein", silent: true });
-      } catch {
-        // Some mobile browsers only allow notifications from a service worker.
-      }
+      const opts = { body: text, tag: "mitsein", silent: true };
+      // Chrome on Android throws on `new Notification`; it only allows them
+      // through the service worker, which is registered in production builds.
+      const sw = navigator.serviceWorker;
+      (sw ? sw.getRegistration() : Promise.resolve(undefined))
+        .then((reg) => {
+          if (reg) return reg.showNotification("Mitsein", opts);
+          new Notification("Mitsein", opts);
+        })
+        .catch(() => {});
     }
   },
   supported: () => "Notification" in window,
