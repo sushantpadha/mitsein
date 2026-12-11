@@ -217,6 +217,14 @@ h1, h2 { font-size: 1rem; margin: 0.6em 0; }
 .paws.still > svg + svg { display: none; }
 .mug.lifted, .bottle.lifted { visibility: hidden; }
 @keyframes frame-a { 50% { visibility: hidden; } }
+/* Kiss and Hug. Individual translate/scale, so they stack on the svg's mirroring and never touch .character's transform. */
+.character > .eyes-closed, .character > .blush { display: none; }
+.act-kiss .character > .eyes-closed, .blushing .character > .blush { display: block; }
+.act-kiss .character > svg { translate: var(--lean, 0) 0; animation: nod 2s steps(1); }
+.act-hug .character > svg { transform-origin: bottom; animation: squash 2s steps(1); }
+/* steps(1) holds each keyframe until the next: one nod, and two 1 px squashes. */
+@keyframes nod { 40% { translate: var(--lean, 0) 1px; } 60% { translate: var(--lean, 0) 0; } }
+@keyframes squash { 25%, 75% { scale: 1 0.9375; } 50% { scale: 1 1; } }
 .character-btn.selected .name-tag { outline: 1px solid var(--accent); }
 .character-btn.selected:not(.presence-offline)::after {
   content: "";
@@ -300,7 +308,7 @@ h1, h2 { font-size: 1rem; margin: 0.6em 0; }
 .bar-fill { display: block; height: 100%; background: #c9874f; }
 .chip.cold .bar-fill { background: #6b7a8f; }
 @media (prefers-reduced-motion: reduce) {
-  .character-btn .character, .character.drinking, .paws > svg, .held > svg, .character-btn.presence-offline::after, .football.rolling svg { animation: none !important; }
+  .character-btn .character, .character > svg, .character.drinking, .paws > svg, .held > svg, .character-btn.presence-offline::after, .football.rolling svg { animation: none !important; }
 }
 
 /* Actions: bubbles over receivers, projectiles, pops. */

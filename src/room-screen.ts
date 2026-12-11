@@ -49,6 +49,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     shareLink,
     signOut: opts.signOut,
     target: () => (view ? target(view) : null),
+    busy: (uid: string) => scene.busy(uid),
     popOut: "documentPictureInPicture" in window ? () => void popOut() : undefined,
   };
   const chat = chatPanel(roomId, me.uid, (on) => tabButtons.find((b) => b.dataset.tab === "chat")?.classList.toggle("unread", on));
@@ -157,18 +158,21 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
       if (!view) return;
       if (!seen) {
         seen = new Set(view.events.map((e) => e.id));
-        if (view.inbox.length) showInbox();
+        // A Kiss or Hug still under way plays from where it is now.
+        for (const e of view.events) if (e.type === "physical") scene.physical(e, view, client.now);
+        if (view.inbox.length || view.physical.length) showInbox();
         return;
       }
       if (inboxKey !== null) showInbox();
       for (const e of view.events) {
         if (seen.has(e.id)) continue;
         seen.add(e.id);
-        scene.fly(e, view);
+        if (e.type === "physical") scene.physical(e, view, client.now);
+        else scene.fly(e, view);
         if (e.to === me.uid) {
           if (e.type === "action" && e.kind === "drink-water") scene.queueMotion(me.uid, "bottle");
           const from = view.members.find((m) => m.uid === e.from)?.name ?? "Someone";
-          notifier.notify(`${from}: ${actionArt[e.kind]?.label ?? e.kind}`);
+          notifier.notify(e.type === "physical" ? `${from} got up to give you a ${e.kind}` : `${from}: ${actionArt[e.kind]?.label ?? e.kind}`);
         }
       }
     },
@@ -178,13 +182,15 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
   // The Inbox card shows on open and follows the Inbox until it empties or is dismissed.
   let inboxKey: string | null = null;
   function showInbox() {
-    const key = JSON.stringify(view?.inbox.map((g) => g.ids));
+    const key = JSON.stringify([view?.inbox.map((g) => g.ids), view?.physical]);
     if (key === inboxKey) return;
     inboxKey = key;
-    if (!view?.inbox.length) return closeInbox();
+    if (!view?.inbox.length && !view?.physical.length) return closeInbox();
     overlay.replaceChildren(
       inboxCard(
         view.inbox,
+        view.physical,
+        client.now(),
         (ids, k) => client.react(roomId, ids, k).catch((e) => console.warn("Reaction not sent:", e)),
         async () => {
           closeInbox();

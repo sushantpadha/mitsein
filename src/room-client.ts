@@ -49,8 +49,12 @@ export const actionKinds = ["smile", "heart", "hug", "kiss", "drink-water", "mar
 export type ActionKind = (typeof actionKinds)[number];
 export const reactionKinds = ["aww", "haha", "thanks", "return-it"] as const;
 export type ReactionKind = (typeof reactionKinds)[number];
+/** Physical Actions: the sender's Character walks over to do them. A separate list from `actionKinds`. */
+export const physicalKinds = ["kiss", "hug"] as const;
+export type PhysicalKind = (typeof physicalKinds)[number];
 export type RawEvent =
   | { type: "action"; from: string; to: string; kind: ActionKind; at: number }
+  | { type: "physical"; from: string; to: string; kind: PhysicalKind; at: number }
   | { type: "reaction"; from: string; to: string; kind: ReactionKind; at: number; replyTo: string };
 
 export interface RawRoom {
@@ -347,6 +351,12 @@ export function roomClient(auth: Auth, db: Database) {
       const me = uid();
       if (to === me) throw new Error("can't send an Action to yourself");
       await push(r(`rooms/${roomId}/events`), { type: "action", from: me, to, kind, at: serverTimestamp() });
+    },
+
+    /** Sends a Kiss or Hug. The rules refuse it while the receiver is Offline. */
+    async sendPhysical(roomId: string, to: string, kind: PhysicalKind) {
+      if (to === uid()) throw new Error("can't send an Action to yourself");
+      await push(r(`rooms/${roomId}/events`), { type: "physical", from: uid(), to, kind, at: serverTimestamp() });
     },
 
     /** Reacts to one or more Actions sent to me. return-it also sends each Action back. */

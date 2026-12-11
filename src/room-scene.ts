@@ -4,7 +4,7 @@
 // logical area scaled by a whole number. Elements are kept per Member and
 // updated in place, so animations survive the once-a-second refresh.
 // Stacking: everything on the floor gets z-index = its feet's y.
-import { accessories, actionArt, bases, deskProps, furniture, icons, motionArt, spriteSize, type AccessoryPlace } from "./assets";
+import { accessories, actionArt, bases, blushArt, deskProps, eyesClosed, furniture, icons, motionArt, spriteSize, type AccessoryPlace } from "./assets";
 import { motions, nextMotion, type Motion } from "./motion";
 import {
   COUCH, couchSpot, DESK_H, DESK_W, footballFloor, footballSpot, iso, kickTarget, propPlaces, REFILL_MACHINE, REFILL_SPOT, ROOM_H, ROOM_W, roll, route, standSpot, steps,
@@ -21,6 +21,12 @@ type Pt = { x: number; y: number };
 export function characterSprite(c: Character | undefined) {
   const el = h("span", { class: "sprite character", style: { color: c?.tint ?? "#f2c48d" } });
   el.append(svg(bases[c?.base ?? "cat"] ?? bases.cat));
+  // Hidden until a Kiss or Hug shows them; under the Accessories.
+  for (const [cls, markup] of [["eyes-closed", eyesClosed[c?.base ?? "cat"] ?? eyesClosed.cat], ["blush", blushArt]]) {
+    const o = svg(markup);
+    o.classList.add(cls);
+    el.append(o);
+  }
   for (const place of ["neck", "face", "head"] as AccessoryPlace[]) {
     const item = c && (accessories[place] as Record<string, { svg: string }>)[c[place]];
     if (item) el.append(svg(item.svg));
@@ -59,6 +65,9 @@ export function ago(ms: number) {
   const hr = Math.round(min / 60);
   return hr < 48 ? `${hr}h ago` : `${Math.round(hr / 24)}d ago`;
 }
+
+/** How long a Kiss or Hug walk-up takes, from its event's `at`. A client later than this skips it. */
+export const WALKUP_MS = 7000;
 
 export interface SceneHandlers {
   onSelect(uid: string): void;
@@ -157,6 +166,10 @@ interface Parts {
   face: "left" | "right" | "front";
   /** Classes from presence, me and selection. */
   state: string;
+  /** Classes from a Kiss or Hug in progress. */
+  act: string;
+  /** Giving or getting a Kiss or Hug. */
+  phys: boolean;
   pos: Pt;
   /** A running walk interval or trip pause timeout. */
   walk?: number;
@@ -231,7 +244,7 @@ export function createScene(handlers: SceneHandlers) {
     const bubbles = h("div", { class: "bubbles" });
     p = {
       desk, deskTop, chair, character, sprite: h("span"), tag, mug, bottle, bubbles, marshmallow, paws, held,
-      deskKey: "", spriteKey: "", bubbleKey: "", pose: "desk", face: "front", state: "", pos: m.spot.atDesk,
+      deskKey: "", spriteKey: "", bubbleKey: "", pose: "desk", face: "front", state: "", act: "", phys: false, pos: m.spot.atDesk,
       walking: false, fading: false, seen: false, awayMs: 0,
     };
     character.prepend(p.sprite);
@@ -242,7 +255,7 @@ export function createScene(handlers: SceneHandlers) {
 
   function paint(p: Parts) {
     const pose = p.walking ? "walk" : p.pose;
-    p.character.className = `character-btn pose-${pose} face-${p.face}${p.fading ? " fading" : ""} ${p.state}`;
+    p.character.className = `character-btn pose-${pose} face-${p.face}${p.fading ? " fading" : ""} ${p.state} ${p.act}`;
   }
 
   function put(p: Parts, at: Pt) {
@@ -252,11 +265,11 @@ export function createScene(handlers: SceneHandlers) {
   }
 
   /** Walks along `waypoints` a few px per frame (or fades there), then calls `then`. */
-  function walk(p: Parts, waypoints: Pt[], then?: () => void) {
+  function walk(p: Parts, waypoints: Pt[], then?: () => void, step = 3) {
     clearInterval(p.walk);
     p.walk = undefined;
     const end = waypoints[waypoints.length - 1];
-    const frames = steps(waypoints);
+    const frames = steps(waypoints, step);
     const arrive = () => {
       p.walk = undefined;
       p.walking = p.fading = false;
@@ -293,8 +306,8 @@ export function createScene(handlers: SceneHandlers) {
     setTimeout(() => s.classList.remove("drinking"), 1500);
   };
 
-  /** Walking or on a refill trip: no working motion. A Physical Action (B3) joins this flag. */
-  const busy = (p: Parts) => p.walking || p.walk !== undefined;
+  /** Walking, on a refill trip or in a Kiss or Hug: no working motion, and no new Physical Action. */
+  const busy = (p: Parts) => p.walking || p.walk !== undefined || p.phys;
 
   /** Draws working motion `motion` on `p`'s Desk: paws at its prop, and its prop frame. Undefined hides them. */
   function show(p: Parts, m: MemberView, motion: Motion | undefined) {
@@ -379,6 +392,14 @@ export function createScene(handlers: SceneHandlers) {
     return { at: couchSpot(k, same.length), pose: "couch" as Pose, face: "front" as const };
   }
 
+  const at = (s: Pt) => ({ left: `${s.x + 8}px`, top: `${s.y + 2}px` });
+  /** An icon popping up and fading over a Character at `to`. */
+  function pop(kind: string, to: Pt, type = "action") {
+    const p = h("span", { class: `pop ${type}`, style: at(to), "aria-hidden": "true" }, actionIcon(kind));
+    el.append(p);
+    setTimeout(() => p.remove(), 1200);
+  }
+
   return {
     el,
     update(view: RoomView, selected: string | null, now: number) {
@@ -425,13 +446,15 @@ export function createScene(handlers: SceneHandlers) {
           } else walk(p, route(p.pos, goal.at, fromDesk ? atDesk : undefined), settle);
         }
 
-        // Refill trips: walk to the machine and back, on every client.
+        // Refill trips: walk to the machine and back, on every client. Held until a Kiss or Hug ends.
         const mugAt = m.mug.refilledAt, bottleAt = m.bottle.refilledAt;
-        const mugNew = p.seen && mugAt !== undefined && mugAt > (p.mugAt ?? -Infinity);
-        const bottleNew = p.seen && bottleAt !== undefined && bottleAt > (p.bottleAt ?? -Infinity);
-        p.mugAt = mugAt;
-        p.bottleAt = bottleAt;
-        p.seen = true;
+        const mugNew = !p.phys && p.seen && mugAt !== undefined && mugAt > (p.mugAt ?? -Infinity);
+        const bottleNew = !p.phys && p.seen && bottleAt !== undefined && bottleAt > (p.bottleAt ?? -Infinity);
+        if (!p.phys) {
+          p.mugAt = mugAt;
+          p.bottleAt = bottleAt;
+          p.seen = true;
+        }
         if (mugNew || bottleNew) {
           if (p.pose === "desk" && p.walk === undefined) {
             const machine = mugNew ? REFILL_SPOT : WATER_SPOT;
@@ -530,6 +553,69 @@ export function createScene(handlers: SceneHandlers) {
       const p = parts.get(uid);
       if (p?.motion) p.queued = motion;
     },
+    busy(uid: string) {
+      const p = parts.get(uid);
+      return !!p && busy(p);
+    },
+    /**
+     * Plays a Kiss or Hug from its event's `at`: the giver walks to the receiver's chair (~2 s), acts (~2 s),
+     * both blush (~1 s) and the giver walks back (~2 s). Not played for an Away receiver, or once it's over.
+     */
+    physical(e: EventView, view: RoomView, now: () => number) {
+      const giver = parts.get(e.from), recv = parts.get(e.to);
+      const gm = view.members.find((m) => m.uid === e.from), rm = view.members.find((m) => m.uid === e.to);
+      if (!giver || !recv || !gm || !rm || giver.phys || recv.phys || rm.presence === "away" || now() - e.at > WALKUP_MS) return;
+      const home = gm.spot.atDesk, chair = rm.spot.atDesk;
+      // Stand on the side of the chair toward the middle of the Room; a Hug overlaps by 4 px.
+      const side = chair.x + 8 < ROOM_W / 2 ? 1 : -1;
+      const spot = { x: chair.x + side * (e.kind === "hug" ? 12 : 14), y: chair.y };
+      // Round the front of the Desks, not through them.
+      const front = Math.max(...view.members.map((m) => m.spot.desk.y + DESK_H)) - 12;
+      const there = [home, { x: home.x, y: front }, { x: spot.x, y: front }, spot];
+      giver.phys = recv.phys = true;
+      // Stop both working motions now, not when the current one ends; they restart at Typing.
+      rest(giver, gm, false);
+      rest(recv, rm, false);
+      giver.character.style.setProperty("--lean", `${-side}px`);
+      const set = (p: Parts, act: string) => ((p.act = act), paint(p));
+      let done = false;
+      const finish = () => {
+        if (done) return;
+        done = true;
+        set(giver, "");
+        set(recv, "");
+        const back = [giver.pos, ...[...there].reverse().slice(1)];
+        walk(giver, back, () => {
+          giver.phys = recv.phys = false;
+          giver.face = gm.spot.facing;
+          paint(giver);
+          // Started a Break meanwhile: the next update walks them on to it.
+          if (giver.pose !== "desk") giver.goal = "";
+        }, pace(back));
+      };
+      // Each step runs at its time from `at`; a tab woken from the background past the end just goes home.
+      const step = (ms: number, f: () => void) =>
+        setTimeout(() => !done && (now() - e.at > WALKUP_MS ? finish() : f()), Math.max(0, e.at + ms - now()));
+      // A walk-up leg takes ~2 s (33 frames) however far apart the Desks are.
+      const pace = (path: Pt[]) => Math.max(3, steps(path, 1).length / 33);
+      step(0, () => walk(giver, there, undefined, pace(there)));
+      step(2000, () => {
+        clearInterval(giver.walk);
+        giver.walk = undefined;
+        giver.walking = false;
+        put(giver, spot);
+        giver.face = side > 0 ? "left" : "right";
+        set(giver, `act-${e.kind}`);
+        if (e.kind === "hug") set(recv, "act-hug");
+      });
+      step(4000, () => {
+        set(giver, "blushing");
+        set(recv, "blushing");
+        pop("kiss", giver.pos);
+        pop("heart", recv.pos);
+      });
+      step(5000, finish);
+    },
     /** Plays an Action or Reaction flying from sender to receiver, then popping. Uses where the Characters are now. */
     fly(e: EventView, _view?: RoomView) {
       const posOf = (uid: string) => {
@@ -539,20 +625,14 @@ export function createScene(handlers: SceneHandlers) {
       const from = posOf(e.from);
       const to = posOf(e.to);
       if (!from || !to) return;
-      const at = (s: Pt) => ({ left: `${s.x + 8}px`, top: `${s.y + 2}px` });
-      const pop = () => {
-        const p = h("span", { class: `pop ${e.type}`, style: at(to), "aria-hidden": "true" }, actionIcon(e.kind));
-        el.append(p);
-        setTimeout(() => p.remove(), 1200);
-      };
-      if (reducedMotion()) return pop();
+      if (reducedMotion()) return pop(e.kind, to, e.type);
       const shot = h("span", { class: `projectile ${e.type}`, style: at(from), "aria-hidden": "true" }, actionIcon(e.kind));
       el.append(shot);
       const win = el.ownerDocument.defaultView ?? window;
       win.requestAnimationFrame(() =>
         win.requestAnimationFrame(() => {
           Object.assign(shot.style, at(to));
-          setTimeout(() => (shot.remove(), pop()), 700);
+          setTimeout(() => (shot.remove(), pop(e.kind, to, e.type)), 700);
         }),
       );
     },

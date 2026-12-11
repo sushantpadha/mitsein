@@ -4,7 +4,7 @@ import { accessories, actionArt, baseNames, tints, type AccessoryPlace } from ".
 import { h } from "./dom";
 import { client } from "./firebase";
 import { notifier } from "./notifier";
-import { actionKinds, type Character } from "./room-client";
+import { actionKinds, physicalKinds, type Character } from "./room-client";
 import type { BreakActivity } from "./timers";
 import { actionIcon, characterSprite } from "./room-scene";
 import type { RoomView } from "./view-model";
@@ -20,6 +20,8 @@ export interface RoomContext {
   target(): string | null;
   shareLink(joinKey: string): string;
   signOut(): void;
+  /** Walking or in a Kiss or Hug right now. */
+  busy(uid: string): boolean;
   /** Opens the Room in an always-on-top mini window; absent where unsupported. */
   popOut?: () => void;
 }
@@ -177,8 +179,13 @@ export function sendPanel(ctx: RoomContext): Panel {
       h("span", {}, actionArt[kind].label),
     ),
   );
+  const physLabel = { kiss: "Kiss", hug: "Hug" };
+  const physButtons = physicalKinds.map((kind) =>
+    h("button", { class: "btn small", "data-kind": kind, onclick: () => to && client.sendPhysical(ctx.roomId, to, kind).catch((e) => console.warn("Not sent:", e)) }, physLabel[kind]),
+  );
+  const physRow = h("div", { class: "row", role: "group", "aria-label": "Physical" }, h("span", { class: "label" }, "Physical"), ...physButtons);
   return {
-    el: section("Send", heading, h("div", { class: "action-grid" }, ...buttons)),
+    el: section("Send", heading, h("div", { class: "action-grid" }, ...buttons), physRow),
     update(view) {
       to = ctx.target();
       const name = view.members.find((m) => m.uid === to)?.name;
@@ -186,6 +193,17 @@ export function sendPanel(ctx: RoomContext): Panel {
       for (const b of buttons) {
         b.disabled = !name;
         b.setAttribute("aria-label", name ? `Send ${actionArt[b.dataset.kind!].label} to ${name}` : actionArt[b.dataset.kind!].label);
+      }
+      // Both seated at their Desks (Away is fine; Offline is refused by the rules) and neither walking nor mid Kiss or Hug.
+      const seated = (uid: string | undefined) => {
+        const m = view.members.find((x) => x.uid === uid);
+        return !!m && m.timer.phase !== "break" && m.presence !== "offline" && !ctx.busy(m.uid);
+      };
+      const can = !!name && seated(to!) && seated(view.members.find((m) => m.isMe)?.uid);
+      for (const b of physButtons) {
+        const label = physLabel[b.dataset.kind as keyof typeof physLabel];
+        b.disabled = !can;
+        b.setAttribute("aria-label", name ? `${label} ${name}: walk over${can ? "" : ", not now"}` : label);
       }
     },
   };

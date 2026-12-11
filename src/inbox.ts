@@ -1,9 +1,9 @@
 // The Reaction popover and the "while you were away" Inbox card.
 import { actionArt } from "./assets";
-import { actionIcon } from "./room-scene";
+import { actionIcon, ago } from "./room-scene";
 import { h } from "./dom";
 import { reactionKinds, type ReactionKind } from "./room-client";
-import type { Bundle } from "./view-model";
+import type { Bundle, PhysicalLine } from "./view-model";
 
 const art = (kind: string) => actionArt[kind] ?? { label: kind };
 
@@ -30,7 +30,11 @@ export function reactionPopover(kind: string, count: number, onReact: (k: Reacti
   );
 }
 
-export function inboxCard(groups: Bundle[], onReact: (ids: string[], k: ReactionKind) => void, onDismiss: () => void) {
+/** "Alice got up to give you a hug (x3) · 2m" */
+export const physicalText = (l: PhysicalLine, now: number) =>
+  `${l.fromName} got up to give you a ${l.kind}${l.count > 1 ? ` (x${l.count})` : ""} · ${ago(now - l.latestAt).replace(" ago", "")}`;
+
+export function inboxCard(groups: Bundle[], physical: PhysicalLine[], now: number, onReact: (ids: string[], k: ReactionKind) => void, onDismiss: () => void) {
   return h(
     "div",
     { class: "frame card inbox", role: "dialog", "aria-label": "While you were away" },
@@ -42,6 +46,7 @@ export function inboxCard(groups: Bundle[], onReact: (ids: string[], k: Reaction
         const what = `${describe(g.kind, g.count)} from ${g.fromName}`;
         return h("li", {}, h("p", {}, actionIcon(g.kind), ` ${what}`), reactionButtons((k) => onReact(g.ids, k), what));
       }),
+      ...physical.map((l) => h("li", {}, h("p", {}, physicalText(l, now)))),
     ),
     groups.length > 1 ? h("div", {}, h("p", { class: "muted" }, "React to all:"), reactionButtons((k) => onReact(groups.flatMap((g) => g.ids), k), "everything")) : null,
     h("button", { class: "btn small", onclick: onDismiss }, "Dismiss"),

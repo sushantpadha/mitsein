@@ -104,6 +104,15 @@ export const accessories = {
 } as const;
 export type AccessoryPlace = keyof typeof accessories;
 
+/** Closed eyes for a Kiss, one frame per Base, drawn over its open eyes. */
+export const eyesClosed: Record<BaseName, string> = {
+  cat: pix(row(7, "....bb...bb.....", "....kk...kk.....")),
+  dog: pix(row(7, ".....bb...bb....", ".....kk...kk....")),
+  octopus: pix(row(6, ".....bb..bb.....", ".....kk..kk.....")),
+};
+/** The blush after a Kiss or Hug: one overlay every Base shares. */
+export const blushArt = pix(row(9, "...rr.....rr...."), { r: "#ff7a9c" });
+
 /** Width and height of a sprite, from its markup. */
 export const spriteSize = (markup: string) => ({ w: Number(markup.match(/width="(\d+)"/)![1]), h: Number(markup.match(/height="(\d+)"/)![1]) });
 

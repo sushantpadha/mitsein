@@ -1,7 +1,7 @@
 // Pure functions: raw Room state + who I am + `now` -> what the UI shows.
 import { deskLayout, type DeskSpot } from "./desk-layout";
 import { deriveTimer, type BreakActivity, type Timer } from "./timers";
-import { BOTTLE_FULL, CHAT_SIZE, EVENT_TTL, GROUP_CHAT, MUG_FULL, pairId, reactionKey, type ActionKind, type Character, type ChatMessage, type Device, type RawChat, type RawEvent, type RawRoom, type RoomState } from "./room-client";
+import { BOTTLE_FULL, CHAT_SIZE, EVENT_TTL, GROUP_CHAT, MUG_FULL, pairId, reactionKey, type ActionKind, type Character, type PhysicalKind, type ChatMessage, type Device, type RawChat, type RawEvent, type RawRoom, type RoomState } from "./room-client";
 
 export const AWAY_AFTER = 5 * 60_000;
 /** Where the Football rests before anyone has kicked it (Room px, its feet): right of the Couch and its Stand spot. */
@@ -47,6 +47,15 @@ export interface Bundle {
   latestAt: number;
 }
 
+/** Physical Actions to me from one sender and kind, newest first. They can't be Reacted to, only dismissed. */
+export interface PhysicalLine {
+  from: string;
+  fromName: string;
+  kind: PhysicalKind;
+  count: number;
+  latestAt: number;
+}
+
 export interface RoomView {
   name: string;
   joinKey: string;
@@ -55,6 +64,8 @@ export interface RoomView {
   events: EventView[];
   /** My Bundles, newest first. */
   inbox: Bundle[];
+  /** My Physical Actions, one line per sender and kind, newest first. */
+  physical: PhysicalLine[];
   /** Breaks other Members started themselves that I could join. */
   invitations: { host: string; hostName: string; endsAt: number }[];
   football: { x: number; y: number; by?: string; at?: number; via?: { x: number; y: number }[] };
@@ -83,7 +94,7 @@ function presenceOf(room: RawRoom, uid: string, now: number) {
 
 export function roomView(state: RoomState, me: string, now: number): RoomView {
   const room = state.room;
-  if (!room) return { name: "", joinKey: "", members: [], events: [], inbox: [], invitations: [], football: FOOTBALL_HOME, lastRead: {} };
+  if (!room) return { name: "", joinKey: "", members: [], events: [], inbox: [], physical: [], invitations: [], football: FOOTBALL_HOME, lastRead: {} };
   const events: EventView[] = Object.entries(room.events ?? {})
     .map(([id, e]) => ({ ...e, id }))
     .sort((a, b) => a.at - b.at || (a.id < b.id ? -1 : 1));
@@ -142,6 +153,17 @@ export function roomView(state: RoomState, me: string, now: number): RoomView {
   const spots = deskLayout(members.length);
   members.forEach((m, i) => (m.spot = spots[i]));
   const inbox = waiting(me);
+  const clearedAt = room.members[me]?.inboxClearedAt ?? 0;
+  const lines = new Map<string, PhysicalLine>();
+  // Newest first, so each line's first event is its newest and the Map keeps lines newest first.
+  for (const e of [...events].reverse()) {
+    if (e.type !== "physical" || e.to !== me || e.at <= clearedAt || now - e.at >= EVENT_TTL || !room.members[e.from]) continue;
+    const key = `${e.from} ${e.kind}`;
+    const line = lines.get(key);
+    if (line) line.count++;
+    else lines.set(key, { from: e.from, fromName: state.profiles[e.from]?.name ?? "Someone", kind: e.kind, count: 1, latestAt: e.at });
+  }
+  const physical = [...lines.values()];
   const myTimer = members.find((m) => m.isMe)?.timer;
   // A Break joined from someone else's can't be joined in turn, even after its host has gone.
   const invitations = members
@@ -152,7 +174,7 @@ export function roomView(state: RoomState, me: string, now: number): RoomView {
     const host = members.find((o) => o.uid === m.timer.joinedBreakOf);
     if (m.timer.joinedBreakOf && (host?.timer.phase !== "break" || host.timer.endsAt !== m.timer.endsAt)) delete m.timer.joinedBreakOf;
   }
-  return { name: room.meta.name, joinKey: room.meta.joinKey, members, events, inbox, invitations, football: room.football ?? FOOTBALL_HOME, groupChat: room.chat?.group, lastRead: room.members[me]?.lastRead ?? {} };
+  return { name: room.meta.name, joinKey: room.meta.joinKey, members, events, inbox, physical, invitations, football: room.football ?? FOOTBALL_HOME, groupChat: room.chat?.group, lastRead: room.members[me]?.lastRead ?? {} };
 }
 
 /** A chat's messages, oldest first. */
