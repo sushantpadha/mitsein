@@ -1,7 +1,7 @@
 // Pure functions: raw Room state + who I am + `now` -> what the UI shows.
 import { deskLayout, type DeskSpot } from "./desk-layout";
 import { deriveTimer, type BreakActivity, type Timer } from "./timers";
-import { EVENT_TTL, reactionKey, type ActionKind, type Character, type Device, type RawEvent, type RawRoom, type RoomState } from "./room-client";
+import { CHAT_SIZE, EVENT_TTL, GROUP_CHAT, pairId, reactionKey, type ActionKind, type Character, type ChatMessage, type Device, type RawChat, type RawEvent, type RawRoom, type RoomState } from "./room-client";
 
 export const AWAY_AFTER = 5 * 60_000;
 export const MUG_DRAIN = 60 * 60_000;
@@ -60,6 +60,9 @@ export interface RoomView {
   /** Breaks other Members started themselves that I could join. */
   invitations: { host: string; hostName: string; endsAt: number }[];
   football: { x: number; y: number; by?: string; at?: number; via?: { x: number; y: number }[] };
+  groupChat?: RawChat;
+  /** The `seq` I've read up to, by chat id. */
+  lastRead: Record<string, number>;
 }
 
 const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
@@ -78,7 +81,7 @@ function presenceOf(room: RawRoom, uid: string, now: number) {
 
 export function roomView(state: RoomState, me: string, now: number): RoomView {
   const room = state.room;
-  if (!room) return { name: "", joinKey: "", members: [], events: [], inbox: [], invitations: [], football: FOOTBALL_HOME };
+  if (!room) return { name: "", joinKey: "", members: [], events: [], inbox: [], invitations: [], football: FOOTBALL_HOME, lastRead: {} };
   const events: EventView[] = Object.entries(room.events ?? {})
     .map(([id, e]) => ({ ...e, id }))
     .sort((a, b) => a.at - b.at || (a.id < b.id ? -1 : 1));
@@ -147,6 +150,58 @@ export function roomView(state: RoomState, me: string, now: number): RoomView {
     const host = members.find((o) => o.uid === m.timer.joinedBreakOf);
     if (m.timer.joinedBreakOf && (host?.timer.phase !== "break" || host.timer.endsAt !== m.timer.endsAt)) delete m.timer.joinedBreakOf;
   }
-  return { name: room.meta.name, joinKey: room.meta.joinKey, members, events, inbox, invitations, football: room.football ?? FOOTBALL_HOME };
+  return { name: room.meta.name, joinKey: room.meta.joinKey, members, events, inbox, invitations, football: room.football ?? FOOTBALL_HOME, groupChat: room.chat?.group, lastRead: room.members[me]?.lastRead ?? {} };
+}
+
+/** A chat's messages, oldest first. */
+export function chatMessages(chat: RawChat | null | undefined): ChatMessage[] {
+  const seq = chat?.seq ?? 0;
+  const out: ChatMessage[] = [];
+  for (let i = Math.max(0, seq - CHAT_SIZE); i < seq; i++) {
+    const m = chat!.messages?.[i % CHAT_SIZE];
+    if (m) out.push(m);
+  }
+  return out;
+}
+
+export interface ChatTab {
+  id: string;
+  label: string;
+  /** A Pair Chat with someone who left: read-only. */
+  archived: boolean;
+  unread: boolean;
+  seq: number;
+  messages: (ChatMessage & { name: string; mine: boolean })[];
+}
+
+/**
+ * The chat selector, in order: my live Pair Chats (the first is the default), the Group Chat, then
+ * archived Pair Chats. A Pair Chat I've never been in a Room with is unknown to me, so archived ones
+ * come from `lastRead`, which every client fills for its live pairs. `pairs` holds the Pair Chats
+ * streamed so far; `names` holds names of people who have left.
+ */
+export function chatTabs(view: RoomView, me: string, pairs: Record<string, RawChat | null>, names: Record<string, string>): ChatTab[] {
+  const name = (uid: string) => view.members.find((m) => m.uid === uid)?.name ?? names[uid] ?? "Someone";
+  const tab = (id: string, label: string, archived: boolean, chat: RawChat | null | undefined): ChatTab => {
+    const seq = chat?.seq ?? 0;
+    return {
+      id,
+      label,
+      archived,
+      seq,
+      unread: seq > (view.lastRead[id] ?? 0),
+      messages: chatMessages(chat).map((m) => ({ ...m, name: name(m.from), mine: m.from === me })),
+    };
+  };
+  const live = view.members.filter((m) => !m.isMe).map((m) => tab(pairId(me, m.uid), m.name, false, pairs[pairId(me, m.uid)]));
+  const liveIds = new Set(live.map((t) => t.id));
+  const group = view.members.length >= 3 || (view.groupChat?.seq ?? 0) > 0 ? [tab(GROUP_CHAT, "Group", false, view.groupChat)] : [];
+  const archived = Object.keys(view.lastRead)
+    .filter((id) => id !== GROUP_CHAT && !liveIds.has(id))
+    .map((id) => {
+      const other = id.split("_").find((u) => u !== me) ?? me;
+      return tab(id, name(other), true, pairs[id]);
+    });
+  return [...live, ...group, ...archived];
 }
 

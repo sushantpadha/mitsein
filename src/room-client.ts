@@ -37,6 +37,8 @@ export interface RawMember {
   lastSeen?: number;
   manualAway?: boolean;
   inboxClearedAt?: number;
+  /** The `seq` I've read up to, by chat id. */
+  lastRead?: Record<string, number>;
 }
 export interface RawConnection {
   device: Device;
@@ -61,12 +63,32 @@ export interface RawRoom {
   football?: { x: number; y: number; by: string; at: number; via?: { x: number; y: number }[] };
   events?: Record<string, RawEvent>;
   timers?: Record<string, RawTimer>;
+  chat?: { group?: RawChat };
 }
 /** Everything a Member's client streams about one Room. */
 export interface RoomState {
   room: RawRoom | null;
   profiles: Record<string, Profile>;
 }
+
+export interface ChatMessage {
+  from: string;
+  text: string;
+  at: number;
+}
+/** A ring buffer: message n lives at key n % CHAT_SIZE; seq counts every message ever sent. */
+export interface RawChat {
+  seq: number;
+  // Firebase hands numeric keys back as an array, which this also fits.
+  messages?: Record<number, ChatMessage | null>;
+}
+export const CHAT_SIZE = 20;
+export const CHAT_MAX = 200;
+export const GROUP_CHAT = "group";
+/** A Pair Chat's id: both uids, sorted. */
+export const pairId = (a: string, b: string) => [a, b].sort().join("_");
+/** Pair Chats live outside the Room, because a Room's read rule would let every Member read them. */
+export const chatPath = (roomId: string, chatId: string) => (chatId === GROUP_CHAT ? `rooms/${roomId}/chat/group` : `pairChats/${roomId}/${chatId}`);
 
 export const EVENT_TTL = 7 * 24 * 60 * 60_000;
 /** A Reaction's key is derived from its Action's, so the rules allow only one. */
@@ -113,6 +135,7 @@ export function roomClient(auth: Auth, db: Database) {
   let serverOffset = 0;
   onValue(r(".info/serverTimeOffset"), (s) => (serverOffset = s.val() ?? 0));
   const now = () => Date.now() + serverOffset;
+  const lastRead = (roomId: string, chatId: string) => r(`rooms/${roomId}/members/${uid()}/lastRead/${chatId}`);
 
   const myTimer = async (roomId: string) => deriveTimer((await get(r(`rooms/${roomId}/timers/${uid()}`))).val() ?? undefined, 0);
   /**
@@ -232,6 +255,7 @@ export function roomClient(auth: Auth, db: Database) {
         // ponytail: two last Members leaving at the same instant can strand an empty Room; fine at this scale.
         if (Object.keys(room.members).length === 1) {
           changes[`rooms/${roomId}`] = null;
+          changes[`pairChats/${roomId}`] = null;
           changes[`joinKeys/${room.meta.joinKey}`] = null;
         } else {
           for (const part of memberParts) changes[`rooms/${roomId}/${part}/${me}`] = null;
@@ -324,6 +348,37 @@ export function roomClient(auth: Auth, db: Database) {
         }
       }
       await update(r(""), changes);
+    },
+
+    /** Sends a chat message. The rules refuse a stale seq, so a clash with another sender retries. */
+    async sendChat(roomId: string, chatId: string, text: string) {
+      const me = uid();
+      const path = chatPath(roomId, chatId);
+      for (let tries = 1; ; tries++) {
+        const seq: number = (await get(r(`${path}/seq`))).val() ?? 0;
+        try {
+          await update(r(path), { seq: seq + 1, [`messages/${seq % CHAT_SIZE}`]: { from: me, text, at: serverTimestamp() } });
+          await set(lastRead(roomId, chatId), seq + 1);
+          return;
+        } catch (e) {
+          if (tries === 5 || !/permission/i.test(String(e))) throw e;
+        }
+      }
+    },
+
+    /** Streams one chat. Returns unsubscribe. */
+    watchChat(roomId: string, chatId: string, onChat: (c: RawChat | null) => void, onError: (e: Error) => void = () => {}) {
+      return onValue(r(chatPath(roomId, chatId)), (s) => onChat(s.val()), onError);
+    },
+
+    /** Marks a chat read up to `seq`, on every device. */
+    async markRead(roomId: string, chatId: string, seq: number) {
+      await set(lastRead(roomId, chatId), seq);
+    },
+
+    /** A name for someone who may have left the Room. */
+    async profileName(who: string): Promise<string> {
+      return (await get(r(`profiles/${who}/name`))).val() ?? "Someone";
     },
 
     /** Clears my Inbox without reacting, on every device. */

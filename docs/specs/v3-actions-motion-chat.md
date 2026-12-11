@@ -128,13 +128,13 @@ G1 (notifications in Chrome on Android) is a separate bug ticket and is not part
 
 ### Data and rules
 
-10. The Group Chat lives at `rooms/$r/chat/group` and a Pair Chat at `rooms/$r/pairs/$a_$b`, where `$a` and `$b` are the two uids, sorted.
+10. The Group Chat lives at `rooms/$r/chat/group` and a Pair Chat at `pairChats/$r/$a_$b`, where `$a` and `$b` are the two uids, sorted. Pair Chats sit outside `rooms/$r` because read rules cascade: every Member can read all of `rooms/$r`, so a Pair Chat there would not be private.
 11. Each chat is a ring buffer: `{ seq, messages: { 0..19: { from, text, at } } }`. Sending writes `seq + 1` and `messages/(seq % 20)` in one multi-path update. The rules require the new `seq` to be the old one plus 1 and the message key to equal `seq % 20`. That makes concurrent senders fail and retry. Old messages are overwritten, so nothing needs cleaning up.
 12. Message rules: `from == auth.uid`, `text` is a string of 1-200 characters, `at <= now`.
 13. A Pair Chat can be read by its two uids and written only while both are Members. Being read-only once archived falls out of this rule.
 14. The Group Chat can be read and written by current Members.
-15. Each Member stores `members/$uid/lastRead/$chatId = seq`. A chat is unread when its `seq` is greater than `lastRead`. Storing it in the database keeps the dot right across devices.
-16. When the last Member leaves, the Room is deleted and every chat goes with it.
+15. Each Member stores `members/$uid/lastRead/$chatId = seq`. A chat is unread when its `seq` is greater than `lastRead`. Storing it in the database keeps the dot right across devices. A client also writes `lastRead = 0` for each live Pair Chat it sees, so the chat can still be found once it is archived.
+16. When the last Member leaves, the Room and `pairChats/$r` are deleted, and every chat goes with them.
 
 ## Done when
 

@@ -8,6 +8,7 @@ import { inboxCard, reactionPopover } from "./inbox";
 import { notifier } from "./notifier";
 import { mePanel, sendPanel, timerPanel, timerText, type Panel } from "./panels";
 import { actionArt } from "./assets";
+import { chatPanel } from "./chat-panel";
 import type { ReactionKind, RoomState } from "./room-client";
 import { createScene, fitScale, ROOM_H, ROOM_W } from "./room-scene";
 import { createStrip } from "./status-strip";
@@ -15,7 +16,7 @@ import { roomView, type RoomView } from "./view-model";
 
 export const shareLink = (joinKey: string) => `${location.origin}${location.pathname}#/j/${joinKey}`;
 
-type Tab = "send" | "timer" | "me";
+type Tab = "send" | "timer" | "me" | "chat";
 const TAB_KEY = "mitsein:tab";
 const ACTIVE_EVERY = 60_000;
 
@@ -50,10 +51,12 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     target: () => (view ? target(view) : null),
     popOut: "documentPictureInPicture" in window ? () => void popOut() : undefined,
   };
+  const chat = chatPanel(roomId, me.uid, (on) => tabButtons.find((b) => b.dataset.tab === "chat")?.classList.toggle("unread", on));
   const panels: Record<Tab, Panel> = {
     send: sendPanel(ctx),
     timer: timerPanel(ctx),
     me: mePanel(ctx),
+    chat,
   };
   let tab = (store.get(TAB_KEY) as Tab) || "send";
   if (!(tab in panels)) tab = "send";
@@ -79,7 +82,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
   const panel = h("div", { class: "panel frame", role: "tabpanel" });
   panel.id = "room-panel";
   const tabButtons = (Object.keys(panels) as Tab[]).map((t) =>
-    h("button", { class: "tab", role: "tab", id: `tab-${t}`, "aria-controls": "room-panel", "data-tab": t, onclick: () => selectTab(t) }, t[0].toUpperCase() + t.slice(1)),
+    h("button", { class: "tab", role: "tab", id: `tab-${t}`, "aria-controls": "room-panel", "data-tab": t, onclick: () => selectTab(t) }, t[0].toUpperCase() + t.slice(1), h("span", { class: "dot", "aria-hidden": "true" })),
   );
   const tabbar = h("nav", { class: "tabbar", role: "tablist", "aria-label": "Panels" }, ...tabButtons);
   const overlay = h("div", { class: "overlay" });
@@ -116,6 +119,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     for (const b of tabButtons) b.setAttribute("aria-selected", String(b.dataset.tab === t));
     panel.setAttribute("aria-labelledby", `tab-${t}`);
     panel.replaceChildren(panels[t].el);
+    refresh(); // the Chat panel marks a chat read once it shows
   }
   selectTab(tab);
 
@@ -250,6 +254,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     closed = true;
     pip?.close();
     stop();
+    chat.dispose();
     clearInterval(tick);
     ro.disconnect();
     for (const e of activity) removeEventListener(e, active);

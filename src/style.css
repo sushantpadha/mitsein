@@ -363,3 +363,26 @@ button.bubble { cursor: pointer; box-shadow: 0 0 0 1px var(--accent); }
 .panel-section label { font-size: 10px; display: inline-flex; gap: 4px; align-items: center; }
 .input.num { width: 4.5em; flex: none; }
 .timer-status { font-size: 12px; }
+
+/* Chat tab */
+.dot { display: none; width: 6px; height: 6px; margin-left: 4px; vertical-align: middle; background: var(--accent); }
+.unread > .dot { display: inline-block; }
+.chat { display: flex; flex-direction: column; gap: 6px; min-height: 0; }
+.chat[hidden] { display: none; }
+.chat-tabs { display: flex; gap: 4px; flex-wrap: wrap; }
+.chat-tab[aria-selected="true"] { outline: 2px solid var(--accent); }
+.chat-tab.archived { opacity: 0.5; }
+.chat-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; overflow-y: auto; max-height: 22dvh; font-size: 11px; }
+.chat-msg { align-self: flex-start; max-width: 85%; padding: 4px 6px; background: var(--panel-hi); overflow-wrap: anywhere; }
+.chat-msg.mine { align-self: flex-end; text-align: right; }
+.chat-name { display: block; font-size: 9px; color: var(--muted); }
+.chat-msg.mine .chat-name { color: var(--me); }
+.chat-time { display: none; font-size: 9px; color: var(--muted); }
+.chat-msg:hover .chat-time, .chat-msg:focus .chat-time { display: block; }
+.chat-none { align-self: center; }
+.chat-form { flex-wrap: nowrap; }
+@media (min-width: 600px) {
+  .chat-panel { display: flex; flex-direction: column; height: 100%; }
+  .chat { flex: 1; }
+  .chat-list { flex: 1; max-height: none; }
+}
