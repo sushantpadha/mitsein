@@ -12,7 +12,11 @@ export interface RawTimer {
   breakMin: number;
   /** The host's uid, if this Break was joined. */
   joinedBreakOf?: string;
+  /** What the Character does during this Break. Absent means "couch". Cleared by every new timer write. */
+  activity?: BreakActivity;
 }
+
+export type BreakActivity = "couch" | "football" | "stand";
 
 export interface Timer {
   phase: "idle" | "focus" | "break";

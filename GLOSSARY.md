@@ -54,14 +54,26 @@ _Avoid_: Reply, acknowledgement
 The Actions a Member received but has not yet reacted to or dismissed, shown when they next open the Room.
 _Avoid_: Notifications, missed messages
 
-## Mugs
+## Drinks
 
 **Mug**:
 A Member's drink on their Desk, which slowly empties over time until they refill it.
 _Avoid_: Cup, coffee
 
+**Water Bottle**:
+A Member's water on their Desk. Like the Mug it empties over time, but faster.
+_Avoid_: Bottle, flask
+
 **Refill**:
-Filling one's own Mug back to full.
+Filling one's own Mug or Water Bottle back to full.
+
+**Refill Machine**:
+The machine in the Room where Mugs are refilled.
+_Avoid_: Coffee machine, dispenser
+
+**Water Station**:
+The spot in the Room where Water Bottles are refilled.
+_Avoid_: Water cooler, tap
 
 ## Focus and breaks
 
@@ -72,6 +84,18 @@ _Avoid_: Session, pomodoro, work block
 **Break**:
 A rest period that one Member starts and others may join, sharing its end time.
 _Avoid_: Pause
+
+**Couch**:
+The sofa at the bottom of the Room where Characters sit during a Break.
+_Avoid_: Sofa, lounge, Break spot
+
+**Break Activity**:
+What a Character does during a Break: sit on the Couch (the default), play with the Football, or stand.
+_Avoid_: Action (that is a gesture sent to another Member), break action
+
+**Football**:
+The one ball in the Room, near the Couch, that Members on a Break can kick around.
+_Avoid_: Ball, soccer ball, toy
 
 **Break Invitation**:
 The offer a Member's Character makes to the Room when that Member starts a Break.

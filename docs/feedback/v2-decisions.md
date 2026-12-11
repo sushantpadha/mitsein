@@ -1,0 +1,15 @@
+# v2 decisions waiting for the human's review
+
+Calls made while the human was away, each with the default taken. Change any of them and the build follows. Newest at the bottom.
+
+| # | Decision | Default taken | Why |
+|---|---|---|---|
+| 1 | Scope of v2 | Room look, Desk and props, layouts, machines, Couch Breaks, Break Activities, Football, Water Bottle, Refill trips, B5 fix. Chat (G2), Physical Actions (B3, B4), working motions (C1), icons (B1) and Bundles (B2) are later. | Gives a finished, testable checkpoint without spending the whole budget. Chat and Physical Actions each need their own spec and rules work. |
+| 2 | "Move the agents diagonally up" | Moved each Character up and to the right, into the Desk toward the keyboard. | Read "up" as toward the Desk. Names are now hover-only, so they no longer cover the keyboard either way. |
+| 3 | Names on touch screens | A name shows on hover, on keyboard focus, and while its Character is selected. | Phones have no hover. |
+| 4 | Water Bottle drain | 30 minutes from full to empty (the Mug takes 60). | "Drains faster than the Mug"; tunable in `BOTTLE_DRAIN`. |
+| 5 | Where the Break Activity is stored | On the Member's timer (`timers/$uid/activity`). | Every new timer write clears it, so it ends with the Break for free. |
+| 6 | Refill trips | The level updates at once; the walk to the machine and back is only animation, played on every client. | Simplest way to show the trip without waiting on the walk. |
+| 7 | Football kicks | A kick moves the Football to a random spot in the open floor near the Couch; clients animate the roll. Only Members on a Break may kick. | No physics, as agreed. |
+| 8 | Snow in the Christmas theme | Only seen through the window. | Indoor snow looked wrong. Christmas and Beach are not in v2 anyway. |
+| 9 | Prototype viewer | Served by the main dev server at `http://localhost:5173/prototype-room.html`. | Vite allows one dev server per project, so `npm run prototype` can't run next to `npm run dev:emu`. |

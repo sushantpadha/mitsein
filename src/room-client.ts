@@ -15,7 +15,7 @@ import {
   type Database,
 } from "firebase/database";
 
-import { deriveTimer, type RawTimer } from "./timers";
+import { deriveTimer, type BreakActivity, type RawTimer } from "./timers";
 
 export type Base = "cat" | "dog" | "octopus";
 export interface Character {
@@ -56,6 +56,9 @@ export interface RawRoom {
   members: Record<string, RawMember>;
   connections?: Record<string, Record<string, RawConnection>>;
   mugs?: Record<string, { refilledAt: number }>;
+  bottles?: Record<string, { refilledAt: number }>;
+  /** The one Football: where it rests (Room px, its feet), who kicked it last and when. */
+  football?: { x: number; y: number; by: string; at: number };
   events?: Record<string, RawEvent>;
   timers?: Record<string, RawTimer>;
 }
@@ -229,6 +232,19 @@ export function roomClient(auth: Auth, db: Database) {
 
     async refill(roomId: string) {
       await set(r(`rooms/${roomId}/mugs/${uid()}/refilledAt`), serverTimestamp());
+    },
+
+    // v2 contract: implemented by the data agent.
+    async refillBottle(roomId: string): Promise<void> {
+      throw new Error(`refillBottle not implemented (${roomId})`);
+    },
+    /** Sets my Break Activity. Only while I'm on a Break. */
+    async setBreakActivity(roomId: string, activity: BreakActivity): Promise<void> {
+      throw new Error(`setBreakActivity not implemented (${roomId}, ${activity})`);
+    },
+    /** Moves the Football to x, y (Room px). Only while I'm on a Break. */
+    async kickFootball(roomId: string, x: number, y: number): Promise<void> {
+      throw new Error(`kickFootball not implemented (${roomId}, ${x}, ${y})`);
     },
 
     /**
