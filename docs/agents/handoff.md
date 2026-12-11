@@ -37,17 +37,18 @@ Do these first, in `src/assets.ts`, `src/desk-layout.ts` and `src/room-scene.ts`
 - A grey ellipse shows on the floor by an empty Desk while its Member is on a Break.
 - A Character at the Stand spot can overlap a Football kicked onto that spot.
 
-## Still pending from the feedback doc
+## After the visual fixes: v3
 
-Each needs its own grilling and spec pass (see `docs/feedback/2026-12-11-ui-and-features.md`):
+B1, B2, B3, B4, C1 and G2 were grilled on 2026-12-11. Everything decided is in `docs/specs/v3-actions-motion-chat.md`, with the rule change in `docs/adr/0003-others-may-fill-drinks.md` and new terms in `GLOSSARY.md`. Next step: `/to-tickets` from that spec, built in the order B1, B2, G2, C1, B3, B4.
 
-- **B1:** pixel-art icons for every Action and Reaction.
-- **B2:** Bundles: stacks of up to 25, then a new Bundle.
-- **B3:** Physical Actions: Giving a Kiss or a Hug, with the walk-up, clashes and the `events` type.
-- **B4:** fill someone else's Mug or Water Bottle (needs an ADR, because it changes the security rules).
-- **C1:** working motions at the Desk (typing, notebook, Mug, book, plant), using the decided time split.
-- **G2:** Group Chat and Pair Chat.
-- **G1:** notifications in Chrome on Android.
+Two v3 decisions change v2 code:
+
+- The Mug and Water Bottle stop draining with time. They store an integer `level` and lose a sip only when the owner's Character drinks (C1).
+- The books leave the Desk (visual fixes), so C1 has no book motion.
+
+Still pending and not grilled:
+
+- **G1:** notifications in Chrome on Android (a bug, see the feedback doc).
 - Desk props chosen per Member, Ambiences (Christmas, Beach), and the Music and Jenga Break Activities.
 - Older open items: Offline Focus becoming a Break, ADR-0002's out-of-date Room size, glossary clashes in code (`seat`, `Slot`, `"idle"`), `localStorage` without try/catch in `main.ts`, Pop out dialogs and Copy link, and "(with Bob)" staying after the host ends early.
 

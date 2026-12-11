@@ -43,8 +43,20 @@ A Member who is not connected. Their Desk stays, with their Character asleep.
 ## Interactions
 
 **Action**:
-A small gesture one Member sends to another: a smile, heart, hug, kiss, "drink water" or a marshmallow in their mug.
+A small gesture one Member sends to another. It is either a Virtual Action or a Physical Action.
 _Avoid_: Poke, reaction (for the sent gesture), message
+
+**Virtual Action**:
+An Action that flies from the sender's Character to the receiver's: a smile, heart, hug, kiss, "drink water" or a marshmallow in their Mug. Shown as a pixel-art icon. It can be Reacted to.
+_Avoid_: Flying Action, emoji
+
+**Physical Action**:
+An Action where the sender's Character gets up and walks over to do it: Kiss, Hug, Fill Mug or Fill water. Shown as words, not an icon. It lands in the Inbox but can't be Reacted to.
+_Avoid_: Flying Action, live action
+
+**Bundle**:
+Up to 25 Virtual Actions of one kind from one sender, shown together in the Inbox. The 26th starts a new Bundle. A Reaction covers one Bundle.
+_Avoid_: Stack, group, pile
 
 **Reaction**:
 What the receiving Member does in response to an Action, either live or later when they come back to it.
@@ -54,18 +66,26 @@ _Avoid_: Reply, acknowledgement
 The Actions a Member received but has not yet reacted to or dismissed, shown when they next open the Room.
 _Avoid_: Notifications, missed messages
 
+**Desk props**:
+The fixed things on every Desk: monitor, keyboard, mouse, notebook, plant, Mug and Water Bottle.
+_Avoid_: Items, decorations
+
+**Working motion**:
+A short animation a seated Character plays at their Desk, such as typing, writing in the notebook, drinking or watering the plant.
+_Avoid_: Idle animation, activity
+
 ## Drinks
 
 **Mug**:
-A Member's drink on their Desk, which slowly empties over time until they refill it.
+A Member's drink on their Desk. It holds 8 sips and empties only when their Character drinks from it.
 _Avoid_: Cup, coffee
 
 **Water Bottle**:
-A Member's water on their Desk. Like the Mug it empties over time, but faster.
+A Member's water on their Desk. Like the Mug it empties only when their Character drinks, but it holds 5 sips.
 _Avoid_: Bottle, flask
 
 **Refill**:
-Filling one's own Mug or Water Bottle back to full.
+Filling a Mug or Water Bottle back to full. A Member refills their own, or fills someone else's with a Physical Action.
 
 **Refill Machine**:
 The machine in the Room where Mugs are refilled.
@@ -100,3 +120,13 @@ _Avoid_: Ball, soccer ball, toy
 **Break Invitation**:
 The offer a Member's Character makes to the Room when that Member starts a Break.
 _Avoid_: Break request, break notification
+
+## Chat
+
+**Group Chat**:
+The chat for every Member of a Room. It starts when a third Member joins.
+_Avoid_: Room chat, channel
+
+**Pair Chat**:
+The private chat between two Members. Only those two can read it. When one of them leaves it is archived and becomes read-only.
+_Avoid_: DM, private message, whisper
