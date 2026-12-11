@@ -129,6 +129,37 @@
             }
           }
         },
+        "bottles": {
+          "$uid": {
+            ".write": "auth != null && auth.uid == $uid && (root.child('rooms').child($roomId).child('members').child(auth.uid).exists() || newData.parent().parent().child('members').child(auth.uid).exists())",
+            ".validate": "$uid == auth.uid && newData.hasChildren(['refilledAt'])",
+            "refilledAt": {
+              ".validate": "newData.isNumber() && newData.val() <= now"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
+        "football": {
+          ".write": "auth != null && newData.exists() && root.child('rooms').child($roomId).child('members').child(auth.uid).exists()",
+          ".validate": "newData.hasChildren(['x', 'y', 'by', 'at']) && newData.parent().child('timers').child(auth.uid).child('phase').val() == 'break' && newData.parent().child('timers').child(auth.uid).child('endsAt').val() > now",
+          "x": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 176"
+          },
+          "y": {
+            ".validate": "newData.isNumber() && newData.val() >= 40 && newData.val() <= 144"
+          },
+          "by": {
+            ".validate": "newData.val() == auth.uid"
+          },
+          "at": {
+            ".validate": "newData.isNumber() && newData.val() <= now"
+          },
+          "$other": {
+            ".validate": false
+          }
+        },
         "events": {
           ".indexOn": [
             "at"
@@ -177,6 +208,9 @@
             },
             "breakMin": {
               ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 60"
+            },
+            "activity": {
+              ".validate": "(newData.val() == 'couch' || newData.val() == 'football' || newData.val() == 'stand') && newData.parent().child('phase').val() == 'break'"
             },
             "joinedBreakOf": {
               ".validate": "newData.isString() && newData.parent().parent().parent().child('members').child(newData.val()).exists()"

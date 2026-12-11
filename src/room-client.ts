@@ -75,7 +75,7 @@ export const reactionKey = (actionId: string) => `${actionId}_r`;
 export const defaultCharacter: Character = { base: "cat", tint: "#f2c48d", head: "", face: "", neck: "" };
 
 /** Per-Member branches of a Room, cleared when a Member leaves. */
-const memberParts = ["members", "connections", "mugs", "timers"];
+const memberParts = ["members", "connections", "mugs", "bottles", "timers"];
 
 export type RoomErrorCode = "full" | "invalid-link" | "already-member";
 export class RoomError extends Error {
@@ -115,6 +115,19 @@ export function roomClient(auth: Auth, db: Database) {
   const now = () => Date.now() + serverOffset;
 
   const myTimer = async (roomId: string) => deriveTimer((await get(r(`rooms/${roomId}/timers/${uid()}`))).val() ?? undefined, 0);
+  /**
+   * My running Break as a raw timer. A Focus that rolled into a Break is still
+   * stored as a Focus, which the rules don't count, so `rolled` says it must be
+   * written out as a Break first.
+   */
+  const myBreak = async (roomId: string) => {
+    const raw: RawTimer | null = (await get(r(`rooms/${roomId}/timers/${uid()}`))).val();
+    const t = deriveTimer(raw ?? undefined, now());
+    if (!raw || t.phase !== "break") throw new Error("not on a Break");
+    if (raw.phase === "break") return { timer: raw, rolled: false };
+    const timer: RawTimer = { phase: "break", startedAt: raw.endsAt, endsAt: t.endsAt, focusMin: t.focusMin, breakMin: t.breakMin };
+    return { timer, rolled: true };
+  };
 
   return {
     /** The server's clock, as best this client knows it. */
@@ -140,6 +153,7 @@ export function roomClient(auth: Auth, db: Database) {
           desks: { 0: me },
           members: { [me]: { desk: "0", joinedAt: serverTimestamp(), joinKey } },
           mugs: { [me]: { refilledAt: serverTimestamp() } },
+          bottles: { [me]: { refilledAt: serverTimestamp() } },
         },
         [`joinKeys/${joinKey}`]: roomId,
         [`profiles/${me}/rooms/${roomId}`]: true,
@@ -161,6 +175,7 @@ export function roomClient(auth: Auth, db: Database) {
             [`rooms/${roomId}/desks/${desk}`]: me,
             [`rooms/${roomId}/members/${me}`]: { desk: String(desk), joinedAt: serverTimestamp(), joinKey },
             [`rooms/${roomId}/mugs/${me}`]: { refilledAt: serverTimestamp() },
+            [`rooms/${roomId}/bottles/${me}`]: { refilledAt: serverTimestamp() },
             [`profiles/${me}/rooms/${roomId}`]: true,
           });
           return roomId;
@@ -234,17 +249,22 @@ export function roomClient(auth: Auth, db: Database) {
       await set(r(`rooms/${roomId}/mugs/${uid()}/refilledAt`), serverTimestamp());
     },
 
-    // v2 contract: implemented by the data agent.
     async refillBottle(roomId: string): Promise<void> {
-      throw new Error(`refillBottle not implemented (${roomId})`);
+      await set(r(`rooms/${roomId}/bottles/${uid()}/refilledAt`), serverTimestamp());
     },
     /** Sets my Break Activity. Only while I'm on a Break. */
     async setBreakActivity(roomId: string, activity: BreakActivity): Promise<void> {
-      throw new Error(`setBreakActivity not implemented (${roomId}, ${activity})`);
+      const { timer } = await myBreak(roomId);
+      await set(r(`rooms/${roomId}/timers/${uid()}`), { ...timer, activity });
     },
     /** Moves the Football to x, y (Room px). Only while I'm on a Break. */
     async kickFootball(roomId: string, x: number, y: number): Promise<void> {
-      throw new Error(`kickFootball not implemented (${roomId}, ${x}, ${y})`);
+      const me = uid();
+      const { timer, rolled } = await myBreak(roomId);
+      await update(r(`rooms/${roomId}`), {
+        ...(rolled ? { [`timers/${me}`]: timer } : {}),
+        football: { x, y, by: me, at: serverTimestamp() },
+      });
     },
 
     /**
@@ -353,10 +373,13 @@ export function roomClient(auth: Auth, db: Database) {
      * rolled into a Break doesn't move that Break's end (others may have joined it).
      */
     async setTimerLengths(roomId: string, focusMin: number, breakMin: number) {
-      const t = deriveTimer((await get(r(`rooms/${roomId}/timers/${uid()}`))).val() ?? undefined, now());
+      const raw: RawTimer | null = (await get(r(`rooms/${roomId}/timers/${uid()}`))).val();
+      const t = deriveTimer(raw ?? undefined, now());
       // The rules only accept joinedBreakOf while the host is still a Member.
       const host = t.joinedBreakOf && (await get(r(`rooms/${roomId}/members/${t.joinedBreakOf}`))).exists() ? { joinedBreakOf: t.joinedBreakOf } : {};
-      const running = t.phase === "idle" ? {} : { startedAt: now(), endsAt: t.endsAt, ...host };
+      // The same Break goes on, so its Activity does too.
+      const activity = t.phase === "break" && raw?.phase === "break" && raw.activity ? { activity: raw.activity } : {};
+      const running = t.phase === "idle" ? {} : { startedAt: now(), endsAt: t.endsAt, ...host, ...activity };
       await set(r(`rooms/${roomId}/timers/${uid()}`), { phase: t.phase, ...running, focusMin, breakMin });
     },
 
