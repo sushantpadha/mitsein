@@ -58,7 +58,7 @@ export interface RawRoom {
   mugs?: Record<string, { refilledAt: number }>;
   bottles?: Record<string, { refilledAt: number }>;
   /** The one Football: where it rests (Room px, its feet), who kicked it last and when. */
-  football?: { x: number; y: number; by: string; at: number };
+  football?: { x: number; y: number; by: string; at: number; via?: { x: number; y: number }[] };
   events?: Record<string, RawEvent>;
   timers?: Record<string, RawTimer>;
 }
@@ -257,13 +257,13 @@ export function roomClient(auth: Auth, db: Database) {
       const { timer } = await myBreak(roomId);
       await set(r(`rooms/${roomId}/timers/${uid()}`), { ...timer, activity });
     },
-    /** Moves the Football to x, y (Room px). Only while I'm on a Break. */
-    async kickFootball(roomId: string, x: number, y: number): Promise<void> {
+    /** Moves the Football to x, y (Room px), rolling through the bounce points `via` (at most 2). Only while I'm on a Break. */
+    async kickFootball(roomId: string, x: number, y: number, via: { x: number; y: number }[] = []): Promise<void> {
       const me = uid();
       const { timer, rolled } = await myBreak(roomId);
       await update(r(`rooms/${roomId}`), {
         ...(rolled ? { [`timers/${me}`]: timer } : {}),
-        football: { x, y, by: me, at: serverTimestamp() },
+        football: { x, y, by: me, at: serverTimestamp(), ...(via.length ? { via } : {}) },
       });
     },
 
@@ -364,7 +364,7 @@ export function roomClient(auth: Auth, db: Database) {
 
     async stopTimer(roomId: string) {
       const { focusMin, breakMin } = await myTimer(roomId);
-      await set(r(`rooms/${roomId}/timers/${uid()}`), { phase: "idle", focusMin, breakMin });
+      await set(r(`rooms/${roomId}/timers/${uid()}`), { phase: "none", focusMin, breakMin });
     },
 
     /**
@@ -379,7 +379,7 @@ export function roomClient(auth: Auth, db: Database) {
       const host = t.joinedBreakOf && (await get(r(`rooms/${roomId}/members/${t.joinedBreakOf}`))).exists() ? { joinedBreakOf: t.joinedBreakOf } : {};
       // The same Break goes on, so its Activity does too.
       const activity = t.phase === "break" && raw?.phase === "break" && raw.activity ? { activity: raw.activity } : {};
-      const running = t.phase === "idle" ? {} : { startedAt: now(), endsAt: t.endsAt, ...host, ...activity };
+      const running = t.phase === "none" ? {} : { startedAt: now(), endsAt: t.endsAt, ...host, ...activity };
       await set(r(`rooms/${roomId}/timers/${uid()}`), { phase: t.phase, ...running, focusMin, breakMin });
     },
 

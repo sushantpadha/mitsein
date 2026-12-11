@@ -46,7 +46,7 @@ describe("Presence", () => {
     await alice.see(roomId, (v) => v.members.some((m) => m.uid === bob.uid && m.presence === "online"));
   });
 
-  it("a Member idle on every connection for over 5 minutes shows as Away", async () => {
+  it("a Member inactive on every connection for over 5 minutes shows as Away", async () => {
     const { roomId, people } = await roomWith("alice", "bob");
     const [alice, bob] = people;
     bob.client.connect(roomId, "desktop");

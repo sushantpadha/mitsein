@@ -19,7 +19,8 @@ type Tab = "send" | "timer" | "me";
 const TAB_KEY = "mitsein:tab";
 const ACTIVE_EVERY = 60_000;
 
-const store = {
+/** localStorage that fails quietly where storage is blocked. */
+export const store = {
   get: (k: string) => {
     try {
       return localStorage.getItem(k);
@@ -30,6 +31,11 @@ const store = {
   set: (k: string, v: string) => {
     try {
       localStorage.setItem(k, v);
+    } catch {}
+  },
+  remove: (k: string) => {
+    try {
+      localStorage.removeItem(k);
     } catch {}
   },
 };
@@ -85,7 +91,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
   const scene = createScene({
     onSelect: select,
     onRefill: () => client.refill(roomId),
-    onKick: (x, y) => client.kickFootball(roomId, x, y).catch((e) => console.warn("Kick not sent:", e)),
+    onKick: (path) => client.kickFootball(roomId, path[path.length - 1].x, path[path.length - 1].y, path.slice(0, -1)).catch((e) => console.warn("Kick not sent:", e)),
     onBubble: (g) => {
       inboxKey = null;
       overlay.replaceChildren(reactionPopover(g.kind, g.count, (k) => react(g.ids, k), closeOverlay));

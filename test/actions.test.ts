@@ -182,7 +182,7 @@ describe("Review fixes", () => {
       ...extra,
     });
     for (const extra of [
-      { timers: { [bob.uid]: { phase: "idle", focusMin: 25, breakMin: 5 } } },
+      { timers: { [bob.uid]: { phase: "none", focusMin: 25, breakMin: 5 } } },
       { mugs: { [bob.uid]: { refilledAt: serverTimestamp() } } },
       { connections: { [bob.uid]: { c1: { device: "phone", lastActive: serverTimestamp() } } } },
       { events: { e1: { type: "action", from: bob.uid, to: alice.uid, kind: "hug", at: serverTimestamp() } } },
