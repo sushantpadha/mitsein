@@ -224,21 +224,59 @@ export const icons = {
   bottle: pix([".oo.", "oooo", "o..o", "o..o", "o..o", "o..o", "o..o", "oooo"]),
 };
 
-// Action and Reaction icons, 8x8, drawn like the usual emoji. b is currentColor, so a Reaction's
-// arrow takes the CSS colour. Review later: 8x8 against something larger, once seen in the Room.
-const face = { y: "#ffd34d", u: "#5fb7e5" };
+// Action and Reaction icons, 16x16, drawn like the usual emoji. b is currentColor, so a Reaction's
+// arrow takes the CSS colour. Heart, water, marshmallow and the hug's face are the first 8x8 drawings
+// doubled. Faces share one disc (y) and draw their features over it.
+const face = { y: "#ffd34d", Y: "#e0a92a", u: "#5fb7e5" };
 const skin = { h: "#f5c06a", H: "#c98b3a" };
+const lips = { r: "#e5484d", R: "#a8303a" };
+
+/** Each pixel doubled: an 8x8 drawing as 16x16. */
+const x2 = (rows: string[]) => rows.flatMap((r) => [[...r].map((c) => c + c).join(""), [...r].map((c) => c + c).join("")]);
+/** `layer` drawn over `base`; "." in the layer keeps the base pixel. */
+const over = (base: string[], layer: string[]) => base.map((r, y) => [...r].map((c, x) => (layer[y]?.[x] && layer[y][x] !== "." ? layer[y][x] : c)).join(""));
+/** A round yellow face, shaded at the lower right. */
+const disc = [
+  ".....oooooo.....", "...ooyyyyyyoo...", "..oyywyyyyyyyo..", ".oyywyyyyyyyyyo.", ".oyyyyyyyyyyyyo.", "oyyyyyyyyyyyyyyo",
+  "oyyyyyyyyyyyyyyo", "oyyyyyyyyyyyyyyo", "oyyyyyyyyyyyyyyo", "oyyyyyyyyyyyyyYo", "oyyyyyyyyyyyyyYo", ".oyyyyyyyyyyyYo.",
+  ".oyyyyyyyyyyYYo.", "..oyyyyyyyyYYo..", "...ooyyyyYYoo...", ".....oooooo.....",
+];
+const _ = "................";
+/** An open hand, fingers up, 7 wide; the right one is mirrored. */
+const hand = [".o.o.o.", "ohohoho", "ohHhHho", "ohhhhho", "ohhhhho", "ohhhhho", ".ohhho.", "..ooo.."];
+const hands = [...Array(8).fill(_), ...hand.map((r) => r + ".." + [...r].reverse().join(""))];
 
 /** Icons and labels for Virtual Actions and Reactions. */
 export const actionArt: Record<string, { icon: string; label: string }> = {
-  smile: { label: "Smile", icon: pix(["..oooo..", ".oyyyyo.", "oyoyyoyo", "oyyyyyyo", "oyoyyoyo", "oyyooyyo", ".oyyyyo.", "..oooo.."], face) },
-  heart: { label: "Heart", icon: pix([".oo..oo.", "owroorro", "orrrrrro", "orrrrrro", ".orrrro.", "..orro..", "...oo...", "........"], { r: "#e5484d" }) },
-  hug: { label: "Hug", icon: pix(["..oooo..", ".oyyyyo.", "oyoyyoyo", "oyyyyyyo", "hhyooyhh", "hHhyyhHh", ".ohyyho.", "..oooo.."], { ...face, ...skin }) },
-  kiss: { label: "Kiss", icon: pix(["........", ".oo..oo.", "orroorro", "orwrrrro", "oooooooo", "orrrrrro", ".orrrro.", "..oooo.."], { r: "#e5484d" }) },
-  "drink-water": { label: "Drink water", icon: pix(["...oo...", "..ouuo..", ".ouuuuo.", "ouuuuuuo", "ouwuuuuo", "ouwuuuuo", ".ouuuuo.", "..oooo.."], face) },
-  marshmallow: { label: "Marshmallow", icon: pix(["........", "..oooo..", ".owwwwo.", "oggwwggo", "owwwwwwo", "owwwwwwo", ".owwwwo.", "..oooo.."], { g: "#e8d0dc" }) },
-  aww: { label: "Aww", icon: pix(["..oooo..", ".oyyyyo.", "okwyykwo", "okkyykko", "ouyyyyuo", "oyyooyyo", ".oyyyyo.", "..oooo.."], face) },
-  haha: { label: "Haha", icon: pix(["..oooo..", ".oyyyyo.", "okyyyyko", "oykyykyo", "oyyyyyyo", "okkkkkko", ".okppko.", "..oooo.."], face) },
-  thanks: { label: "Thanks", icon: pix(["...oo...", "..oHho..", "..oHho..", ".ohHhho.", ".ohHhho.", "ohhHhhho", "ohhHhhho", "oooooooo"], skin) },
-  "return-it": { label: "Return it", icon: pix(["..b.....", ".bb.....", "bbbbbbb.", ".bb....b", "..b....b", ".......b", "..bbbbb.", "........"]) },
+  smile: { label: "Smile", icon: pix(over(disc, [_, _, _, _, _, "....kk....kk....", "....kk....kk....", "....kk....kk....", _, "..pp........pp..", "...k........k...", "....k......k....", ".....kkkkkk.....", _, _, _]), face) },
+  heart: { label: "Heart", icon: pix(x2([".oo..oo.", "owroorro", "orrrrrro", "orrrrrro", ".orrrro.", "..orro..", "...oo...", "........"]), lips) },
+  hug: {
+    label: "Hug",
+    icon: pix(over(x2(["..oooo..", ".oyyyyo.", "oyoyyoyo", "oyyyyyyo", "oyyooyyo", "oyyyyyyo", ".oyyyyo.", "..oooo.."]), hands), { ...face, ...skin }),
+  },
+  kiss: {
+    label: "Kiss",
+    icon: pix([
+      _, _, _, "...oooo..oooo...", "..orrrroorrrro..", ".orwrrrrrrrrrro.", "orwrrrrrrrrrrrro", "oRRRRRRRRRRRRRRo",
+      ".oooooooooooooo.", "orrrrrrrrrrrrrro", "orrrrrrrrrrrrrro", ".orrrrrrrrrrrro.", "..oRRrrrrrrRRo..", "...oooooooooo...", _, _,
+    ], lips),
+  },
+  "drink-water": { label: "Drink water", icon: pix(x2(["...oo...", "..ouuo..", ".ouuuuo.", "ouuuuuuo", "ouwuuuuo", "ouwuuuuo", ".ouuuuo.", "..oooo.."]), face) },
+  marshmallow: { label: "Marshmallow", icon: pix(x2(["........", "..oooo..", ".owwwwo.", "oggwwggo", "owwwwwwo", "owwwwwwo", ".owwwwo.", "..oooo.."]), { g: "#e8d0dc" }) },
+  aww: { label: "Aww", icon: pix(over(disc, [_, _, _, "...kk......kk...", _, "...kkk....kkk...", "...kwk....kwk...", "...kkk....kkk...", "...uuu....uuu...", "....u......u....", "....u......u....", "......kkkk......", ".....k....k.....", _, _, _]), face) },
+  haha: { label: "Haha", icon: pix(over(disc, [_, _, _, _, "...k........k...", "....kk....kk....", "...k........k...", _, "...kkkkkkkkkk...", "...kwwwwwwwwk...", "....kkkkkkkk....", ".....kppppk.....", "......kkkk......", _, _, _]), face) },
+  thanks: {
+    label: "Thanks",
+    icon: pix([
+      _, ".......oo.......", "......ohHo......", "......ohHo......", ".....ohhHho.....", ".....ohhHho.....", "....ohhhHhho....", "....ohhhHhho....",
+      "...ohhhhHhhho...", "...ohhhhHhhho...", "..ohhhhhHhhhho..", "..ohhhhoohhhho..", "..oSSSSooSSSSo..", "..oSSSSooSSSSo..", "..oooooooooooo..", _,
+    ], { ...skin, S: "#4d7ce5" }),
+  },
+  "return-it": {
+    label: "Return it",
+    icon: pix([
+      _, _, "....b...........", "...bb...........", "..bbbbbbbbbb....", ".bbbbbbbbbbbb...", "..bbbbbbbbbbbb..", "...bb.......bbb.",
+      "....b........bb.", ".............bb.", ".............bb.", "............bbb.", "....bbbbbbbbbb..", "....bbbbbbbbb...", _, _,
+    ]),
+  },
 };

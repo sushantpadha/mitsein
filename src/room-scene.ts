@@ -69,7 +69,7 @@ export interface SceneHandlers {
 }
 
 const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
-/** An Action or Reaction icon, drawn at its 8x8 size; CSS scales it up outside the Room. */
+/** An Action or Reaction icon, drawn at its 16x16 size; CSS doubles it on the Send buttons. */
 export function actionIcon(kind: string) {
   const el = h("span", { class: "icon", "aria-hidden": "true" });
   const markup = actionArt[kind]?.icon;

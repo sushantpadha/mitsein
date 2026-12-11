@@ -15,7 +15,7 @@ All landed in `01a44e3` (iso monitor and notebook, books gone, Mug and notebook 
 
 ## v3
 
-B1, B2, B3, B4, C1 and G2 were grilled on 2026-12-11. Everything decided is in `docs/specs/v3-actions-motion-chat.md`, with the rule change in `docs/adr/0003-others-may-fill-drinks.md` and new terms in `GLOSSARY.md`. B1 (pixel-art icons) and B2 (Bundles) are done in ticket #9. **Review later:** the icon resolution. The icons are 8x8; the human wants to compare them with something larger now that they are in the Room.
+B1, B2, B3, B4, C1 and G2 were grilled on 2026-12-11. Everything decided is in `docs/specs/v3-actions-motion-chat.md`, with the rule change in `docs/adr/0003-others-may-fill-drinks.md` and new terms in `GLOSSARY.md`. B1 (pixel-art icons) and B2 (Bundles) are done in ticket #9. The icons went from 8x8 to 16x16 after the human looked at them in the Room. **Review later:** at 1:1 a 16x16 icon is as big as a Character, so the bubbles over Characters may need another look.
 
 Two v3 decisions change v2 code:
 

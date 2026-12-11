@@ -336,7 +336,7 @@ button.bubble { cursor: pointer; box-shadow: 0 0 0 1px var(--accent); }
 .projectile { transition: left 0.7s linear, top 0.7s cubic-bezier(0.3, -0.8, 0.7, 1); }
 .projectile.reaction, .pop.reaction { color: var(--accent); }
 .pop { animation: pop 1.2s ease-out forwards; }
-/* Whole-number scales only, so the 8x8 icons stay crisp. */
+/* Whole-number scales only, so the pixel icons stay crisp. */
 @keyframes pop { 0% { transform: translate(-50%, -50%) scale(1); } 25% { transform: translate(-50%, -80%) scale(2); } 100% { transform: translate(-50%, -140%) scale(1); opacity: 0; } }
 @keyframes pop-in { 0% { transform: scale(0.4); } 100% { transform: scale(1); } }
 @media (prefers-reduced-motion: reduce) {
@@ -350,11 +350,10 @@ button.bubble { cursor: pointer; box-shadow: 0 0 0 1px var(--accent); }
 /* Send tab */
 .action-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .btn.action { display: grid; justify-items: center; gap: 4px; padding: 10px 4px; font-size: 10px; }
-/* Icons are 8x8: 1:1 in the Room, scaled up by whole numbers outside it. */
+/* Icons are 16x16: 1:1 in the Room and the Inbox, doubled on the Send buttons. */
 .icon { display: inline-block; line-height: 0; vertical-align: middle; }
 .icon svg { display: block; }
-.btn.action .icon svg { width: 24px; height: 24px; }
-.card .icon svg { width: 16px; height: 16px; }
+.btn.action .icon svg { width: 32px; height: 32px; }
 
 /* Breaks and Refill trips: Characters walk (or fade, with reduced motion). */
 .character-btn { transition: opacity 0.4s; }
