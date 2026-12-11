@@ -110,12 +110,25 @@ describe("Inbox", () => {
     ]);
   });
 
-  it("holds only the newest 20 Actions", async () => {
+  it("the 26th Action of one sender and kind starts a new Bundle, in the Inbox and the pending bubble", async () => {
     const { roomId, people } = await roomWith("alice", "bob");
     const [alice, bob] = people;
-    await Promise.all(Array.from({ length: 22 }, () => alice.client.sendAction(roomId, bob.uid, "drink-water")));
-    const v = await bob.see(roomId, (v) => v.events.length === 22);
-    expect(inboxTotal(v)).toBe(20);
+    for (let i = 0; i < 26; i++) await alice.client.sendAction(roomId, bob.uid, "drink-water");
+    const v = await bob.see(roomId, (v) => inboxTotal(v) === 26);
+    expect(v.inbox.map((b) => b.count)).toEqual([1, 25]);
+    await alice.see(roomId, (v) => v.members.some((m) => m.uid === bob.uid && m.pending.map((p) => p.count).join() === "1,25"));
+  });
+
+  it("a Reaction to a Bundle clears only that Bundle", async () => {
+    const { roomId, people } = await roomWith("alice", "bob");
+    const [alice, bob] = people;
+    for (let i = 0; i < 26; i++) await alice.client.sendAction(roomId, bob.uid, "heart");
+    const [newer] = (await bob.see(roomId, (v) => inboxTotal(v) === 26)).inbox;
+    await bob.client.react(roomId, newer.ids, "thanks");
+    const v = await bob.see(roomId, (v) => inboxTotal(v) === 25);
+    expect(v.inbox.map((b) => [b.kind, b.count])).toEqual([["heart", 25]]);
+    expect(mine(v).pending.map((p) => p.count)).toEqual([25]);
+    await alice.see(roomId, (v) => v.members.some((m) => m.uid === bob.uid && m.pending.map((p) => p.count).join() === "25"));
   });
 
   it("drops Actions older than 7 days", async () => {

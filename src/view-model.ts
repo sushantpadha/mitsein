@@ -9,7 +9,8 @@ export const MUG_DRAIN = 60 * 60_000;
 export const BOTTLE_DRAIN = 30 * 60_000;
 /** Where the Football rests before anyone has kicked it (Room px, its feet): right of the Couch and its Stand spot. */
 export const FOOTBALL_HOME = { x: 148, y: 118 };
-export const INBOX_CAP = 20;
+/** The most Actions in one Bundle; the next one of that sender and kind starts a new Bundle. */
+export const BUNDLE_SIZE = 25;
 
 export type Presence = "online" | "away" | "offline";
 
@@ -32,14 +33,14 @@ export interface MemberView {
   /** What they do on a Break; "couch" when not on one. */
   activity: BreakActivity;
   timer: Timer;
-  /** Unreacted Actions waiting over this Member, stacked by kind. */
-  pending: { kind: ActionKind; count: number; ids: string[] }[];
+  /** Unreacted Actions waiting over this Member, as Bundles. */
+  pending: Bundle[];
 }
 
 export type EventView = RawEvent & { id: string };
 
-/** Unreacted Actions to me, grouped by sender and kind. */
-export interface InboxGroup {
+/** Up to BUNDLE_SIZE unreacted Actions of one kind from one sender. A Reaction covers one Bundle. */
+export interface Bundle {
   from: string;
   fromName: string;
   kind: ActionKind;
@@ -54,7 +55,8 @@ export interface RoomView {
   members: MemberView[];
   /** Every event in the Room, oldest first. */
   events: EventView[];
-  inbox: InboxGroup[];
+  /** My Bundles, newest first. */
+  inbox: Bundle[];
   /** Breaks other Members started themselves that I could join. */
   invitations: { host: string; hostName: string; endsAt: number }[];
   football: { x: number; y: number; by?: string; at?: number; via?: { x: number; y: number }[] };
@@ -81,14 +83,27 @@ export function roomView(state: RoomState, me: string, now: number): RoomView {
     .map(([id, e]) => ({ ...e, id }))
     .sort((a, b) => a.at - b.at || (a.id < b.id ? -1 : 1));
   const actions = events.filter((e) => e.type === "action");
-  /** The Inbox of `uid`: Actions to them, newest first, capped. */
-  const waiting = (uid: string) => {
+  /** The Inbox of `uid`: unreacted Actions to them in Bundles, newest first. Only the 7-day expiry limits it. */
+  const waiting = (uid: string): Bundle[] => {
     const clearedAt = room.members[uid]?.inboxClearedAt ?? 0;
-    return actions
+    const open = new Map<string, EventView[]>();
+    const bundles: EventView[][] = [];
+    for (const a of actions) {
       // Actions from someone who has left can't be reacted to, so they drop out.
-      .filter((a) => a.to === uid && a.at > clearedAt && now - a.at < EVENT_TTL && !room.events?.[reactionKey(a.id)] && room.members[a.from])
+      if (a.to !== uid || a.at <= clearedAt || now - a.at >= EVENT_TTL || room.events?.[reactionKey(a.id)] || !room.members[a.from]) continue;
+      const key = `${a.from} ${a.kind}`;
+      let b = open.get(key);
+      if (!b || b.length === BUNDLE_SIZE) {
+        open.set(key, (b = []));
+        bundles.push(b);
+      }
+      b.push(a);
+    }
+    // Reversed first so that, on equal times, the newer Bundle still comes first.
+    return bundles
       .reverse()
-      .slice(0, INBOX_CAP);
+      .map((b) => ({ from: b[0].from, fromName: state.profiles[b[0].from]?.name ?? "Someone", kind: b[0].kind as ActionKind, count: b.length, ids: b.map((a) => a.id), latestAt: b[b.length - 1].at }))
+      .sort((x, y) => y.latestAt - x.latestAt);
   };
   const members: MemberView[] = Object.entries(room.members ?? {})
     .map(([uid, m]) => {
@@ -115,20 +130,13 @@ export function roomView(state: RoomState, me: string, now: number): RoomView {
         bottle: { level: bottleAt === undefined ? 0 : clamp01(1 - (now - bottleAt) / BOTTLE_DRAIN), refilledAt: bottleAt },
         timer,
         activity: timer.phase === "break" ? (room.timers?.[uid]?.activity ?? "couch") : "couch",
-        pending: group(waiting(uid), (a) => a.kind).map((g) => ({ kind: g[0].kind, count: g.length, ids: g.map((a) => a.id) })),
+        pending: waiting(uid),
       };
     })
     .sort((a, b) => a.desk - b.desk);
   const spots = deskLayout(members.length);
   members.forEach((m, i) => (m.spot = spots[i]));
-  const inbox = group(waiting(me), (a) => `${a.from} ${a.kind}`).map((g) => ({
-    from: g[0].from,
-    fromName: state.profiles[g[0].from]?.name ?? "Someone",
-    kind: g[0].kind,
-    count: g.length,
-    ids: g.map((a) => a.id),
-    latestAt: g[0].at,
-  }));
+  const inbox = waiting(me);
   const myTimer = members.find((m) => m.isMe)?.timer;
   // A Break joined from someone else's can't be joined in turn, even after its host has gone.
   const invitations = members
@@ -142,12 +150,3 @@ export function roomView(state: RoomState, me: string, now: number): RoomView {
   return { name: room.meta.name, joinKey: room.meta.joinKey, members, events, inbox, invitations, football: room.football ?? FOOTBALL_HOME };
 }
 
-/** Groups items by key, keeping first-seen order of groups and items. */
-function group<T>(items: T[], key: (t: T) => string): T[][] {
-  const groups = new Map<string, T[]>();
-  for (const t of items) {
-    const k = key(t);
-    groups.set(k, [...(groups.get(k) ?? []), t]);
-  }
-  return [...groups.values()];
-}

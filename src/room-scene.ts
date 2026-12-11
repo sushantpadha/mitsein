@@ -69,7 +69,14 @@ export interface SceneHandlers {
 }
 
 const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
-export const glyph = (kind: string) => actionArt[kind]?.glyph ?? "?";
+/** An Action or Reaction icon, drawn at its 8x8 size; CSS scales it up outside the Room. */
+export function actionIcon(kind: string) {
+  const el = h("span", { class: "icon", "aria-hidden": "true" });
+  const markup = actionArt[kind]?.icon;
+  if (markup) el.append(svg(markup));
+  else el.textContent = "?";
+  return el;
+}
 
 const place = (el: HTMLElement, x: number, y: number, z?: number) =>
   Object.assign(el.style, { left: `${x}px`, top: `${y}px` }, z === undefined ? {} : { zIndex: String(Math.round(z)) });
@@ -364,11 +371,11 @@ export function createScene(handlers: SceneHandlers) {
           p.bubbleKey = bubbleKey;
           p.bubbles.replaceChildren(
             ...m.pending.map((g) => {
-              const text = `${glyph(g.kind)}${g.count > 1 ? `×${g.count}` : ""}`;
-              const label = `${actionArt[g.kind]?.label ?? g.kind}${g.count > 1 ? ` ×${g.count}` : ""}`;
+              const text = [actionIcon(g.kind), g.count > 1 ? `×${g.count}` : ""];
+              const label = `${actionArt[g.kind]?.label ?? g.kind}${g.count > 1 ? ` ×${g.count}` : ""} from ${g.fromName}`;
               return m.isMe
-                ? h("button", { class: "bubble", "aria-label": `${label} for you. React`, onclick: () => handlers.onBubble(g) }, text)
-                : h("span", { class: "bubble", role: "img", "aria-label": `${label} for ${m.name}` }, text);
+                ? h("button", { class: "bubble", "aria-label": `${label} for you. React`, onclick: () => handlers.onBubble(g) }, ...text)
+                : h("span", { class: "bubble", role: "img", "aria-label": `${label} for ${m.name}` }, ...text);
             }),
           );
         }
@@ -420,12 +427,12 @@ export function createScene(handlers: SceneHandlers) {
       if (!from || !to) return;
       const at = (s: Pt) => ({ left: `${s.x + 8}px`, top: `${s.y + 2}px` });
       const pop = () => {
-        const p = h("span", { class: `pop ${e.type}`, style: at(to), "aria-hidden": "true" }, glyph(e.kind));
+        const p = h("span", { class: `pop ${e.type}`, style: at(to), "aria-hidden": "true" }, actionIcon(e.kind));
         el.append(p);
         setTimeout(() => p.remove(), 1200);
       };
       if (reducedMotion()) return pop();
-      const shot = h("span", { class: `projectile ${e.type}`, style: at(from), "aria-hidden": "true" }, glyph(e.kind));
+      const shot = h("span", { class: `projectile ${e.type}`, style: at(from), "aria-hidden": "true" }, actionIcon(e.kind));
       el.append(shot);
       const win = el.ownerDocument.defaultView ?? window;
       win.requestAnimationFrame(() =>

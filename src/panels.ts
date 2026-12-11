@@ -6,7 +6,7 @@ import { client } from "./firebase";
 import { notifier } from "./notifier";
 import { actionKinds, type Character } from "./room-client";
 import type { BreakActivity } from "./timers";
-import { characterSprite } from "./room-scene";
+import { actionIcon, characterSprite } from "./room-scene";
 import type { RoomView } from "./view-model";
 
 export interface Panel {
@@ -173,7 +173,7 @@ export function sendPanel(ctx: RoomContext): Panel {
     h(
       "button",
       { class: "btn action", "data-kind": kind, onclick: () => to && client.sendAction(ctx.roomId, to, kind) },
-      h("span", { class: "glyph", "aria-hidden": "true" }, actionArt[kind].glyph),
+      actionIcon(kind),
       h("span", {}, actionArt[kind].label),
     ),
   );

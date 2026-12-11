@@ -176,14 +176,15 @@ h1, h2 { font-size: 1rem; margin: 0.6em 0; }
   color: var(--text);
   visibility: hidden;
 }
-/* Names show on keyboard focus and when selected, then fade after 3s (tag-fade); they stay while the
-   pointer is over the Character, and fade again 3s after it leaves. The focus ring itself never fades. */
+/* Names show on keyboard focus and when selected, then fade after 3s (tag-fade), and so does the focus
+   ring (ring-fade). Both stay while the pointer is over the Character and fade again 3s after it leaves. */
 .character-btn:focus-visible .name-tag, .character-btn.selected .name-tag { visibility: visible; animation: tag-fade 3.3s forwards; }
-@media (hover: hover) { .character-btn:hover .name-tag { visibility: visible; animation: none; } }
+@media (hover: hover) { .character-btn:hover .name-tag { visibility: visible; animation: none; } .character-btn:hover:focus-visible { animation: none; } }
 @keyframes tag-fade { 0%, 90% { opacity: 1; } 100% { opacity: 0; visibility: hidden; } }
+@keyframes ring-fade { 0%, 90% { outline-color: var(--accent); } 100% { outline-color: transparent; } }
 .character-btn:hover, .character-btn:focus-visible, .character-btn.selected { z-index: 900 !important; }
 .character-btn.me .name-tag { color: var(--me); }
-.character-btn:focus-visible { outline: 1px solid var(--accent); outline-offset: 0; }
+.character-btn:focus-visible { outline: 1px solid var(--accent); outline-offset: 0; animation: ring-fade 3.3s forwards; }
 
 /* Presence on Characters: dim when Away, asleep when Offline. Poses: still at the Desk,
    bob on the Couch (only when Online), hop at the Football, step while walking. */
@@ -317,6 +318,9 @@ h1, h2 { font-size: 1rem; margin: 0.6em 0; }
   border: 1px solid var(--ink);
   border-radius: 2px;
   white-space: nowrap;
+  display: flex;
+  align-items: center;
+  gap: 1px;
   animation: pop-in 0.4s steps(3);
 }
 button.bubble { cursor: pointer; box-shadow: 0 0 0 1px var(--accent); }
@@ -332,7 +336,8 @@ button.bubble { cursor: pointer; box-shadow: 0 0 0 1px var(--accent); }
 .projectile { transition: left 0.7s linear, top 0.7s cubic-bezier(0.3, -0.8, 0.7, 1); }
 .projectile.reaction, .pop.reaction { color: var(--accent); }
 .pop { animation: pop 1.2s ease-out forwards; }
-@keyframes pop { 0% { transform: translate(-50%, -50%) scale(0.5); } 25% { transform: translate(-50%, -80%) scale(1.6); } 100% { transform: translate(-50%, -140%) scale(1); opacity: 0; } }
+/* Whole-number scales only, so the 8x8 icons stay crisp. */
+@keyframes pop { 0% { transform: translate(-50%, -50%) scale(1); } 25% { transform: translate(-50%, -80%) scale(2); } 100% { transform: translate(-50%, -140%) scale(1); opacity: 0; } }
 @keyframes pop-in { 0% { transform: scale(0.4); } 100% { transform: scale(1); } }
 @media (prefers-reduced-motion: reduce) {
   .pop { animation: fade 1.2s ease-out forwards; }
@@ -345,7 +350,11 @@ button.bubble { cursor: pointer; box-shadow: 0 0 0 1px var(--accent); }
 /* Send tab */
 .action-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .btn.action { display: grid; justify-items: center; gap: 4px; padding: 10px 4px; font-size: 10px; }
-.btn.action .glyph { font-size: 20px; line-height: 1; }
+/* Icons are 8x8: 1:1 in the Room, scaled up by whole numbers outside it. */
+.icon { display: inline-block; line-height: 0; vertical-align: middle; }
+.icon svg { display: block; }
+.btn.action .icon svg { width: 24px; height: 24px; }
+.card .icon svg { width: 16px; height: 16px; }
 
 /* Breaks and Refill trips: Characters walk (or fade, with reduced motion). */
 .character-btn { transition: opacity 0.4s; }

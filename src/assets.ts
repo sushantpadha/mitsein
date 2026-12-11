@@ -224,16 +224,21 @@ export const icons = {
   bottle: pix([".oo.", "oooo", "o..o", "o..o", "o..o", "o..o", "o..o", "oooo"]),
 };
 
-/** Glyphs for Actions and Reactions (placeholders for sprite icons). */
-export const actionArt: Record<string, { glyph: string; label: string }> = {
-  smile: { glyph: "☺", label: "Smile" },
-  heart: { glyph: "♥", label: "Heart" },
-  hug: { glyph: "⊂⊃", label: "Hug" },
-  kiss: { glyph: "💋", label: "Kiss" },
-  "drink-water": { glyph: "💧", label: "Drink water" },
-  marshmallow: { glyph: "☁", label: "Marshmallow" },
-  aww: { glyph: "🥹", label: "Aww" },
-  haha: { glyph: "😆", label: "Haha" },
-  thanks: { glyph: "🙏", label: "Thanks" },
-  "return-it": { glyph: "↩", label: "Return it" },
+// Action and Reaction icons, 8x8, drawn like the usual emoji. b is currentColor, so a Reaction's
+// arrow takes the CSS colour. Review later: 8x8 against something larger, once seen in the Room.
+const face = { y: "#ffd34d", u: "#5fb7e5" };
+const skin = { h: "#f5c06a", H: "#c98b3a" };
+
+/** Icons and labels for Virtual Actions and Reactions. */
+export const actionArt: Record<string, { icon: string; label: string }> = {
+  smile: { label: "Smile", icon: pix(["..oooo..", ".oyyyyo.", "oyoyyoyo", "oyyyyyyo", "oyoyyoyo", "oyyooyyo", ".oyyyyo.", "..oooo.."], face) },
+  heart: { label: "Heart", icon: pix([".oo..oo.", "owroorro", "orrrrrro", "orrrrrro", ".orrrro.", "..orro..", "...oo...", "........"], { r: "#e5484d" }) },
+  hug: { label: "Hug", icon: pix(["..oooo..", ".oyyyyo.", "oyoyyoyo", "oyyyyyyo", "hhyooyhh", "hHhyyhHh", ".ohyyho.", "..oooo.."], { ...face, ...skin }) },
+  kiss: { label: "Kiss", icon: pix(["........", ".oo..oo.", "orroorro", "orwrrrro", "oooooooo", "orrrrrro", ".orrrro.", "..oooo.."], { r: "#e5484d" }) },
+  "drink-water": { label: "Drink water", icon: pix(["...oo...", "..ouuo..", ".ouuuuo.", "ouuuuuuo", "ouwuuuuo", "ouwuuuuo", ".ouuuuo.", "..oooo.."], face) },
+  marshmallow: { label: "Marshmallow", icon: pix(["........", "..oooo..", ".owwwwo.", "oggwwggo", "owwwwwwo", "owwwwwwo", ".owwwwo.", "..oooo.."], { g: "#e8d0dc" }) },
+  aww: { label: "Aww", icon: pix(["..oooo..", ".oyyyyo.", "okwyykwo", "okkyykko", "ouyyyyuo", "oyyooyyo", ".oyyyyo.", "..oooo.."], face) },
+  haha: { label: "Haha", icon: pix(["..oooo..", ".oyyyyo.", "okyyyyko", "oykyykyo", "oyyyyyyo", "okkkkkko", ".okppko.", "..oooo.."], face) },
+  thanks: { label: "Thanks", icon: pix(["...oo...", "..oHho..", "..oHho..", ".ohHhho.", ".ohHhho.", "ohhHhhho", "ohhHhhho", "oooooooo"], skin) },
+  "return-it": { label: "Return it", icon: pix(["..b.....", ".bb.....", "bbbbbbb.", ".bb....b", "..b....b", ".......b", "..bbbbb.", "........"]) },
 };

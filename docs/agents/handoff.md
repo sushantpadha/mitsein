@@ -9,37 +9,13 @@ Written 2026-12-11 at the end of the session that built v2 and merged it into `m
 - Run locally with `npm run dev:emu` and sign in with `?as=<name>`. Vite allows one dev server per project, so serve any prototype page from that same server instead of `npm run prototype`.
 - Run tests with `npx vitest run` while `dev:emu` is up; `npm test` would clash with the running emulators.
 
-## Next: visual fixes from the human's v2 review
+## Visual fixes from the human's v2 review: done
 
-Do these first, in `src/assets.ts`, `src/desk-layout.ts` and `src/room-scene.ts`. Check each in `pw-desktop` and `pw-mobile`.
+All landed in `01a44e3` (iso monitor and notebook, books gone, Mug and notebook moved, Characters further into the Desk, half kick reach, bounces off the Couch and the wall below the Desks, the three overlaps). Ticket #9 added the last one: the keyboard focus ring on a Character now fades with its name tag unless hovered. Desk props are placed through the named anchors in `propPlaces` (`src/desk-layout.ts`); draw anything on a Desk against those.
 
-### Desk and props
+## v3
 
-- **Monitor:** move it diagonally up (toward the back of the Desk), and draw it isometric, parallel to the Desk's long edge, like the keyboard.
-- **Notebook:** draw it as a flat, open notebook lying on the Desk, isometric like the keyboard.
-- **Books:** remove them. Move the Mug to where the books were (the lower-right end), and move the notebook to where the Mug was.
-- **Characters:** move them further diagonally up, into the Desk.
-
-### Names and focus
-
-- A name tag, and the keyboard focus ring too, fades out after a few seconds unless the pointer is over that Character. Names should truly disappear when not hovered. Today a name also stays while its Character is selected; make that fade as well.
-
-### Football
-
-- Halve the kick distance (impulse down 50%).
-- The Couch is a solid rectangle: the ball bounces off it instead of landing on or passing through it.
-- Put an invisible wall along the bottom edge of the Desk area, so the ball stays in the floor area near the Couch.
-- Kicks are still random targets with no physics. Bouncing means reflecting the roll path off those walls, computed once by the kicker and stored as the end point. Keep every client's animation the same.
-
-### Known visual issues
-
-- With the Football at its starting spot, a Character playing Football overlaps the Couch's right arm.
-- A grey ellipse shows on the floor by an empty Desk while its Member is on a Break.
-- A Character at the Stand spot can overlap a Football kicked onto that spot.
-
-## After the visual fixes: v3
-
-B1, B2, B3, B4, C1 and G2 were grilled on 2026-12-11. Everything decided is in `docs/specs/v3-actions-motion-chat.md`, with the rule change in `docs/adr/0003-others-may-fill-drinks.md` and new terms in `GLOSSARY.md`. Next step: `/to-tickets` from that spec, built in the order B1, B2, G2, C1, B3, B4.
+B1, B2, B3, B4, C1 and G2 were grilled on 2026-12-11. Everything decided is in `docs/specs/v3-actions-motion-chat.md`, with the rule change in `docs/adr/0003-others-may-fill-drinks.md` and new terms in `GLOSSARY.md`. B1 (pixel-art icons) and B2 (Bundles) are done in ticket #9. **Review later:** the icon resolution. The icons are 8x8; the human wants to compare them with something larger now that they are in the Room.
 
 Two v3 decisions change v2 code:
 

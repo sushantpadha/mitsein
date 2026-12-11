@@ -14,7 +14,10 @@ export const DESK_W = DESK_L + DESK_SHORT + 2;
 export const DESK_H = Math.ceil((DESK_L + DESK_SHORT) / 2) + 10;
 /** Desk-local (u, v) to px inside the Desk box. u runs along the long edge from the upper-left end; v from the back edge. */
 export const iso = (u: number, v: number) => ({ x: u - v + DESK_SHORT, y: (u + v) / 2 });
-/** Props on the left-hand Desk at (u, v); the right-hand Desk mirrors them. */
+/**
+ * Named Desk anchors: where each prop sits on the left-hand Desk, as Desk-local (u, v) (see `iso`).
+ * The right-hand Desk mirrors them. Everything drawn on a Desk places itself here.
+ */
 export const propPlaces = {
   plant: [2, 3],
   monitor: [19, 0],
