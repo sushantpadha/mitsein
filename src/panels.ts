@@ -1,6 +1,6 @@
 // The Send, Timer and Me panels. Each is built once and updated with the
 // latest view, so inputs keep focus while the Room streams changes.
-import { accessories, actionArt, baseNames, tints, type Slot } from "./assets";
+import { accessories, actionArt, baseNames, tints, type AccessoryPlace } from "./assets";
 import { h } from "./dom";
 import { client } from "./firebase";
 import { notifier } from "./notifier";
@@ -24,6 +24,12 @@ export interface RoomContext {
   popOut?: () => void;
 }
 
+/**
+ * The window a click happened in. After Pop out the panels live in the mini window, and the opener's
+ * confirm() and clipboard don't work from there: the opener isn't focused, so they fail or never show.
+ */
+const winOf = (e: Event) => (e.currentTarget as Element).ownerDocument.defaultView ?? window;
+
 const section = (title: string, ...kids: (Node | string)[]) => h("section", { class: "panel-section" }, h("h2", {}, title), ...kids);
 
 function characterEditor(): Panel {
@@ -34,15 +40,15 @@ function characterEditor(): Panel {
     const b = h("button", { class: "btn small choice", "aria-label": label, title: label, onclick }, ...kids);
     return { b, sync: () => b.setAttribute("aria-pressed", String(pressed())) };
   };
-  const slots: [string, Slot][] = [["Head", "head"], ["Face", "face"], ["Neck", "neck"]];
+  const places: [string, AccessoryPlace][] = [["Head", "head"], ["Face", "face"], ["Neck", "neck"]];
   const groups: [string, ReturnType<typeof choice>[]][] = [
     ["Base", baseNames.map((base) => choice(base, () => current?.base === base, () => choose({ base }), base))],
     ["Tint", tints.map((tint) => choice(`Tint ${tint}`, () => current?.tint === tint, () => choose({ tint }), h("span", { class: "swatch", style: { background: tint } })))],
-    ...slots.map(([label, slot]): [string, ReturnType<typeof choice>[]] => [
+    ...places.map(([label, place]): [string, ReturnType<typeof choice>[]] => [
       label,
       [
-        choice(`No ${label} Accessory`, () => !current?.[slot], () => choose({ [slot]: "" }), "none"),
-        ...Object.entries(accessories[slot]).map(([id, a]) => choice(a.label, () => current?.[slot] === id, () => choose({ [slot]: id }), a.label)),
+        choice(`No ${label} Accessory`, () => !current?.[place], () => choose({ [place]: "" }), "none"),
+        ...Object.entries(accessories[place]).map(([id, a]) => choice(a.label, () => current?.[place] === id, () => choose({ [place]: id }), a.label)),
       ],
     ]),
   ];
@@ -92,13 +98,13 @@ function roomSettings(ctx: RoomContext): Panel {
     h(
       "div",
       { class: "row" },
-      h("button", { class: "btn small", onclick: async () => (await navigator.clipboard?.writeText(link.value), say("Link copied.")) }, "Copy link"),
+      h("button", { class: "btn small", onclick: async (e: Event) => (await winOf(e).navigator.clipboard?.writeText(link.value), say("Link copied.")) }, "Copy link"),
       h(
         "button",
         {
           class: "btn small",
-          onclick: async () => {
-            if (!confirm("Reset the share link? The old link will stop working.")) return;
+          onclick: async (e: Event) => {
+            if (!winOf(e).confirm("Reset the share link? The old link will stop working.")) return;
             await client.resetLink(ctx.roomId);
             say("New link made.");
           },
@@ -109,9 +115,9 @@ function roomSettings(ctx: RoomContext): Panel {
         "button",
         {
           class: "btn small",
-          onclick: async () => {
+          onclick: async (e: Event) => {
             const last = view?.members.length === 1;
-            if (!confirm(last ? "You're the last Member. Leaving deletes this Room. Leave?" : "Leave this Room? Your Desk will be freed.")) return;
+            if (!winOf(e).confirm(last ? "You're the last Member. Leaving deletes this Room. Leave?" : "Leave this Room? Your Desk will be freed.")) return;
             await client.leaveRoom(ctx.roomId);
           },
         },
@@ -241,11 +247,11 @@ export function timerPanel(ctx: RoomContext): Panel {
       const me = view.members.find((m) => m.isMe);
       if (!me) return;
       const t = me.timer;
-      status.textContent = t.phase === "idle" ? "No timer running." : `${timerText(t)} left${t.joinedBreakOf ? ` (with ${view.members.find((m) => m.uid === t.joinedBreakOf)?.name ?? "someone"})` : ""}`;
+      status.textContent = t.phase === "none" ? "No timer running." : `${timerText(t)} left${t.joinedBreakOf ? ` (with ${view.members.find((m) => m.uid === t.joinedBreakOf)?.name ?? "someone"})` : ""}`;
       startFocus.textContent = t.phase === "focus" ? "Restart Focus" : "Start Focus";
       startBreak.textContent = t.phase === "focus" ? "End Focus, take a Break" : t.phase === "break" ? "Restart Break" : "Start Break";
       stop.textContent = t.phase === "break" ? "End Break" : "Stop";
-      stop.disabled = t.phase === "idle";
+      stop.disabled = t.phase === "none";
       activityRow.hidden = t.phase !== "break";
       for (const b of activityBtns) b.setAttribute("aria-pressed", String(b.dataset.activity === me.activity));
       for (const [input, v] of [[focusLen, t.focusMin], [breakLen, t.breakMin]] as const) if (input.ownerDocument.activeElement !== input) input.value = String(v);

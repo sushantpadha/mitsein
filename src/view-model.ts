@@ -7,8 +7,8 @@ export const AWAY_AFTER = 5 * 60_000;
 export const MUG_DRAIN = 60 * 60_000;
 /** The Water Bottle drains faster than the Mug. Tunable. */
 export const BOTTLE_DRAIN = 30 * 60_000;
-/** Where the Football rests before anyone has kicked it (Room px, its feet): beside the Couch. */
-export const FOOTBALL_HOME = { x: 136, y: 126 };
+/** Where the Football rests before anyone has kicked it (Room px, its feet): right of the Couch and its Stand spot. */
+export const FOOTBALL_HOME = { x: 148, y: 118 };
 export const INBOX_CAP = 20;
 
 export type Presence = "online" | "away" | "offline";
@@ -57,7 +57,7 @@ export interface RoomView {
   inbox: InboxGroup[];
   /** Breaks other Members started themselves that I could join. */
   invitations: { host: string; hostName: string; endsAt: number }[];
-  football: { x: number; y: number; by?: string; at?: number };
+  football: { x: number; y: number; by?: string; at?: number; via?: { x: number; y: number }[] };
 }
 
 const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
@@ -130,9 +130,15 @@ export function roomView(state: RoomState, me: string, now: number): RoomView {
     latestAt: g[0].at,
   }));
   const myTimer = members.find((m) => m.isMe)?.timer;
+  // A Break joined from someone else's can't be joined in turn, even after its host has gone.
   const invitations = members
-    .filter((m) => !m.isMe && m.timer.phase === "break" && !m.timer.joinedBreakOf && myTimer?.joinedBreakOf !== m.uid)
+    .filter((m) => !m.isMe && m.timer.phase === "break" && !room.timers?.[m.uid]?.joinedBreakOf && myTimer?.joinedBreakOf !== m.uid)
     .map((m) => ({ host: m.uid, hostName: m.name, endsAt: m.timer.endsAt! }));
+  // A joined Break is "with" its host only while the host is still on that same Break.
+  for (const m of members) {
+    const host = members.find((o) => o.uid === m.timer.joinedBreakOf);
+    if (m.timer.joinedBreakOf && (host?.timer.phase !== "break" || host.timer.endsAt !== m.timer.endsAt)) delete m.timer.joinedBreakOf;
+  }
   return { name: room.meta.name, joinKey: room.meta.joinKey, members, events, inbox, invitations, football: room.football ?? FOOTBALL_HOME };
 }
 

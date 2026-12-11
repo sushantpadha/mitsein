@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { roomWith, waitFor } from "./people";
 import type { RawRoom } from "../src/room-client";
 import { BOTTLE_DRAIN, FOOTBALL_HOME, roomView, type RoomView } from "../src/view-model";
+import { COUCH_BLOCK, footballFloor, footballSpot, roll } from "../src/desk-layout";
 
 const MIN = 60_000;
 const member = (v: RoomView, uid: string) => v.members.find((m) => m.uid === uid)!;
@@ -56,7 +57,7 @@ describe("Break Activities", () => {
     await alice.client.startFocus(roomId);
     await expect(set(ref(alice.db, `rooms/${roomId}/timers/${alice.uid}/activity`), "football")).rejects.toThrow(denied);
     const t = Date.now();
-    await expect(set(timer, { phase: "idle", focusMin: 25, breakMin: 5, activity: "stand" })).rejects.toThrow(denied);
+    await expect(set(timer, { phase: "none", focusMin: 25, breakMin: 5, activity: "stand" })).rejects.toThrow(denied);
     await alice.client.startBreak(roomId);
     await expect(set(ref(alice.db, `rooms/${roomId}/timers/${alice.uid}/activity`), "dance")).rejects.toThrow(denied);
     await expect(set(timer, { phase: "break", startedAt: t, endsAt: t + MIN, focusMin: 25, breakMin: 5, activity: "dance" })).rejects.toThrow(denied);
@@ -91,6 +92,20 @@ describe("Football", () => {
     await alice.client.kickFootball(roomId, 100, 120);
     const v = await bob.see(roomId, (v) => v.football.by === alice.uid);
     expect(v.football).toMatchObject({ x: 100, y: 120 });
+  });
+
+  it("everyone sees the same bounces of a kick", async () => {
+    const { roomId, people } = await roomWith("alice", "bob");
+    const [alice, bob] = people;
+    await alice.client.startBreak(roomId);
+    await alice.client.kickFootball(roomId, 30, 120, [{ x: 20, y: 110 }]);
+    const v = await bob.see(roomId, (v) => v.football.by === alice.uid);
+    expect(v.football).toMatchObject({ x: 30, y: 120, via: [{ x: 20, y: 110 }] });
+    // At most two bounces, each on the floor.
+    const ball = ref(alice.db, `rooms/${roomId}/football`);
+    const three = [{ x: 20, y: 110 }, { x: 30, y: 100 }, { x: 40, y: 100 }];
+    await expect(set(ball, { x: 1, y: 50, by: alice.uid, at: serverTimestamp(), via: three })).rejects.toThrow(denied);
+    await expect(set(ball, { x: 1, y: 50, by: alice.uid, at: serverTimestamp(), via: [{ x: 1, y: 10 }] })).rejects.toThrow(denied);
   });
 
   it("can be kicked on a Break a Focus rolled into", async () => {
@@ -154,5 +169,50 @@ describe("view model: Bottle and Activity", () => {
     expect(roomView(state("stand", "focus"), "a", now).members[0].activity).toBe("couch");
     // The Break has ended.
     expect(roomView(state("stand", "break"), "a", now + 2 * MIN).members[0].activity).toBe("couch");
+  });
+});
+
+describe("Football rolls", () => {
+  const floor = footballFloor(88);
+
+  it("rolls straight when nothing is in the way", () => {
+    expect(roll({ x: 150, y: 110 }, { x: 145, y: 105 }, floor)).toEqual([{ x: 145, y: 105 }]);
+  });
+
+  it("bounces off the Couch instead of rolling through it", () => {
+    const path = roll({ x: 88, y: 100 }, { x: 88, y: 110 }, floor);
+    expect(path).toEqual([{ x: 88, y: COUCH_BLOCK.y0 }, { x: 88, y: 2 * COUCH_BLOCK.y0 - 110 }]);
+  });
+
+  it("bounces off the invisible wall below the Desks", () => {
+    expect(roll({ x: 150, y: 100 }, { x: 150, y: 90 }, floor)).toEqual([{ x: 150, y: floor.y0 }, { x: 150, y: 2 * floor.y0 - 90 }]);
+  });
+
+  it("bounces off the Couch when kicked from right against it", () => {
+    const corner = { x: COUCH_BLOCK.x1, y: COUCH_BLOCK.y1 };
+    expect(roll(corner, { x: 93, y: 125 }, floor)[0]).toEqual(corner);
+  });
+
+  it("stops at the third wall it hits", () => {
+    // Into the right wall, back into the Couch, back into the right wall again.
+    const path = roll({ x: 150, y: 110 }, { x: 250, y: 110 }, floor);
+    expect(path).toEqual([{ x: floor.x1, y: 110 }, { x: COUCH_BLOCK.x1, y: 110 }, { x: floor.x1, y: 110 }]);
+  });
+
+  it("never rolls through the Couch block, whatever the kick", () => {
+    const inside = (p: { x: number; y: number }) => p.x > COUCH_BLOCK.x0 + 1 && p.x < COUCH_BLOCK.x1 - 1 && p.y > COUCH_BLOCK.y0 + 1 && p.y < COUCH_BLOCK.y1 - 1;
+    for (let i = 0; i < 500; i++) {
+      const from = { x: 20 + ((i * 37) % 137), y: 88 + ((i * 11) % 55) };
+      if (from.x > COUCH_BLOCK.x0 && from.x < COUCH_BLOCK.x1 && from.y > COUCH_BLOCK.y0 && from.y < COUCH_BLOCK.y1) continue;
+      const path = [from, ...roll(from, { x: from.x + ((i * 53) % 129) - 64, y: from.y + ((i * 29) % 65) - 32 }, floor)];
+      for (let j = 1; j < path.length; j++)
+        for (let t = 0; t <= 1; t += 0.05) expect(inside({ x: path[j - 1].x + (path[j].x - path[j - 1].x) * t, y: path[j - 1].y + (path[j].y - path[j - 1].y) * t })).toBe(false);
+    }
+  });
+
+  it("puts a player at the Football's home beside it, clear of the Couch and its Stand spots", () => {
+    const p = footballSpot(FOOTBALL_HOME, 0);
+    expect(p.x).toBeGreaterThanOrEqual(COUCH_BLOCK.x1 - 2);
+    expect(p.face).toBe("left");
   });
 });

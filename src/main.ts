@@ -7,7 +7,7 @@ import type { User } from "firebase/auth";
 import { h } from "./dom";
 import { client, signedInPerson, signIn, signOutNow } from "./firebase";
 import { RoomError } from "./room-client";
-import { openRoom, shareLink } from "./room-screen";
+import { openRoom, shareLink, store } from "./room-screen";
 
 const root = document.getElementById("app")!;
 const LAST_ROOM = "mitsein:lastRoom";
@@ -31,7 +31,7 @@ async function doSignOut() {
   closeRoom = null;
   await signOutNow();
   me = null;
-  localStorage.removeItem(LAST_ROOM);
+  store.remove(LAST_ROOM);
   go("#/");
 }
 
@@ -114,12 +114,12 @@ async function join(key: string) {
 }
 
 function room(roomId: string) {
-  localStorage.setItem(LAST_ROOM, roomId);
+  store.set(LAST_ROOM, roomId);
   show();
   closeRoom = openRoom(root, roomId, me!, {
     signOut: doSignOut,
     gone: () => {
-      if (localStorage.getItem(LAST_ROOM) === roomId) localStorage.removeItem(LAST_ROOM);
+      if (store.get(LAST_ROOM) === roomId) store.remove(LAST_ROOM);
       go("#/");
     },
   });
@@ -130,7 +130,7 @@ async function route() {
   if (!me) return signInPage(kind === "j" ? "Sign in to join this Room." : undefined);
   if (kind === "j") return join(arg);
   if (kind === "r") return room(arg);
-  const last = localStorage.getItem(LAST_ROOM);
+  const last = store.get(LAST_ROOM);
   if (!location.hash && last) return go(`#/r/${last}`);
   return landing();
 }

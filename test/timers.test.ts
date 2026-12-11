@@ -29,7 +29,7 @@ describe("Focus timers", () => {
     const focusEnd = timerOf(v, alice.uid).endsAt!;
     const inBreak = await bob.see(roomId, () => true, () => focusEnd + 1000);
     expect(timerOf(inBreak, alice.uid)).toMatchObject({ phase: "break", endsAt: focusEnd + 5 * MIN });
-    await bob.see(roomId, (v) => timerOf(v, alice.uid).phase === "idle", () => focusEnd + 5 * MIN + 1000);
+    await bob.see(roomId, (v) => timerOf(v, alice.uid).phase === "none", () => focusEnd + 5 * MIN + 1000);
   });
 
   it("lengths can be changed and stick across devices", async () => {
@@ -52,14 +52,14 @@ describe("Focus timers", () => {
     await alice.client.startBreak(roomId);
     await bob.see(roomId, (v) => timerOf(v, alice.uid).phase === "break");
     await alice.client.stopTimer(roomId);
-    await bob.see(roomId, (v) => timerOf(v, alice.uid).phase === "idle");
+    await bob.see(roomId, (v) => timerOf(v, alice.uid).phase === "none");
   });
 
   it("nobody can write another Member's timer", async () => {
     const { roomId, people } = await roomWith("alice", "bob");
     const [alice, bob] = people;
     await expect(
-      set(ref(bob.db, `rooms/${roomId}/timers/${alice.uid}`), { phase: "idle", focusMin: 25, breakMin: 5 }),
+      set(ref(bob.db, `rooms/${roomId}/timers/${alice.uid}`), { phase: "none", focusMin: 25, breakMin: 5 }),
     ).rejects.toThrow(/permission/i);
   });
 });
@@ -107,6 +107,23 @@ describe("Breaks together", () => {
     await bob.see(roomId, (v) => v.invitations.length === 0, () => v.invitations[0].endsAt + 1);
     await alice.client.stopTimer(roomId);
     await bob.see(roomId, (v) => v.invitations.length === 0);
+  });
+
+  it("a joined Break goes on alone, no longer 'with' the host, once the host ends theirs early", async () => {
+    const { roomId, people } = await roomWith("alice", "bob");
+    const [alice, bob] = people;
+    await alice.client.startBreak(roomId);
+    await bob.see(roomId, (v) => v.invitations.length === 1);
+    await bob.client.joinBreak(roomId, alice.uid);
+    await bob.see(roomId, (v) => timerOf(v, bob.uid).joinedBreakOf === alice.uid);
+    await alice.client.stopTimer(roomId);
+    const v = await bob.see(roomId, (v) => timerOf(v, alice.uid).phase === "none");
+    expect(timerOf(v, bob.uid).phase).toBe("break");
+    expect(timerOf(v, bob.uid).joinedBreakOf).toBeUndefined();
+    // Alice sees the same, and Bob's lone Break isn't an Invitation she could join.
+    const a = await alice.see(roomId, (v) => timerOf(v, alice.uid).phase === "none");
+    expect(timerOf(a, bob.uid).joinedBreakOf).toBeUndefined();
+    expect(a.invitations).toEqual([]);
   });
 
   it("lengths can still be changed after the host of a joined Break leaves", async () => {

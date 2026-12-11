@@ -1,5 +1,5 @@
 // Where everything stands in the Room, in Room px (176x144): the Desks for
-// each Member count, the seats, the Couch, the machines, and the routes a
+// each Member count, where each Character sits at its Desk, the Couch, the machines, and the routes a
 // Character walks between them. Pure geometry; the art is in assets.ts.
 export const ROOM_W = 176;
 export const ROOM_H = 144;
@@ -10,18 +10,19 @@ export const WALL = 38;
 export const DESK_L = 39;
 export const DESK_SHORT = 16;
 export const DESK_W = DESK_L + DESK_SHORT + 2;
+/** The Desk drawing's height, legs included. */
+export const DESK_H = Math.ceil((DESK_L + DESK_SHORT) / 2) + 10;
 /** Desk-local (u, v) to px inside the Desk box. u runs along the long edge from the upper-left end; v from the back edge. */
 export const iso = (u: number, v: number) => ({ x: u - v + DESK_SHORT, y: (u + v) / 2 });
 /** Props on the left-hand Desk at (u, v); the right-hand Desk mirrors them. */
 export const propPlaces = {
   plant: [2, 3],
-  bottle: [6, 9],
-  notebook: [12, 13],
-  monitor: [21, 2],
+  monitor: [19, 0],
   keyboard: [21, 11],
   mouse: [27, 12],
-  mug: [29, 6],
-  books: [36, 3],
+  notebook: [29, 6],
+  bottle: [32, 2],
+  mug: [36, 4],
 } as const;
 
 type Pt = { x: number; y: number };
@@ -30,16 +31,18 @@ export interface DeskSpot {
   desk: Pt;
   /** A right-hand Desk is the left one mirrored. */
   mirror: boolean;
-  /** Top-left of the seated Character (16x16). */
-  seat: Pt;
+  /** Top-left of the Character (16x16) sitting at the Desk. */
+  atDesk: Pt;
   facing: "left" | "right";
 }
 
+/** How far the Character sits in from the Desk's near edge: this many px up and twice that across. Tunable. */
+const SIT_IN = 2;
 const spot = (x: number, y: number, mirror: boolean): DeskSpot => ({
   desk: { x, y },
   mirror,
-  // In front of the near long edge, toward the keyboard.
-  seat: { x: mirror ? x + DESK_W - 39 : x + 23, y: y + 16 },
+  // At the near long edge, toward the keyboard, a little into the Desk.
+  atDesk: { x: mirror ? x + DESK_W - 39 - SIT_IN * 2 : x + 23 + SIT_IN * 2, y: y + 16 - SIT_IN },
   facing: mirror ? "right" : "left",
 });
 const pair = (x: number, y: number, flip = false) => [spot(x, y, flip), spot(ROOM_W - x - DESK_W, y, !flip)];
@@ -59,13 +62,17 @@ export const deskLayout = (count: number): DeskSpot[] => layouts[Math.min(Math.m
 /** The Couch drawing: top-left, size, and where its feet touch the floor. */
 export const COUCH = { x: (ROOM_W - 66) / 2, y: 106, w: 66, h: 24, feet: 128 };
 /** Seat `k` of `n` people on the Couch (Character top-left). */
-export const couchSeat = (k: number, n: number): Pt => ({ x: Math.round(COUCH.x + 25 + (k - (n - 1) / 2) * 15), y: COUCH.y - 1 });
+export const couchSpot = (k: number, n: number): Pt => ({ x: Math.round(COUCH.x + 25 + (k - (n - 1) / 2) * 15), y: COUCH.y - 1 });
 /** Standing beside the Couch: left, right, then further out. */
 export const standSpot = (k: number): Pt => ({ x: k % 2 ? COUCH.x + COUCH.w + 2 + (k >> 1) * 12 : COUCH.x - 21 - (k >> 1) * 12, y: COUCH.y - 2 });
-/** Playing next to the Football (its feet at `ball`): left of it, right of it, then a step back. */
-export function footballSpot(ball: Pt, k: number): Pt {
-  const x = k % 2 ? ball.x + 4 : ball.x - 20;
-  return { x: clamp(x, 0, ROOM_W - 16), y: clamp(ball.y - 16 - (k >> 1) * 10, WALL, ROOM_H - 16) };
+/** Playing next to the Football (its feet at `ball`): left of it, right of it, then a step back. Never over the Couch or its Stand spots. */
+export function footballSpot(ball: Pt, k: number): Pt & { face: "left" | "right" } {
+  const y = clamp(ball.y - 16 - (k >> 1) * 10, WALL, ROOM_H - 16);
+  const xOf = (left: boolean) => clamp(left ? ball.x - 20 : ball.x + 4, 0, ROOM_W - 16);
+  const onCouch = (x: number) => x + 16 > COUCH_BLOCK.x0 + 2 && x < COUCH_BLOCK.x1 - 2 && y + 16 > COUCH_BLOCK.y0 && y < COUCH_BLOCK.y1 - 4;
+  let left = k % 2 === 0;
+  if (onCouch(xOf(left))) left = !left;
+  return { x: xOf(left), y, face: left ? "right" : "left" };
 }
 /** Fixed furniture feet, and where a Character stands to use the machines. */
 export const REFILL_MACHINE = { x: 13, y: 46 };
@@ -97,11 +104,55 @@ export function steps(waypoints: Pt[], step = 3): Pt[] {
   return out;
 }
 
-/** A random resting spot for a kicked Football (its feet): open floor near the Couch, clear of it and the corner plants. */
-export function kickTarget(rand = Math.random): Pt {
-  for (;;) {
-    const p = { x: Math.round(24 + rand() * 128), y: Math.round(96 + rand() * 42) };
-    const onCouch = p.x > COUCH.x - 4 && p.x < COUCH.x + COUCH.w + 4 && p.y > COUCH.y - 2 && p.y < COUCH.feet + 4;
-    if (!onCouch) return p;
+type Box = { x0: number; y0: number; x1: number; y1: number };
+/** Solid for the Football's feet: the Couch and the two Stand spots beside it. */
+export const COUCH_BLOCK: Box = { x0: standSpot(0).x - 2, y0: COUCH.y - 2, x1: standSpot(1).x + 18, y1: COUCH.feet + 4 };
+/** The floor the Football rolls on: clear of the corner plants, below an invisible wall just under the Desks (`desksBottom`, legs included), so a player stays clear of them. */
+export const footballFloor = (desksBottom: number): Box => ({ x0: 20, y0: Math.min(desksBottom + 8, COUCH_BLOCK.y0), x1: ROOM_W - 20, y1: ROOM_H - 2 });
+/** How far a kick can send the Football, before bounces. Half the first version's reach. Tunable. */
+export const KICK = { x: 64, y: 32 };
+/** A random kick from `from`: where the Football would roll with nothing in the way. */
+export const kickTarget = (from: Pt, rand = Math.random): Pt => ({ x: from.x + (rand() * 2 - 1) * KICK.x, y: from.y + (rand() * 2 - 1) * KICK.y });
+
+/**
+ * The Football's roll from `from` toward `to`, bouncing off the floor's edges and the Couch block,
+ * at most `maxBounces` times (then it stops where it hits). Returns the bounce points, then the resting spot.
+ */
+export function roll(from: Pt, to: Pt, floor: Box, maxBounces = 2): Pt[] {
+  const out: Pt[] = [];
+  let p = { ...from }, q = { ...to };
+  for (let bounce = 0; ; bounce++) {
+    const d = { x: q.x - p.x, y: q.y - p.y };
+    let hit: { t: number; axis: "x" | "y"; at: number } | undefined;
+    const consider = (t: number, axis: "x" | "y", at: number) => {
+      // t == 0 counts: a Football resting against a wall and kicked into it bounces straight off.
+      if (t > -1e-9 && t <= 1 && (!hit || t < hit.t)) hit = { t, axis, at };
+    };
+    // Leaving the floor.
+    if (q.x < floor.x0 && p.x >= floor.x0) consider((floor.x0 - p.x) / d.x, "x", floor.x0);
+    if (q.x > floor.x1 && p.x <= floor.x1) consider((floor.x1 - p.x) / d.x, "x", floor.x1);
+    if (q.y < floor.y0 && p.y >= floor.y0) consider((floor.y0 - p.y) / d.y, "y", floor.y0);
+    if (q.y > floor.y1 && p.y <= floor.y1) consider((floor.y1 - p.y) / d.y, "y", floor.y1);
+    // Entering the Couch block from outside (slab test).
+    const b = COUCH_BLOCK, outside = p.x <= b.x0 || p.x >= b.x1 || p.y <= b.y0 || p.y >= b.y1;
+    if (outside) {
+      const slab = (p0: number, dd: number, lo: number, hi: number) =>
+        dd === 0 ? (p0 > lo && p0 < hi ? [-Infinity, Infinity] : [Infinity, -Infinity]) : [Math.min((lo - p0) / dd, (hi - p0) / dd), Math.max((lo - p0) / dd, (hi - p0) / dd)];
+      const [ax, bx] = slab(p.x, d.x, b.x0, b.x1), [ay, by] = slab(p.y, d.y, b.y0, b.y1);
+      const enter = Math.max(ax, ay);
+      if (enter < Math.min(bx, by)) consider(enter, ax > ay ? "x" : "y", ax > ay ? (d.x > 0 ? b.x0 : b.x1) : d.y > 0 ? b.y0 : b.y1);
+    }
+    if (!hit) break;
+    const h = { x: p.x + d.x * hit.t, y: p.y + d.y * hit.t };
+    h[hit.axis] = hit.at;
+    if (bounce >= maxBounces) {
+      q = h;
+      break;
+    }
+    out.push(h);
+    q = { ...q, [hit.axis]: 2 * hit.at - q[hit.axis] };
+    p = h;
   }
+  out.push({ x: clamp(q.x, floor.x0, floor.x1), y: clamp(q.y, floor.y0, floor.y1) });
+  return out.map((pt) => ({ x: Math.round(pt.x), y: Math.round(pt.y) }));
 }

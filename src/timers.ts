@@ -5,7 +5,7 @@ export const DEFAULT_BREAK_MIN = 5;
 const MIN = 60_000;
 
 export interface RawTimer {
-  phase: "idle" | "focus" | "break";
+  phase: "none" | "focus" | "break";
   startedAt?: number;
   endsAt?: number;
   focusMin: number;
@@ -19,7 +19,7 @@ export interface RawTimer {
 export type BreakActivity = "couch" | "football" | "stand";
 
 export interface Timer {
-  phase: "idle" | "focus" | "break";
+  phase: "none" | "focus" | "break";
   endsAt?: number;
   leftMs: number;
   focusMin: number;
@@ -30,10 +30,10 @@ export interface Timer {
 export function deriveTimer(raw: RawTimer | undefined, now: number): Timer {
   const focusMin = raw?.focusMin ?? DEFAULT_FOCUS_MIN;
   const breakMin = raw?.breakMin ?? DEFAULT_BREAK_MIN;
-  const idle: Timer = { phase: "idle", leftMs: 0, focusMin, breakMin };
-  if (!raw || raw.phase === "idle" || raw.endsAt === undefined) return idle;
+  const none: Timer = { phase: "none", leftMs: 0, focusMin, breakMin };
+  if (!raw || raw.phase === "none" || raw.endsAt === undefined) return none;
   const running = (phase: "focus" | "break", endsAt: number, joinedBreakOf?: string): Timer =>
-    now < endsAt ? { phase, endsAt, leftMs: endsAt - now, focusMin, breakMin, ...(joinedBreakOf ? { joinedBreakOf } : {}) } : idle;
+    now < endsAt ? { phase, endsAt, leftMs: endsAt - now, focusMin, breakMin, ...(joinedBreakOf ? { joinedBreakOf } : {}) } : none;
   if (raw.phase === "break") return running("break", raw.endsAt, raw.joinedBreakOf);
   // A Focus that has ended rolls into the owner's own Break.
   if (now < raw.endsAt) return running("focus", raw.endsAt);

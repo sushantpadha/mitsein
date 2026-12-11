@@ -6,7 +6,7 @@ import { DESK_W, ROOM_H, ROOM_W, type DeskSpot } from "../src/desk-layout";
 
 const mid = (s: DeskSpot) => s.desk.x + DESK_W / 2;
 const inRoom = (s: DeskSpot) => s.desk.x >= 0 && s.desk.x + DESK_W <= ROOM_W && s.desk.y >= 0 && s.desk.y <= ROOM_H;
-const distinctSeats = (spots: DeskSpot[]) => new Set(spots.map((s) => `${s.seat.x},${s.seat.y}`)).size === spots.length;
+const distinctSpots = (spots: DeskSpot[]) => new Set(spots.map((s) => `${s.atDesk.x},${s.atDesk.y}`)).size === spots.length;
 
 describe("Desk arrangements", () => {
   it("one Desk sits centred", async () => {
@@ -24,11 +24,11 @@ describe("Desk arrangements", () => {
     expect([a.mirror, b.mirror]).toEqual([false, true]);
     expect(mid(a) + mid(b)).toBe(ROOM_W);
     expect(a.desk.y).toBe(b.desk.y);
-    expect(a.seat.y).toBe(b.seat.y);
-    expect(a.seat.x + 8 + (b.seat.x + 8)).toBe(ROOM_W);
+    expect(a.atDesk.y).toBe(b.atDesk.y);
+    expect(a.atDesk.x + 8 + (b.atDesk.x + 8)).toBe(ROOM_W);
     expect([a.facing, b.facing]).toEqual(["left", "right"]);
     expect([a, b].every(inRoom)).toBe(true);
-    expect(distinctSeats([a, b])).toBe(true);
+    expect(distinctSpots([a, b])).toBe(true);
   });
 
   it("a third Desk sits centred above the V", async () => {
@@ -39,7 +39,7 @@ describe("Desk arrangements", () => {
     expect(mid(c)).toBe(ROOM_W / 2);
     expect(c.desk.y).toBeLessThan(a.desk.y);
     expect([a, b, c].every(inRoom)).toBe(true);
-    expect(distinctSeats([a, b, c])).toBe(true);
+    expect(distinctSpots([a, b, c])).toBe(true);
   });
 
   it("four Desks form an X: the V with an inverted V below it", async () => {
@@ -55,7 +55,7 @@ describe("Desk arrangements", () => {
     expect(ul.desk.x).toBe(ll.desk.x);
     expect(ur.desk.x).toBe(lr.desk.x);
     expect(spots.every(inRoom)).toBe(true);
-    expect(distinctSeats(spots)).toBe(true);
+    expect(distinctSpots(spots)).toBe(true);
   });
 });
 

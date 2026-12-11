@@ -4,9 +4,9 @@
 // logical area scaled by a whole number. Elements are kept per Member and
 // updated in place, so animations survive the once-a-second refresh.
 // Stacking: everything on the floor gets z-index = its feet's y.
-import { accessories, actionArt, bases, deskProps, furniture, icons, spriteSize, type Slot } from "./assets";
+import { accessories, actionArt, bases, deskProps, furniture, icons, spriteSize, type AccessoryPlace } from "./assets";
 import {
-  COUCH, couchSeat, footballSpot, iso, kickTarget, propPlaces, REFILL_MACHINE, REFILL_SPOT, ROOM_H, ROOM_W, route, standSpot, steps,
+  COUCH, couchSpot, DESK_H, footballFloor, footballSpot, iso, kickTarget, propPlaces, REFILL_MACHINE, REFILL_SPOT, ROOM_H, ROOM_W, roll, route, standSpot, steps,
   WALL, WATER_SPOT, WATER_STATION,
 } from "./desk-layout";
 import { h, svg } from "./dom";
@@ -20,8 +20,8 @@ type Pt = { x: number; y: number };
 export function characterSprite(c: Character | undefined) {
   const el = h("span", { class: "sprite character", style: { color: c?.tint ?? "#f2c48d" } });
   el.append(svg(bases[c?.base ?? "cat"] ?? bases.cat));
-  for (const slot of ["neck", "face", "head"] as Slot[]) {
-    const item = c && (accessories[slot] as Record<string, { svg: string }>)[c[slot]];
+  for (const place of ["neck", "face", "head"] as AccessoryPlace[]) {
+    const item = c && (accessories[place] as Record<string, { svg: string }>)[c[place]];
     if (item) el.append(svg(item.svg));
   }
   return el;
@@ -64,8 +64,8 @@ export interface SceneHandlers {
   onRefill(): void;
   /** Tapped an Action bubble over my own Character. */
   onBubble(pending: MemberView["pending"][number]): void;
-  /** Tapped the Football while my Break Activity is Football: kick it to x, y (Room px, its feet). */
-  onKick?(x: number, y: number): void;
+  /** Tapped the Football while my Break Activity is Football: its roll, bounce points then resting spot (Room px, its feet). */
+  onKick?(path: Pt[]): void;
 }
 
 const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -158,6 +158,7 @@ export function createScene(handlers: SceneHandlers) {
   const ball = h("button", { class: "football", "aria-label": "Football", onclick: kick });
   ball.append(svg(furniture.football));
   let ballKey = "";
+  let ballAt: Pt = { x: 0, y: 0 };
   const couch = sprite(furniture.couch);
   place(couch, COUCH.x, COUCH.y, COUCH.feet);
   el.append(
@@ -177,8 +178,8 @@ export function createScene(handlers: SceneHandlers) {
   };
   function kick() {
     if (!myKickable()) return;
-    const t = kickTarget();
-    handlers.onKick?.(t.x, t.y);
+    const desksBottom = Math.max(...last!.members.map((m) => m.spot.desk.y + DESK_H));
+    handlers.onKick?.(roll(last!.football, kickTarget(last!.football), footballFloor(desksBottom)));
   }
 
   function partsFor(m: MemberView): Parts {
@@ -198,7 +199,7 @@ export function createScene(handlers: SceneHandlers) {
     const bubbles = h("div", { class: "bubbles" });
     p = {
       desk, deskTop, chair, character, sprite: h("span"), tag, mug, bottle, bubbles, marshmallow,
-      deskKey: "", spriteKey: "", bubbleKey: "", pose: "desk", face: "front", state: "", pos: m.spot.seat,
+      deskKey: "", spriteKey: "", bubbleKey: "", pose: "desk", face: "front", state: "", pos: m.spot.atDesk,
       walking: false, fading: false, seen: false,
     };
     character.prepend(p.sprite);
@@ -260,15 +261,18 @@ export function createScene(handlers: SceneHandlers) {
     setTimeout(() => s.classList.remove("drinking"), 1500);
   };
 
-  /** Where `m` should be and how: their seat, or a Break spot for their Break Activity. */
+  /** Where `m` should be and how: at their Desk, or a Break spot for their Break Activity. */
   function goalOf(m: MemberView, view: RoomView) {
-    const { seat, facing } = m.spot;
-    if (m.timer.phase !== "break") return { at: seat, pose: "desk" as Pose, face: facing };
+    const { atDesk, facing } = m.spot;
+    if (m.timer.phase !== "break") return { at: atDesk, pose: "desk" as Pose, face: facing };
     const same = view.members.filter((o) => o.timer.phase === "break" && o.activity === m.activity);
     const k = same.indexOf(m);
-    if (m.activity === "football") return { at: footballSpot(view.football, k), pose: "play" as Pose, face: k % 2 ? ("left" as const) : ("right" as const) };
+    if (m.activity === "football") {
+      const { face, ...at } = footballSpot(view.football, k);
+      return { at, pose: "play" as Pose, face };
+    }
     if (m.activity === "stand") return { at: standSpot(k), pose: "stand" as Pose, face: "front" as const };
-    return { at: couchSeat(k, same.length), pose: "couch" as Pose, face: "front" as const };
+    return { at: couchSpot(k, same.length), pose: "couch" as Pose, face: "front" as const };
   }
 
   return {
@@ -280,14 +284,14 @@ export function createScene(handlers: SceneHandlers) {
       for (const m of view.members) {
         seen.add(m.uid);
         const p = partsFor(m);
-        const { desk, mirror, seat } = m.spot;
+        const { desk, mirror, atDesk } = m.spot;
 
         const deskKey = JSON.stringify(m.spot);
         if (deskKey !== p.deskKey) {
           p.deskKey = deskKey;
           place(p.desk, desk.x, desk.y, desk.y + 20);
           p.desk.classList.toggle("mirror", mirror);
-          place(p.chair, seat.x + 4, seat.y + 11, seat.y + 23);
+          place(p.chair, atDesk.x + 4, atDesk.y + 11, atDesk.y + 23);
         }
         const spriteKey = JSON.stringify(m.character);
         if (spriteKey !== p.spriteKey) {
@@ -297,8 +301,9 @@ export function createScene(handlers: SceneHandlers) {
           p.sprite = s;
         }
         p.chair.classList.toggle("mine", m.isMe);
+        p.chair.classList.toggle("empty", m.timer.phase === "break");
 
-        // Walk to the seat or Break spot when it changes; snap on first sight.
+        // Walk to the Desk or Break spot when it changes; snap on first sight.
         const goal = goalOf(m, view);
         const goalKey = `${goal.pose} ${goal.at.x},${goal.at.y}`;
         if (goalKey !== p.goal) {
@@ -313,7 +318,7 @@ export function createScene(handlers: SceneHandlers) {
           if (first) {
             put(p, goal.at);
             settle();
-          } else walk(p, route(p.pos, goal.at, fromDesk ? seat : undefined), settle);
+          } else walk(p, route(p.pos, goal.at, fromDesk ? atDesk : undefined), settle);
         }
 
         // Refill trips: walk to the machine and back, on every client.
@@ -326,8 +331,8 @@ export function createScene(handlers: SceneHandlers) {
         if (mugNew || bottleNew) {
           if (p.pose === "desk" && p.walk === undefined) {
             const machine = mugNew ? REFILL_SPOT : WATER_SPOT;
-            walk(p, route(seat, machine, machine), () => {
-              p.walk = window.setTimeout(() => walk(p, route(machine, seat, machine), () => {
+            walk(p, route(atDesk, machine, machine), () => {
+              p.walk = window.setTimeout(() => walk(p, route(machine, atDesk, machine), () => {
                 p.face = m.spot.facing;
                 paint(p);
                 if (mugNew) drink(p);
@@ -378,18 +383,27 @@ export function createScene(handlers: SceneHandlers) {
         parts.delete(uid);
       }
 
-      // The Football: rolls from its old spot to its new one when kicked.
+      // The Football: rolls from its old spot through its bounces to its new one when kicked.
       const f = view.football;
-      const key = `${f.x},${f.y},${f.at}`;
+      // Not keyed on `at`: a kicker sees its own write twice (local estimate, then server time).
+      const key = JSON.stringify([f.x, f.y, f.via]);
       if (key !== ballKey) {
-        if (ballKey) {
-          ball.classList.add("live");
+        const animate = ballKey && !reducedMotion();
+        ballKey = key;
+        const at = (q: Pt) => ({ left: `${Math.round(q.x - 3)}px`, top: `${q.y - 7}px` });
+        place(ball, Math.round(f.x - 3), f.y - 7, f.y);
+        if (animate) {
           ball.classList.remove("rolling");
           void ball.offsetWidth;
           ball.classList.add("rolling");
+          // Keyframes spaced by distance, so the speed is even along the whole roll.
+          const pts = [ballAt, ...(f.via ?? []), f];
+          const lens = pts.map((q, i) => (i ? Math.hypot(q.x - pts[i - 1].x, q.y - pts[i - 1].y) : 0));
+          const total = lens.reduce((x, y) => x + y, 0) || 1;
+          let run = 0;
+          ball.animate(pts.map((q, i) => ({ ...at(q), offset: (run += lens[i]) / total })), { duration: 900, easing: "cubic-bezier(0.2, 0.8, 0.3, 1)" });
         }
-        ballKey = key;
-        place(ball, Math.round(f.x - 3), f.y - 7, f.y);
+        ballAt = { x: f.x, y: f.y };
       }
       const kickable = myKickable();
       ball.disabled = !kickable;

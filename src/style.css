@@ -132,8 +132,8 @@ h1, h2 { font-size: 1rem; margin: 0.6em 0; }
 .desk-top { position: absolute; inset: 0; padding: 0; border: 0; background: none; cursor: pointer; display: block; }
 .desk-top > .desk-art { position: absolute; left: 0; top: 0; }
 .scene button:focus-visible { outline: 1px solid var(--accent); outline-offset: 0; }
-/* My own Desk: a glowing rug under my chair, which stays put on Breaks. */
-.chair.mine::before {
+/* My own Desk: a glowing rug under my chair, while I sit there (not on Breaks). */
+.chair.mine:not(.empty)::before {
   content: "";
   position: absolute;
   left: -6px;
@@ -176,8 +176,11 @@ h1, h2 { font-size: 1rem; margin: 0.6em 0; }
   color: var(--text);
   visibility: hidden;
 }
-/* Names show on hover, keyboard focus, and while selected (touch has no hover). */
-.character-btn:hover .name-tag, .character-btn:focus-visible .name-tag, .character-btn.selected .name-tag { visibility: visible; }
+/* Names show on keyboard focus and when selected, then fade after 3s (tag-fade); they stay while the
+   pointer is over the Character, and fade again 3s after it leaves. The focus ring itself never fades. */
+.character-btn:focus-visible .name-tag, .character-btn.selected .name-tag { visibility: visible; animation: tag-fade 3.3s forwards; }
+@media (hover: hover) { .character-btn:hover .name-tag { visibility: visible; animation: none; } }
+@keyframes tag-fade { 0%, 90% { opacity: 1; } 100% { opacity: 0; visibility: hidden; } }
 .character-btn:hover, .character-btn:focus-visible, .character-btn.selected { z-index: 900 !important; }
 .character-btn.me .name-tag { color: var(--me); }
 .character-btn:focus-visible { outline: 1px solid var(--accent); outline-offset: 0; }
@@ -246,7 +249,6 @@ h1, h2 { font-size: 1rem; margin: 0.6em 0; }
 /* The Football: rolls to where it was kicked. */
 .football { width: 7px; height: 7px; padding: 0; border: 0; background: none; cursor: pointer; }
 .football:disabled { cursor: default; }
-.football.live { transition: left 0.9s cubic-bezier(0.2, 0.8, 0.3, 1), top 0.9s cubic-bezier(0.2, 0.8, 0.3, 1); }
 .football.rolling svg { animation: spin 0.9s steps(8); }
 @keyframes spin { to { transform: rotate(360deg); } }
 
@@ -288,7 +290,6 @@ h1, h2 { font-size: 1rem; margin: 0.6em 0; }
 .chip.cold .bar-fill { background: #6b7a8f; }
 @media (prefers-reduced-motion: reduce) {
   .character-btn .character, .character.drinking, .character-btn.presence-offline::after, .football.rolling svg { animation: none !important; }
-  .football.live { transition: none; }
 }
 
 /* Actions: bubbles over receivers, projectiles, pops. */

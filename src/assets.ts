@@ -4,7 +4,7 @@
 // Sprites are 16x16 pixel grids. Palette letters: o outline, b body (the
 // Character's tint, via currentColor), w white, k dark, p pink, plus the
 // per-sprite colours passed in.
-import { DESK_L, DESK_SHORT, DESK_W, iso } from "./desk-layout";
+import { DESK_H, DESK_L, DESK_SHORT, DESK_W, iso } from "./desk-layout";
 
 const ink = "#1d1a2b";
 function pix(rows: string[], colors: Record<string, string> = {}): string {
@@ -82,7 +82,7 @@ export const tints = ["#f2c48d", "#e8e2d6", "#9a9a9a", "#c98b5a", "#f5a3b8", "#5
 const blank = "................";
 const row = (n: number, ...rs: string[]) => [...Array(n).fill(blank), ...rs];
 
-/** One Accessory per slot; "" means none. */
+/** One Accessory per place on the body; "" means none. */
 export const accessories = {
   head: {
     "party-hat": { label: "Party hat", svg: pix(row(0, ".......o........", "......oyo.......", ".....oyryo......", "....oyyyyo......", "...oryyyyro....."), { y: "#ffd34d", r: "#e5484d" }) },
@@ -102,14 +102,14 @@ export const accessories = {
     bell: { label: "Bell", svg: pix(row(11, ".......oo.......", "......oyyo......", ".......oo......."), { y: "#ffd34d" }) },
   },
 } as const;
-export type Slot = keyof typeof accessories;
+export type AccessoryPlace = keyof typeof accessories;
 
 /** Width and height of a sprite, from its markup. */
 export const spriteSize = (markup: string) => ({ w: Number(markup.match(/width="(\d+)"/)![1]), h: Number(markup.match(/height="(\d+)"/)![1]) });
 
 /** The Desk top: an iso rectangle, long edge "\" DESK_L and short edge "/" DESK_SHORT, on four legs. */
 function deskRows() {
-  const L = DESK_L, W = DESK_SHORT, gw = DESK_W, gh = Math.ceil((L + W) / 2) + 10;
+  const L = DESK_L, W = DESK_SHORT, gw = DESK_W, gh = DESK_H;
   const g = Array.from({ length: gh }, () => Array(gw).fill("."));
   const top = new Set<string>();
   for (let y = 0; y < gh; y++)
@@ -134,9 +134,9 @@ function deskRows() {
   }
   return g.map((r) => r.join(""));
 }
-/** A keyboard drawn as a small iso rectangle, parallel to the Desk's long edge. */
-function isoKeyboard() {
-  const l = 11, w = 4, gw = l + w + 1, gh = Math.ceil((l + w) / 2) + 2;
+/** A small flat iso rectangle on the Desk, parallel to its long edge: `l` along it, `w` across. `fill` picks each inside pixel. */
+function isoRect(l: number, w: number, fill: (u: number, v: number, x: number, y: number) => string) {
+  const gw = l + w + 1, gh = Math.ceil((l + w) / 2) + 2;
   const rows: string[] = [];
   for (let y = 0; y < gh; y++) {
     let r = "";
@@ -144,11 +144,23 @@ function isoKeyboard() {
       const u = y + (x - w) / 2, v = y - (x - w) / 2;
       const inside = u >= 0 && u <= l && v >= 0 && v <= w;
       const edge = inside && (u < 1 || u > l - 1 || v < 1 || v > w - 1);
-      r += !inside ? "." : edge ? "o" : (x + y) % 2 ? "k" : "w";
+      r += !inside ? "." : edge ? "o" : fill(u, v, x, y);
     }
     rows.push(r);
   }
   return rows;
+}
+/** A monitor standing upright, its screen parallel to the Desk's long edge, on a stand. */
+function isoMonitor() {
+  const w = 14, h = 8, c = 7, g = Array.from({ length: h + w / 2 + 5 }, () => Array(w).fill("."));
+  for (let x = 0; x < w; x++) {
+    const top = Math.floor(x / 2);
+    for (let y = top; y < top + h; y++) g[y][x] = x === 0 || x === w - 1 || y === top || y === top + h - 1 ? "o" : x + y - top === 5 || x + y - top === 6 ? "S" : "s";
+  }
+  const foot = Math.floor(c / 2) + h;
+  g[foot][c] = g[foot + 1][c] = "o";
+  for (let x = c - 3; x <= c + 3; x++) g[foot + 2 + Math.round((x - c) / 2)][x] = "o";
+  return g.map((r) => r.join("")).filter((r) => r.includes("o") || r.includes("s"));
 }
 
 /** The Couch: back, seat, arms, two cushions' seams and feet (bottom at row 22). */
@@ -195,11 +207,11 @@ export const furniture = {
 
 /** What sits on every Desk besides the Mug and Water Bottle (those are drawn with a CSS fill). */
 export const deskProps = {
-  monitor: pix(["oooooooooooo", "ossssssssSso", "osssssssSsso", "ossssssSssso", "osssssssssso", "osssssssssso", "oooooooooooo", ".....oo.....", "....oooo....", "...oooooo..."], { s: "#7fd3f5", S: "#d4f3ff" }),
-  keyboard: pix(isoKeyboard()),
+  monitor: pix(isoMonitor(), { s: "#7fd3f5", S: "#d4f3ff" }),
+  keyboard: pix(isoRect(11, 4, (_u, _v, x, y) => ((x + y) % 2 ? "k" : "w"))),
   mouse: pix(["ooo", "owo", "ooo"]),
-  notebook: pix(["oooooooo", "owwwowwo", "owkkokko", "owwwowwo", "oooooooo"]),
-  books: pix(["oooooooo", "orrrrrro", "oooooooo", ".oggggggo", ".ooooooo.", "obbbbbbo", "oooooooo"].map((r) => r.slice(0, 9)), { r: "#e5484d", g: "#3fa66b", b: "#4d7ce5" }),
+  // An open notebook lying flat: two pages either side of the spine, with a few written lines.
+  notebook: pix(isoRect(9, 6, (u, v) => (Math.abs(u - 4.5) < 0.6 ? "o" : Math.round(v) % 2 === 0 && Math.abs(u - 4.5) > 1.5 ? "g" : "w")), { g: "#9a9aa8" }),
   plant: pix(["..g.g..", ".ggggg.", "ggGgGgg", ".ggggg.", "..ggg..", "...g...", "ooooooo", ".ottto.", ".ottto.", "..ooo.."], { g: "#5fae5a", G: "#3d7f3f", t: "#c9724a" }),
 };
 
