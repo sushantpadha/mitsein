@@ -282,7 +282,7 @@ h1, h2 { font-size: 1rem; margin: 0.6em 0; }
 .chip-timer:empty { display: none; }
 .chip-timer { font-size: 9px; color: var(--me); }
 .chip-mug { display: flex; gap: 4px; align-items: center; }
-.chip-mug .mug-sprite { transform: scale(1); }
+.chip-mug .mug-sprite, .chip-mug .bottle-sprite { zoom: 2; }
 .bar { flex: 1; height: 4px; background: var(--ink); border: 1px solid var(--muted); }
 .bar-fill { display: block; height: 100%; background: #c9874f; }
 .chip.cold .bar-fill { background: #6b7a8f; }

@@ -5,6 +5,7 @@ import { h } from "./dom";
 import { client } from "./firebase";
 import { notifier } from "./notifier";
 import { actionKinds, type Character } from "./room-client";
+import type { BreakActivity } from "./timers";
 import { characterSprite } from "./room-scene";
 import type { RoomView } from "./view-model";
 
@@ -138,6 +139,7 @@ function you(ctx: RoomContext): Panel {
   let away = false;
   const awayBtn = h("button", { class: "btn small", onclick: () => client.setManualAway(ctx.roomId, !away) }, "Appear Away");
   const refill = h("button", { class: "btn small", onclick: () => client.refill(ctx.roomId) }, "Refill Mug");
+  const refillBottle = h("button", { class: "btn small", onclick: () => client.refillBottle(ctx.roomId) }, "Refill Water Bottle");
   const notify = h("button", { class: "btn small", onclick: async () => (await notifier.request(), syncNotify()) }, "Enable notifications");
   const syncNotify = () => {
     const p = notifier.permission();
@@ -148,7 +150,7 @@ function you(ctx: RoomContext): Panel {
   return {
     el: section(
       "You",
-      h("div", { class: "row" }, refill, awayBtn, notify, ctx.popOut ? h("button", { class: "btn small", onclick: ctx.popOut }, "Pop out") : null),
+      h("div", { class: "row" }, refill, refillBottle, awayBtn, notify, ctx.popOut ? h("button", { class: "btn small", onclick: ctx.popOut }, "Pop out") : null),
     ),
     update(view) {
       away = !!view.members.find((m) => m.isMe)?.manualAway;
@@ -200,6 +202,11 @@ export function timerPanel(ctx: RoomContext): Panel {
   const startFocus = h("button", { class: "btn", onclick: () => client.startFocus(ctx.roomId) }, "Start Focus");
   const startBreak = h("button", { class: "btn", onclick: () => client.startBreak(ctx.roomId) }, "Start Break");
   const stop = h("button", { class: "btn quiet", onclick: () => client.stopTimer(ctx.roomId) }, "Stop");
+  const activities: [BreakActivity, string][] = [["couch", "Couch"], ["football", "Football"], ["stand", "Stand"]];
+  const activityBtns = activities.map(([a, label]) =>
+    h("button", { class: "btn small", "data-activity": a, onclick: () => client.setBreakActivity(ctx.roomId, a).catch((e) => console.warn("Activity not set:", e)) }, label),
+  );
+  const activityRow = h("div", { class: "row", role: "group", "aria-label": "Break Activity" }, h("span", { class: "label" }, "On my Break"), ...activityBtns);
   const invites = h("div", { class: "row" });
   const focusLen = h("input", { class: "input num", type: "number", min: 1, max: 180, "aria-label": "Focus minutes" });
   const breakLen = h("input", { class: "input num", type: "number", min: 1, max: 60, "aria-label": "Break minutes" });
@@ -207,7 +214,7 @@ export function timerPanel(ctx: RoomContext): Panel {
   const el = h(
     "div",
     { class: "panel-stack" },
-    section("Timer", status, h("div", { class: "row" }, startFocus, startBreak, stop)),
+    section("Timer", status, h("div", { class: "row" }, startFocus, startBreak, stop), activityRow),
     section("Breaks together", invites),
     section(
       "Lengths",
@@ -239,6 +246,8 @@ export function timerPanel(ctx: RoomContext): Panel {
       startBreak.textContent = t.phase === "focus" ? "End Focus, take a Break" : t.phase === "break" ? "Restart Break" : "Start Break";
       stop.textContent = t.phase === "break" ? "End Break" : "Stop";
       stop.disabled = t.phase === "idle";
+      activityRow.hidden = t.phase !== "break";
+      for (const b of activityBtns) b.setAttribute("aria-pressed", String(b.dataset.activity === me.activity));
       for (const [input, v] of [[focusLen, t.focusMin], [breakLen, t.breakMin]] as const) if (input.ownerDocument.activeElement !== input) input.value = String(v);
       const key = JSON.stringify(view.invitations.map((i) => i.host));
       if (key !== invitesKey) {

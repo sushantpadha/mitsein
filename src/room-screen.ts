@@ -85,6 +85,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
   const scene = createScene({
     onSelect: select,
     onRefill: () => client.refill(roomId),
+    onKick: (x, y) => client.kickFootball(roomId, x, y).catch((e) => console.warn("Kick not sent:", e)),
     onBubble: (g) => {
       inboxKey = null;
       overlay.replaceChildren(reactionPopover(g.kind, g.count, (k) => react(g.ids, k), closeOverlay));
