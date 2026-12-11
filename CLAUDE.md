@@ -18,3 +18,8 @@ Single-context: one `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/ag
 - After every UI change, check it in **both** `pw-desktop` and `pw-mobile`: take a screenshot and read the console. Treat console errors as failures.
 - Sign in with `?as=<name>` (dev-only fake Google account through the Auth emulator).
 - Test multiplayer by opening the same Room in both browsers as different people, e.g. `pw-desktop` as `?as=alice` and `pw-mobile` as `?as=bob`, then confirm each side sees the other's changes.
+
+## Scripts
+
+- `scripts/doctor.sh`: checks the dev setup (emulators, stale emulator rules, dev sign-in leaking into `dist`, unpushed commits, attached phone). Run it first when something looks off.
+- `scripts/deploy.sh [--rules-only|--site-only]`: deploys database rules, then the Pages site. Production, so only when the human asks. The Pages workflow no longer runs on push.
