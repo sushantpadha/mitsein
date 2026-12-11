@@ -1,111 +1,67 @@
-# Handoff: finish the Mitsein MVP
+# Handoff: after v2 (the cosy Room)
 
-Written 2026-12-11 at the end of the session that built tickets #2–#7. You are picking up from there. Read `CLAUDE.md`, `GLOSSARY.md` and the spec (`gh issue view 1`) first.
+Written 2026-12-11 at the end of the session that built v2 and merged it into `main`. Read `CLAUDE.md`, `GLOSSARY.md`, `docs/specs/v2-room.md` and `docs/feedback/2026-12-11-ui-and-features.md` first.
 
 ## Where things stand
 
-- All of #2–#7 are implemented, each in its own commit on `main`, plus `d26bd7e` (fixes from a two-axis code review). 52 emulator tests pass.
-- **Nothing is pushed.** `main` has no upstream and `origin` has no branches yet.
-- The human finished the production setup (#8): Firebase project `mitsein-71d62` (Realtime Database in `asia-southeast1`), a registered Web app, the five `VITE_FIREBASE_*` repository **variables** on GitHub, and Pages set to build from GitHub Actions. Whether the database rules were deployed and `sushantpadha.github.io` added to the authorized domains has not been verified.
-- The Playwright MCP servers `pw-desktop` and `pw-mobile` are configured in `.mcp.json`. In the last session `pw-mobile` failed to connect. If it still does, tell the human instead of silently skipping mobile checks.
+- v2 is on `main`: the Lofi-night Room, isometric Desks with props, pixel layouts for 1–4 Members, the Refill Machine, Water Station and Couch, the Water Bottle, Couch Breaks with Break Activities (Couch, Football, Stand), the shared Football, refill trips, hover-only names, and the B5 fix. 68 emulator tests pass. Nothing is pushed.
+- The approved prototype is on branch `prototype/room-look` (`src/prototype-room.ts`). Theme A is the base look. The Christmas and Beach themes there are candidates for the later Ambiences add-on.
+- Run locally with `npm run dev:emu` and sign in with `?as=<name>`. Vite allows one dev server per project, so serve any prototype page from that same server instead of `npm run prototype`.
+- Run tests with `npx vitest run` while `dev:emu` is up; `npm test` would clash with the running emulators.
 
-## Tasks, in order
+## Next: visual fixes from the human's v2 review
 
-### 0. Boot a local version for the human, before anything else
+Do these first, in `src/assets.ts`, `src/desk-layout.ts` and `src/room-scene.ts`. Check each in `pw-desktop` and `pw-mobile`.
 
-The human wants to test locally straight away, so do this first. Don't wait on any other task.
+### Desk and props
 
-1. Free port 5173 if a stale Vite holds it: `ss -ltnp | grep 5173`, then kill that pid.
-2. In the background, run the emulators and Vite with the demo project id given explicitly. Task 1 explains why it must be explicit.
+- **Monitor:** move it diagonally up (toward the back of the Desk), and draw it isometric, parallel to the Desk's long edge, like the keyboard.
+- **Notebook:** draw it as a flat, open notebook lying on the Desk, isometric like the keyboard.
+- **Books:** remove them. Move the Mug to where the books were (the lower-right end), and move the notebook to where the Mug was.
+- **Characters:** move them further diagonally up, into the Desk.
 
-   ```
-   npx firebase emulators:exec --project demo-mitsein --only auth,database "vite --port 5173 --strictPort"
-   ```
+### Names and focus
 
-3. Wait for the `Local:` line.
-4. Open `http://localhost:5173/?as=alice#/` once in `pw-desktop` to confirm the page loads with no console errors.
-5. Tell the human:
-   - It's running at `http://localhost:5173/`.
-   - Add `?as=<any name>` to sign in as a fake person, with no Google popup.
-   - To see two people at once, open the share link in a second browser or a private window with a different name, e.g. `?as=bob`.
-   - Data lives only in the local emulators and is lost when they stop.
-6. Leave it running while you work. Tests started with `npm test` launch their own emulators on the same ports (9000, 9099), so they will clash with this server. While it's up, run tests against it with `npx vitest run` instead.
+- A name tag, and the keyboard focus ring too, fades out after a few seconds unless the pointer is over that Character. Names should truly disappear when not hovered. Today a name also stays while its Character is selected; make that fade as well.
 
-### 1. Keep local runs off production
+### Football
 
-`npx firebase projects:list` reports `mitsein-71d62` as the **current** project, because the human ran `firebase use`. `.firebaserc` still says `demo-mitsein`, but the CLI's active project wins. Without a flag, `npm test` and `npm run dev:emu` start emulators under the real project id. The app and tests talk to the `demo-mitsein-default-rtdb` namespace, so the rules may not load for it.
+- Halve the kick distance (impulse down 50%).
+- The Couch is a solid rectangle: the ball bounces off it instead of landing on or passing through it.
+- Put an invisible wall along the bottom edge of the Desk area, so the ball stays in the floor area near the Couch.
+- Kicks are still random targets with no physics. Bouncing means reflecting the roll path off those walls, computed once by the kicker and stored as the end point. Keep every client's animation the same.
 
-- Add `--project demo-mitsein` to the `firebase emulators:exec` calls in the `test` and `dev:emu` scripts in `package.json`.
-- Then run the tests. Expect 52 passing. While the task 0 server is up, use `npx vitest run`; `npm test` would clash on the emulator ports.
-- Commit.
-- Never point the app or tests at `mitsein-71d62`.
+### Known visual issues
 
-### 2. Check the local version by eye
+- With the Football at its starting spot, a Character playing Football overlaps the Couch's right arm.
+- A grey ellipse shows on the floor by an empty Desk while its Member is on a Break.
+- A Character at the Stand spot can overlap a Football kicked onto that spot.
 
-Use the server from task 0. If you restart it after task 1, use `npm run dev:emu`.
+## Still pending from the feedback doc
 
-1. Open the Room as two people, following CLAUDE.md:
-   - `pw-desktop` at `http://localhost:5173/?as=alice#/`. Create a Room, copy the share link, enter the Room.
-   - `pw-mobile` at `http://localhost:5173/?as=bob#/j/<joinKey>`.
-   - Use names other than the human's, so you don't land in Rooms they are testing.
-2. Exercise each ticket's acceptance criteria on both sides:
-   - Presence chips; closing one side shows Offline on the other.
-   - Mug Refill.
-   - Send a hug, see it fly in, react from the bubble, see the Reaction come back.
-   - Inbox card after being away.
-   - Start a Break, join it from the other side, watch both Characters walk out and back.
-   - Character editor, rename, reset link, leave.
-   - Pop out (Chrome only).
-3. Take a screenshot and read the console after each step.
+Each needs its own grilling and spec pass (see `docs/feedback/2026-12-11-ui-and-features.md`):
 
-Expected noise to ignore: when someone joins, Firebase logs `update at / failed: permission_denied` as a **warning**. A non-Member can't read which Desks are free, so `joinRoom` tries each Desk slot in turn (`src/room-client.ts`). Anything logged as an **error** is a failure.
-
-Leave the dev server running for the human at the end.
-
-### 3. Code review
-
-Run the `code-review` skill against the empty tree:
-
-```
-git diff 4b825dc642cb6eb9a060e54bf8d69288fbee4904...HEAD -- . ':!package-lock.json'
-```
-
-The spec is issue #1, with tickets #2–#7. The previous review is already fixed in `d26bd7e`. These findings were left open on purpose. Raise them with the human; don't fix them unasked:
-
-- **Focus into Break.** The Break is derived from the stored Focus end time (`src/timers.ts`) instead of being written by the owner's client. Every client agrees and nothing writes on a timer. The catch: an *Offline* Member's Focus still rolls into a Break and opens a joinable Break Invitation. The spec says "as seen by its owner's client". One option is to hide Invitations from Offline hosts.
-- **ADR-0002 is out of date.** It says the Room is 192×108; the spec and code use 176×144 (11×9 tiles of 16px). The ADR needs updating, and the human decides.
-- **Glossary collisions.** `seat` (`desk-layout.ts`), `Slot` (Accessory position, `assets.ts`) and the timer phase `"idle"` use words the glossary avoids. Renaming `"idle"` changes stored data and `database.rules.json`.
-- **Standards smells, all judgement calls:**
-  - `openRoom` in `src/room-screen.ts` is about 250 lines; Pop out and presence/activity could be pulled out.
-  - `view.members.find((m) => m.isMe)` is repeated, and could be a helper on `RoomView`.
-  - `startFocus` and `startBreak` in `room-client.ts` are near-duplicates.
-  - `main.ts` uses `localStorage` without the try/catch that `room-screen.ts` has.
-
-Fix anything new the review finds that is a correctness or security bug, and write a failing test at the seam below first.
-
-### 4. Ship
-
-Only once tasks 1–3 are green.
-
-1. Make sure the deployed rules match `database.rules.json`: `npx firebase deploy --only database --project mitsein-71d62`. This publishes; confirm with the human unless they've already said to.
-2. Push: `git push -u origin main`. Pushing is outward-facing, so confirm with the human first.
-3. Watch the run: `gh run watch`. The workflow (`.github/workflows/deploy.yml`) runs `npm ci`, `npm test` (it needs Java, which the workflow sets up) and `npm run build`, then deploys to Pages.
-4. Smoke-test `https://sushantpadha.github.io/mitsein/`: sign in with Google and create a Room. Google sign-in needs a real human, so ask them to do it.
-   - If you get an `auth/unauthorized-domain` error, the authorized domain is missing.
-   - If you get a "Can't determine Firebase Database URL" error, a variable is missing.
-5. Close issues #2–#8 with a short comment each, only after the human confirms production works. `gh issue close <n> --comment "..."`.
+- **B1:** pixel-art icons for every Action and Reaction.
+- **B2:** Bundles: stacks of up to 25, then a new Bundle.
+- **B3:** Physical Actions: Giving a Kiss or a Hug, with the walk-up, clashes and the `events` type.
+- **B4:** fill someone else's Mug or Water Bottle (needs an ADR, because it changes the security rules).
+- **C1:** working motions at the Desk (typing, notebook, Mug, book, plant), using the decided time split.
+- **G2:** Group Chat and Pair Chat.
+- **G1:** notifications in Chrome on Android.
+- Desk props chosen per Member, Ambiences (Christmas, Beach), and the Music and Jenga Break Activities.
+- Older open items: Offline Focus becoming a Break, ADR-0002's out-of-date Room size, glossary clashes in code (`seat`, `Slot`, `"idle"`), `localStorage` without try/catch in `main.ts`, Pop out dialogs and Copy link, and "(with Bob)" staying after the host ends early.
 
 ## How the code is laid out
 
 | File | Role |
 |---|---|
 | `src/room-client.ts` | The only module that talks to Firebase about Rooms. This is the main test seam. |
-| `src/view-model.ts` | Pure: raw state + me + `now` gives what the UI shows: presence, Mug, timer, Inbox, Invitations, Desk spots. |
-| `src/timers.ts` | Phase derivation. |
-| `src/desk-layout.ts` | V, V plus a top bar, X; Break spots and walking routes. |
-| `src/room-screen.ts` | Wires the shell: tabs, target selection, Inbox overlay, presence activity, Pop out. |
+| `src/view-model.ts` | Pure: raw state + me + `now` gives what the UI shows: presence, Mug, Water Bottle, timer, Break Activity, Football, Inbox, Invitations, Desk spots. |
+| `src/timers.ts` | Phase derivation and `BreakActivity`. |
+| `src/desk-layout.ts` | Pixel Desk layouts, seats, Couch slots, Break Activity spots, walking routes. |
+| `src/room-screen.ts` | Wires the shell: tabs, target selection, Inbox overlay, presence activity, Pop out, Football kicks. |
 | `src/room-scene.ts`, `src/status-strip.ts` | Keyed DOM, updated in place every second. Don't rebuild them, or animations restart. |
-| `src/panels.ts`, `src/inbox.ts`, `src/notifier.ts` | Tab panels, the Reaction popover and Inbox card, and unread cues. |
+| `src/panels.ts`, `src/inbox.ts`, `src/notifier.ts` | Tab panels (incl. Break Activity buttons, Refill Mug and Water Bottle), the Reaction popover and Inbox card, and unread cues. |
 | `src/assets.ts` | The single asset manifest. Placeholder pixel art lives here. |
 | `src/dev.ts` | Emulator config and the `?as=` sign-in. It is only reachable behind `import.meta.env.DEV`. |
 | `database.rules.json` | All security. |
@@ -118,12 +74,18 @@ Only once tasks 1–3 are green.
 - Security tests write straight to the database as the attacker and expect `permission_denied`.
 - The emulator database is never wiped, so assert on *this* Room, not on global lists.
 
-## Traps the last session hit
+## Design rule
 
-- **Dev sign-in must stay out of production builds.** Use `import.meta.env.DEV` *literally*. Aliasing `import.meta.env` to a variable stops Vite from removing the dev sign-in path. Check with `grep -c "example.com\|9099" dist/assets/*.js`, which must print 0.
+Anchor things where they touch the floor: centre a rug on the Couch's feet, not on its drawing. See the feedback doc.
+
+## Traps
+
+- **Dev sign-in must stay out of production builds.** Use `import.meta.env.DEV` *literally*. Check with `grep -c "example.com\|9099" dist/assets/*.js`, which must print 0.
 - **Realtime Database rules have no `numChildren()`.** The four-Member cap comes from the four fixed Desk slots.
 - **Desk keys are numeric**, so a Room's `desks` can come back as an array. Treat it generically.
-- **A CSS `transform` on `.character` breaks the idle animation.** The idle animation also animates `transform`, and interpolating the two collapsed the sprite to zero width. Mirroring is done on the inner `svg`s.
+- **A CSS `transform` on `.character` breaks the idle animation.** Mirror the Desk element or the inner `svg`s instead.
+- **A Focus that rolls into its Break is stored as an ended Focus.** `setBreakActivity` and `kickFootball` rewrite it as a Break in the same write, and the Football rule checks the timer after the write.
+- **Only one Vite dev server per project.** A second one exits with "Found another Vite dev process".
 - **Match Playwright role names exactly.** `getByRole("tab", { name: "Me" })` also matches "Timer"; pass `exact: true`.
-- **The service worker only serves offline from the second load.** It must control the page first, so reload once after it registers before testing offline.
-- **Don't run `pkill` in a compound command.** It can kill the tool's own shell and silently skip whatever came next, including a commit. Run it on its own, then check.
+- **The service worker only serves offline from the second load.** Reload once after it registers before testing offline.
+- **Don't run `pkill` in a compound command.** It can kill the tool's own shell and silently skip whatever came next. Run it on its own, then check.

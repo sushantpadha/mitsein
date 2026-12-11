@@ -1,6 +1,6 @@
 # v2: the cosy Room, Couch Breaks and the Football
 
-Spec for the second build, from `docs/feedback/2026-12-11-ui-and-features.md` (items A1–A6, B5, C2, G3) and the Room prototype (branch `prototype/room-look`, theme A "Lofi night"). Small calls made without the human are listed in `docs/feedback/v2-decisions.md`. Terms are from `GLOSSARY.md`.
+Spec for the second build, from `docs/feedback/2026-12-11-ui-and-features.md` (items A1–A6, B5, C2, G3) and the Room prototype (branch `prototype/room-look`, theme A "Lofi night"). Terms are from `GLOSSARY.md`.
 
 ## In scope
 
