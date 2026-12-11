@@ -4,6 +4,7 @@
 // Sprites are 16x16 pixel grids. Palette letters: o outline, b body (the
 // Character's tint, via currentColor), w white, k dark, p pink, plus the
 // per-sprite colours passed in.
+import { DESK_L, DESK_SHORT, DESK_W, iso } from "./desk-layout";
 
 const ink = "#1d1a2b";
 function pix(rows: string[], colors: Record<string, string> = {}): string {
@@ -103,47 +104,112 @@ export const accessories = {
 } as const;
 export type Slot = keyof typeof accessories;
 
-/** A 32x32 diagonal Desk top on short legs, running top-left to bottom-right. */
-function diagonalDesk() {
-  const g = Array.from({ length: 32 }, () => Array(32).fill("."));
-  for (let x = 0; x < 32; x++) {
-    const top = 3 + Math.floor(x * 0.55);
-    for (let t = 0; t <= 6; t++) g[top + t][x] = x === 0 || x === 31 || t === 0 || t === 6 ? "o" : t >= 4 ? "d" : "l";
+/** Width and height of a sprite, from its markup. */
+export const spriteSize = (markup: string) => ({ w: Number(markup.match(/width="(\d+)"/)![1]), h: Number(markup.match(/height="(\d+)"/)![1]) });
+
+/** The Desk top: an iso rectangle, long edge "\" DESK_L and short edge "/" DESK_SHORT, on four legs. */
+function deskRows() {
+  const L = DESK_L, W = DESK_SHORT, gw = DESK_W, gh = Math.ceil((L + W) / 2) + 10;
+  const g = Array.from({ length: gh }, () => Array(gw).fill("."));
+  const top = new Set<string>();
+  for (let y = 0; y < gh; y++)
+    for (let x = 0; x < gw; x++) {
+      const u = y + (x - W) / 2, v = y - (x - W) / 2;
+      if (u >= 0 && u <= L && v >= 0 && v <= W) top.add(`${x},${y}`);
+    }
+  for (const [u, v] of [[0, W], [L, W], [L, 0], [1, 1]]) {
+    const { x, y } = iso(u, v);
+    const [lx, ly] = [Math.round(x), Math.round(y)];
+    for (let t = 1; t < 9; t++) if (g[ly + t]) g[ly + t][lx] = "o";
   }
-  for (const x of [2, 15, 28]) for (let t = 7; t < 12; t++) g[3 + Math.floor(x * 0.55) + t][x] = "o";
+  const SIDE = 2; // px of visible side under the top
+  for (const k of top) {
+    const [x, y] = k.split(",").map(Number);
+    for (let t = 1; t <= SIDE + 1; t++) if (!top.has(`${x},${y + t}`) && g[y + t]) g[y + t][x] = t === SIDE + 1 ? "o" : "d";
+  }
+  for (const k of top) {
+    const [x, y] = k.split(",").map(Number);
+    const edge = [[-1, 0], [1, 0], [0, -1], [0, 1]].some(([dx, dy]) => !top.has(`${x + dx},${y + dy}`));
+    g[y][x] = edge ? "o" : "l";
+  }
   return g.map((r) => r.join(""));
 }
+/** A keyboard drawn as a small iso rectangle, parallel to the Desk's long edge. */
+function isoKeyboard() {
+  const l = 11, w = 4, gw = l + w + 1, gh = Math.ceil((l + w) / 2) + 2;
+  const rows: string[] = [];
+  for (let y = 0; y < gh; y++) {
+    let r = "";
+    for (let x = 0; x < gw; x++) {
+      const u = y + (x - w) / 2, v = y - (x - w) / 2;
+      const inside = u >= 0 && u <= l && v >= 0 && v <= w;
+      const edge = inside && (u < 1 || u > l - 1 || v < 1 || v > w - 1);
+      r += !inside ? "." : edge ? "o" : (x + y) % 2 ? "k" : "w";
+    }
+    rows.push(r);
+  }
+  return rows;
+}
 
-const wood = { d: "#8a5a3b", l: "#b37a4c", m: "#3b3f58", s: "#7fd3f5" };
+/** The Couch: back, seat, arms, two cushions' seams and feet (bottom at row 22). */
+function couchRows() {
+  const w = 66, hgt = 24, g = Array.from({ length: hgt }, () => Array(w).fill("."));
+  for (let y = 0; y < hgt; y++)
+    for (let x = 0; x < w; x++) {
+      const arm = x < 7 || x >= w - 7;
+      const inBack = y >= 2 && y < 12 && x >= 3 && x < w - 3;
+      const inSeat = y >= 11 && y < 19;
+      const inArm = arm && y >= 6 && y < 20;
+      if (!(inBack || inSeat || inArm)) continue;
+      g[y][x] = inArm ? "C" : y >= 16 ? "C" : "c";
+    }
+  const filled = (x: number, y: number) => g[y]?.[x] && g[y][x] !== "." && g[y][x] !== "o";
+  const out = g.map((r, y) => r.map((c, x) => (c !== "." && [[-1, 0], [1, 0], [0, -1], [0, 1]].some(([dx, dy]) => !filled(x + dx, y + dy)) ? "o" : c)));
+  for (let x = 7; x < w - 7; x++) out[11][x] = "o";
+  for (const x of [22, 44]) for (let y = 3; y < 11; y++) out[y][x] = "C";
+  for (const x of [8, w - 9]) for (let y = 20; y < 23; y++) out[y][x] = "o";
+  return out.map((r) => r.join(""));
+}
+
+/** Lofi-night Room furniture. */
 export const furniture = {
-  // Diagonal Desks on short legs, 32x32, each with a monitor on top.
-  backslash: pix(diagonalDesk(), wood),
-  slash: "",
-  bar: pix(
-    [
-      ".oooooooooooooooooooooooooooooooooooooooooooooo.",
-      "ollllllllllllllllllllllllllllllllllllllllllllllo",
-      "oddddddddddddddddddddddddddddddddddddddddddddddo",
-      ".oooooooooooooooooooooooooooooooooooooooooooooo.",
-      "..o..........................................o..",
-      "..o..........................................o..",
-    ],
-    wood,
-  ),
-  monitor: pix(["oooooooo", "osssssso", "osssssso", "osssssso", "oooooooo", "...oo...", "..oooo.."], wood),
-  chair: pix(["..oooo..", ".oddddo.", ".oddddo.", ".oooooo.", ".o....o."], wood),
-  floor: "#2e2a40",
-  floorAlt: "#332e47",
-  wall: "#4a4363",
+  desk: pix(deskRows(), { l: "#c98d5c", d: "#8a5a3b" }),
+  chair: pix(["..oooo..", ".oddddo.", ".oddddo.", ".oooooo.", ".o....o."], { d: "#8a5a3b" }),
+  couch: pix(couchRows(), { c: "#d98c6a", C: "#b56d50" }),
+  refillMachine: pix([
+    "..oooooooooo..", ".obbbbbbbbbbo.", ".obkkkkkkkkbo.", ".obkrkkgkkkbo.", ".obkkkkkkkkbo.", ".obbbbbbbbbbo.", ".obbbbBBbbbbo.",
+    ".obbboooobbbo.", ".obbbo..obbbo.", ".obbbo..obbbo.", ".obbbowwobbbo.", ".obbbowwobbbo.", ".obbbooooobbo.", ".obbbbbbbbbbo.",
+    ".oBBBBBBBBBBo.", ".oooooooooooo.",
+  ], { b: "#c9583c", B: "#9b3f2a", r: "#ff6b6b", g: "#8fd18a" }),
+  waterStation: pix([
+    "...oooo...", "..osssso..", ".osswssso.", ".osssssso.", ".osssssso.", "..osssso..", "..oooooo..", ".oggggggo.", ".ogoooogo.",
+    ".ogobbogo.", ".ogoooogo.", ".oggggggo.", ".oggggggo.", ".oggggggo.", ".oggggggo.", ".oooooooo.",
+  ], { s: "#9ad8f2", g: "#e8e2d6", b: "#4d7ce5" }),
+  tallPlant: pix([
+    "...g..g.....", "..ggg.gg..g.", ".gGgggGgggg.", "ggGggggGgg..", ".gggGgggGgg.", "..gggggggg..", ".gGgg.ggGgg.", "gggg..gggggg",
+    ".g...gg..gg.", "......g.....", "......g.....", ".....g......", "..oooooooo..", "..otttttto..", "...otttttto.", "...otttttto.",
+    "....otttto..", "....oooooo..",
+  ].map((r) => r.padEnd(12, ".")), { g: "#5fae5a", G: "#3d7f3f", t: "#c9724a" }),
+  football: pix(["..ooo..", ".owwwo.", "owkwkwo", "owwkwwo", "owkwkwo", ".owwwo.", "..ooo.."]),
 };
-// The slash Desk is the backslash Desk mirrored; the renderer flips it.
-furniture.slash = furniture.backslash;
+
+/** What sits on every Desk besides the Mug and Water Bottle (those are drawn with a CSS fill). */
+export const deskProps = {
+  monitor: pix(["oooooooooooo", "ossssssssSso", "osssssssSsso", "ossssssSssso", "osssssssssso", "osssssssssso", "oooooooooooo", ".....oo.....", "....oooo....", "...oooooo..."], { s: "#7fd3f5", S: "#d4f3ff" }),
+  keyboard: pix(isoKeyboard()),
+  mouse: pix(["ooo", "owo", "ooo"]),
+  notebook: pix(["oooooooo", "owwwowwo", "owkkokko", "owwwowwo", "oooooooo"]),
+  books: pix(["oooooooo", "orrrrrro", "oooooooo", ".oggggggo", ".ooooooo.", "obbbbbbo", "oooooooo"].map((r) => r.slice(0, 9)), { r: "#e5484d", g: "#3fa66b", b: "#4d7ce5" }),
+  plant: pix(["..g.g..", ".ggggg.", "ggGgGgg", ".ggggg.", "..ggg..", "...g...", "ooooooo", ".ottto.", ".ottto.", "..ooo.."], { g: "#5fae5a", G: "#3d7f3f", t: "#c9724a" }),
+};
 
 export const icons = {
   phone: pix(["ooooo", "owwwo", "owwwo", "owwwo", "ooooo"].map((r) => r), {}),
   desktop: pix(["ooooooo", "owwwwwo", "owwwwwo", "ooooooo", "..ooo.."]),
   // A Mug, 7x7; its fill is drawn by CSS from the level.
   mug: pix(["o....o.", "o....oo", "o....o.o", "o....oo", "o....o.", ".oooo..", "......."]),
+  // A Water Bottle, 4x8; its fill is drawn by CSS from the level.
+  bottle: pix([".oo.", "oooo", "o..o", "o..o", "o..o", "o..o", "o..o", "oooo"]),
 };
 
 /** Glyphs for Actions and Reactions (placeholders for sprite icons). */

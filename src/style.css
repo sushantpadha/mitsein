@@ -121,18 +121,17 @@ h1, h2 { font-size: 1rem; margin: 0.6em 0; }
   height: 144px;
   transform-origin: 0 0;
   image-rendering: pixelated;
-  background:
-    repeating-conic-gradient(#2e2a40 0 25%, #332e47 0 50%) 0 0 / 32px 32px;
-  box-shadow: inset 0 16px 0 #4a4363;
+  background: #4f342c;
   font-size: 4px;
 }
 .scene svg { display: block; }
-.desk { position: absolute; padding: 0; border: 0; background: none; cursor: pointer; display: block; }
+.bg, .prop, .desk, .chair, .football { position: absolute; }
+/* Mirroring is on these boxes, never on .character (see the handoff traps). */
+.mirror { transform: scaleX(-1); }
+.desk { width: 57px; height: 38px; }
+.desk-top { position: absolute; inset: 0; padding: 0; border: 0; background: none; cursor: pointer; display: block; }
+.desk-top > .desk-art { position: absolute; left: 0; top: 0; }
 .scene button:focus-visible { outline: 1px solid var(--accent); outline-offset: 0; }
-.desk-slash > svg { transform: scaleX(-1); }
-.desk .monitor { position: absolute; left: 9px; top: 2px; }
-.desk-slash .monitor { left: auto; right: 10px; }
-.desk-bar .monitor { left: 4px; top: -5px; }
 /* My own Desk: a glowing rug under my chair, which stays put on Breaks. */
 .chair.mine::before {
   content: "";
@@ -145,7 +144,7 @@ h1, h2 { font-size: 1rem; margin: 0.6em 0; }
   background: var(--me);
   opacity: 0.45;
 }
-.chair { position: absolute; margin: 6px 0 0 4px; width: 8px; height: 5px; }
+.chair { width: 8px; height: 5px; }
 .chair > svg { position: relative; }
 .character-btn {
   position: absolute;
@@ -159,6 +158,9 @@ h1, h2 { font-size: 1rem; margin: 0.6em 0; }
   color: inherit;
 }
 .character-btn.face-left .character > svg { transform: scaleX(-1); }
+/* Only a Character's painted pixels catch taps, so the Mug behind it stays tappable. */
+.character-btn { pointer-events: none; }
+.character-btn rect, .character-btn .name-tag { pointer-events: visiblePainted; }
 .character { position: relative; display: block; width: 16px; height: 16px; }
 .character > svg { position: absolute; inset: 0; }
 .name-tag {
@@ -172,15 +174,23 @@ h1, h2 { font-size: 1rem; margin: 0.6em 0; }
   padding: 0 1px;
   background: var(--ink);
   color: var(--text);
+  visibility: hidden;
 }
+/* Names show on hover, keyboard focus, and while selected (touch has no hover). */
+.character-btn:hover .name-tag, .character-btn:focus-visible .name-tag, .character-btn.selected .name-tag { visibility: visible; }
+.character-btn:hover, .character-btn:focus-visible, .character-btn.selected { z-index: 900 !important; }
 .character-btn.me .name-tag { color: var(--me); }
 .character-btn:focus-visible { outline: 1px solid var(--accent); outline-offset: 0; }
 
-/* Presence on Characters: idle bob when Online, dim when Away, asleep when Offline. */
+/* Presence on Characters: dim when Away, asleep when Offline. Poses: still at the Desk,
+   bob on the Couch (only when Online), hop at the Football, step while walking. */
 @keyframes idle { 50% { transform: translateY(-1px); } }
+@keyframes hop { 50% { transform: translateY(-2px); } }
 @keyframes drink { 20%, 80% { transform: rotate(-12deg) translateY(-1px); } }
 @keyframes zzz { 0% { opacity: 0; transform: translate(0, 0); } 30% { opacity: 1; } 100% { opacity: 0; transform: translate(4px, -6px); } }
-.presence-online .character { animation: idle 1.6s steps(2) infinite; }
+.pose-couch.presence-online .character { animation: idle 1.6s steps(2) infinite; }
+.pose-play:not(.presence-offline) .character { animation: hop 0.5s steps(2) infinite; }
+.pose-walk .character { animation: idle 0.3s steps(2) infinite; }
 .presence-away .character { opacity: 0.55; }
 .presence-offline .character { filter: grayscale(0.7) brightness(0.75); }
 .character-btn.presence-offline::after {
@@ -219,6 +229,27 @@ h1, h2 { font-size: 1rem; margin: 0.6em 0; }
 .cold .mug-sprite { filter: grayscale(1) brightness(0.7); }
 .cold .mug-fill { background: #6b7a8f; }
 
+/* Water Bottles: same idea, a fill from --level. */
+.bottle { position: absolute; width: 4px; height: 8px; }
+.bottle-sprite { position: relative; display: inline-block; width: 4px; height: 8px; }
+.bottle-sprite svg { position: absolute; inset: 0; }
+.bottle-sprite::before { content: ""; position: absolute; left: 1px; top: 2px; width: 2px; height: 5px; background: #d4f3ff; opacity: 0.5; }
+.bottle-fill {
+  position: absolute;
+  left: 1px;
+  bottom: 1px;
+  width: 2px;
+  height: calc(var(--level, 0) * 5px);
+  background: #7fd3f5;
+}
+
+/* The Football: rolls to where it was kicked. */
+.football { width: 7px; height: 7px; padding: 0; border: 0; background: none; cursor: pointer; }
+.football:disabled { cursor: default; }
+.football.live { transition: left 0.9s cubic-bezier(0.2, 0.8, 0.3, 1), top 0.9s cubic-bezier(0.2, 0.8, 0.3, 1); }
+.football.rolling svg { animation: spin 0.9s steps(8); }
+@keyframes spin { to { transform: rotate(360deg); } }
+
 /* Status strip chips */
 .chip {
   display: flex;
@@ -256,7 +287,8 @@ h1, h2 { font-size: 1rem; margin: 0.6em 0; }
 .bar-fill { display: block; height: 100%; background: #c9874f; }
 .chip.cold .bar-fill { background: #6b7a8f; }
 @media (prefers-reduced-motion: reduce) {
-  .presence-online .character, .character.drinking, .character-btn.presence-offline::after { animation: none; }
+  .character-btn .character, .character.drinking, .character-btn.presence-offline::after, .football.rolling svg { animation: none !important; }
+  .football.live { transition: none; }
 }
 
 /* Actions: bubbles over receivers, projectiles, pops. */
@@ -272,7 +304,7 @@ h1, h2 { font-size: 1rem; margin: 0.6em 0; }
   display: flex;
   gap: 1px;
   transform: translate(-50%, -100%);
-  z-index: 2;
+  z-index: 1000;
 }
 .bubble {
   font: inherit;
@@ -293,7 +325,7 @@ button.bubble { cursor: pointer; box-shadow: 0 0 0 1px var(--accent); }
   line-height: 1;
   transform: translate(-50%, -50%);
   pointer-events: none;
-  z-index: 4;
+  z-index: 1001;
   color: #ff6b8a;
 }
 .projectile { transition: left 0.7s linear, top 0.7s cubic-bezier(0.3, -0.8, 0.7, 1); }
@@ -314,7 +346,7 @@ button.bubble { cursor: pointer; box-shadow: 0 0 0 1px var(--accent); }
 .btn.action { display: grid; justify-items: center; gap: 4px; padding: 10px 4px; font-size: 10px; }
 .btn.action .glyph { font-size: 20px; line-height: 1; }
 
-/* Breaks: Characters step to the Break spot. */
+/* Breaks and Refill trips: Characters walk (or fade, with reduced motion). */
 .character-btn { transition: opacity 0.4s; }
 .character-btn.fading { opacity: 0; }
 .character-btn.on-break .name-tag { color: #8fd18a; }
