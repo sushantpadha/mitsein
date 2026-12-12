@@ -212,22 +212,20 @@ h1, h2 { font-size: 1rem; margin: 0.6em 0; }
 }
 .character.drinking > svg { transform-origin: 50% 100%; animation: drinking 1.4s steps(3); }
 .character.tilting > svg { transform-origin: 50% 100%; animation: tilting 0.4s; }
-/* Working motions at the Desk: paws (tinted by the Base colour) and prop frames, each a 2-frame loop. */
+/* Working motions at the Desk: paws (tinted by the Base colour) and prop frames, each a 2-frame loop.
+   The paws' box has a real size so a mirrored Desk flips them in place, not 5 px outward. */
 .paws, .held { position: absolute; pointer-events: none; }
+.paws { width: 5px; height: 4px; }
 .paws svg, .held svg { display: block; }
-.paws > svg + svg, .held > svg + svg { position: absolute; left: 0; top: 0; }
-.paws > svg, .held > svg:first-child:not(:only-child) { animation: frame-a 0.5s steps(1) infinite; }
-.paws > svg + svg, .held > svg + svg { animation: frame-a 0.5s steps(1) -0.25s infinite; }
-.paws.still > svg { animation: none; }
-.paws.still > svg + svg { display: none; }
-/* Typing: two single paws tilt about the wrist like fast typing, out of step (far: up-down-up, near: down-up-down). Tunable: angle, 0.675s cycle. */
-.paws > .wrist { display: none; position: absolute; transform-origin: 0 50%; }
+.held > svg + svg { position: absolute; left: 0; top: 0; }
+.held > svg:first-child:not(:only-child) { animation: frame-a 0.5s steps(1) infinite; }
+.held > svg + svg { animation: frame-a 0.5s steps(1) -0.25s infinite; }
+/* Two single paws bob 1px up and down, out of step (far: up-down-up, near: down-up-down). Still: they rest. Tunable: 1.4s cycle. */
+.paws > .wrist { position: absolute; animation: wrist 1.4s ease-in-out infinite; }
 .paws > .wrist-far { left: 1px; top: 0; }
-.paws > .wrist-near { left: 0; top: 2px; }
-.paws.typing > svg:not(.wrist) { display: none; }
-.paws.typing > .wrist { display: block; animation: wrist 0.675s ease-in-out infinite; }
-.paws.typing > .wrist-near { animation-delay: -0.3375s; }
-@keyframes wrist { 0%, 100% { rotate: -20deg; } 50% { rotate: 20deg; } }
+.paws > .wrist-near { left: 0; top: 2px; animation-delay: -0.7s; }
+.paws.still > .wrist { animation: none; }
+@keyframes wrist { 0%, 100% { translate: 0 -1px; } 50% { translate: 0 0; } }
 .mug.lifted, .bottle.lifted { visibility: hidden; }
 @keyframes frame-a { 50% { visibility: hidden; } }
 /* Kiss and Hug. Individual translate/scale, so they stack on the svg's mirroring and never touch .character's transform. */
