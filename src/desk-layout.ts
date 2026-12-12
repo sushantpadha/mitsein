@@ -40,7 +40,7 @@ export interface DeskSpot {
 }
 
 /** How far the Character sits up the Desk's near long edge from its lower-right corner: this many px across and half that up. Tunable. */
-let SIT_IN = 14;
+let SIT_IN = 15;
 export const getSitIn = () => SIT_IN;
 /** Dev Layout Editor only. */
 export const setSitIn = (n: number) => void (SIT_IN = n);
@@ -79,7 +79,8 @@ export const standSpot = (k: number): Pt => ({ x: k % 2 ? COUCH.x + COUCH.w + 2 
 export function footballSpot(ball: Pt, k: number): Pt & { face: "left" | "right" } {
   const y = clamp(ball.y - 16 - (k >> 1) * 10, WALL, ROOM_H - 16);
   const xOf = (left: boolean) => clamp(left ? ball.x - 20 : ball.x + 4, 0, ROOM_W - 16);
-  const onCouch = (x: number) => x + 16 > COUCH_BLOCK.x0 + 2 && x < COUCH_BLOCK.x1 - 2 && y + 16 > COUCH_BLOCK.y0 && y < COUCH_BLOCK.y1 - 4;
+  // The Couch and its Stand spots, wider than the Football's COUCH_BLOCK.
+  const onCouch = (x: number) => x + 16 > standSpot(0).x && x < standSpot(1).x + 16 && y + 16 > COUCH.y - 2 && y < COUCH.feet;
   let left = k % 2 === 0;
   if (onCouch(xOf(left))) left = !left;
   return { x: xOf(left), y, face: left ? "right" : "left" };
@@ -115,16 +116,16 @@ export function steps(waypoints: Pt[], step = 3): Pt[] {
 }
 
 export type Box = { x0: number; y0: number; x1: number; y1: number };
-/** Solid for the Football's feet: the Couch and the two Stand spots beside it. */
-export const COUCH_BLOCK: Box = { x0: standSpot(0).x - 2, y0: COUCH.y - 2, x1: standSpot(1).x + 18, y1: COUCH.feet + 4 };
-/** The floor the Football rolls on: clear of the corner plants, below an invisible wall just under the Desks (`desksBottom`, legs included), so a player stays clear of them. */
+/** Solid for the Football's feet: the Couch itself, hugging its drawing. The Stand spots beside it are open floor. */
+export const COUCH_BLOCK: Box = { x0: COUCH.x - 1, y0: COUCH.y + 2, x1: COUCH.x + COUCH.w + 1, y1: COUCH.feet + 1 };
+/** The floor the Football rolls on: wall to wall, below an invisible wall at the Desks' feet (`desksBottom`, legs included). */
 export const footballFloor = (desksBottom: number): Box => ({
   x0: FLOOR_EDGE.side, y0: Math.min(desksBottom + FLOOR_EDGE.underDesks, COUCH_BLOCK.y0), x1: ROOM_W - FLOOR_EDGE.side, y1: ROOM_H - FLOOR_EDGE.bottom,
 });
 /** The Football floor's insets: from each side wall, below the Desks' legs, and from the bottom. Tunable. */
-export const FLOOR_EDGE = { side: 20, underDesks: 8, bottom: 2 };
+export const FLOOR_EDGE = { side: 1, underDesks: -2, bottom: 2 };
 /** How far a kick can send the Football, before bounces. Half the first version's reach. Tunable. */
-export const KICK = { x: 64, y: 32 };
+export const KICK = { x: 65, y: 32 };
 /** A random kick from `from`: where the Football would roll with nothing in the way. */
 export const kickTarget = (from: Pt, rand = Math.random): Pt => ({ x: from.x + (rand() * 2 - 1) * KICK.x, y: from.y + (rand() * 2 - 1) * KICK.y });
 

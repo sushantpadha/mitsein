@@ -188,7 +188,7 @@ describe("Football rolls", () => {
   });
 
   it("bounces off the invisible wall below the Desks", () => {
-    expect(roll({ x: 150, y: 100 }, { x: 150, y: 90 }, floor)).toEqual([{ x: 150, y: floor.y0 }, { x: 150, y: 2 * floor.y0 - 90 }]);
+    expect(roll({ x: 150, y: 100 }, { x: 150, y: 80 }, floor)).toEqual([{ x: 150, y: floor.y0 }, { x: 150, y: 2 * floor.y0 - 80 }]);
   });
 
   it("bounces off the Couch when kicked from right against it", () => {
@@ -198,7 +198,7 @@ describe("Football rolls", () => {
 
   it("stops at the third wall it hits", () => {
     // Into the right wall, back into the Couch, back into the right wall again.
-    const path = roll({ x: 150, y: 110 }, { x: 250, y: 110 }, floor);
+    const path = roll({ x: 150, y: 110 }, { x: 300, y: 110 }, floor);
     expect(path).toEqual([{ x: floor.x1, y: 110 }, { x: COUCH_BLOCK.x1, y: 110 }, { x: floor.x1, y: 110 }]);
   });
 
