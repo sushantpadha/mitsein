@@ -98,7 +98,7 @@ const motionProp: Record<Motion, keyof typeof propPlaces> = {
  * How far a seated Character reaches toward its Desk, from its top-left on the left-hand Desk (mirrored on the right):
  * paws stay inside this box, held drinks rise to its mouth, on the Desk side. Tunable.
  */
-const REACH = { x0: 2, x1: 30, y0: 8, y1: 14, mouth: { x: 14, y: 7 } };
+const REACH = { x0: 2, x1: 30, y0: 14, y1: 14, mouth: { x: 14, y: 7 } };
 /** How far the typing paws pull in from the keyboard toward the body's centre, as a fraction. Tunable. */
 const TYPING_IN = 0.15;
 /** The two paws' box (see .paws in style.css), as a sprite-sized stand-in for `near`. */
@@ -721,7 +721,7 @@ export function createScene(handlers: SceneHandlers) {
         // Working motions while seated and awake. Walking (or any busy state) stops them at once; they restart at Typing.
         p.paws.style.color = m.character?.tint ?? "#f2c48d";
         p.character.style.setProperty("--paw", m.character?.tint ?? "#f2c48d");
-        const seated = p.pose === "desk" && !busy(p) && m.presence !== "offline";
+        const seated = p.pose === "desk" && !busy(p) && m.presence === "online";
         const dropped = (["mug", "bottle"] as const).find((k) => p.sips && m[k].sips < p.sips[k] && p.motion !== k);
         p.sips = { mug: m.mug.sips, bottle: m.bottle.sips };
         if (!seated) rest(p, m);

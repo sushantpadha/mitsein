@@ -6,7 +6,7 @@ import { h } from "./dom";
 import { client } from "./firebase";
 import { inboxCard, physicalSentence, reactionPopover } from "./inbox";
 import { notifier } from "./notifier";
-import { mePanel, sendPanel, timerPanel, timerText, type Panel } from "./panels";
+import { actionsPanel, mePanel, timerPanel, timerText, type Panel } from "./panels";
 import { actionArt } from "./assets";
 import { chatPanel } from "./chat-panel";
 import type { ReactionKind, RoomState } from "./room-client";
@@ -16,7 +16,7 @@ import { roomView, type RoomView } from "./view-model";
 
 export const shareLink = (joinKey: string) => `${location.origin}${location.pathname}#/j/${joinKey}`;
 
-type Tab = "send" | "timer" | "me" | "chat";
+type Tab = "actions" | "timer" | "me" | "chat";
 const TAB_KEY = "mitsein:tab";
 const ACTIVE_EVERY = 60_000;
 
@@ -51,16 +51,17 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     target: () => (view ? target(view) : null),
     busy: (uid: string) => scene.busy(uid),
     popOut: "documentPictureInPicture" in window ? () => void popOut() : undefined,
+    drink: (d: "mug" | "bottle") => scene.queueMotion(me.uid, d),
   };
   const chat = chatPanel(roomId, me.uid, (on) => tabButtons.find((b) => b.dataset.tab === "chat")?.classList.toggle("unread", on));
   const panels: Record<Tab, Panel> = {
-    send: sendPanel(ctx),
+    actions: actionsPanel(ctx),
     timer: timerPanel(ctx),
     me: mePanel(ctx),
     chat,
   };
-  let tab = (store.get(TAB_KEY) as Tab) || "send";
-  if (!(tab in panels)) tab = "send";
+  let tab = (store.get(TAB_KEY) as Tab) || "actions";
+  if (!(tab in panels)) tab = "actions";
 
   // Who my next Action goes to: the partner in a 2-person Room, else my pick.
   const TARGET_KEY = `mitsein:target:${roomId}`;

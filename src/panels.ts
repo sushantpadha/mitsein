@@ -24,6 +24,8 @@ export interface RoomContext {
   busy(uid: string): boolean;
   /** Opens the Room in an always-on-top mini window; absent where unsupported. */
   popOut?: () => void;
+  /** Makes my Character take a sip of `drink` next. */
+  drink(drink: "mug" | "bottle"): void;
 }
 
 /**
@@ -146,8 +148,6 @@ function stack(...panels: Panel[]): Panel {
 function you(ctx: RoomContext): Panel {
   let away = false;
   const awayBtn = h("button", { class: "btn small", onclick: () => client.setManualAway(ctx.roomId, !away) }, "Appear Away");
-  const refill = h("button", { class: "btn small", onclick: () => client.refill(ctx.roomId) }, "Refill Mug");
-  const refillBottle = h("button", { class: "btn small", onclick: () => client.refillBottle(ctx.roomId) }, "Refill Water Bottle");
   const notify = h("button", { class: "btn small", onclick: async () => (await notifier.request(), syncNotify()) }, "Enable notifications");
   const syncNotify = () => {
     const p = notifier.permission();
@@ -158,7 +158,7 @@ function you(ctx: RoomContext): Panel {
   return {
     el: section(
       "You",
-      h("div", { class: "row" }, refill, refillBottle, awayBtn, notify, ctx.popOut ? h("button", { class: "btn small", onclick: ctx.popOut }, "Pop out") : null),
+      h("div", { class: "row" }, awayBtn, notify, ctx.popOut ? h("button", { class: "btn small", onclick: ctx.popOut }, "Pop out") : null),
     ),
     update(view) {
       away = !!view.members.find((m) => m.isMe)?.manualAway;
@@ -212,6 +212,26 @@ export function sendPanel(ctx: RoomContext): Panel {
       }
     },
   };
+}
+
+/** My own drinks: sip or refill the Mug and Water Bottle. */
+function myDrinks(ctx: RoomContext): Panel {
+  const coffee = h("button", { class: "btn small", onclick: () => ctx.drink("mug") }, "Drink coffee");
+  const water = h("button", { class: "btn small", onclick: () => ctx.drink("bottle") }, "Drink water");
+  const refill = h("button", { class: "btn small", onclick: () => client.refill(ctx.roomId) }, "Refill Mug");
+  const refillBottle = h("button", { class: "btn small", onclick: () => client.refillBottle(ctx.roomId) }, "Refill Water Bottle");
+  return {
+    el: section("Me", h("div", { class: "row" }, coffee, water, refill, refillBottle)),
+    update(view) {
+      const m = view.members.find((x) => x.isMe);
+      coffee.disabled = !m?.mug.sips;
+      water.disabled = !m?.bottle.sips;
+    },
+  };
+}
+
+export function actionsPanel(ctx: RoomContext): Panel {
+  return stack(sendPanel(ctx), myDrinks(ctx));
 }
 
 export function mePanel(ctx: RoomContext): Panel {
