@@ -220,10 +220,11 @@ h1, h2 { font-size: 1rem; margin: 0.6em 0; }
 .held > svg + svg { position: absolute; left: 0; top: 0; }
 .held > svg:first-child:not(:only-child) { animation: frame-a 0.5s steps(1) infinite; }
 .held > svg + svg { animation: frame-a 0.5s steps(1) -0.25s infinite; }
-/* Two single paws bob 1px up and down, out of step (far: up-down-up, near: down-up-down). Still: they rest. Tunable: 1.4s cycle. */
-.paws > .wrist { position: absolute; animation: wrist 1.4s ease-in-out infinite; }
+/* Two single paws bob 1px up and down, out of step (far: up-down-up, near: down-up-down). Still: they rest. Tunable: 0.93s cycle; the scene pauses them in bursts (.rest, PAW_BURST). */
+.paws > .wrist { position: absolute; animation: wrist 0.93s ease-in-out infinite; }
 .paws > .wrist-far { left: 1px; top: 0; }
-.paws > .wrist-near { left: 0; top: 2px; animation-delay: -0.7s; }
+.paws > .wrist-near { left: 0; top: 2px; animation-delay: -0.465s; }
+.paws.rest > .wrist { animation-play-state: paused; }
 .paws.still > .wrist { animation: none; }
 @keyframes wrist { 0%, 100% { translate: 0 -1px; } 50% { translate: 0 0; } }
 .mug.lifted, .bottle.lifted { visibility: hidden; }

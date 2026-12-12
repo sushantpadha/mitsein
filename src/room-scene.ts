@@ -103,6 +103,9 @@ const REACH = { x0: 2, x1: 30, y0: 8, y1: 14, mouth: { x: 14, y: 7 } };
 const TYPING_IN = 0.15;
 /** The two paws' box (see .paws in style.css), as a sprite-sized stand-in for `near`. */
 const PAWS_BOX = '<svg width="5" height="4"></svg>';
+/** Paws move in short bursts: every PAW_SLOT_MS each Character's paws either bob or rest, bobbing with chance PAW_BURST. Tunable. */
+const PAW_SLOT_MS = 500;
+const PAW_BURST = 0.25;
 
 const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 /** An Action or Reaction icon, drawn at its 16x16 size; CSS doubles it on the Send buttons and halves it in the Room. */
@@ -616,6 +619,11 @@ export function createScene(handlers: SceneHandlers) {
     el.append(p);
     setTimeout(() => p.remove(), 1200);
   }
+
+  // Bursts: paused paws hold their pose, so the next burst picks up mid-bob.
+  window.setInterval(() => {
+    for (const p of parts.values()) p.paws.classList.toggle("rest", Math.random() >= PAW_BURST);
+  }, PAW_SLOT_MS);
 
   return {
     el,
