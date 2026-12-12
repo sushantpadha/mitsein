@@ -220,6 +220,14 @@ h1, h2 { font-size: 1rem; margin: 0.6em 0; }
 .paws > svg + svg, .held > svg + svg { animation: frame-a 0.5s steps(1) -0.25s infinite; }
 .paws.still > svg { animation: none; }
 .paws.still > svg + svg { display: none; }
+/* Typing: two single paws tilt about the wrist like fast typing, out of step (far: up-down-up, near: down-up-down). Tunable: angle, 0.675s cycle. */
+.paws > .wrist { display: none; position: absolute; transform-origin: 0 50%; }
+.paws > .wrist-far { left: 1px; top: 0; }
+.paws > .wrist-near { left: 0; top: 2px; }
+.paws.typing > svg:not(.wrist) { display: none; }
+.paws.typing > .wrist { display: block; animation: wrist 0.675s ease-in-out infinite; }
+.paws.typing > .wrist-near { animation-delay: -0.3375s; }
+@keyframes wrist { 0%, 100% { rotate: -20deg; } 50% { rotate: 20deg; } }
 .mug.lifted, .bottle.lifted { visibility: hidden; }
 @keyframes frame-a { 50% { visibility: hidden; } }
 /* Kiss and Hug. Individual translate/scale, so they stack on the svg's mirroring and never touch .character's transform. */

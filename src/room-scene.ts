@@ -99,6 +99,8 @@ const motionProp: Record<Motion, keyof typeof propPlaces> = {
  * paws stay inside this box, held drinks rise to its mouth, on the Desk side. Tunable.
  */
 const REACH = { x0: 2, x1: 30, y0: 8, y1: 14, mouth: { x: 14, y: 7 } };
+/** How far the typing paws pull in from the keyboard toward the body's centre, as a fraction. Tunable. */
+const TYPING_IN = 0.15;
 
 const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 /** An Action or Reaction icon, drawn at its 16x16 size; CSS doubles it on the Send buttons and halves it in the Room. */
@@ -264,6 +266,12 @@ export function createScene(handlers: SceneHandlers) {
     onDesk(named(bottle, "bottle", true), icons.bottle, propPlaces.bottle);
     const paws = h("span", { class: "paws", "aria-hidden": "true" });
     paws.append(...motionArt.paws.map((f) => svg(f)));
+    // Typing: each paw on its own, so the two can tilt out of step.
+    for (const side of ["far", "near"]) {
+      const w = svg(motionArt.paw);
+      w.classList.add("wrist", `wrist-${side}`);
+      paws.append(w);
+    }
     const held = h("span", { class: "held", "aria-hidden": "true" });
     const desk = h("div", { class: "desk" }, deskTop, mug, bottle);
     const chair = named(sprite(furniture.chair, "chair"), "chair");
@@ -418,6 +426,7 @@ export function createScene(handlers: SceneHandlers) {
   function show(p: Parts, m: MemberView, motion: Motion | undefined) {
     p.paws.hidden = !motion;
     p.paws.classList.toggle("still", motion === "still");
+    p.paws.classList.toggle("typing", motion === "typing");
     p.mug.classList.toggle("lifted", motion === "mug");
     p.bottle.classList.toggle("lifted", motion === "bottle");
     p.held.replaceChildren();
@@ -435,7 +444,13 @@ export function createScene(handlers: SceneHandlers) {
       const { w, h: hh } = spriteSize(markup);
       return [Math.round(x - w / 2), Math.round(y - hh)] as const;
     };
-    const paw = near(motionArt.paws[0], Math.min(Math.max(ay, atDesk.y + REACH.y0), atDesk.y + REACH.y1) + 2);
+    let px = Math.min(Math.max(ax, x0), x1), py = Math.min(Math.max(ay, atDesk.y + REACH.y0), atDesk.y + REACH.y1) + 2;
+    if (motion === "typing") {
+      // Typing paws sit TYPING_IN of the way toward the body's centre.
+      px += (atDesk.x + 8 - px) * TYPING_IN;
+      py += (atDesk.y + 8 - py) * TYPING_IN;
+    }
+    const paw = near(motionArt.paws[0], py, px);
     place(p.paws, paw[0], paw[1], z + 1);
     const hold = (els: Element[], markup: string, y: number, x?: number) => {
       p.held.append(...els);

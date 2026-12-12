@@ -302,6 +302,8 @@ export const deskProps = {
 export const motionArt = {
   // Facing right, toward the Desk (mirrored on a right-hand Desk): one paw forward, then the other.
   paws: [pix([".bbbo", ".ooo.", "bbbo.", "ooo.."]), pix(["bbbo.", "ooo..", ".bbbo", ".ooo."])],
+  /** One paw for typing, wrist on the left: CSS tilts it up and down about the wrist (see .wrist in style.css). */
+  paw: pix(["bbbo", "ooo."]),
   page: [pix(["..o", ".ow", "oww"]), pix(["o..", "wo.", "wwo"])],
   // The watering can, its spout toward the plant; the second frame pours.
   can: [
