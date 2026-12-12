@@ -23,9 +23,9 @@ export const propPlaces = {
   bottle: [8, 2],
   monitor: [19, 0],
   keyboard: [26, 10],
-  mouse: [35, 12],
-  notebook: [31, 7],
-  mug: [28, 11],
+  mouse: [33, 12],
+  notebook: [30, 8],
+  mug: [29.5, 10.5],
 } as const;
 
 type Pt = { x: number; y: number };
@@ -40,7 +40,7 @@ export interface DeskSpot {
 }
 
 /** How far the Character sits up the Desk's near long edge from its lower-right corner: this many px across and half that up. Tunable. */
-const SIT_IN = 12;
+const SIT_IN = 14;
 /** The seated Character's top-left x inside the left-hand Desk box. */
 const AT_DESK_X = 27 - SIT_IN;
 const spot = (x: number, y: number, mirror: boolean): DeskSpot => ({

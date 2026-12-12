@@ -291,7 +291,7 @@ export const deskProps = {
   keyboard: pix(isoRect(11, 4, (_u, _v, x, y) => ((x + y) % 2 ? "k" : "w"))),
   mouse: pix(["ooo", "owo", "ooo"]),
   // An open notebook lying flat: two pages either side of the spine, with a few written lines.
-  notebook: pix(isoRect(9, 6, (u, v) => (Math.abs(u - 4.5) < 0.6 ? "o" : Math.round(v) % 2 === 0 && Math.abs(u - 4.5) > 1.5 ? "g" : "w")), { g: "#9a9aa8" }),
+  notebook: pix(isoRect(9, 6, (u, v) => (Math.abs(u - 4.5) < 0.6 ? "o" : Math.round(v) % 2 === 0 && Math.abs(u - 4.5) > 1.5 ? "g" : "w")), { w: "#e6c99a", g: "#a8794e" }),
   plant: pix(["..g.g..", ".ggggg.", "ggGgGgg", ".ggggg.", "..ggg..", "...g...", "ooooooo", ".ottto.", ".ottto.", "..ooo.."], { g: "#5fae5a", G: "#3d7f3f", t: "#c9724a" }),
 };
 
