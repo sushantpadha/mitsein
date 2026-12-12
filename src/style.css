@@ -226,13 +226,13 @@ h1, h2 { font-size: 1rem; margin: 0.6em 0; }
 /* The giver turns side-on: only its profile layers show, Accessories hidden. The paws are 32 wide, centred on the Character. */
 .character > :is(.blush, .profile, .side-eye, .side-blush, .lips, .hug-paws) { display: none; }
 .giver .character > :not(.profile, .side-eye, .side-blush, .lips, .hug-paws) { display: none; }
-.giver .character > .profile, .giver.act-kiss .character > :is(.side-eye, .lips), .giver.act-hug .character > .hug-paws,
+.giver .character > .profile, .giver.act-kiss .character > .lips, .giver.shut .character > .side-eye, .giver.act-hug .character > .hug-paws,
 .giver.blushing .character > .side-blush, .blushing:not(.giver) .character > .blush { display: block; }
 .character > .hug-paws { left: -8px; }
 /* The giver's lips and paws draw over the receiver, even a selected or hovered one. */
 .character-btn.giver { z-index: 901 !important; }
-.act-kiss .character > svg { translate: var(--lean, 0) 0; animation: nod 2s steps(1); }
-.act-hug .character > svg { transform-origin: bottom; animation: squash 2s steps(1); }
+.act-kiss .character > svg { translate: var(--lean, 0) 0; animation: nod 3.5s steps(1); }
+.act-hug .character > svg { transform-origin: bottom; animation: squash 3.5s steps(1); }
 /* steps(1) holds each keyframe until the next: one nod, and two 1 px squashes. */
 @keyframes nod { 40% { translate: var(--lean, 0) 1px; } 60% { translate: var(--lean, 0) 0; } }
 @keyframes squash { 25%, 75% { scale: 1 0.9375; } 50% { scale: 1 1; } }

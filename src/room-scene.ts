@@ -75,7 +75,7 @@ export function ago(ms: number) {
 }
 
 /** How long a Kiss or Hug walk-up takes, from its event's `at`. A client later than this skips it. */
-export const WALKUP_MS = 7000;
+export const WALKUP_MS = 8500;
 
 export interface SceneHandlers {
   onSelect(uid: string): void;
@@ -584,7 +584,7 @@ export function createScene(handlers: SceneHandlers) {
     },
     /**
      * Plays a Kiss or Hug from its event's `at`: the giver walks to the receiver's chair (~2 s), turns side-on and
-     * acts (~2 s), both blush as one heart floats up (~1 s) and the giver walks back (~2 s). Not played for an Away receiver, or once it's over.
+     * acts (~3.5 s, eyes shut for the last 1.5 s), both blush as one heart floats up (~1 s) and the giver walks back (~2 s). Not played for an Away receiver, or once it's over.
      */
     physical(e: EventView, view: RoomView, now: () => number) {
       const giver = parts.get(e.from), recv = parts.get(e.to);
@@ -633,13 +633,14 @@ export function createScene(handlers: SceneHandlers) {
         set(giver, `giver act-${e.kind}`);
         if (e.kind === "hug") set(recv, "act-hug");
       });
-      step(4000, () => {
+      step(4000, () => set(giver, `giver act-${e.kind} shut`));
+      step(5500, () => {
         set(giver, "giver blushing");
         set(recv, "blushing");
         // From where they touch: the giver's front edge, at mouth height.
         pop("heart", { x: chair.x + side * (e.kind === "hug" ? 6 : 7), y: chair.y + 7 });
       });
-      step(5000, finish);
+      step(6500, finish);
     },
     /** Plays an Action or Reaction flying from sender to receiver, then popping. Uses where the Characters are now. */
     fly(e: EventView, _view?: RoomView) {

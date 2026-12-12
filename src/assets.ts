@@ -172,13 +172,14 @@ export const blushArt = pix(row(9, "...rr.....rr...."), blushPink);
 export const profileArt = {
   eyeClosed: pix(row(7, "..........bb....", "..........kk....")),
   blush: pix(row(9, ".........rr....."), blushPink),
-  lips: pix(row(9, "..............pP", "..............pP"), { P: "#c95d78" }),
+  lips: pix(row(9, "..............bo", "..............bp")),
   hugPaws: pix(row(10,
     "....................oooooooooo..",
     "...................bbbbbbbbbbbo.",
     "....................oooooooooo..",
-    "...................bbbbbbbbbo...",
-    "....................ooooooooo...",
+    "................................",
+    "................................",
+    "................................",
     "................................", // 16 rows, so the Hug's squash scales it from the same bottom as the body
   )),
 };

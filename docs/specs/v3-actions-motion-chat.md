@@ -26,21 +26,21 @@ G1 (notifications in Chrome on Android) is a separate bug ticket and is not part
 
 1. The Send panel gets a second row under the Virtual Action icons, labelled "Physical", with word buttons **Kiss** and **Hug**.
 2. These buttons are enabled only when both Characters are seated at their Desks, neither is walking, and neither is part of a Physical Action already. Otherwise they are greyed out. There is no automatic fallback to the Virtual version.
-3. The walk-up takes about 7 seconds:
+3. The walk-up takes about 8.5 seconds:
    - The giver stands up and walks to the side of the receiver's chair (about 2 s).
-   - The giver turns side-on to face the receiver and does the act (about 2 s).
+   - The giver turns side-on to face the receiver and does the act (about 3.5 s). Its eyes close for the last 1.5 s.
    - Both blush, and one B1 heart floats up from where the two Characters touch (about 1 s). No kiss icon, and no heart over each Character.
    - The giver walks back and sits down (about 2 s).
 4. The receiver stays seated. A Physical Action stops whatever working motion (C1) the receiver is in, without waiting for it to end. Afterwards the receiver's motion chain starts again at Typing.
 5. During the act and the blush the giver shows its profile sprite, facing the receiver, with its Accessories hidden. Walking stays front-facing, and so does the receiver. The giver draws above the receiver.
-   - **Hug:** the giver overlaps the receiver by about 4 px, its paws (in its tint) wrap over the receiver's body, and both squash 1 px vertically, twice. The receiver gets no paws.
-   - **Kiss:** the giver leans in 1 px with its visible eye closed and nods once. Small pink lips at its mouth overlap the receiver by about 1 px.
+   - **Hug:** the giver overlaps the receiver by about 4 px, one paw (in its tint) wraps over the receiver's body, and both squash 1 px vertically, twice. The receiver gets no paws.
+   - **Kiss:** the giver leans in 1 px and nods once. Small lips, body-coloured with a pink tip, overlap the receiver by about 1 px.
 6. If the receiver starts a Break, leaves the Room or goes Offline during the walk, the walk plays to the end anyway. The giver acts at the now-empty spot and walks back. We don't handle this case specially.
 7. If the receiver is **Away**, nobody plays the walk-up. The receiver gets a notification instead.
 
 ### Syncing
 
-8. Every client plays the walk-up from the event's `at`. A client that loads or becomes visible more than 7 s after `at` doesn't play it. The Inbox carries it instead.
+8. Every client plays the walk-up from the event's `at`. A client that loads or becomes visible more than 8.5 s after `at` doesn't play it. The Inbox carries it instead.
 
 ### Inbox
 
