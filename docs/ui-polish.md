@@ -18,7 +18,7 @@ While `dev:emu` is up, run tests with `npx vitest run`. `npm test` starts its ow
 
 ## Check a change
 
-After every UI change, look at it in both a desktop and a phone-sized browser. Agents use the `pw-desktop` and `pw-mobile` Playwright browsers for this. Take a screenshot and read the console; a console error counts as a failure.
+The human's own play, followed by a new prompt, is the main feedback loop. Agents keep their own checks short: load the page in the `pw-desktop` and `pw-mobile` Playwright browsers, read the console (a console error counts as a failure), and take at most one screenshot when a visual change can't be confirmed from code or the DOM.
 
 To check multiplayer, open the same Room as two people, for example `?as=alice` on desktop and `?as=bob` on mobile, and confirm each side sees the other's changes.
 

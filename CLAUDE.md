@@ -21,7 +21,8 @@ Single-context: one `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/ag
 
 - How to debug, fix and polish the UI, including the dev Layout Editor (`?edit`) for placing Desk props, seeing the Football's invisible walls and leaving art notes: `docs/ui-polish.md`. When the human pastes a "Copy for Claude" block, apply it to `src/desk-layout.ts`.
 - Run `npm run dev:emu` (Firebase emulators plus the Vite dev server). Never point automated browsers at production Firebase.
-- After every UI change, check it in **both** `pw-desktop` and `pw-mobile`: take a screenshot and read the console. Treat console errors as failures.
+- Keep agent playtesting cheap. The human's own play and re-prompting is the main feedback loop, so don't spend many tokens driving the browser.
+- After a UI change, do one quick check: load the page in `pw-desktop` and `pw-mobile` and read the console (console errors are failures). Take at most one screenshot, and only when the change is visual and you can't confirm it from code or the DOM. Skip long click-throughs, frame-by-frame captures and zoomed crops.
 - Sign in with `?as=<name>` (dev-only fake Google account through the Auth emulator).
 - Test multiplayer by opening the same Room in both browsers as different people, e.g. `pw-desktop` as `?as=alice` and `pw-mobile` as `?as=bob`, then confirm each side sees the other's changes.
 
