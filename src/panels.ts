@@ -78,7 +78,7 @@ function roomSettings(ctx: RoomContext): Panel {
   const name = h("input", { class: "input", maxLength: 60, "aria-label": "Room name" });
   const link = h("input", { class: "input", readOnly: true, "aria-label": "Share link", onfocus: () => link.select() });
   const status = h("p", { class: "muted", role: "status" });
-  const themes = ([["lofi", "Lofi night"], ["office", "Punder Meowfflin"]] as const).map(
+  const themes = ([["lofi", "Lofi night"], ["office", "Punder Meowfflin"], ["christmas", "Christmas"], ["beach", "Beach"]] as const).map(
     ([t, label]) => [t, h("button", { class: "btn small choice", onclick: () => client.setTheme(ctx.roomId, t).catch((e) => console.warn("Theme not set:", e)) }, label)] as const,
   );
   const say = (msg: string) => {
@@ -153,12 +153,12 @@ function stack(...panels: Panel[]): Panel {
 function you(ctx: RoomContext): Panel {
   let away = false;
   const awayBtn = h("button", { class: "btn small", onclick: () => client.setManualAway(ctx.roomId, !away) }, "Appear Away");
-  const notify = h("button", { class: "btn small", onclick: async () => (await notifier.request(), syncNotify()) }, "Enable notifications");
+  const notify = h("button", { class: "btn small", onclick: async () => (await notifier.request(), syncNotify()) }, "Turn on alerts");
   const syncNotify = () => {
     const p = notifier.permission();
     notify.hidden = !notifier.supported();
     notify.disabled = p !== "default";
-    notify.textContent = p === "granted" ? "Notifications on" : p === "denied" ? "Notifications blocked" : "Enable notifications";
+    notify.textContent = p === "granted" ? "Alerts on" : p === "denied" ? "Alerts blocked" : "Turn on alerts";
   };
   return {
     el: section(

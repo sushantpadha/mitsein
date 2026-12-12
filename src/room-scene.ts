@@ -4,7 +4,7 @@
 // logical area scaled by a whole number. Elements are kept per Member and
 // updated in place, so animations survive the once-a-second refresh.
 // Stacking: everything on the floor gets z-index = its feet's y.
-import { accessories, actionArt, bases, blushArt, deskProps, furniture, icons, motionArt, profileArt, profiles, spriteSize, type AccessoryPlace } from "./assets";
+import { accessories, actionArt, bases, blushArt, deskProps, furniture, gifts, icons, motionArt, profileArt, profiles, spriteSize, xmasTree, type AccessoryPlace } from "./assets";
 import { machinePlan, motions, nextMotion, TOP_UP_MS, TRIP_STEP, type MachinePlan, type Motion } from "./motion";
 import {
   besideSpot, bodyAt, type Box, COUCH, couchSpot, DESK_H, DESK_W, footballFloor, footballSpot, iso, kickTarget, propPlaces, REFILL_CUP, REFILL_MACHINE, REFILL_SPOT, ROOM_H, ROOM_W, roll, route, standSpot, steps,
@@ -195,7 +195,59 @@ function office() {
     bg({ inset: "0", background: "radial-gradient(ellipse at 50% 0%,rgba(230,245,255,.18),transparent 65%)", mixBlendMode: "screen", zIndex: "999", pointerEvents: "none" }),
   ];
 }
-const backdrops: Record<RoomTheme, () => HTMLElement[]> = { lofi: () => [...backdrop(), glow()], office };
+/** Theme C, Cold Christmas: snowy mountain window with garland and bow, baubles along the wall, red rug. */
+function christmas() {
+  const win = (style: Record<string, string>, cls = "") => h("div", { class: `bg ${cls}`, style: { left: `${WIN.x}px`, top: `${WIN.y}px`, width: `${WIN.w}px`, height: `${WIN.h}px`, ...style } });
+  return [
+    bg({ inset: "0", background: "repeating-linear-gradient(90deg,#6e6470 0 15px,#625963 15px 16px)" }),
+    bg({ left: "0", top: "0", width: `${ROOM_W}px`, height: `${WALL}px`, background: "repeating-linear-gradient(90deg,#4f6585 0 7px,#475b79 7px 8px)", borderBottom: "2px solid #2c3850" }),
+    win({ background: "linear-gradient(#1b2a4e,#4d6a99 70%,#9cb6d8)" }),
+    win({ background: "#7f93b8", clipPath: "polygon(0 70%,18% 30%,30% 52%,46% 14%,62% 48%,74% 26%,100% 66%,100% 100%,0 100%)" }),
+    win({ background: "#f4f8ff", clipPath: "polygon(14% 38%,18% 30%,22% 38%,20% 36%,18% 40%,16% 36%,41% 24%,46% 14%,51% 24%,48% 22%,46% 27%,43% 22%,71% 32%,74% 26%,78% 32%,76% 31%,74% 34%,72% 31%)" }),
+    win({ background: "#e9f0fb", clipPath: "polygon(0 82%,25% 74%,55% 80%,80% 72%,100% 78%,100% 100%,0 100%)" }),
+    win({}, "snow"),
+    bg({ left: `${WIN.x - 2}px`, top: `${WIN.y - 2}px`, width: `${WIN.w + 4}px`, height: `${WIN.h + 4}px`, border: "2px solid #e8e2d6" }),
+    bg({ left: `${WIN.x + WIN.w / 2 - 1}px`, top: `${WIN.y}px`, width: "2px", height: `${WIN.h}px`, background: "#e8e2d6" }),
+    bg({ left: `${WIN.x - 4}px`, top: `${WIN.y - 4}px`, width: `${WIN.w + 8}px`, height: `${WIN.h + 8}px`, border: "2px dotted #2f7a46", outline: "1px dotted #ffd34d", outlineOffset: "-1px" }),
+    bg({ left: "85px", top: "0px", width: "6px", height: "4px", background: "radial-gradient(circle at 25% 50%,#e5484d 1.4px,transparent 1.6px),radial-gradient(circle at 75% 50%,#e5484d 1.4px,transparent 1.6px)" }),
+    bg({ left: "0", top: "0", width: `${ROOM_W}px`, height: "3px", background: "repeating-linear-gradient(90deg,#2f7a46 0 4px,#3d9156 4px 8px)" }),
+    bg({ left: "2px", top: "3px", width: "172px", height: "3px", background: "radial-gradient(circle,#e5484d 1px,transparent 1.2px) 0 0/12px 3px,radial-gradient(circle,#ffd34d 1px,transparent 1.2px) 6px 0/12px 3px" }),
+    bg({ left: `${COUCH.x - 10}px`, top: `${COUCH.feet - 13}px`, width: `${COUCH.w + 20}px`, height: "26px", borderRadius: "50%", background: "#9b3a3a", boxShadow: "inset 0 0 0 2px #2f7a46, inset 0 0 0 3px #e8e2d6" }),
+    bg({ inset: "0", background: "radial-gradient(circle at 50% 10%,rgba(160,200,255,.16),transparent 55%), radial-gradient(circle at 12% 85%,rgba(255,210,120,.18),transparent 35%)", mixBlendMode: "screen", zIndex: "999", pointerEvents: "none" }),
+  ];
+}
+/** Theme D, Beach: sand, sunset sky, sea with rolling waves, striped towel under the Couch. */
+function beach() {
+  return [
+    bg({ inset: "0", background: "#efd59f" }),
+    bg({ inset: "0", background: "repeating-conic-gradient(#e3c68b 0 25%,transparent 0 100%) 0 0/9px 7px, repeating-conic-gradient(#f6e2b6 0 25%,transparent 0 100%) 4px 3px/11px 9px", opacity: "0.6" }),
+    bg({ left: "0", top: "0", width: `${ROOM_W}px`, height: "14px", background: "linear-gradient(#f7b58a,#ffd9a8)" }),
+    bg({ left: "80px", top: "8px", width: "16px", height: "8px", borderRadius: "8px 8px 0 0", background: "#ffe08a" }),
+    bg({ left: "0", top: "14px", width: `${ROOM_W}px`, height: "24px", background: "linear-gradient(#3b93bf,#5fbfd2 80%,#8fd8de)" }),
+    bg({ left: "0", top: "17px", width: `${ROOM_W}px`, height: "1px", background: "repeating-linear-gradient(90deg,transparent 0 10px,#cdeff5 10px 14px,transparent 14px 23px)", opacity: "0.6" }),
+    bg({ left: "0", top: "37px", width: `${ROOM_W}px`, height: "2px", background: "#f4fbfb" }),
+    h("div", { class: "bg wave", style: { left: "0", top: "35px", width: `${ROOM_W}px`, height: "3px" } }),
+    h("div", { class: "bg wave", style: { left: "0", top: "35px", width: `${ROOM_W}px`, height: "3px", animationDelay: "3.7s", backgroundPosition: "7px 0" } }),
+    bg({ left: "0", top: "39px", width: `${ROOM_W}px`, height: "3px", background: "linear-gradient(#d7bb83,transparent)" }),
+    bg({ left: `${COUCH.x - 10}px`, top: `${COUCH.feet - 13}px`, width: `${COUCH.w + 20}px`, height: "26px", borderRadius: "2px", background: "repeating-linear-gradient(90deg,#e5484d 0 6px,#fbf5ef 6px 12px)" }),
+    bg({ inset: "0", background: "radial-gradient(circle at 50% 0%,rgba(255,200,140,.3),transparent 60%)", mixBlendMode: "screen", zIndex: "999", pointerEvents: "none" }),
+  ];
+}
+const plants = () => [
+  named(stand(furniture.tallPlant, 9, ROOM_H - 4), "tall plant (left)"),
+  named(stand(furniture.tallPlant, ROOM_W - 9, ROOM_H - 4, "prop mirror"), "tall plant (right)"),
+];
+/** Each theme's backdrop, its corner props included, so a theme change swaps them all. */
+const backdrops: Record<RoomTheme, () => HTMLElement[]> = {
+  lofi: () => [...backdrop(), glow(), ...plants()],
+  office: () => [...office(), ...plants()],
+  christmas: () => [
+    ...christmas(),
+    named(stand(xmasTree, 17, ROOM_H - 2), "christmas tree"),
+    named(stand(gifts, ROOM_W - 14, ROOM_H - 2), "gifts"),
+  ],
+  beach: () => [...beach(), ...plants()],
+};
 
 type Pose = "desk" | "couch" | "stand" | "play";
 interface Parts {
@@ -269,8 +321,6 @@ export function createScene(handlers: SceneHandlers) {
     ...bgEls,
     named(stand(furniture.refillMachine, REFILL_MACHINE.x, REFILL_MACHINE.y), "refill machine"),
     named(stand(furniture.waterStation, WATER_STATION.x, WATER_STATION.y), "water station"),
-    named(stand(furniture.tallPlant, 9, ROOM_H - 4), "tall plant (left)"),
-    named(stand(furniture.tallPlant, ROOM_W - 9, ROOM_H - 4, "prop mirror"), "tall plant (right)"),
     couch,
     ball,
   );

@@ -263,6 +263,35 @@ function couchRows() {
   return out.map((r) => r.join(""));
 }
 
+// Cold Christmas corners, from the Room themes prototype.
+/** A big tree: three tiers, baubles, star, pot. */
+function xmasTreeRows() {
+  const w = 31, rows: string[][] = [];
+  const line = () => Array(w).fill(".");
+  for (const r of [".y.", "yyy", ".y."]) { const l = line(); [...r].forEach((c, i) => (l[14 + i] = c)); rows.push(l); }
+  const deco = "rybr";
+  let n = 0;
+  for (const [top, bottom] of [[1, 8], [4, 12], [6, 15]]) {
+    for (let half = top; half <= bottom; half++) {
+      const l = line();
+      for (let x = 15 - half; x <= 15 + half; x++) l[x] = x === 15 - half || x === 15 + half ? "o" : (x * 7 + rows.length * 5) % 11 === 0 ? deco[n++ % 4] : rows.length % 2 ? "G" : "g";
+      rows.push(l);
+    }
+    const l = line();
+    for (let x = 15 - bottom; x <= 15 + bottom; x++) l[x] = "o";
+    rows.push(l);
+  }
+  for (const r of ["oto", "oto", "oto"]) { const l = line(); [...r].forEach((c, i) => (l[14 + i] = c)); rows.push(l); }
+  for (const r of ["oooooooooo", "orrrrrrrro", ".orrrrrro.", ".oooooooo."]) { const l = line(); [...r].forEach((c, i) => (l[10 + i] = c)); rows.push(l); }
+  return rows.map((r) => r.join(""));
+}
+export const xmasTree = pix(xmasTreeRows(), { G: "#2f7a46", g: "#358a50", y: "#ffd34d", r: "#e5484d", b: "#7fd3f5", t: "#8a5a3b" });
+export const gifts = pix([
+  "....oo.oo.............", ".....oyo..............", "..oooooyoooo..........", "..orrrryrrro..........", "..orrrryrrro...oo.oo..",
+  "..oyyyyyyyyo....oyo...", "..orrrryrrro.ooooyoooo", "oooooorrrrro.obbbybbbo", "oggyggo.rrro.oyyyyyyyo", "oggyggoooooo.obbbybbbo",
+  "oyyyyyo.......obbbybbbo", "oggyggo.......ooooooooo", "oggyggo...............", "ooooooo...............",
+].map((r) => r.padEnd(23, ".")), { r: "#e5484d", y: "#ffd34d", g: "#3fa66b", b: "#7fd3f5" });
+
 /** Lofi-night Room furniture. */
 export const furniture = {
   desk: pix(deskRows(), { l: "#c98d5c", d: "#8a5a3b" }),

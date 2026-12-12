@@ -106,8 +106,17 @@ h1, h2 { font-size: 1rem; margin: 0.6em 0; }
 /* Panels */
 .panel-stack { display: grid; gap: 14px; }
 .panel-section h2 { font-size: 12px; margin: 0 0 8px; color: var(--accent); }
-.panel-section .row { margin-bottom: 6px; }
+.panel-section .row { margin-bottom: 8px; gap: 6px; }
+.panel-section .btn { white-space: nowrap; }
 .label { font-size: 10px; color: var(--muted); min-width: 3.5em; }
+/* Rows of only buttons (a label aside) lay out in equal columns, so wrapped lines line up. */
+.panel-section .row:not(:has(> :not(.btn.small, .label))) { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+.panel-section .row:not(:has(> :not(.btn.small, .label))):has(> .label) { grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); }
+.panel-section .row.row.row.row:has(.swatch) { grid-template-columns: repeat(auto-fill, 30px); }
+.panel-section .row.row.row.row:is([aria-label="Room theme"], [aria-label="Physical"]) { grid-template-columns: 1fr 1fr; }
+/* A labelled row: the label sits in a fixed gutter, level with the first line. */
+.panel-section .row:has(> .label) { position: relative; padding-left: 58px; }
+.panel-section .row > .label { position: absolute; left: 0; top: 0; width: 54px; min-height: 22px; display: flex; align-items: center; line-height: 1.1; }
 .choice { text-transform: capitalize; }
 .choice[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
 .swatch { display: inline-block; width: 12px; height: 12px; border: 1px solid var(--ink); vertical-align: middle; }
@@ -126,6 +135,11 @@ h1, h2 { font-size: 1rem; margin: 0.6em 0; }
 }
 .scene svg { display: block; }
 .bg, .prop, .desk, .chair, .football { position: absolute; }
+.snow { background: radial-gradient(circle, #fff 0.5px, transparent 0.7px) 0 0/9px 9px, radial-gradient(circle, rgba(255,255,255,.8) 0.4px, transparent 0.6px) 4px 6px/13px 13px; animation: snow 7s linear infinite; }
+@keyframes snow { to { background-position: 9px 18px, 17px 32px; } }
+.wave { background: repeating-linear-gradient(90deg, #f4fbfb 0 9px, rgba(244,251,251,.6) 9px 12px, #f4fbfb 12px 20px); opacity: 0; animation: wave 7.4s ease-in-out infinite; }
+@keyframes wave { 0%, 55% { transform: translateY(0); opacity: 0; } 65% { opacity: .9; } 82% { transform: translateY(5px); opacity: .7; } 100% { transform: translateY(6px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .snow, .wave { animation: none; } }
 .office-sign { display: flex; flex-direction: column; align-items: center; color: #f4ead2; font-family: monospace; line-height: 1; pointer-events: none; }
 .office-sign b { font-size: 6px; letter-spacing: .3px; }
 .office-sign span { font-size: 3px; margin-top: 2px; opacity: .8; }
@@ -387,7 +401,7 @@ button.bubble { cursor: pointer; box-shadow: 0 0 0 1px var(--accent); }
 .marshmallow[hidden] { display: none; }
 
 /* Send tab */
-.action-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.action-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 12px; }
 .btn.action { display: grid; justify-items: center; gap: 4px; padding: 10px 4px; font-size: 10px; }
 /* Icons are 16x16: 1:1 in the Inbox, doubled on the Send buttons, halved in the Room. */
 .icon { display: inline-block; line-height: 0; vertical-align: middle; }
@@ -454,4 +468,11 @@ button.bubble { cursor: pointer; box-shadow: 0 0 0 1px var(--accent); }
 @media (prefers-reduced-motion: reduce) {
   .at-machine :is(.mug-fill, .bottle-fill) { transition: none !important; }
   .carry::after, .at-machine::after { animation: none !important; }
+}
+
+/* Touch: bigger tap targets, and choice columns wide enough for the longest label. */
+@media (pointer: coarse) {
+  .panel-section .btn.small { min-height: 36px; }
+  .panel-section .row:not(:has(> :not(.btn.small, .label))):has(> .label) { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); }
+  .panel-section .row > .label { min-height: 36px; }
 }

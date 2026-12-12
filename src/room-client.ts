@@ -72,8 +72,8 @@ export interface RawRoom {
   chat?: { group?: RawChat };
 }
 /** Everything a Member's client streams about one Room. */
-/** The Room's backdrop: Lofi night (the default) or the Punder Meowfflin office. */
-export type RoomTheme = "lofi" | "office";
+/** The Room's backdrop: Lofi night (the default), the Punder Meowfflin office, Cold Christmas or Beach. */
+export type RoomTheme = "lofi" | "office" | "christmas" | "beach";
 
 export interface RoomState {
   room: RawRoom | null;
