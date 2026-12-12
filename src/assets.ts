@@ -274,7 +274,9 @@ export const furniture = {
     ".oBBBBBBBBBBo.", ".oooooooooooo.",
   ], { b: "#c9583c", B: "#9b3f2a", r: "#ff6b6b", g: "#8fd18a" }),
   waterStation: pix([
-    "...oooo...", "..osssso..", ".osswssso.", ".osssssso.", ".osssssso.", "..osssso..", "..oooooo..", ".oggggggo.", ".ogoooogo.",
+    // The jug: a neck, then tall straight sides, so it reads as a bottle, not a ball.
+    "....oo....", "...oooo...", "..osssso..", ".osswssso.", ".osswssso.", ".osssssso.", ".osssssso.", ".osssssso.", "..osssso..", "..oooooo..",
+    ".oggggggo.", ".ogoooogo.",
     ".ogobbogo.", ".ogoooogo.", ".oggggggo.", ".oggggggo.", ".oggggggo.", ".oggggggo.", ".oooooooo.",
   ], { s: "#9ad8f2", g: "#e8e2d6", b: "#4d7ce5" }),
   tallPlant: pix([
