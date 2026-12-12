@@ -19,13 +19,13 @@ export const iso = (u: number, v: number) => ({ x: u - v + DESK_SHORT, y: (u + v
  * The right-hand Desk mirrors them. Everything drawn on a Desk places itself here.
  */
 export const propPlaces: Record<"plant" | "bottle" | "monitor" | "keyboard" | "mouse" | "notebook" | "mug", [number, number]> = {
-  plant: [2, 3],
-  bottle: [8, 2],
+  plant: [3.5, 2.5],
+  bottle: [2, 10],
   monitor: [19, 0],
-  keyboard: [26, 10],
-  mouse: [33, 12],
-  notebook: [30, 8],
-  mug: [29.5, 10.5],
+  keyboard: [25.5, 13.5],
+  mouse: [31, 11],
+  notebook: [14.5, 9],
+  mug: [31, 2],
 };
 
 type Pt = { x: number; y: number };
@@ -40,7 +40,7 @@ export interface DeskSpot {
 }
 
 /** How far the Character sits up the Desk's near long edge from its lower-right corner: this many px across and half that up. Tunable. */
-let SIT_IN = 15;
+let SIT_IN = 18;
 export const getSitIn = () => SIT_IN;
 /** Dev Layout Editor only. */
 export const setSitIn = (n: number) => void (SIT_IN = n);
