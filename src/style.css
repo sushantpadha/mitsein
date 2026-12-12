@@ -403,12 +403,12 @@ button.bubble { cursor: pointer; box-shadow: 0 0 0 1px var(--accent); }
 /* Send tab */
 .action-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 12px; }
 .btn.action { display: grid; justify-items: center; gap: 4px; padding: 10px 4px; font-size: 10px; }
-/* Icons are 16x16: 1:1 in the Inbox, doubled on the Send buttons, halved in the Room. */
+/* Icons are 16x16: 1:1 in the Inbox, doubled on the Send buttons, quartered in the Room. */
 .icon { display: inline-block; line-height: 0; vertical-align: middle; }
 .icon svg { display: block; }
 .btn.action .icon svg { width: 32px; height: 32px; }
-/* In the Room (bubbles, flying Actions, pops) they draw at half size. */
-.scene .icon svg { width: 8px; height: 8px; }
+/* In the Room (bubbles, flying Actions, pops) they draw at quarter size. */
+.scene .icon svg { width: 4px; height: 4px; }
 
 /* Breaks and Refill trips: Characters walk (or fade, with reduced motion). */
 .character-btn { transition: opacity 0.4s; }
