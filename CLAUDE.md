@@ -12,6 +12,11 @@ Default five-role vocabulary: `needs-triage`, `needs-info`, `ready-for-agent`, `
 
 Single-context: one `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
 
+## Model usage
+
+- Use cheaper agents (e.g. `model: "haiku"` or `"sonnet"`) for subtasks and skill calls wherever possible.
+- Use smart agents (Opus or better) only for really intense work.
+
 ## Visual testing
 
 - Run `npm run dev:emu` (Firebase emulators plus the Vite dev server). Never point automated browsers at production Firebase.
