@@ -39,12 +39,12 @@ export function nextMotion(cur: Motion, awayMs: number, can: (m: Motion) => bool
   return can(pick) ? pick : "typing";
 }
 
-/** How long the drink takes to fill at the machine: twice v2's 700 ms wait, and a little more. */
-export const FILL_MS = 2400;
-/** A walk leg of a trip (to the machine, to a Desk): 30% slower than a Kiss or Hug leg. */
-export const TRIP_LEG_MS = 2600;
-/** px per 60 ms walk frame on a trip: 30% slower than the usual 3. */
-export const TRIP_STEP = 3 / 1.3;
+/** How long the drink takes to fill at the machine. Matches .pouring in style.css. */
+export const FILL_MS = 2880;
+/** How long topping up the gap after a sip takes. Matches .topping in style.css. */
+export const TOP_UP_MS = 1000;
+/** px per 60 ms walk frame on a trip: 30% slower than the usual 3, twice over. */
+export const TRIP_STEP = 3 / 1.3 / 1.3;
 
 /**
  * What happens at the Refill Machine or Water Station, in ms after arriving: put the drink down, `fill` it
@@ -67,14 +67,6 @@ export function machinePlan(seed: number): MachinePlan {
   const fill = 400, tidy = fill + FILL_MS + 200;
   const plan: MachinePlan = { fill, tidy, end: tidy + 900 };
   if (look) Object.assign(plan, { look: fill + 200, lookBack: fill + FILL_MS - 700 });
-  if (sip) Object.assign(plan, { sip: tidy + 900, topUp: tidy + 2500, end: tidy + 3400 });
+  if (sip) Object.assign(plan, { sip: tidy + 900, topUp: tidy + 2500, end: tidy + 2500 + TOP_UP_MS + 400 });
   return plan;
-}
-
-/** A Fill Mug or Fill water walk-up, in ms from its event's `at`: pick the drink up, reach the machine, leave it, put it down full, go home. */
-export function fillTimes(at: number) {
-  const plan = machinePlan(at);
-  const pick = TRIP_LEG_MS, atMachine = pick + 400 + TRIP_LEG_MS, back = atMachine + plan.end;
-  const putDown = back + TRIP_LEG_MS, home = putDown + 500;
-  return { plan, pick, atMachine, back, putDown, home, end: home + TRIP_LEG_MS };
 }

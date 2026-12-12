@@ -175,3 +175,101 @@ export function roll(from: Pt, to: Pt, floor: Box, maxBounces = 2): Pt[] {
   out.push({ x: clamp(q.x, floor.x0, floor.x1), y: clamp(q.y, floor.y0, floor.y1) });
   return out.map((pt) => ({ x: Math.round(pt.x), y: Math.round(pt.y) }));
 }
+
+/** A Character's painted pixels inside its 16x16 box (every Base fits): what a walk keeps off everything else. */
+export const BODY: Box = { x0: 1, y0: 2, x1: 15, y1: 16 };
+export const bodyAt = (p: Pt): Box => ({ x0: p.x + BODY.x0, y0: p.y + BODY.y0, x1: p.x + BODY.x1, y1: p.y + BODY.y1 });
+
+/** The left-hand Desk drawing's solid pixels, Desk-local, as deskRows draws them: the top, its side under it, and the legs. */
+const deskSolid: Pt[] = (() => {
+  const L = DESK_L, W = DESK_SHORT, out = new Set<string>();
+  const top = (x: number, y: number) => {
+    const u = y + (x - W) / 2, v = y - (x - W) / 2;
+    return u >= 0 && u <= L && v >= 0 && v <= W;
+  };
+  for (let y = 0; y < DESK_H; y++)
+    for (let x = 0; x < DESK_W; x++) if (top(x, y) || [1, 2, 3].some((t) => top(x, y - t))) out.add(`${x},${y}`);
+  for (const [u, v] of [[0, W], [L, W], [L, 0], [1, 1]]) {
+    const p = iso(u, v);
+    for (let t = 1; t < 9; t++) out.add(`${Math.round(p.x)},${Math.round(p.y) + t}`);
+  }
+  return [...out].map((k) => ({ x: +k.split(",")[0], y: +k.split(",")[1] }));
+})();
+
+/** Counts the solid floor pixels inside a box: the Desks' drawings, pixel for pixel, and `boxes` (Characters, Couch, machines, plants). */
+export function solidCounter(desks: DeskSpot[], boxes: Box[]) {
+  const W = ROOM_W, H = ROOM_H, g = new Uint8Array(W * H);
+  const mark = (x: number, y: number) => x >= 0 && x < W && y >= 0 && y < H && (g[Math.floor(y) * W + Math.floor(x)] = 1);
+  for (const d of desks) for (const p of deskSolid) mark(d.desk.x + (d.mirror ? DESK_W - 1 - p.x : p.x), d.desk.y + p.y);
+  for (const b of boxes) for (let y = Math.floor(b.y0); y < b.y1; y++) for (let x = Math.floor(b.x0); x < b.x1; x++) mark(x, y);
+  // A summed-area table, so any box counts in O(1).
+  const S = new Int32Array((W + 1) * (H + 1));
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) S[(y + 1) * (W + 1) + x + 1] = g[y * W + x] + S[y * (W + 1) + x + 1] + S[(y + 1) * (W + 1) + x] - S[y * (W + 1) + x];
+  return (b: Box) => {
+    const x0 = clamp(Math.floor(b.x0), 0, W), x1 = clamp(Math.ceil(b.x1), 0, W), y0 = clamp(Math.floor(b.y0), 0, H), y1 = clamp(Math.ceil(b.y1), 0, H);
+    if (x1 <= x0 || y1 <= y0) return 0;
+    return S[y1 * (W + 1) + x1] - S[y0 * (W + 1) + x1] - S[y1 * (W + 1) + x0] + S[y0 * (W + 1) + x0];
+  };
+}
+
+/** The box a Character's body sweeps walking straight from `a` to `b`. */
+export const sweep = (a: Pt, b: Pt): Box => ({
+  x0: Math.min(a.x, b.x) + BODY.x0, y0: Math.min(a.y, b.y) + BODY.y0, x1: Math.max(a.x, b.x) + BODY.x1, y1: Math.max(a.y, b.y) + BODY.y1,
+});
+
+/**
+ * The row a low walk crosses the Room on: feet on the Couch's top line. Where the Desks reach further down (three or
+ * four Desks), the first clear row below it, walking behind the Couch's back, never under the Couch.
+ */
+export const LOW_Y = COUCH.y - 16;
+
+/**
+ * A walk that goes low: from `from` a step aside to a clear column, down to the crossing row, across, up a clear
+ * column and a step aside into `to`. The row is LOW_Y, or the first one below it the walk crosses clear. The Couch is not
+ * in `hits`: it draws in front of a Character behind it. Each column is
+ * the nearest one whose legs touch the fewest solid pixels. The up, across and down legs count everything (`hits`);
+ * the steps aside count `stepFrom` and `stepTo`, which leave out the Desk the Character sits at there, since standing
+ * up from it or sitting down at it crosses it.
+ */
+export function lowRoute(from: Pt, to: Pt, hits: (b: Box) => number, stepFrom = hits, stepTo = hits): Pt[] {
+  const column = (p: Pt, y: number, step: (b: Box) => number) => {
+    let best = p.x, score = Infinity;
+    for (let dx = 0; dx <= ROOM_W; dx++)
+      for (const x of dx ? [p.x - dx, p.x + dx] : [p.x]) {
+        if (x < 0 || x > ROOM_W - 16) continue;
+        const s = (step(sweep(p, { x, y: p.y })) + hits(sweep({ x, y: p.y }, { x, y }))) * 1000 + dx;
+        if (s < score) [best, score] = [x, s];
+      }
+    return [best, Math.floor(score / 1000)] as const;
+  };
+  let pts: Pt[] = [];
+  for (let y = LOW_Y; y <= COUCH.feet - 16; y++) {
+    const [a, missA] = column(from, y, stepFrom), [b, missB] = column(to, y, stepTo);
+    // Same column at both ends (a machine on my side): straight there, no dip and back.
+    if (a === b && !hits(sweep({ x: a, y: from.y }, { x: a, y: to.y }))) return dedupe([from, { x: a, y: from.y }, { x: a, y: to.y }, to]);
+    pts = [from, { x: a, y: from.y }, { x: a, y }, { x: b, y }, { x: b, y: to.y }, to];
+    if (!missA && !missB && !hits(sweep({ x: a, y }, { x: b, y }))) break;
+  }
+  return dedupe(pts);
+}
+const dedupe = (pts: Pt[]) => pts.filter((q, i) => !i || q.x !== pts[i - 1].x || q.y !== pts[i - 1].y);
+
+/** Where to stand at a machine: its spot, or the nearest one further toward the wall where the body touches nothing (the X of four Desks). */
+export function machineSpot(spot: Pt, hits: (b: Box) => number): Pt {
+  const toWall = spot.x < ROOM_W / 2 ? -1 : 1;
+  for (let d = 0; d <= 8; d++) if (!hits(bodyAt({ x: spot.x + toWall * d, y: spot.y }))) return { x: spot.x + toWall * d, y: spot.y };
+  return spot;
+}
+
+/**
+ * Where a fill's giver stands beside the receiver's chair (`seat`): on the wall side, 14 px over, or a little further
+ * or on the other side, wherever the body touches nothing but the receiver's Desk (`hits` leaves that Desk out).
+ */
+export function besideSpot(seat: Pt, hits: (b: Box) => number): Pt {
+  const wall = seat.x + 8 < ROOM_W / 2 ? -1 : 1;
+  for (const side of [wall, -wall]) for (let d = 14; d <= 22; d++) {
+    const p = { x: seat.x + side * d, y: seat.y };
+    if (p.x >= 0 && p.x <= ROOM_W - 16 && !hits(bodyAt(p))) return p;
+  }
+  return { x: seat.x + wall * 14, y: seat.y };
+}

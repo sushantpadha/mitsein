@@ -427,11 +427,11 @@ button.bubble { cursor: pointer; box-shadow: 0 0 0 1px var(--accent); }
 .carry.to-mouth { top: 5px; left: 12px; }
 .face-left .carry.to-mouth { left: auto; right: 12px; }
 .at-machine { position: absolute; }
-.at-machine.pouring :is(.mug-fill, .bottle-fill) { transition: height 2.4s linear; }
-.at-machine.topping :is(.mug-fill, .bottle-fill) { transition: height 0.5s linear; }
+.at-machine.pouring :is(.mug-fill, .bottle-fill) { transition: height 2.88s linear; }
+.at-machine.topping :is(.mug-fill, .bottle-fill) { transition: height 1s linear; }
 /* The stream from the spout or tap while it fills. */
 .at-machine.pouring::after, .at-machine.topping::after {
-  content: ""; position: absolute; left: 2px; top: -4px; width: 1px; height: 5px; background: #c9874f; animation: fade 2.8s steps(2);
+  content: ""; position: absolute; left: 2px; top: -4px; width: 1px; height: 5px; background: #c9874f; animation: fade 3.3s steps(2);
 }
 .bottle-sprite.at-machine::after { left: 1px; top: -3px; height: 3px; background: #7fd3f5; }
 /* Wiping the Mug's rim: a paw slides across it. Capping the Bottle: the cap drops on and twists. */
