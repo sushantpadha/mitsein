@@ -4,7 +4,7 @@
 // logical area scaled by a whole number. Elements are kept per Member and
 // updated in place, so animations survive the once-a-second refresh.
 // Stacking: everything on the floor gets z-index = its feet's y.
-import { accessories, actionArt, bases, blushArt, deskProps, eyesClosed, furniture, icons, motionArt, spriteSize, type AccessoryPlace } from "./assets";
+import { accessories, actionArt, bases, blushArt, deskProps, furniture, icons, motionArt, profileArt, profiles, spriteSize, type AccessoryPlace } from "./assets";
 import { motions, nextMotion, type Motion } from "./motion";
 import {
   COUCH, couchSpot, DESK_H, DESK_W, footballFloor, footballSpot, iso, kickTarget, propPlaces, REFILL_MACHINE, REFILL_SPOT, ROOM_H, ROOM_W, roll, route, standSpot, steps,
@@ -20,17 +20,25 @@ type Pt = { x: number; y: number };
 
 export function characterSprite(c: Character | undefined) {
   const el = h("span", { class: "sprite character", style: { color: c?.tint ?? "#f2c48d" } });
-  el.append(svg(bases[c?.base ?? "cat"] ?? bases.cat));
-  // Hidden until a Kiss or Hug shows them; under the Accessories.
-  for (const [cls, markup] of [["eyes-closed", eyesClosed[c?.base ?? "cat"] ?? eyesClosed.cat], ["blush", blushArt]]) {
+  const base = c?.base && c.base in bases ? c.base : "cat";
+  el.append(svg(bases[base]));
+  const layer = (cls: string, markup: string) => {
     const o = svg(markup);
     o.classList.add(cls);
     el.append(o);
-  }
+  };
+  // Hidden until a Kiss or Hug shows them (see style.css): the front blush and the giver's profile, under the Accessories.
+  layer("blush", blushArt);
+  layer("profile", profiles[base]);
+  layer("side-eye", profileArt.eyeClosed);
+  layer("side-blush", profileArt.blush);
   for (const place of ["neck", "face", "head"] as AccessoryPlace[]) {
     const item = c && (accessories[place] as Record<string, { svg: string }>)[c[place]];
     if (item) el.append(svg(item.svg));
   }
+  // The giver's lips and paws reach over the receiver, so they go on top.
+  layer("lips", profileArt.lips);
+  layer("hug-paws", profileArt.hugPaws);
   return el;
 }
 
@@ -558,8 +566,8 @@ export function createScene(handlers: SceneHandlers) {
       return !!p && busy(p);
     },
     /**
-     * Plays a Kiss or Hug from its event's `at`: the giver walks to the receiver's chair (~2 s), acts (~2 s),
-     * both blush (~1 s) and the giver walks back (~2 s). Not played for an Away receiver, or once it's over.
+     * Plays a Kiss or Hug from its event's `at`: the giver walks to the receiver's chair (~2 s), turns side-on and
+     * acts (~2 s), both blush as one heart floats up (~1 s) and the giver walks back (~2 s). Not played for an Away receiver, or once it's over.
      */
     physical(e: EventView, view: RoomView, now: () => number) {
       const giver = parts.get(e.from), recv = parts.get(e.to);
@@ -605,14 +613,14 @@ export function createScene(handlers: SceneHandlers) {
         giver.walking = false;
         put(giver, spot);
         giver.face = side > 0 ? "left" : "right";
-        set(giver, `act-${e.kind}`);
+        set(giver, `giver act-${e.kind}`);
         if (e.kind === "hug") set(recv, "act-hug");
       });
       step(4000, () => {
-        set(giver, "blushing");
+        set(giver, "giver blushing");
         set(recv, "blushing");
-        pop("kiss", giver.pos);
-        pop("heart", recv.pos);
+        // From where they touch: the giver's front edge, at mouth height.
+        pop("heart", { x: chair.x + side * (e.kind === "hug" ? 6 : 7), y: chair.y + 7 });
       });
       step(5000, finish);
     },

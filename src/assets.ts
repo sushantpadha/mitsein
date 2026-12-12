@@ -104,14 +104,84 @@ export const accessories = {
 } as const;
 export type AccessoryPlace = keyof typeof accessories;
 
-/** Closed eyes for a Kiss, one frame per Base, drawn over its open eyes. */
-export const eyesClosed: Record<BaseName, string> = {
-  cat: pix(row(7, "....bb...bb.....", "....kk...kk.....")),
-  dog: pix(row(7, ".....bb...bb....", ".....kk...kk....")),
-  octopus: pix(row(6, ".....bb..bb.....", ".....kk..kk.....")),
+/**
+ * The giver's side view during a Kiss or Hug, facing right (mirrored to face left). Every profile puts its
+ * eye at (10-11, 7-8), its cheek at (9-10, 9) and its mouth at the right edge of rows 9-10, so the
+ * overlays in `profileArt` fit them all.
+ */
+export const profiles: Record<BaseName, string> = {
+  cat: pix([
+    "................",
+    "................",
+    ".........o......",
+    "........obo.....",
+    ".....oooobbo....",
+    "....obbbbbbbo...",
+    "...obbbbbbbbbo..",
+    "...obbbbbbwkbo..",
+    "...obbbbbbkkbbo.",
+    "...obbbbbbbbbpo.",
+    "....obbbbbbbbo..",
+    "....oobbbbbooo..",
+    ".o.obbbbbbbbo...",
+    ".obobbbbbbbbo...",
+    "..oobobbbbobo...",
+    "....o.oooo.o....",
+  ]),
+  dog: pix([
+    "................",
+    "................",
+    "................",
+    "......ooooo.....",
+    ".....obbbbbo....",
+    "....okkbbbbbo...",
+    "...okkkbbbbbbo..",
+    "...okkkbbbwkbo..",
+    "...okkkbbbkkbbk.",
+    "....okobbbbbbbo.",
+    ".....obbbbbbpo..",
+    "....oobbbbbooo..",
+    ".o.obbbbbbbbo...",
+    ".obobbbbbbbbo...",
+    "..oobobbbbobo...",
+    "....o.oooo.o....",
+  ]),
+  octopus: pix([
+    "................",
+    "................",
+    ".....ooooo......",
+    "...oobbbbbo.....",
+    "..obbbbbbbbo....",
+    "..obbbbbbbbbo...",
+    "..obbbbbbbbbbo..",
+    "..obbbbbbbwkbo..",
+    "..obbbbbbbkkbbo.",
+    "...obbbbbbbbbbo.",
+    "....obbbbbbbbbo.",
+    "....obobobobbo..",
+    "...obobobobobo..",
+    "..obo.obo.obo.o.",
+    "..oo..oo..oo....",
+    "................",
+  ]),
 };
+const blushPink = { r: "#ff7a9c" };
 /** The blush after a Kiss or Hug: one overlay every Base shares. */
-export const blushArt = pix(row(9, "...rr.....rr...."), { r: "#ff7a9c" });
+export const blushArt = pix(row(9, "...rr.....rr...."), blushPink);
+/** Overlays for the profiles. `hugPaws` is 32 wide, centred on the giver, so it reaches over the receiver's body. */
+export const profileArt = {
+  eyeClosed: pix(row(7, "..........bb....", "..........kk....")),
+  blush: pix(row(9, ".........rr....."), blushPink),
+  lips: pix(row(9, "..............pP", "..............pP"), { P: "#c95d78" }),
+  hugPaws: pix(row(10,
+    "....................oooooooooo..",
+    "...................bbbbbbbbbbbo.",
+    "....................oooooooooo..",
+    "...................bbbbbbbbbo...",
+    "....................ooooooooo...",
+    "................................", // 16 rows, so the Hug's squash scales it from the same bottom as the body
+  )),
+};
 
 /** Width and height of a sprite, from its markup. */
 export const spriteSize = (markup: string) => ({ w: Number(markup.match(/width="(\d+)"/)![1]), h: Number(markup.match(/height="(\d+)"/)![1]) });

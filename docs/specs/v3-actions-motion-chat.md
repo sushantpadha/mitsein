@@ -28,11 +28,13 @@ G1 (notifications in Chrome on Android) is a separate bug ticket and is not part
 2. These buttons are enabled only when both Characters are seated at their Desks, neither is walking, and neither is part of a Physical Action already. Otherwise they are greyed out. There is no automatic fallback to the Virtual version.
 3. The walk-up takes about 7 seconds:
    - The giver stands up and walks to the side of the receiver's chair (about 2 s).
-   - The giver does the act (about 2 s).
-   - Both blush, and the B1 heart and kiss icons float up (about 1 s).
+   - The giver turns side-on to face the receiver and does the act (about 2 s).
+   - Both blush, and one B1 heart floats up from where the two Characters touch (about 1 s). No kiss icon, and no heart over each Character.
    - The giver walks back and sits down (about 2 s).
 4. The receiver stays seated. A Physical Action stops whatever working motion (C1) the receiver is in, without waiting for it to end. Afterwards the receiver's motion chain starts again at Typing.
-5. **Hug:** the giver overlaps the receiver by about 4 px, and both squash 1 px vertically, twice. **Kiss:** the giver leans in 1 px with eyes closed and nods once.
+5. During the act and the blush the giver shows its profile sprite, facing the receiver, with its Accessories hidden. Walking stays front-facing, and so does the receiver. The giver draws above the receiver.
+   - **Hug:** the giver overlaps the receiver by about 4 px, its paws (in its tint) wrap over the receiver's body, and both squash 1 px vertically, twice. The receiver gets no paws.
+   - **Kiss:** the giver leans in 1 px with its visible eye closed and nods once. Small pink lips at its mouth overlap the receiver by about 1 px.
 6. If the receiver starts a Break, leaves the Room or goes Offline during the walk, the walk plays to the end anyway. The giver acts at the now-empty spot and walks back. We don't handle this case specially.
 7. If the receiver is **Away**, nobody plays the walk-up. The receiver gets a notification instead.
 
@@ -55,7 +57,7 @@ G1 (notifications in Chrome on Android) is a separate bug ticket and is not part
 
 ### Art
 
-16. New art for each Base: one closed-eyes frame. The blush is one pink pixel overlay that every Base shares. Left and right come from mirroring the inner `svg`, never from a `transform` on `.character`.
+16. New art for each Base: one side-view (profile) frame with one eye visible. Every profile puts its eye, cheek and mouth at the same pixels, so the closed eye, cheek blush, lips and hug paws are overlays every Base shares. The front blush is one pink overlay every Base shares too. Left and right come from mirroring the inner `svg`, never from a `transform` on `.character`.
 
 ## B4. Filling someone else's Mug or Water Bottle
 
