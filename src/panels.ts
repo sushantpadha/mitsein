@@ -78,6 +78,9 @@ function roomSettings(ctx: RoomContext): Panel {
   const name = h("input", { class: "input", maxLength: 60, "aria-label": "Room name" });
   const link = h("input", { class: "input", readOnly: true, "aria-label": "Share link", onfocus: () => link.select() });
   const status = h("p", { class: "muted", role: "status" });
+  const themes = ([["lofi", "Lofi night"], ["office", "Punder Meowfflin"]] as const).map(
+    ([t, label]) => [t, h("button", { class: "btn small choice", onclick: () => client.setTheme(ctx.roomId, t).catch((e) => console.warn("Theme not set:", e)) }, label)] as const,
+  );
   const say = (msg: string) => {
     status.textContent = msg;
     setTimeout(() => status.textContent === msg && (status.textContent = ""), 2500);
@@ -99,6 +102,7 @@ function roomSettings(ctx: RoomContext): Panel {
       h("button", { class: "btn small", type: "submit" }, "Rename"),
     ),
     h("div", { class: "row" }, link),
+    h("div", { class: "row", role: "group", "aria-label": "Room theme" }, h("span", { class: "label" }, "Theme"), ...themes.map(([, b]) => b)),
     h(
       "div",
       { class: "row" },
@@ -136,6 +140,7 @@ function roomSettings(ctx: RoomContext): Panel {
     update(v) {
       view = v;
       if (name.ownerDocument.activeElement !== name) name.value = v.name;
+      for (const [t, b] of themes) b.setAttribute("aria-pressed", String(v.theme === t));
       link.value = ctx.shareLink(v.joinKey);
     },
   };

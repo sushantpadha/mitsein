@@ -11,7 +11,7 @@ import {
   WALL, WATER_CUP, WATER_SPOT, WATER_STATION, lowRoute, machineSpot, solidCounter, sweep,
 } from "./desk-layout";
 import { h, svg } from "./dom";
-import { BOTTLE_FULL, MUG_FULL, type Character } from "./room-client";
+import { BOTTLE_FULL, MUG_FULL, type Character, type RoomTheme } from "./room-client";
 import type { EventView, MemberView, RoomView } from "./view-model";
 
 export { ROOM_H, ROOM_W };
@@ -172,6 +172,31 @@ function backdrop() {
 const glow = () =>
   bg({ inset: "0", background: "radial-gradient(circle at 50% 55%,rgba(255,190,120,.22),transparent 60%), radial-gradient(circle at 50% 0%,rgba(140,120,255,.18),transparent 45%)", mixBlendMode: "screen", zIndex: "999", pointerEvents: "none" });
 
+/** Theme B, the Punder Meowfflin office: carpet tiles, beige wall, company sign, window with blinds, whiteboard, clock, break mat. */
+function office() {
+  return [
+    bg({ inset: "0", background: "repeating-conic-gradient(#5f6c78 0 25%,#58646f 0 50%) 0 0/16px 16px" }),
+    bg({ left: "0", top: "0", width: `${ROOM_W}px`, height: `${WALL}px`, background: "linear-gradient(#ddd5c1 70%,#cfc6b0 70%)", borderBottom: "2px solid #7d6c52" }),
+    // The company sign, centred on the wall where Lofi night has its window.
+    bg({ left: `${WIN.x}px`, top: "5px", width: `${WIN.w}px`, height: "15px", background: "#2f4a6b", boxShadow: "inset 0 0 0 1px #1f3550, 0 1px 0 #a99c80" }),
+    h("div", { class: "bg office-sign", style: { left: `${WIN.x}px`, top: "6px", width: `${WIN.w}px` } }, h("b", {}, "PUNDER MEOWFFLIN"), h("span", {}, "paper co. · est. purr")),
+    // Window with blinds, left of the sign.
+    bg({ left: "27px", top: "6px", width: "20px", height: "22px", background: "repeating-linear-gradient(#eee8da 0 2px,#c9c1ae 2px 3px),linear-gradient(#9cc9ea,#d6ebf7)", border: "1px solid #8d96a0" }),
+    // Whiteboard with marker scribbles, right of the sign.
+    bg({ left: "128px", top: "7px", width: "22px", height: "15px", background: "#f6f7f4", border: "1px solid #9aa1a8" }),
+    bg({ left: "131px", top: "10px", width: "12px", height: "1px", background: "#3b6fb6" }),
+    bg({ left: "131px", top: "13px", width: "16px", height: "1px", background: "#c0443d" }),
+    bg({ left: "131px", top: "16px", width: "9px", height: "1px", background: "#3b6fb6" }),
+    // Wall clock under the sign.
+    bg({ left: `${WIN.x + WIN.w / 2 - 4}px`, top: "23px", width: "8px", height: "8px", borderRadius: "50%", background: "#fbfaf5", boxShadow: "inset 0 0 0 1px #333", backgroundImage: "linear-gradient(#333,#333),linear-gradient(#333,#333)", backgroundSize: "1px 3px,3px 1px", backgroundPosition: "3.5px 1px,3.5px 3.5px", backgroundRepeat: "no-repeat" }),
+    // Break-area mat under the Couch.
+    bg({ left: `${COUCH.x - 8}px`, top: `${COUCH.feet - 12}px`, width: `${COUCH.w + 16}px`, height: "22px", background: "#6f7f5f", boxShadow: "inset 0 0 0 1px #8a9a78" }),
+    // Flat fluorescent light from above.
+    bg({ inset: "0", background: "radial-gradient(ellipse at 50% 0%,rgba(230,245,255,.18),transparent 65%)", mixBlendMode: "screen", zIndex: "999", pointerEvents: "none" }),
+  ];
+}
+const backdrops: Record<RoomTheme, () => HTMLElement[]> = { lofi: () => [...backdrop(), glow()], office };
+
 type Pose = "desk" | "couch" | "stand" | "play";
 interface Parts {
   desk: HTMLElement;
@@ -238,15 +263,16 @@ export function createScene(handlers: SceneHandlers) {
   let ballAt: Pt = { x: 0, y: 0 };
   const couch = named(sprite(furniture.couch), "couch");
   place(couch, COUCH.x, COUCH.y, COUCH.feet);
+  let theme: RoomTheme = "lofi";
+  let bgEls = backdrops[theme]();
   el.append(
-    ...backdrop(),
+    ...bgEls,
     named(stand(furniture.refillMachine, REFILL_MACHINE.x, REFILL_MACHINE.y), "refill machine"),
     named(stand(furniture.waterStation, WATER_STATION.x, WATER_STATION.y), "water station"),
     named(stand(furniture.tallPlant, 9, ROOM_H - 4), "tall plant (left)"),
     named(stand(furniture.tallPlant, ROOM_W - 9, ROOM_H - 4, "prop mirror"), "tall plant (right)"),
     couch,
     ball,
-    glow(),
   );
 
   const myKickable = () => {
@@ -630,6 +656,13 @@ export function createScene(handlers: SceneHandlers) {
     update(view: RoomView, selected: string | null, now: number) {
       last = view;
       el.setAttribute("aria-label", `${view.name} Room`);
+      if (view.theme !== theme) {
+        theme = view.theme;
+        bgEls.forEach((b) => b.remove());
+        bgEls = backdrops[theme]();
+        el.prepend(...bgEls);
+        el.dataset.theme = theme;
+      }
       const seen = new Set<string>();
       for (const m of view.members) {
         seen.add(m.uid);

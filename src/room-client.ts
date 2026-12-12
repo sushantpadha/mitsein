@@ -58,7 +58,7 @@ export type RawEvent =
   | { type: "reaction"; from: string; to: string; kind: ReactionKind; at: number; replyTo: string };
 
 export interface RawRoom {
-  meta: { name: string; createdAt: number; joinKey: string };
+  meta: { name: string; createdAt: number; joinKey: string; theme?: RoomTheme };
   desks: Record<string, string> | string[];
   members: Record<string, RawMember>;
   connections?: Record<string, Record<string, RawConnection>>;
@@ -72,6 +72,9 @@ export interface RawRoom {
   chat?: { group?: RawChat };
 }
 /** Everything a Member's client streams about one Room. */
+/** The Room's backdrop: Lofi night (the default) or the Punder Meowfflin office. */
+export type RoomTheme = "lofi" | "office";
+
 export interface RoomState {
   room: RawRoom | null;
   profiles: Record<string, Profile>;
@@ -241,6 +244,10 @@ export function roomClient(auth: Auth, db: Database) {
 
     async renameRoom(roomId: string, name: string) {
       await set(r(`rooms/${roomId}/meta/name`), name);
+    },
+
+    async setTheme(roomId: string, theme: RoomTheme) {
+      await set(r(`rooms/${roomId}/meta/theme`), theme);
     },
 
     /** Replaces the share link; the old one stops working. Returns the new joinKey. */

@@ -1,7 +1,7 @@
 // Pure functions: raw Room state + who I am + `now` -> what the UI shows.
 import { deskLayout, type DeskSpot } from "./desk-layout";
 import { deriveTimer, type BreakActivity, type Timer } from "./timers";
-import { BOTTLE_FULL, CHAT_SIZE, EVENT_TTL, GROUP_CHAT, MUG_FULL, pairId, reactionKey, type ActionKind, type Character, type PhysicalKind, type ChatMessage, type Device, type RawChat, type RawEvent, type RawRoom, type RoomState } from "./room-client";
+import { BOTTLE_FULL, CHAT_SIZE, EVENT_TTL, GROUP_CHAT, MUG_FULL, pairId, reactionKey, type ActionKind, type Character, type PhysicalKind, type ChatMessage, type Device, type RawChat, type RawEvent, type RawRoom, type RoomState, type RoomTheme } from "./room-client";
 
 export const AWAY_AFTER = 5 * 60_000;
 /** Where the Football rests before anyone has kicked it (Room px, its feet): right of the Couch and its Stand spot. */
@@ -58,6 +58,7 @@ export interface PhysicalLine {
 
 export interface RoomView {
   name: string;
+  theme: RoomTheme;
   joinKey: string;
   members: MemberView[];
   /** Every event in the Room, oldest first. */
@@ -94,7 +95,7 @@ function presenceOf(room: RawRoom, uid: string, now: number) {
 
 export function roomView(state: RoomState, me: string, now: number): RoomView {
   const room = state.room;
-  if (!room) return { name: "", joinKey: "", members: [], events: [], inbox: [], physical: [], invitations: [], football: FOOTBALL_HOME, lastRead: {} };
+  if (!room) return { name: "", theme: "lofi", joinKey: "", members: [], events: [], inbox: [], physical: [], invitations: [], football: FOOTBALL_HOME, lastRead: {} };
   const events: EventView[] = Object.entries(room.events ?? {})
     .map(([id, e]) => ({ ...e, id }))
     .sort((a, b) => a.at - b.at || (a.id < b.id ? -1 : 1));
@@ -174,7 +175,7 @@ export function roomView(state: RoomState, me: string, now: number): RoomView {
     const host = members.find((o) => o.uid === m.timer.joinedBreakOf);
     if (m.timer.joinedBreakOf && (host?.timer.phase !== "break" || host.timer.endsAt !== m.timer.endsAt)) delete m.timer.joinedBreakOf;
   }
-  return { name: room.meta.name, joinKey: room.meta.joinKey, members, events, inbox, physical, invitations, football: room.football ?? FOOTBALL_HOME, groupChat: room.chat?.group, lastRead: room.members[me]?.lastRead ?? {} };
+  return { name: room.meta.name, theme: room.meta.theme ?? "lofi", joinKey: room.meta.joinKey, members, events, inbox, physical, invitations, football: room.football ?? FOOTBALL_HOME, groupChat: room.chat?.group, lastRead: room.members[me]?.lastRead ?? {} };
 }
 
 /** A chat's messages, oldest first. */

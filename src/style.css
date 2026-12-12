@@ -126,6 +126,9 @@ h1, h2 { font-size: 1rem; margin: 0.6em 0; }
 }
 .scene svg { display: block; }
 .bg, .prop, .desk, .chair, .football { position: absolute; }
+.office-sign { display: flex; flex-direction: column; align-items: center; color: #f4ead2; font-family: monospace; line-height: 1; pointer-events: none; }
+.office-sign b { font-size: 6px; letter-spacing: .3px; }
+.office-sign span { font-size: 3px; margin-top: 2px; opacity: .8; }
 /* Mirroring is on these boxes, never on .character (see the handoff traps). */
 .mirror { transform: scaleX(-1); }
 .desk { width: 57px; height: 38px; }
