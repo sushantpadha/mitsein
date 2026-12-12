@@ -88,8 +88,12 @@ export function footballSpot(ball: Pt, k: number): Pt & { face: "left" | "right"
 /** Fixed furniture feet, and where a Character stands to use the machines. */
 export const REFILL_MACHINE = { x: 13, y: 46 };
 export const WATER_STATION = { x: 163, y: 46 };
-export const REFILL_SPOT: Pt = { x: 21, y: 34 };
-export const WATER_SPOT: Pt = { x: 139, y: 34 };
+/** Right beside each machine, side-on to it, a step in front. Tunable. */
+export const REFILL_SPOT: Pt = { x: 18, y: 32 };
+export const WATER_SPOT: Pt = { x: 144, y: 32 };
+/** Where the drink stands while it fills (its top-left): under the Refill Machine's spout, at the Water Station's tap. Tunable. */
+export const REFILL_CUP: Pt = { x: 9, y: 36 };
+export const WATER_CUP: Pt = { x: 161, y: 39 };
 
 const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
 const AISLE = { left: 4, right: ROOM_W - 20 };

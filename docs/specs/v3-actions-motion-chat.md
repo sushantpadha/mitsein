@@ -63,7 +63,11 @@ G1 (notifications in Chrome on Android) is a separate bug ticket and is not part
 
 1. B4 adds two more Physical Actions: **Fill Mug** and **Fill water**. They sit in the Physical row on the Send panel.
 2. The buttons are greyed out when that drink is already full, and under the same seated-and-idle rule as Kiss and Hug.
-3. Walk-up: the giver walks to the Refill Machine or the Water Station, then to the receiver's Desk, puts the drink down and walks back. It reuses the refill-trip route from v2. The receiver's level is full in the data as soon as the write lands. On screen, the drink shows as full when the giver arrives.
+3. Walk-up: the giver walks to the receiver's Desk and picks the drink up, carries it to the Refill Machine or the Water Station, fills it there, carries it back, puts it down and walks home. Each leg takes about 2.6 s. The receiver's level is full in the data as soon as the write lands. On screen, the drink shows as full when the giver puts it down.
+   - **At the machine** (a Fill and a Member's own Refill alike): the Character stands right beside it, side-on, and sets the drink under the spout or tap. The drink fills slowly (2.4 s) with a stream. Then the Character picks it up and wipes the Mug's rim or caps the Bottle.
+   - 20% of trips: while it fills, the Character steps toward the window, looks at the view and comes back.
+   - 50% of trips: after the tidy, a sip there: drink at the mouth, eyes shut, a smile pops, then the drink goes back under the spout to fill the gap.
+   - The choices are seeded from the event's `at` (or `refilledAt`), so every screen plays the same trip. Trips walk 30% slower than other walks.
 4. Fill is allowed while the receiver is Offline. The giver walks up to the sleeping Character and leaves the drink. An Away receiver gets a notification instead of the walk-up, as in B3.
 5. Inbox text: "Alice refilled your Mug · 2h", one line per (sender, kind), as in B3.
 6. Data: `events/$id: { type: "physical", kind: "fill-mug" | "fill-water", from, to, at }`, written in one multi-path update together with the receiver's `level = FULL` (see C1 for `level`).

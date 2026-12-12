@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { motions, nextMotion, type Motion } from "../src/motion";
+import { FILL_MS, machinePlan, motions, nextMotion, type Motion } from "../src/motion";
 
 /** A seeded random, so a failure repeats. */
 function seeded(seed: number) {
@@ -33,5 +33,31 @@ describe("working motions", () => {
     expect(share.mug).toBe(0);
     expect(Math.abs(share.typing - 0.733)).toBeLessThan(0.03);
     expect(Math.abs(share.notebook - 0.12)).toBeLessThan(0.03);
+  });
+});
+
+describe("A trip to the Refill Machine or Water Station", () => {
+  it("looks out of the window 20% of the time and sips 50%, the same on every screen, inside its own timeline", () => {
+    let look = 0, sip = 0;
+    const n = 20_000;
+    for (let i = 0; i < n; i++) {
+      const at = 1_797_000_000_000 + i * 7919;
+      const plan = machinePlan(at);
+      expect(machinePlan(at)).toEqual(plan);
+      if (plan.look !== undefined) {
+        look++;
+        expect(plan.look).toBeGreaterThan(plan.fill);
+        expect(plan.lookBack!).toBeLessThan(plan.tidy - 400);
+      }
+      if (plan.sip !== undefined) {
+        sip++;
+        expect(plan.sip).toBeGreaterThan(plan.tidy);
+        expect(plan.topUp!).toBeGreaterThan(plan.sip);
+      }
+      expect(plan.tidy - plan.fill).toBeGreaterThanOrEqual(FILL_MS);
+      expect(plan.end).toBeGreaterThan(plan.topUp ?? plan.tidy);
+    }
+    expect(Math.abs(look / n - 0.2)).toBeLessThan(0.02);
+    expect(Math.abs(sip / n - 0.5)).toBeLessThan(0.02);
   });
 });
