@@ -59,15 +59,18 @@ describe("Drinking by sips", () => {
     await set(bottle, BOTTLE_FULL - 1);
   });
 
-  it("nobody else can write a Member's drink: no sip, no fill (until B4), no Refill", async () => {
+  it("anyone else may fill a Member's drink to FULL, but never lower it or touch refilledAt", async () => {
     const { roomId, people } = await roomWith("alice", "bob");
     const [alice, bob] = people;
     for (const drink of ["mugs", "bottles"]) {
       const full = drink === "mugs" ? MUG_FULL : BOTTLE_FULL;
-      await expect(set(ref(bob.db, `rooms/${roomId}/${drink}/${alice.uid}/level`), full - 1)).rejects.toThrow(denied);
-      await expect(set(ref(bob.db, `rooms/${roomId}/${drink}/${alice.uid}/level`), full)).rejects.toThrow(denied);
+      const level = ref(bob.db, `rooms/${roomId}/${drink}/${alice.uid}/level`);
+      await expect(set(level, full - 1)).rejects.toThrow(denied);
+      await expect(set(level, null)).rejects.toThrow(denied);
+      await expect(set(level, full + 1)).rejects.toThrow(denied);
       await expect(update(ref(bob.db, `rooms/${roomId}/${drink}/${alice.uid}`), { level: full, refilledAt: serverTimestamp() })).rejects.toThrow(denied);
       await expect(set(ref(bob.db, `rooms/${roomId}/${drink}/${alice.uid}/refilledAt`), serverTimestamp())).rejects.toThrow(denied);
+      await set(level, full);
     }
   });
 });

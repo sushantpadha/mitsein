@@ -76,6 +76,8 @@ export function ago(ms: number) {
 
 /** How long a Kiss or Hug walk-up takes, from its event's `at`. A client later than this skips it. */
 export const WALKUP_MS = 8500;
+/** When a fill's giver reaches the receiver's Desk, from its event's `at`; the drink shows full from then. */
+const FILL_ARRIVE_MS = 4700;
 
 export interface SceneHandlers {
   onSelect(uid: string): void;
@@ -122,9 +124,16 @@ const stand = (markup: string, x: number, y: number, cls?: string) => {
   return s;
 };
 /** Puts a Desk sprite at its (u, v) place inside the Desk box. */
-const onDesk = (el: HTMLElement, markup: string, [u, v]: readonly [number, number]) => {
+export const onDesk = (el: HTMLElement, markup: string, [u, v]: readonly [number, number]) => {
   const p = iso(u, v), { w, h: hh } = spriteSize(markup);
   place(el, Math.round(p.x - w / 2), Math.round(p.y - hh + 2), 10 + v);
+  return el;
+};
+
+/** Tags an item for the dev Layout Editor's notes; a Desk prop also by its `propPlaces` key. */
+const named = (el: HTMLElement, name: string, prop = false) => {
+  el.dataset.name = name;
+  if (prop) el.dataset.prop = name;
   return el;
 };
 
@@ -210,18 +219,18 @@ export function createScene(handlers: SceneHandlers) {
   const parts = new Map<string, Parts>();
   let last: RoomView | undefined;
 
-  const ball = h("button", { class: "football", "aria-label": "Football", onclick: kick });
+  const ball = h("button", { class: "football", "data-name": "football", "aria-label": "Football", onclick: kick });
   ball.append(svg(furniture.football));
   let ballKey = "";
   let ballAt: Pt = { x: 0, y: 0 };
-  const couch = sprite(furniture.couch);
+  const couch = named(sprite(furniture.couch), "couch");
   place(couch, COUCH.x, COUCH.y, COUCH.feet);
   el.append(
     ...backdrop(),
-    stand(furniture.refillMachine, REFILL_MACHINE.x, REFILL_MACHINE.y),
-    stand(furniture.waterStation, WATER_STATION.x, WATER_STATION.y),
-    stand(furniture.tallPlant, 9, ROOM_H - 4),
-    stand(furniture.tallPlant, ROOM_W - 9, ROOM_H - 4, "prop mirror"),
+    named(stand(furniture.refillMachine, REFILL_MACHINE.x, REFILL_MACHINE.y), "refill machine"),
+    named(stand(furniture.waterStation, WATER_STATION.x, WATER_STATION.y), "water station"),
+    named(stand(furniture.tallPlant, 9, ROOM_H - 4), "tall plant (left)"),
+    named(stand(furniture.tallPlant, ROOM_W - 9, ROOM_H - 4, "prop mirror"), "tall plant (right)"),
     couch,
     ball,
     glow(),
@@ -240,20 +249,20 @@ export function createScene(handlers: SceneHandlers) {
   function partsFor(m: MemberView): Parts {
     let p = parts.get(m.uid);
     if (p) return p;
-    const deskTop = h("button", { class: "desk-top", onclick: () => handlers.onSelect(m.uid) }, sprite(furniture.desk, "desk-art"));
-    for (const [name, markup] of Object.entries(deskProps)) deskTop.append(onDesk(sprite(markup), markup, propPlaces[name as keyof typeof deskProps]));
+    const deskTop = h("button", { class: "desk-top", "data-name": "desk", onclick: () => handlers.onSelect(m.uid) }, sprite(furniture.desk, "desk-art"));
+    for (const [name, markup] of Object.entries(deskProps)) deskTop.append(onDesk(named(sprite(markup), name, true), markup, propPlaces[name as keyof typeof deskProps]));
     const marshmallow = h("span", { class: "marshmallow", "aria-hidden": "true" });
     const mug = h("button", { class: "mug", onclick: () => (m.isMe ? handlers.onRefill() : handlers.onSelect(m.uid)) }, mugSprite(), marshmallow);
     const bottle = h("span", { class: "bottle", role: "img" }, bottleSprite());
-    onDesk(mug, icons.mug, propPlaces.mug);
-    onDesk(bottle, icons.bottle, propPlaces.bottle);
+    onDesk(named(mug, "mug", true), icons.mug, propPlaces.mug);
+    onDesk(named(bottle, "bottle", true), icons.bottle, propPlaces.bottle);
     const paws = h("span", { class: "paws", "aria-hidden": "true" });
     paws.append(...motionArt.paws.map((f) => svg(f)));
     const held = h("span", { class: "held", "aria-hidden": "true" });
     const desk = h("div", { class: "desk" }, deskTop, mug, bottle);
-    const chair = sprite(furniture.chair, "chair");
+    const chair = named(sprite(furniture.chair, "chair"), "chair");
     const tag = h("span", { class: "name-tag" });
-    const character = h("button", { class: "character-btn", onclick: () => handlers.onSelect(m.uid) }, tag);
+    const character = h("button", { class: "character-btn", "data-name": `character ${m.name}`, onclick: () => handlers.onSelect(m.uid) }, tag);
     const bubbles = h("div", { class: "bubbles" });
     p = {
       desk, deskTop, chair, character, sprite: h("span"), tag, mug, bottle, bubbles, marshmallow, paws, held,
@@ -512,11 +521,14 @@ export function createScene(handlers: SceneHandlers) {
         p.tag.textContent = m.name;
         p.deskTop.setAttribute("aria-label", m.isMe ? "Your Desk" : `${m.name}'s Desk, select ${m.name}`);
 
-        setMug(p.mug, m.mug);
+        // A fill under way: the drink is full in the data at once, but shows full only when the giver arrives.
+        const filling = (kind: string) =>
+          m.presence !== "away" && view.events.some((e) => e.type === "physical" && e.kind === kind && e.to === m.uid && now - e.at < FILL_ARRIVE_MS);
+        if (!(filling("fill-mug") && p.mug.style.getPropertyValue("--level"))) setMug(p.mug, m.mug);
         const pct = Math.round(m.mug.level * 100);
         p.mug.setAttribute("aria-label", m.isMe ? `Your Mug, ${pct}% full. Refill` : `${m.name}'s Mug, ${m.mug.cold ? "cold" : `${pct}% full`}`);
         p.marshmallow.hidden = !m.mug.marshmallow;
-        setBottle(p.bottle, m.bottle);
+        if (!(filling("fill-water") && p.bottle.style.getPropertyValue("--level"))) setBottle(p.bottle, m.bottle);
         p.bottle.setAttribute("aria-label", `${m.isMe ? "Your" : `${m.name}'s`} Water Bottle, ${Math.round(m.bottle.level * 100)}% full`);
 
         // Unreacted Actions stack over the receiver ("♥ ×3"). Mine are buttons.
@@ -583,7 +595,9 @@ export function createScene(handlers: SceneHandlers) {
       return !!p && busy(p);
     },
     /**
-     * Plays a Kiss or Hug from its event's `at`: the giver walks to the receiver's chair (~2 s), turns side-on and
+     * Plays a Physical Action from its event's `at`. A fill: the giver walks to the Refill Machine or Water Station (~2 s),
+     * waits there, walks to the receiver's Desk (~2 s, arriving at FILL_ARRIVE_MS), puts the drink down (it shows full) and walks back.
+     * A Kiss or Hug: the giver walks to the receiver's chair (~2 s), turns side-on and
      * acts (~3.5 s, eyes shut for the last 1.5 s), both blush as one heart floats up (~1 s) and the giver walks back (~2 s). Not played for an Away receiver, or once it's over.
      */
     physical(e: EventView, view: RoomView, now: () => number) {
@@ -597,6 +611,7 @@ export function createScene(handlers: SceneHandlers) {
       // Round the front of the Desks, not through them.
       const front = Math.max(...view.members.map((m) => m.spot.desk.y + DESK_H)) - 12;
       const there = [home, { x: home.x, y: front }, { x: spot.x, y: front }, spot];
+      const fill = e.kind === "fill-mug" ? "mug" : e.kind === "fill-water" ? "bottle" : null;
       giver.phys = recv.phys = true;
       // Stop both working motions now, not when the current one ends; they restart at Typing.
       rest(giver, gm);
@@ -623,13 +638,31 @@ export function createScene(handlers: SceneHandlers) {
         setTimeout(() => !done && (now() - e.at > WALKUP_MS ? finish() : f()), Math.max(0, e.at + ms - now()));
       // A walk-up leg takes ~2 s (33 frames) however far apart the Desks are.
       const pace = (path: Pt[]) => Math.max(3, steps(path, 1).length / 33);
-      step(0, () => walk(giver, there, undefined, pace(there)));
-      step(2000, () => {
+      const arrive = () => {
         clearInterval(giver.walk);
         giver.walk = undefined;
         giver.walking = false;
         put(giver, spot);
         giver.face = side > 0 ? "left" : "right";
+        paint(giver);
+      };
+      if (fill) {
+        const machine = fill === "mug" ? REFILL_SPOT : WATER_SPOT;
+        const toMachine = route(home, machine, machine);
+        const toDesk = [machine, { x: machine.x, y: front }, { x: spot.x, y: front }, spot];
+        step(0, () => walk(giver, toMachine, undefined, pace(toMachine)));
+        step(FILL_ARRIVE_MS - 2000, () => walk(giver, toDesk, undefined, pace(toDesk)));
+        step(FILL_ARRIVE_MS, () => {
+          arrive();
+          if (fill === "mug") setMug(recv.mug, rm.mug);
+          else setBottle(recv.bottle, rm.bottle);
+        });
+        step(FILL_ARRIVE_MS + 1000, finish);
+        return;
+      }
+      step(0, () => walk(giver, there, undefined, pace(there)));
+      step(2000, () => {
+        arrive();
         set(giver, `giver act-${e.kind}`);
         if (e.kind === "hug") set(recv, "act-hug");
       });

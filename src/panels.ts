@@ -4,7 +4,7 @@ import { accessories, actionArt, baseNames, tints, type AccessoryPlace } from ".
 import { h } from "./dom";
 import { client } from "./firebase";
 import { notifier } from "./notifier";
-import { actionKinds, physicalKinds, type Character } from "./room-client";
+import { actionKinds, BOTTLE_FULL, MUG_FULL, physicalKinds, type Character } from "./room-client";
 import type { BreakActivity } from "./timers";
 import { actionIcon, characterSprite } from "./room-scene";
 import type { RoomView } from "./view-model";
@@ -179,7 +179,7 @@ export function sendPanel(ctx: RoomContext): Panel {
       h("span", {}, actionArt[kind].label),
     ),
   );
-  const physLabel = { kiss: "Kiss", hug: "Hug" };
+  const physLabel = { kiss: "Kiss", hug: "Hug", "fill-mug": "Fill Mug", "fill-water": "Fill water" };
   const physButtons = physicalKinds.map((kind) =>
     h("button", { class: "btn small", "data-kind": kind, onclick: () => to && client.sendPhysical(ctx.roomId, to, kind).catch((e) => console.warn("Not sent:", e)) }, physLabel[kind]),
   );
@@ -194,14 +194,19 @@ export function sendPanel(ctx: RoomContext): Panel {
         b.disabled = !name;
         b.setAttribute("aria-label", name ? `Send ${actionArt[b.dataset.kind!].label} to ${name}` : actionArt[b.dataset.kind!].label);
       }
-      // Both seated at their Desks (Away is fine; Offline is refused by the rules) and neither walking nor mid Kiss or Hug.
-      const seated = (uid: string | undefined) => {
+      // Both seated at their Desks (Away is fine; Offline is refused by the rules for a Kiss or Hug) and neither walking nor mid Physical Action.
+      const seated = (uid: string | undefined, offlineOk = false) => {
         const m = view.members.find((x) => x.uid === uid);
-        return !!m && m.timer.phase !== "break" && m.presence !== "offline" && !ctx.busy(m.uid);
+        return !!m && m.timer.phase !== "break" && (offlineOk || m.presence !== "offline") && !ctx.busy(m.uid);
       };
-      const can = !!name && seated(to!) && seated(view.members.find((m) => m.isMe)?.uid);
+      const recv = view.members.find((m) => m.uid === to);
+      const meFree = seated(view.members.find((m) => m.isMe)?.uid);
       for (const b of physButtons) {
-        const label = physLabel[b.dataset.kind as keyof typeof physLabel];
+        const kind = b.dataset.kind as keyof typeof physLabel;
+        const label = physLabel[kind];
+        // A fill works on an Offline receiver, but not on a drink that's already full.
+        const full = kind === "fill-mug" ? recv?.mug.sips === MUG_FULL : kind === "fill-water" ? recv?.bottle.sips === BOTTLE_FULL : false;
+        const can = !!name && meFree && seated(to!, kind.startsWith("fill-")) && !full;
         b.disabled = !can;
         b.setAttribute("aria-label", name ? `${label} ${name}: walk over${can ? "" : ", not now"}` : label);
       }

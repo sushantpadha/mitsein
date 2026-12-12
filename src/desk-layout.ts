@@ -18,7 +18,7 @@ export const iso = (u: number, v: number) => ({ x: u - v + DESK_SHORT, y: (u + v
  * Named Desk anchors: where each prop sits on the left-hand Desk, as Desk-local (u, v) (see `iso`).
  * The right-hand Desk mirrors them. Everything drawn on a Desk places itself here.
  */
-export const propPlaces = {
+export const propPlaces: Record<"plant" | "bottle" | "monitor" | "keyboard" | "mouse" | "notebook" | "mug", [number, number]> = {
   plant: [2, 3],
   bottle: [8, 2],
   monitor: [19, 0],
@@ -26,7 +26,7 @@ export const propPlaces = {
   mouse: [33, 12],
   notebook: [30, 8],
   mug: [29.5, 10.5],
-} as const;
+};
 
 type Pt = { x: number; y: number };
 export interface DeskSpot {
@@ -40,29 +40,34 @@ export interface DeskSpot {
 }
 
 /** How far the Character sits up the Desk's near long edge from its lower-right corner: this many px across and half that up. Tunable. */
-const SIT_IN = 14;
-/** The seated Character's top-left x inside the left-hand Desk box. */
-const AT_DESK_X = 27 - SIT_IN;
-const spot = (x: number, y: number, mirror: boolean): DeskSpot => ({
-  desk: { x, y },
-  mirror,
-  // At the near long edge, beside the keyboard.
-  atDesk: { x: mirror ? x + DESK_W - 16 - AT_DESK_X : x + AT_DESK_X, y: y + 14 - SIT_IN / 2 },
-  facing: mirror ? "right" : "left",
-});
+let SIT_IN = 14;
+export const getSitIn = () => SIT_IN;
+/** Dev Layout Editor only. */
+export const setSitIn = (n: number) => void (SIT_IN = n);
+const spot = (x: number, y: number, mirror: boolean): DeskSpot => {
+  // The seated Character's top-left x inside the left-hand Desk box.
+  const atX = 27 - SIT_IN;
+  return {
+    desk: { x, y },
+    mirror,
+    // At the near long edge, beside the keyboard.
+    atDesk: { x: mirror ? x + DESK_W - 16 - atX : x + atX, y: y + 14 - SIT_IN / 2 },
+    facing: mirror ? "right" : "left",
+  };
+};
 const pair = (x: number, y: number, flip = false) => [spot(x, y, flip), spot(ROOM_W - x - DESK_W, y, !flip)];
-const layouts: Record<number, DeskSpot[]> = {
-  1: [spot((ROOM_W - DESK_W) / 2, 50, false)],
+const layouts: Record<number, () => DeskSpot[]> = {
+  1: () => [spot((ROOM_W - DESK_W) / 2, 50, false)],
   // A V.
-  2: pair(31, 50),
+  2: () => pair(31, 50),
   // The V plus one Desk on top.
-  3: [...pair(31, 64), spot((ROOM_W - DESK_W) / 2, 34, false)],
+  3: () => [...pair(31, 64), spot((ROOM_W - DESK_W) / 2, 34, false)],
   // An X: the V with an inverted V below it.
-  4: [...pair(31, 34), ...pair(31, 70, true)],
+  4: () => [...pair(31, 34), ...pair(31, 70, true)],
 };
 
 /** Spots for `count` Members, in Desk order. */
-export const deskLayout = (count: number): DeskSpot[] => layouts[Math.min(Math.max(count, 1), 4)];
+export const deskLayout = (count: number): DeskSpot[] => layouts[Math.min(Math.max(count, 1), 4)]();
 
 /** The Couch drawing: top-left, size, and where its feet touch the floor. */
 export const COUCH = { x: (ROOM_W - 66) / 2, y: 106, w: 66, h: 24, feet: 128 };
@@ -109,11 +114,15 @@ export function steps(waypoints: Pt[], step = 3): Pt[] {
   return out;
 }
 
-type Box = { x0: number; y0: number; x1: number; y1: number };
+export type Box = { x0: number; y0: number; x1: number; y1: number };
 /** Solid for the Football's feet: the Couch and the two Stand spots beside it. */
 export const COUCH_BLOCK: Box = { x0: standSpot(0).x - 2, y0: COUCH.y - 2, x1: standSpot(1).x + 18, y1: COUCH.feet + 4 };
 /** The floor the Football rolls on: clear of the corner plants, below an invisible wall just under the Desks (`desksBottom`, legs included), so a player stays clear of them. */
-export const footballFloor = (desksBottom: number): Box => ({ x0: 20, y0: Math.min(desksBottom + 8, COUCH_BLOCK.y0), x1: ROOM_W - 20, y1: ROOM_H - 2 });
+export const footballFloor = (desksBottom: number): Box => ({
+  x0: FLOOR_EDGE.side, y0: Math.min(desksBottom + FLOOR_EDGE.underDesks, COUCH_BLOCK.y0), x1: ROOM_W - FLOOR_EDGE.side, y1: ROOM_H - FLOOR_EDGE.bottom,
+});
+/** The Football floor's insets: from each side wall, below the Desks' legs, and from the bottom. Tunable. */
+export const FLOOR_EDGE = { side: 20, underDesks: 8, bottom: 2 };
 /** How far a kick can send the Football, before bounces. Half the first version's reach. Tunable. */
 export const KICK = { x: 64, y: 32 };
 /** A random kick from `from`: where the Football would roll with nothing in the way. */

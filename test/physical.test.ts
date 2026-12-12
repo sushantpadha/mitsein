@@ -1,6 +1,7 @@
 import { push, ref, serverTimestamp, set } from "firebase/database";
 import { describe, expect, it } from "vitest";
 import { roomWith, type Person } from "./people";
+import { BOTTLE_FULL, MUG_FULL } from "../src/room-client";
 
 /** Opens a connection for `p` and waits until `other` sees them not Offline. */
 async function online(roomId: string, p: Person, other: Person) {
@@ -62,5 +63,28 @@ describe("Physical Actions", () => {
     await bob.see(roomId, (v) => v.physical.length === 1);
     await bob.client.dismissInbox(roomId);
     await bob.see(roomId, (v) => v.physical.length === 0);
+  });
+
+  it("Fill Mug works while the receiver is Offline, filling their Mug in the same write", async () => {
+    const { roomId, people } = await roomWith("alice", "bob");
+    const [alice, bob] = people;
+    await bob.client.sip(roomId, "mug");
+    await bob.client.sip(roomId, "bottle");
+    await alice.see(roomId, (v) => v.members.find((m) => m.uid === bob.uid)!.mug.sips === MUG_FULL - 1);
+    await alice.client.sendPhysical(roomId, bob.uid, "fill-mug");
+    const v = await bob.see(roomId, (v) => v.physical.length === 1);
+    const me = v.members.find((m) => m.uid === bob.uid)!;
+    expect(me.mug.sips).toBe(MUG_FULL);
+    expect(me.bottle.sips).toBe(BOTTLE_FULL - 1);
+    expect(v.physical.map((l) => [l.fromName, l.kind, l.count])).toEqual([["Alice", "fill-mug", 1]]);
+    await alice.client.sendPhysical(roomId, bob.uid, "fill-water");
+    await bob.see(roomId, (v) => v.members.find((m) => m.uid === bob.uid)!.bottle.sips === BOTTLE_FULL && v.physical.length === 2);
+  });
+
+  it("a Kiss or Hug event can't pose as a fill to skip the Offline check", async () => {
+    const { roomId, people } = await roomWith("alice", "bob");
+    const [alice, bob] = people;
+    const events = ref(alice.db, `rooms/${roomId}/events`);
+    await expect(push(events, { type: "physical", from: alice.uid, to: bob.uid, kind: "fill-tea", at: serverTimestamp() })).rejects.toThrow(/permission/i);
   });
 });

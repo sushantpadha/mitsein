@@ -50,7 +50,7 @@ export type ActionKind = (typeof actionKinds)[number];
 export const reactionKinds = ["aww", "haha", "thanks", "return-it"] as const;
 export type ReactionKind = (typeof reactionKinds)[number];
 /** Physical Actions: the sender's Character walks over to do them. A separate list from `actionKinds`. */
-export const physicalKinds = ["kiss", "hug"] as const;
+export const physicalKinds = ["kiss", "hug", "fill-mug", "fill-water"] as const;
 export type PhysicalKind = (typeof physicalKinds)[number];
 export type RawEvent =
   | { type: "action"; from: string; to: string; kind: ActionKind; at: number }
@@ -353,10 +353,14 @@ export function roomClient(auth: Auth, db: Database) {
       await push(r(`rooms/${roomId}/events`), { type: "action", from: me, to, kind, at: serverTimestamp() });
     },
 
-    /** Sends a Kiss or Hug. The rules refuse it while the receiver is Offline. */
+    /** Sends a Physical Action. The rules refuse a Kiss or Hug while the receiver is Offline; a fill also fills their drink, in the same write. */
     async sendPhysical(roomId: string, to: string, kind: PhysicalKind) {
       if (to === uid()) throw new Error("can't send an Action to yourself");
-      await push(r(`rooms/${roomId}/events`), { type: "physical", from: uid(), to, kind, at: serverTimestamp() });
+      const event = { type: "physical", from: uid(), to, kind, at: serverTimestamp() };
+      const drink = kind === "fill-mug" ? "mug" : kind === "fill-water" ? "bottle" : null;
+      if (!drink) return void (await push(r(`rooms/${roomId}/events`), event));
+      const id = push(r(`rooms/${roomId}/events`)).key!;
+      await update(r(`rooms/${roomId}`), { [`events/${id}`]: event, [`${drink}s/${to}/level`]: FULL[drink] });
     },
 
     /** Reacts to one or more Actions sent to me. return-it also sends each Action back. */

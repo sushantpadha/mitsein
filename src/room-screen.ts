@@ -4,7 +4,7 @@
 import type { User } from "firebase/auth";
 import { h } from "./dom";
 import { client } from "./firebase";
-import { inboxCard, reactionPopover } from "./inbox";
+import { inboxCard, physicalSentence, reactionPopover } from "./inbox";
 import { notifier } from "./notifier";
 import { mePanel, sendPanel, timerPanel, timerText, type Panel } from "./panels";
 import { actionArt } from "./assets";
@@ -104,6 +104,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     },
   });
   const sceneBox = h("div", { class: "scene-box" }, scene.el);
+  if (import.meta.env.DEV && new URLSearchParams(location.search).has("edit")) void import("./layout-editor").then((m) => m.attachEditor(scene.el));
   const strip = createStrip(stripEl, select, (m) => timerText(m.timer));
   stage.append(sceneBox, overlay);
   const screen = h(
@@ -172,7 +173,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
         if (e.to === me.uid) {
           if (e.type === "action" && e.kind === "drink-water") scene.queueMotion(me.uid, "bottle");
           const from = view.members.find((m) => m.uid === e.from)?.name ?? "Someone";
-          notifier.notify(e.type === "physical" ? `${from} got up to give you a ${e.kind}` : `${from}: ${actionArt[e.kind]?.label ?? e.kind}`);
+          notifier.notify(e.type === "physical" ? physicalSentence(from, e.kind) : `${from}: ${actionArt[e.kind]?.label ?? e.kind}`);
         }
       }
     },
