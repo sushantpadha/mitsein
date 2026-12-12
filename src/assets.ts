@@ -299,7 +299,8 @@ export const deskProps = {
  * loop, plus prop frames. Drawn for the left-hand Desk; a right-hand Desk's overlay is mirrored.
  */
 export const motionArt = {
-  paws: [pix([".....", "bb.bb", "oo.oo"]), pix(["...bb", "bb.oo", "oo..."])],
+  // Facing right, toward the Desk (mirrored on a right-hand Desk): one paw forward, then the other.
+  paws: [pix([".bbbo", ".ooo.", "bbbo.", "ooo.."]), pix(["bbbo.", "ooo..", ".bbbo", ".ooo."])],
   page: [pix(["..o", ".ow", "oww"]), pix(["o..", "wo.", "wwo"])],
   // The watering can, its spout toward the plant; the second frame pours.
   can: [

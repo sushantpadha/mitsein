@@ -92,11 +92,14 @@ export interface SceneHandlers {
 const motionProp: Record<Motion, keyof typeof propPlaces> = {
   typing: "keyboard", still: "keyboard", notebook: "notebook", mug: "mug", bottle: "bottle", plant: "plant",
 };
-/** How far a seated Character reaches, from its top-left: paws stay inside this box, held drinks rise to `mouth`. Tunable. */
-const REACH = { x0: 0, x1: 16, y0: 10, y1: 12, mouth: 7 };
+/**
+ * How far a seated Character reaches toward its Desk, from its top-left on the left-hand Desk (mirrored on the right):
+ * paws stay inside this box, held drinks rise to its mouth, on the Desk side. Tunable.
+ */
+const REACH = { x0: 2, x1: 30, y0: 8, y1: 14, mouth: { x: 14, y: 7 } };
 
 const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
-/** An Action or Reaction icon, drawn at its 16x16 size; CSS doubles it on the Send buttons. */
+/** An Action or Reaction icon, drawn at its 16x16 size; CSS doubles it on the Send buttons and halves it in the Room. */
 export function actionIcon(kind: string) {
   const el = h("span", { class: "icon", "aria-hidden": "true" });
   const markup = actionArt[kind]?.icon;
@@ -196,6 +199,8 @@ interface Parts {
   awayMs: number;
   /** A motion to play next, if it can (a received "drink water"). */
   queued?: Motion;
+  /** Its place at its Desk; a walk from there stands up and a walk back sits down. */
+  atDesk?: Pt;
   /** Sips last seen, to play a drink when someone else's level drops. */
   sips?: { mug: number; bottle: number };
 }
@@ -278,13 +283,16 @@ export function createScene(handlers: SceneHandlers) {
     p.walk = undefined;
     const end = waypoints[waypoints.length - 1];
     const frames = steps(waypoints, step);
+    const isAtDesk = (at: Pt) => !!p.atDesk && at.x === p.atDesk.x && at.y === p.atDesk.y;
     const arrive = () => {
       p.walk = undefined;
       p.walking = p.fading = false;
       put(p, end);
       paint(p);
+      if (frames.length && isAtDesk(end)) replay(p.sprite, "tilting");
       then?.();
     };
+    if (frames.length && isAtDesk(p.pos)) replay(p.sprite, "tilting");
     if (!frames.length) return arrive();
     if (reducedMotion()) {
       p.fading = true;
@@ -306,13 +314,19 @@ export function createScene(handlers: SceneHandlers) {
     }, 60);
   }
 
-  const drink = (p: Parts) => {
-    const s = p.sprite;
-    s.classList.remove("drinking");
+  /** Restarts the one-shot animation class `cls` on `s`, until its keyframes (also named `cls`) end. */
+  const replay = (s: HTMLElement, cls: string) => {
+    s.classList.remove(cls);
     void s.offsetWidth;
-    s.classList.add("drinking");
-    setTimeout(() => s.classList.remove("drinking"), 1500);
+    s.classList.add(cls);
+    const end = (e: AnimationEvent) => {
+      if (e.animationName !== cls) return;
+      s.classList.remove(cls);
+      s.removeEventListener("animationend", end);
+    };
+    s.addEventListener("animationend", end);
   };
+  const drink = (p: Parts) => replay(p.sprite, "drinking");
 
   /** Walking, on a refill trip or in a Kiss or Hug: no working motion, and no new Physical Action. */
   const busy = (p: Parts) => p.walking || p.walk !== undefined || p.phys;
@@ -333,22 +347,23 @@ export function createScene(handlers: SceneHandlers) {
     const a = iso(u, v);
     const ax = desk.x + (mirror ? DESK_W - a.x : a.x), ay = desk.y + a.y;
     const z = atDesk.y + 25;
-    const near = (markup: string, y: number) => {
+    const [x0, x1] = mirror ? [atDesk.x + 16 - REACH.x1, atDesk.x + 16 - REACH.x0] : [atDesk.x + REACH.x0, atDesk.x + REACH.x1];
+    const near = (markup: string, y: number, x = Math.min(Math.max(ax, x0), x1)) => {
       const { w, h: hh } = spriteSize(markup);
-      return [Math.round(Math.min(Math.max(ax, atDesk.x + REACH.x0), atDesk.x + REACH.x1) - w / 2), Math.round(y - hh)] as const;
+      return [Math.round(x - w / 2), Math.round(y - hh)] as const;
     };
     const paw = near(motionArt.paws[0], Math.min(Math.max(ay, atDesk.y + REACH.y0), atDesk.y + REACH.y1) + 2);
     place(p.paws, paw[0], paw[1], z + 1);
-    const hold = (els: Element[], markup: string, y: number) => {
+    const hold = (els: Element[], markup: string, y: number, x?: number) => {
       p.held.append(...els);
-      const at = near(markup, y);
+      const at = near(markup, y, x);
       place(p.held, at[0], at[1], z);
     };
     if (motion === "mug" || motion === "bottle") {
       const s = motion === "mug" ? mugSprite() : bottleSprite();
       if (motion === "mug") setMug(s, m.mug);
       else setBottle(s, m.bottle);
-      hold([s], icons[motion], atDesk.y + REACH.mouth + spriteSize(icons[motion]).h / 2);
+      hold([s], icons[motion], atDesk.y + REACH.mouth.y + spriteSize(icons[motion]).h / 2, atDesk.x + (mirror ? 16 - REACH.mouth.x : REACH.mouth.x));
     } else if (motion === "notebook" || motion === "plant") {
       const art = motion === "notebook" ? motionArt.page : motionArt.can;
       hold(art.map((f) => svg(f)), art[0], paw[1] + 1);
@@ -360,7 +375,8 @@ export function createScene(handlers: SceneHandlers) {
     clearTimeout(p.motionTimer);
     const m = last?.members.find((x) => x.uid === uid);
     if (!m) return;
-    if (motion !== p.motion) show(p, m, motion);
+    // With reduced motion the chain still runs and sips, so levels stay honest, but it shows as sitting still.
+    if (motion !== p.motion) show(p, m, reducedMotion() ? "still" : motion);
     p.motion = motion;
     if (motion === "mug" || motion === "bottle") drink(p);
     p.motionTimer = window.setTimeout(() => {
@@ -377,13 +393,12 @@ export function createScene(handlers: SceneHandlers) {
     }, motions[motion].ms);
   }
 
-  /** Stops the working motions: sitting still with paws on the Desk, or nothing (away from the Desk, asleep). */
-  function rest(p: Parts, m: MemberView, still: boolean) {
+  /** Stops the working motions and hides the paws (away from the Desk, walking, asleep). */
+  function rest(p: Parts, m: MemberView) {
     clearTimeout(p.motionTimer);
     p.motionTimer = p.motion = p.queued = undefined;
     p.awayMs = 0;
-    const want = still ? "still" : undefined;
-    if (p.held.className !== `held held-${want}`) show(p, m, want);
+    if (!p.paws.hidden) show(p, m, undefined);
   }
 
   /** Where `m` should be and how: at their Desk, or a Break spot for their Break Activity. */
@@ -425,6 +440,8 @@ export function createScene(handlers: SceneHandlers) {
           place(p.desk, desk.x, desk.y, desk.y + 20);
           p.desk.classList.toggle("mirror", mirror);
           place(p.chair, atDesk.x + 4, atDesk.y + 11, atDesk.y + 23);
+          p.atDesk = atDesk;
+          p.character.style.setProperty("--dir", mirror ? "-1" : "1");
         }
         const spriteKey = JSON.stringify(m.character);
         if (spriteKey !== p.spriteKey) {
@@ -481,7 +498,7 @@ export function createScene(handlers: SceneHandlers) {
         const seated = p.pose === "desk" && !busy(p) && m.presence !== "offline";
         const dropped = (["mug", "bottle"] as const).find((k) => p.sips && m[k].sips < p.sips[k] && p.motion !== k);
         p.sips = { mug: m.mug.sips, bottle: m.bottle.sips };
-        if (!seated || reducedMotion()) rest(p, m, seated);
+        if (!seated) rest(p, m);
         else if (dropped) play(p, m.uid, dropped);
         else if (!p.motion) play(p, m.uid, "typing");
 
@@ -582,8 +599,8 @@ export function createScene(handlers: SceneHandlers) {
       const there = [home, { x: home.x, y: front }, { x: spot.x, y: front }, spot];
       giver.phys = recv.phys = true;
       // Stop both working motions now, not when the current one ends; they restart at Typing.
-      rest(giver, gm, false);
-      rest(recv, rm, false);
+      rest(giver, gm);
+      rest(recv, rm);
       giver.character.style.setProperty("--lean", `${-side}px`);
       const set = (p: Parts, act: string) => ((p.act = act), paint(p));
       let done = false;

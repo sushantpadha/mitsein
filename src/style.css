@@ -190,7 +190,11 @@ h1, h2 { font-size: 1rem; margin: 0.6em 0; }
    bob on the Couch (only when Online), hop at the Football, step while walking. */
 @keyframes idle { 50% { transform: translateY(-1px); } }
 @keyframes hop { 50% { transform: translateY(-2px); } }
-@keyframes drink { 20%, 80% { transform: rotate(-12deg) translateY(-1px); } }
+/* Rotations pivot at the base of the body, where it meets the chair. --dir is 1 on a left-hand Desk and -1 on a right-hand one,
+   so "forward" is toward the Desk. `rotate` stacks on the svg's mirroring and never touches .character's transform. */
+@keyframes drinking { 20%, 80% { rotate: calc(var(--dir, 1) * -12deg); translate: 0 -1px; } }
+/* Sitting down and standing up: leaning forward for the moment, upright while working. */
+@keyframes tilting { 0%, 100% { rotate: calc(var(--dir, 1) * 15deg); } }
 @keyframes zzz { 0% { opacity: 0; transform: translate(0, 0); } 30% { opacity: 1; } 100% { opacity: 0; transform: translate(4px, -6px); } }
 .pose-couch.presence-online .character { animation: idle 1.6s steps(2) infinite; }
 .pose-play:not(.presence-offline) .character { animation: hop 0.5s steps(2) infinite; }
@@ -206,7 +210,8 @@ h1, h2 { font-size: 1rem; margin: 0.6em 0; }
   color: var(--text);
   animation: zzz 2.4s linear infinite;
 }
-.character.drinking { animation: drink 1.4s steps(3); }
+.character.drinking > svg { transform-origin: 50% 100%; animation: drinking 1.4s steps(3); }
+.character.tilting > svg { transform-origin: 50% 100%; animation: tilting 0.4s; }
 /* Working motions at the Desk: paws (tinted by the Base colour) and prop frames, each a 2-frame loop. */
 .paws, .held { position: absolute; pointer-events: none; }
 .paws svg, .held svg { display: block; }
@@ -314,7 +319,7 @@ h1, h2 { font-size: 1rem; margin: 0.6em 0; }
 .bar-fill { display: block; height: 100%; background: #c9874f; }
 .chip.cold .bar-fill { background: #6b7a8f; }
 @media (prefers-reduced-motion: reduce) {
-  .character-btn .character, .character > svg, .character.drinking, .paws > svg, .held > svg, .character-btn.presence-offline::after, .football.rolling svg { animation: none !important; }
+  .character-btn .character, .character > svg, .paws > svg, .held > svg, .character-btn.presence-offline::after, .football.rolling svg { animation: none !important; }
 }
 
 /* Actions: bubbles over receivers, projectiles, pops. */
@@ -374,10 +379,12 @@ button.bubble { cursor: pointer; box-shadow: 0 0 0 1px var(--accent); }
 /* Send tab */
 .action-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .btn.action { display: grid; justify-items: center; gap: 4px; padding: 10px 4px; font-size: 10px; }
-/* Icons are 16x16: 1:1 in the Room and the Inbox, doubled on the Send buttons. */
+/* Icons are 16x16: 1:1 in the Inbox, doubled on the Send buttons, halved in the Room. */
 .icon { display: inline-block; line-height: 0; vertical-align: middle; }
 .icon svg { display: block; }
 .btn.action .icon svg { width: 32px; height: 32px; }
+/* In the Room (bubbles, flying Actions, pops) they draw at half size. */
+.scene .icon svg { width: 8px; height: 8px; }
 
 /* Breaks and Refill trips: Characters walk (or fade, with reduced motion). */
 .character-btn { transition: opacity 0.4s; }

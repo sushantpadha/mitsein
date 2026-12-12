@@ -78,19 +78,21 @@ G1 (notifications in Chrome on Android) is a separate bug ticket and is not part
 
    | Motion | Share | Starting duration |
    |---|---|---|
-   | Typing (keyboard and mouse) | 55% | 3 s |
+   | Typing (keyboard and mouse) | 71.7% | 3 s |
    | Writing in the notebook | 12% | 4 s |
-   | Drinking from the Mug | 10% | 3 s |
-   | Drinking from the Water Bottle | 10% | 3 s |
+   | Drinking from the Mug | ~1.6% | 3 s |
+   | Drinking from the Water Bottle | ~1.7% | 3 s |
    | Watering the plant | 5% | 6 s |
    | Still | 8% | 3 s |
 
+   A full Mug (8 sips) lasts about one 25-minute Focus, and a full Water Bottle (5 sips) about 15 minutes of seated time. The rest of the time goes to Typing.
+
    There is no book motion, because the visual fixes remove the books from the Desk. The book's 5% goes to Typing.
 3. Typing is the default. A Character switches motion only when the current one ends. From Typing it sometimes switches to another motion, with set probabilities. While it is away from Typing, the chance of going back to Typing grows with the time spent away.
-4. We tune the probabilities and durations until the long-run split matches the table. One vitest runs the chain for 100,000 steps and checks every share is within 3 percentage points of its target.
+4. We tune the probabilities and durations until the long-run split matches the table. One vitest runs the chain for 100,000 steps and checks every share is within 3 percentage points of its target, and the two drink shares within 0.3 points.
 5. The motions are random on each client and not synced, except for drinking (below). Two screens may show the same Character doing different things.
 6. Watering the plant is for show only. The plant has no state.
-7. With `prefers-reduced-motion` there are no working motions. The Character sits still with paws on the Desk.
+7. With `prefers-reduced-motion` the motion chain still runs and still sips (so levels stay honest for everyone), but nothing animates: the Character sits still with paws on the Desk.
 
 ### Drinking drains the drink
 

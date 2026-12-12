@@ -22,16 +22,16 @@ function run(steps: number, can: (m: Motion) => boolean = () => true) {
 }
 
 describe("working motions", () => {
-  it("come out within 3 points of the target split over 100,000 steps", () => {
-    const target = { typing: 0.55, notebook: 0.12, mug: 0.1, bottle: 0.1, plant: 0.05, still: 0.08 };
+  it("come out within 3 points of the target split (drinks within 0.3) over 100,000 steps", () => {
+    const target = { typing: 0.717, notebook: 0.12, mug: 0.016, bottle: 0.017, plant: 0.05, still: 0.08 };
     const share = run(100_000);
-    for (const [m, t] of Object.entries(target)) expect(Math.abs(share[m as Motion] - t), m).toBeLessThan(0.03);
+    for (const [m, t] of Object.entries(target)) expect(Math.abs(share[m as Motion] - t), m).toBeLessThan(m === "mug" || m === "bottle" ? 0.003 : 0.03);
   });
 
   it("never pick an empty drink, and its share goes to Typing", () => {
     const share = run(100_000, (m) => m !== "mug");
     expect(share.mug).toBe(0);
-    expect(Math.abs(share.typing - 0.65)).toBeLessThan(0.03);
+    expect(Math.abs(share.typing - 0.733)).toBeLessThan(0.03);
     expect(Math.abs(share.notebook - 0.12)).toBeLessThan(0.03);
   });
 });

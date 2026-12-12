@@ -20,12 +20,12 @@ export const iso = (u: number, v: number) => ({ x: u - v + DESK_SHORT, y: (u + v
  */
 export const propPlaces = {
   plant: [2, 3],
+  bottle: [8, 2],
   monitor: [19, 0],
-  keyboard: [21, 11],
-  mouse: [27, 12],
-  notebook: [29, 6],
-  bottle: [32, 2],
-  mug: [36, 4],
+  keyboard: [26, 10],
+  mouse: [35, 12],
+  notebook: [31, 7],
+  mug: [28, 11],
 } as const;
 
 type Pt = { x: number; y: number };
@@ -39,13 +39,15 @@ export interface DeskSpot {
   facing: "left" | "right";
 }
 
-/** How far the Character sits in from the Desk's near edge: this many px up and twice that across. Tunable. */
-const SIT_IN = 2;
+/** How far the Character sits up the Desk's near long edge from its lower-right corner: this many px across and half that up. Tunable. */
+const SIT_IN = 12;
+/** The seated Character's top-left x inside the left-hand Desk box. */
+const AT_DESK_X = 27 - SIT_IN;
 const spot = (x: number, y: number, mirror: boolean): DeskSpot => ({
   desk: { x, y },
   mirror,
-  // At the near long edge, toward the keyboard, a little into the Desk.
-  atDesk: { x: mirror ? x + DESK_W - 39 - SIT_IN * 2 : x + 23 + SIT_IN * 2, y: y + 16 - SIT_IN },
+  // At the near long edge, beside the keyboard.
+  atDesk: { x: mirror ? x + DESK_W - 16 - AT_DESK_X : x + AT_DESK_X, y: y + 14 - SIT_IN / 2 },
   facing: mirror ? "right" : "left",
 });
 const pair = (x: number, y: number, flip = false) => [spot(x, y, flip), spot(ROOM_W - x - DESK_W, y, !flip)];
