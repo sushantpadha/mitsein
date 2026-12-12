@@ -1,0 +1,82 @@
+# Debugging, fixing and polishing the UI
+
+This page covers how to see a UI change in the real app, how to tune where things stand in the Room, and how to hand layout and art feedback to an agent. It applies to humans and agents alike.
+
+## Run the app locally
+
+Start the Firebase emulators and the Vite dev server together:
+
+```sh
+npm run dev:emu
+```
+
+Then open `http://localhost:5173/?as=alice`. The `?as=<name>` parameter signs you in as a fake Google account through the Auth emulator, and it only works on the dev server. Never point a browser or script at production Firebase.
+
+If something looks off (emulators not answering, stale rules, a dev sign-in leaking into `dist`), run `scripts/doctor.sh` first.
+
+While `dev:emu` is up, run tests with `npx vitest run`. `npm test` starts its own emulators and clashes with the running ones.
+
+## Check a change
+
+After every UI change, look at it in both a desktop and a phone-sized browser. Agents use the `pw-desktop` and `pw-mobile` Playwright browsers for this. Take a screenshot and read the console; a console error counts as a failure.
+
+To check multiplayer, open the same Room as two people, for example `?as=alice` on desktop and `?as=bob` on mobile, and confirm each side sees the other's changes.
+
+## Tune the layout with the Layout Editor
+
+The Layout Editor is a dev-only overlay on the live Room. Use it for "move the Mug a bit" and "where can the Football actually roll" questions instead of going back and forth in chat.
+
+Open a Room on the dev server with `?edit` added, for example:
+
+```
+http://localhost:5173/?as=alice&edit
+```
+
+A panel appears in the bottom-right corner and outlines appear over the Room. The editor is lazy-imported behind `import.meta.env.DEV`, so production builds contain none of its code.
+
+### What you can change
+
+You can drag the props on the **left-hand** Desk: the plant, Water Bottle, monitor, keyboard, mouse, notebook and Mug. The right-hand Desk mirrors them live. Positions are Desk-local `(u, v)`: `u` runs along the Desk's long edge from its upper-left end, and `v` runs from the back edge toward the viewer. They snap to 0.5 steps, and a prop with a larger `v` draws on top. The panel lists every prop's current `(u, v)`.
+
+The `SIT_IN` field sets how far up the Desk's near edge the Character and chair sit. They move at the Room's next refresh, about a second later.
+
+The checkboxes toggle five outlines. Drag a box edge to change it; its label shows the value.
+
+| Outline | Colour | What it is | Draggable |
+| --- | --- | --- | --- |
+| Football floor | green | Where the Football can roll. A roll that reaches an edge bounces back. | yes |
+| Couch block | red | Solid for the Football; it bounces off. | yes |
+| Kick range | purple | The farthest one kick can send the Football before bounces, `KICK.x` across and `KICK.y` up and down. Each kick picks a random target inside it. | yes, symmetric |
+| WALL | blue | The back wall's line. | no |
+| Walk-up route | yellow, dashed | The line a Character walks along in front of the Desks on the way to a Kiss, Hug or Fill. | no |
+
+### Art notes
+
+Turn on "Notes" in the panel, then click any prop, piece of furniture or Character to pin a short note to it, such as "notebook pages should look open". Clicking an item that already has a note edits it, and saving an empty note deletes it. Notes show as pencil markers on the Room. When items overlap, the click goes to the top one. A note on "desk" applies to every Desk.
+
+### Hand it to an agent
+
+"Copy for Claude" copies one plain-text block to the clipboard. It lists every changed value written as the code it replaces (for example `mug: [31, 11],` or `const SIT_IN = 15;`), then every note with its item and position. Paste the block into chat and the agent applies it to `src/desk-layout.ts`.
+
+Edits and notes live in this browser's `localStorage` only and survive a reload. Nothing is written to Firebase or to files. "Reset" drops them. Once the agent has applied your changes, press Reset so the editor reads the new values from code.
+
+If you tweaked things and closed the chat, the agent can still read the saved state from the browser under the `localStorage` key `mitsein.layoutEditor`.
+
+## Where the layout lives in code
+
+Most placement questions end in `src/desk-layout.ts`. These are the values the editor changes:
+
+- `propPlaces`: each Desk prop's `(u, v)` on the left-hand Desk.
+- `SIT_IN`: the seat's position along the Desk.
+- `COUCH_BLOCK`, `FLOOR_EDGE` and `KICK`: the Football's walls and reach.
+- `WALL`: the back wall's height.
+
+The art itself is in `src/assets.ts`, and `src/room-scene.ts` draws the Room and handles stacking (everything on the floor gets `z-index` equal to its feet's `y`). Items the editor can note carry a `data-name` attribute there, and Desk props also carry `data-prop`.
+
+## Explore a new look
+
+For questions about how something should look, as opposed to where it sits, build a throwaway prototype with the `prototype` skill. `src/prototype-room.ts` is an earlier example. Serve it from the same `dev:emu` server, because Vite allows one dev server per project.
+
+## Limits
+
+Every Desk follows the left-hand Desk's props, so 3- and 4-Member Rooms pick up your changes, but check them by eye. It cannot edit pixel art; art changes go through notes. The WALL line and walk-up route are display-only.
