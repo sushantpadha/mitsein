@@ -30,6 +30,7 @@ Anchor things where they touch the floor: centre a rug on the Couch's feet, not 
 | `src/room-scene.ts`, `src/status-strip.ts` | Keyed DOM, updated in place every second. Don't rebuild them, or animations restart. `room-scene.ts` also holds the theme `backdrops`. |
 | `src/panels.ts`, `src/inbox.ts`, `src/notifier.ts`, `src/chat-panel.ts` | Tab panels (Actions, Break Activities, refills, Room settings), the Reaction popover and Inbox card, unread cues and system notifications, and Chat. |
 | `src/assets.ts` | The single asset manifest. All pixel art lives here. |
+| `src/home-page.ts`, `src/demo-room.ts` | The signed-out home page, with a demo Room that feeds made-up state through the real `roomView` and scene. No Firebase. |
 | `src/layout-editor.ts` | The dev-only Layout Editor (`?edit`). See `docs/ui-polish.md`. |
 | `src/dev.ts` | Emulator config and the `?as=` sign-in. Only reachable behind `import.meta.env.DEV`. |
 | `src/dom.ts`, `src/firebase.ts` | The `h()` element builder, and Firebase bootstrap. |
