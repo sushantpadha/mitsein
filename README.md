@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/brand/logo.svg" alt="Mitsein: a pixel cat and a blue octopus at a night window, beside the word Mitsëin in pixel blackletter" width="640">
+  <img src="docs/brand/logo.svg" alt="Mitsein: a pixel cat and a blue octopus at a night window, beside the word Mitsein in pixel blackletter" width="640">
 </p>
 
 <p align="center"><b>A tiny pixel room where you keep someone company while you both get on with your day.</b><br>
