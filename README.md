@@ -1,39 +1,60 @@
-# Mitsein
+<p align="center">
+  <img src="docs/brand/logo.svg" alt="Mitsein: a pixel cat and a blue octopus at a night window, beside the word Mitsëin in pixel blackletter" width="640">
+</p>
 
-Mitsein is a small shared pixel-art room for keeping someone company while you each work on your own thing. Up to four people join a Room, each sits at their own Desk, and the Room shows who is there, who is focused and who is on a break. It runs in the browser and installs as a web app on phones.
+<p align="center"><b>A tiny pixel room where you keep someone company while you both get on with your day.</b><br>
+<a href="https://sushantpadha.github.io/mitsein/">Open Mitsein</a></p>
 
-![Mitsein in use](docs/demo.gif)
+> **Mitsein** (German, *mit* "with" + *sein* "being") is Heidegger's word for *being-with*. In *Being and Time* he argues that we are never simply alone: we always exist alongside others, and even solitude is just a thin, deficient kind of being-with. You can be with someone without talking, without doing the same thing, even from another city. That quiet, side-by-side presence is what this project tries to put on a screen.
+
+![Two Characters working at their Desks in a Mitsein Room](docs/demo.gif)
+
+## What it is
+
+Mitsein is a shared room for two to four people, usually a couple or close friends who live apart. Each of you sits at your own Desk as a little cat, dog or octopus. You don't have to call, and you don't have to talk. You just open the Room and see that the other person is there: typing, sipping coffee, watering their plant, or asleep at their Desk because they've gone offline.
+
+When you want more than presence, it's one click away: send a Heart, walk over for a Hug, refill their Mug, or start a Break together on the Couch.
 
 ## Features
 
-- **Rooms.** You create a Room and invite up to three others with a share link. Members stay part of the Room between visits.
-- **Characters.** Each Member picks a cat, dog or octopus, a colour and a few accessories.
-- **Presence.** Characters show whether their Member is online, away or offline. Offline Characters fall asleep at their Desk.
-- **Desks.** Each Desk has a monitor, notebook, plant, Mug and Water Bottle. Seated Characters type, write, drink and water the plant.
-- **Drinks.** Mugs and Water Bottles drain as Characters drink. You refill your own at the Refill Machine or Water Station, or walk over and refill someone else's.
-- **Actions.** You can send small gestures to another Member. Some fly across the Room as pixel icons, and others make your Character get up and walk over.
-- **Inbox.** Actions you miss wait in an Inbox until you react to them or dismiss them. Repeats of the same Action are bundled together.
-- **Focus timer.** Each Member runs their own focus timer.
-- **Breaks.** Starting a Break invites the others to join. People on a Break share one end time and can sit on the Couch, kick the Football around or stand.
-- **Chat.** Every pair of Members has a private chat. A group chat opens once a third Member joins.
-- **Themes.** A Room can switch between a few backdrops, such as a lofi night room, an office, Christmas and a beach.
-- **Notifications.** You get a system notification for new Actions while a Mitsein tab is open in the background.
+**Being there**
+- **Rooms** hold up to four Members. Make one, share the invite link, and it stays yours between visits.
+- **Characters**: pick a cat, dog or octopus, a colour and a few accessories.
+- **Presence**: Characters show who is online, away or offline. Offline ones nod off at their Desk.
+- **Desks** come with a monitor, notebook, plant, Mug and Water Bottle, and seated Characters type, write, drink and water the plant on their own.
+
+**Small gestures**
+- **Actions**: send a Smile, Heart or Marshmallow that flies across the Room, or get up and walk over for a Kiss or a Hug.
+- **Drinks** drain as Characters sip. Refill your own at the Refill Machine or Water Station, or refill someone else's.
+- **Inbox**: Actions you miss wait for you, with repeats bundled together.
+- **Chat**: a private chat for every pair, plus a group chat once a third Member joins.
+
+**Working side by side**
+- **Focus timer**: everyone runs their own.
+- **Breaks**: start one and the others are invited. Everyone on Break shares an end time and can hang out on the Couch, kick the Football around or just stand.
+- **Themes**: switch the Room between a lofi night room, an office, Christmas and a beach.
+- **Notifications** for new Actions while a Mitsein tab is open in the background.
+- **Installable** as a web app on phones.
+
+## Using it
+
+1. Open [Mitsein](https://sushantpadha.github.io/mitsein/) and sign in with Google.
+2. Create a Room and send the invite link to your people.
+3. Each of them signs in, picks a Character and takes a Desk.
+
+Then click a Character to send them an Action, use the side panel for your focus timer or a Break, and open Chat to talk.
 
 ## How it works
 
-Mitsein is a static site with no server of its own. It talks directly to Firebase: Google sign-in for accounts and the Realtime Database for sync and presence, all on the free Spark plan. Access control lives in `database.rules.json`. See `docs/adr/` for the reasoning behind this.
+Mitsein is a static site with no server of its own. The browser talks straight to Firebase: Google sign-in for accounts, and the Realtime Database for sync and presence, all on the free Spark plan. Access control lives in [`database.rules.json`](database.rules.json), and the reasoning is in [`docs/adr/`](docs/adr/).
 
-Because there is no server, notifications only arrive while a Mitsein page is open. iOS and closed tabs get none, so missed Actions wait in the Inbox instead.
+The Room is drawn with plain DOM and SVG sprites in vanilla TypeScript, built with Vite.
 
-## Usage
-
-Open the site, sign in with Google and create a Room. Copy the invite link and send it to the people you want in the Room. Each of them signs in, picks a Character and takes a Desk.
-
-From there, click a Character to send them an Action, start a focus timer or a Break from the side panel, and open the chat to talk.
+One catch of having no server: notifications only arrive while a Mitsein page is open. Closed tabs and iOS get none, which is why missed Actions wait in the Inbox.
 
 ## Development
 
-You need Node and the Firebase CLI (installed as a dev dependency).
+You need Node. The Firebase CLI comes in as a dev dependency (its emulators also need Java).
 
 ```sh
 npm install
@@ -42,12 +63,14 @@ npm test            # vitest against the emulators
 npm run build       # typecheck and build into dist/
 ```
 
-In development you can sign in without Google by adding `?as=<name>` to the URL, for example `?as=alice`. Open the same Room as two names in two browsers to test multiplayer.
+In development you can skip Google sign-in by adding `?as=<name>` to the URL, for example `?as=alice`. Open the same Room as two names in two browsers to test multiplayer.
 
-`scripts/doctor.sh` checks the dev setup. `scripts/deploy.sh` deploys the database rules and the site to production.
+- `scripts/doctor.sh` checks the dev setup.
+- `scripts/deploy.sh` deploys the database rules and the site to production.
+- `scripts/brand.mjs` rebuilds the logo and app icons in `docs/brand/` and `public/icons/`.
 
-More docs:
+More docs: [`GLOSSARY.md`](GLOSSARY.md) for the terms used in code and docs, [`docs/specs/`](docs/specs/) for feature specs, and [`docs/ui-polish.md`](docs/ui-polish.md) for UI debugging and the `?edit` layout editor.
 
-- `GLOSSARY.md` defines the terms used in the code and docs.
-- `docs/specs/` holds the feature specs.
-- `docs/ui-polish.md` covers UI debugging and the `?edit` layout editor.
+## Credits
+
+The wordmark is set in [Jacquard 12](https://fonts.google.com/specimen/Jacquard+12) by The Soft Type Project Authors (SIL Open Font License 1.1), rasterised to pixels so no font is needed to show it.
