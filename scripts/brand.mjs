@@ -1,5 +1,5 @@
 // Builds the Mitsein brand assets from pixel grids: the square mark (also the app icon),
-// and the wordmark logo. Pure Node, no dependencies.
+// the wordmark logo (also on the home page) and the link-preview image. Pure Node, no dependencies.
 //   node scripts/brand.mjs [outDir] [iconsDir]
 import { writeFileSync, mkdirSync } from "node:fs";
 import { deflateSync, crc32 } from "node:zlib";
@@ -102,6 +102,15 @@ function logo() {
   return g;
 }
 
+/** The link-preview card: the logo centred on a 200x105 grid (1200x630 at 6x). */
+function og() {
+  const g = grid(200, 105, "k");
+  const l = logo();
+  const x0 = Math.floor((200 - l[0].length) / 2), y0 = Math.floor((105 - l.length) / 2);
+  l.forEach((r, y) => r.forEach((c, x) => c && put(g, x0 + x, y0 + y, c)));
+  return g;
+}
+
 function svg(g, title) {
   // One background rect, then horizontal runs of every other colour.
   const W = g[0].length, H = g.length;
@@ -152,5 +161,7 @@ writeFileSync(`${out}/mark.png`, png(m, 16));
 writeFileSync(`${out}/logo.svg`, svg(logo(), "Mitsein"));
 writeFileSync(`${out}/logo.png`, png(logo(), 4));
 writeFileSync(`${icons}/icon.svg`, svg(m, "Mitsein"));
+writeFileSync(`${icons}/../logo.svg`, svg(logo(), "Mitsein"));
+writeFileSync(`${icons}/../og.png`, png(og(), 6));
 writeFileSync(`${icons}/icon-192.png`, png(m, 6));
 writeFileSync(`${icons}/icon-512.png`, png(m, 16));
