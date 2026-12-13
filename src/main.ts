@@ -6,6 +6,7 @@ import "./style.css";
 import type { User } from "firebase/auth";
 import { h } from "./dom";
 import { client, signedInPerson, signIn, signOutNow } from "./firebase";
+import { homePage } from "./home-page";
 import { RoomError } from "./room-client";
 import { openRoom, shareLink, store } from "./room-screen";
 
@@ -13,6 +14,8 @@ const root = document.getElementById("app")!;
 const LAST_ROOM = "mitsein:lastRoom";
 let me: User | null = null;
 let closeRoom: (() => Promise<void>) | null = null;
+/** Stops the home page's demo Room when something else is shown. */
+let closeHome: (() => void) | null = null;
 
 export const go = (hash: string) => {
   if (location.hash === hash) route();
@@ -22,6 +25,8 @@ export const go = (hash: string) => {
 function show(...kids: Node[]) {
   closeRoom?.();
   closeRoom = null;
+  closeHome?.();
+  closeHome = null;
   root.replaceChildren(...kids);
 }
 
@@ -39,22 +44,23 @@ function card(...kids: (Node | string)[]) {
   return h("main", { class: "landing" }, h("h1", { class: "logo" }, "Mitsein"), h("div", { class: "frame" }, ...kids));
 }
 
+async function startSignIn() {
+  me = await signIn();
+  await client.ensureProfile();
+  route();
+}
+
 function signInPage(message?: string) {
+  if (!message) {
+    const home = homePage(() => void startSignIn());
+    show(home.el);
+    closeHome = home.stop;
+    return;
+  }
   show(
     card(
-      message ? h("p", {}, message) : h("p", {}, "A quiet shared Room to keep each other company."),
-      h(
-        "button",
-        {
-          class: "btn primary",
-          onclick: async () => {
-            me = await signIn();
-            await client.ensureProfile();
-            route();
-          },
-        },
-        "Sign in with Google",
-      ),
+      h("p", {}, message),
+      h("button", { class: "btn primary", onclick: startSignIn }, "Sign in with Google"),
     ),
   );
 }

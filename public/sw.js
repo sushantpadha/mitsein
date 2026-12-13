@@ -1,8 +1,8 @@
 // Minimal service worker: caches the app shell so Mitsein opens offline
 // and can be installed. Pages go network-first, static files cache-first.
 // No push.
-const CACHE = "mitsein-shell-v2";
-const SHELL = ["./", "./index.html", "./manifest.webmanifest", "./icons/icon.svg", "./icons/icon-192.png", "./icons/icon-512.png"];
+const CACHE = "mitsein-shell-v3";
+const SHELL = ["./", "./index.html", "./manifest.webmanifest", "./icons/icon.svg", "./icons/icon-192.png", "./icons/icon-512.png", "./logo.svg"];
 
 // Also precaches the hashed scripts and styles the current index.html uses.
 async function precache() {
