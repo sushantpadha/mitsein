@@ -69,7 +69,7 @@ In development you can skip Google sign-in by adding `?as=<name>` to the URL, fo
 - `scripts/deploy.sh` deploys the database rules and the site to production.
 - `scripts/brand.mjs` rebuilds the logo, app icons and link-preview image (`docs/brand/`, `public/icons/`, `public/logo.svg`, `public/og.png`).
 
-More docs: [`GLOSSARY.md`](GLOSSARY.md) for the terms used in code and docs, [`docs/specs/`](docs/specs/) for feature specs, and [`docs/ui-polish.md`](docs/ui-polish.md) for UI debugging and the `?edit` layout editor.
+More docs: [`GLOSSARY.md`](GLOSSARY.md) for the terms used in code and docs, [`docs/goals.md`](docs/goals.md) for ideas for later, and [`docs/ui-polish.md`](docs/ui-polish.md) for UI debugging and the `?edit` layout editor.
 
 ## Credits
 

@@ -2,6 +2,8 @@
 
 This page covers how to see a UI change in the real app, how to tune where things stand in the Room, and how to hand layout and art feedback to an agent. It applies to humans and agents alike.
 
+**Hard rule:** Never point a browser or script at production Firebase.
+
 ## Run the app locally
 
 Start the Firebase emulators and the Vite dev server together:
@@ -10,7 +12,7 @@ Start the Firebase emulators and the Vite dev server together:
 npm run dev:emu
 ```
 
-Then open `http://localhost:5173/?as=alice`. The `?as=<name>` parameter signs you in as a fake Google account through the Auth emulator, and it only works on the dev server. Never point a browser or script at production Firebase.
+Then open `http://localhost:5173/?as=alice`. The `?as=<name>` parameter signs you in as a fake Google account through the Auth emulator, and it only works on the dev server.
 
 If something looks off (emulators not answering, stale rules, a dev sign-in leaking into `dist`), run `scripts/doctor.sh` first.
 
@@ -18,7 +20,7 @@ While `dev:emu` is up, run tests with `npx vitest run`. `npm test` starts its ow
 
 ## Check a change
 
-The human's own play, followed by a new prompt, is the main feedback loop. Agents keep their own checks short: load the page in the `pw-desktop` and `pw-mobile` Playwright browsers, read the console (a console error counts as a failure), and take at most one screenshot when a visual change can't be confirmed from code or the DOM.
+The human's own play, followed by a new prompt, is the main feedback loop. Layout and art questions go through the Layout Editor below, not agent screenshots. Agents keep to the checks in `CLAUDE.md`: type check, tests, and one page load per UI change that reads the console.
 
 To check multiplayer, open the same Room as two people, for example `?as=alice` on desktop and `?as=bob` on mobile, and confirm each side sees the other's changes.
 
@@ -75,7 +77,7 @@ The art itself is in `src/assets.ts`, and `src/room-scene.ts` draws the Room and
 
 ## Explore a new look
 
-For questions about how something should look, as opposed to where it sits, build a throwaway prototype with the `prototype` skill. `src/prototype-room.ts` is an earlier example. Serve it from the same `dev:emu` server, because Vite allows one dev server per project.
+For questions about how something should look, as opposed to where it sits, build a throwaway prototype with the `prototype` skill. Serve it from the same `dev:emu` server, because Vite allows one dev server per project.
 
 ## Limits
 

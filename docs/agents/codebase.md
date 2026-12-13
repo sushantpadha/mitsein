@@ -1,0 +1,44 @@
+# Codebase notes
+
+How the code is laid out, how to test it, and the traps that have bitten past sessions. The hard rules are in `CLAUDE.md`.
+
+## Traps
+
+- **Realtime Database rules have no `numChildren()`.** The four-Member cap comes from the four fixed Desk slots.
+- **Desk keys are numeric**, so a Room's `desks` can come back as an array. Treat it generically.
+- **A CSS `transform` on `.character` breaks the idle animation.** Mirror the Desk element or the inner `svg`s instead.
+- **A Focus that rolls into its Break is stored as an ended Focus.** `setBreakActivity` and `kickFootball` rewrite it as a Break in the same write, and the Football rule checks the timer after the write.
+- **Only one Vite dev server per project.** A second one exits with "Found another Vite dev process". Serve any prototype page from the `dev:emu` server.
+- **The emulator keeps old rules** until they are pushed. `scripts/doctor.sh` detects this and prints the fix.
+- **Match Playwright role names exactly.** `getByRole("tab", { name: "Me" })` also matches "Timer"; pass `exact: true`.
+- **The service worker only serves offline from the second load.** Reload once after it registers before testing offline.
+
+## Design rule
+
+Anchor things where they touch the floor: centre a rug on the Couch's feet, not on its drawing. Everything on the floor gets `z-index` equal to its feet's `y`.
+
+## Code layout
+
+| File | Role |
+|---|---|
+| `src/room-client.ts` | The only module that talks to Firebase about Rooms. The main test seam. |
+| `src/view-model.ts` | Pure: raw state + me + `now` gives what the UI shows: presence, Mug, Water Bottle, timer, Break Activity, Football, Inbox, Invitations, Desk spots. |
+| `src/timers.ts` | Phase derivation and `BreakActivity`. |
+| `src/motion.ts` | Working motions at the Desk. Pure. |
+| `src/desk-layout.ts` | Pixel Desk layouts, `propPlaces`, seats, Couch spots, Break Activity spots, walking routes. Draw anything on a Desk against `propPlaces`. |
+| `src/room-screen.ts` | Wires the shell: tabs, target selection, Inbox overlay, presence activity, Pop out, Football kicks. |
+| `src/room-scene.ts`, `src/status-strip.ts` | Keyed DOM, updated in place every second. Don't rebuild them, or animations restart. `room-scene.ts` also holds the theme `backdrops`. |
+| `src/panels.ts`, `src/inbox.ts`, `src/notifier.ts`, `src/chat-panel.ts` | Tab panels (Actions, Break Activities, refills, Room settings), the Reaction popover and Inbox card, unread cues and system notifications, and Chat. |
+| `src/assets.ts` | The single asset manifest. All pixel art lives here. |
+| `src/layout-editor.ts` | The dev-only Layout Editor (`?edit`). See `docs/ui-polish.md`. |
+| `src/dev.ts` | Emulator config and the `?as=` sign-in. Only reachable behind `import.meta.env.DEV`. |
+| `src/dom.ts`, `src/firebase.ts` | The `h()` element builder, and Firebase bootstrap. |
+| `database.rules.json` | All security. |
+| `test/people.ts` | Signs fake people into the emulators. `person.see(roomId, pred, now?)` waits for a view of the Room that matches `pred`. |
+
+## Testing conventions
+
+- Test through the Room client and view model against the emulators only.
+- Assert on what another Member observes. Pass `now` instead of using fake timers.
+- Security tests write straight to the database as the attacker and expect `permission_denied`.
+- The emulator database is never wiped, so assert on *this* Room, not on global lists.
