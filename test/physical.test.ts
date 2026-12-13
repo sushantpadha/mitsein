@@ -81,6 +81,20 @@ describe("Physical Actions", () => {
     await bob.see(roomId, (v) => v.members.find((m) => m.uid === bob.uid)!.bottle.sips === BOTTLE_FULL && v.physical.length === 2);
   });
 
+  it("fills a Member's drink even when they have no record yet (Rooms from before v2 have no Water Bottles)", async () => {
+    const { roomId, people } = await roomWith("alice", "bob");
+    const [alice, bob] = people;
+    await set(ref(bob.db, `rooms/${roomId}/bottles/${bob.uid}`), null);
+    await alice.client.sendPhysical(roomId, bob.uid, "fill-water");
+    await bob.see(roomId, (v) => v.members.find((m) => m.uid === bob.uid)!.bottle.sips === BOTTLE_FULL && v.physical.length === 1);
+  });
+
+  it("can't fill the drink of someone who isn't a Member", async () => {
+    const { roomId, people } = await roomWith("alice", "bob");
+    const [alice] = people;
+    await expect(set(ref(alice.db, `rooms/${roomId}/mugs/not-a-member/level`), MUG_FULL)).rejects.toThrow(/permission/i);
+  });
+
   it("a Kiss or Hug event can't pose as a fill to skip the Offline check", async () => {
     const { roomId, people } = await roomWith("alice", "bob");
     const [alice, bob] = people;

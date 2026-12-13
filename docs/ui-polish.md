@@ -22,7 +22,7 @@ While `dev:emu` is up, run tests with `npx vitest run`. `npm test` starts its ow
 
 The human's own play, followed by a new prompt, is the main feedback loop. Layout and art questions go through the Layout Editor below, not agent screenshots. Agents keep to the checks in `CLAUDE.md`: type check, tests, and one page load per UI change that reads the console.
 
-To check multiplayer, open the same Room as two people, for example `?as=alice` on desktop and `?as=bob` on mobile, and confirm each side sees the other's changes.
+When a change touches what other Members see, open the same Room as two people, for example `?as=alice` on desktop and `?as=bob` on mobile, and confirm each side sees the other's changes.
 
 ## Tune the layout with the Layout Editor
 
