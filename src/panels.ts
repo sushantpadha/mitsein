@@ -229,7 +229,7 @@ function myDrinks(ctx: RoomContext): Panel {
   const choose = h("button", { class: "btn small", "aria-expanded": "false", "aria-controls": "drink-picker", onclick: () => togglePicker() }, "Choose drink");
   // A picker of text buttons ("Cocoa, hot"): plain buttons, so Tab, Enter and screen readers work. Escape closes it.
   const options = drinkKinds.map((d) =>
-    h("button", { class: "btn small", "data-drink": d, "aria-pressed": "false", onclick: () => (client.refill(ctx.roomId, d).catch((e) => console.warn("Not refilled:", e)), togglePicker(false)) }, drinkOption(d)),
+    h("button", { class: "btn small", "data-drink": d, "aria-pressed": "false", onclick: () => (client.refill(ctx.roomId, d).catch((e) => console.warn("Not refilled:", e)), togglePicker(false), choose.focus()) }, drinkOption(d)),
   );
   const picker = h("div", { class: "row", id: "drink-picker", role: "group", "aria-label": "Choose drink", hidden: true, onkeydown: (e: KeyboardEvent) => e.key === "Escape" && (togglePicker(false), choose.focus()) }, ...options);
   function togglePicker(open = picker.hidden) {
