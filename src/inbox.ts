@@ -2,6 +2,7 @@
 import { actionArt } from "./assets";
 import { actionIcon, ago } from "./room-scene";
 import { h } from "./dom";
+import { drinkInfo, drinkOf, type DrinkKind } from "./drinks";
 import { reactionKinds, type PhysicalKind, type ReactionKind } from "./room-client";
 import type { Bundle, PhysicalLine } from "./view-model";
 
@@ -30,13 +31,13 @@ export function reactionPopover(kind: string, count: number, onReact: (k: Reacti
   );
 }
 
-/** "Alice got up to give you a hug", "Alice refilled your Mug" */
-export const physicalSentence = (from: string, kind: PhysicalKind) =>
-  kind === "fill-mug" ? `${from} refilled your Mug` : kind === "fill-water" ? `${from} refilled your Water Bottle` : `${from} got up to give you a ${kind}`;
+/** "Alice got up to give you a hug", "Alice filled your Mug with cocoa" */
+export const physicalSentence = (from: string, kind: PhysicalKind, drink?: DrinkKind) =>
+  kind === "fill-mug" ? `${from} filled your Mug with ${drinkInfo[drinkOf(drink)].label}` : kind === "fill-water" ? `${from} refilled your Water Bottle` : `${from} got up to give you a ${kind}`;
 
 /** "Alice got up to give you a hug (x3) · 2m" */
 export const physicalText = (l: PhysicalLine, now: number) =>
-  `${physicalSentence(l.fromName, l.kind)}${l.count > 1 ? ` (x${l.count})` : ""} · ${ago(now - l.latestAt).replace(" ago", "")}`;
+  `${physicalSentence(l.fromName, l.kind, l.drink)}${l.count > 1 ? ` (x${l.count})` : ""} · ${ago(now - l.latestAt).replace(" ago", "")}`;
 
 export function inboxCard(groups: Bundle[], physical: PhysicalLine[], now: number, onReact: (ids: string[], k: ReactionKind) => void, onDismiss: () => void) {
   return h(

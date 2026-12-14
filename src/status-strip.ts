@@ -2,6 +2,7 @@
 // timer, Mug and Water Bottle level. Tapping a chip selects that Member.
 import { icons } from "./assets";
 import { h, svg } from "./dom";
+import { drinkInfo } from "./drinks";
 import { bottleSprite, characterSprite, mugSprite, presenceLabel, setBottle, setMug } from "./room-scene";
 import type { MemberView, RoomView } from "./view-model";
 
@@ -68,8 +69,8 @@ export function createStrip(el: HTMLElement, onSelect: (uid: string) => void, ti
         setMug(c.mug, m.mug);
         setBottle(c.bottle, m.bottle);
         c.bar.style.width = `${Math.round(m.mug.level * 100)}%`;
-        c.el.classList.toggle("cold", m.mug.cold);
-        const mug = m.mug.cold ? "Mug cold" : `Mug ${Math.round(m.mug.level * 100)}% full`;
+        c.el.classList.toggle("cooled", m.mug.cooled);
+        const mug = m.mug.cooled ? "Mug cooled" : `Mug of ${drinkInfo[m.mug.drink].label} ${Math.round(m.mug.level * 100)}% full`;
         const device = m.device && m.presence !== "offline" ? `, on ${m.device}` : "";
         c.el.setAttribute("aria-label", `${m.name}${m.isMe ? " (you)" : ""}: ${presence}${device}${timer ? `, ${timer}` : ""}, ${mug}, Water Bottle ${Math.round(m.bottle.level * 100)}% full`);
         if (!m.isMe) c.el.setAttribute("aria-pressed", String(selected === m.uid));

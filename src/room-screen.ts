@@ -9,7 +9,7 @@ import { notifier } from "./notifier";
 import { actionsPanel, mePanel, timerPanel, timerText, type Panel } from "./panels";
 import { actionArt } from "./assets";
 import { chatPanel } from "./chat-panel";
-import type { ReactionKind, RoomState } from "./room-client";
+import type { ReactionKind, RoomState, Vessel } from "./room-client";
 import { createScene, fitScale, ROOM_H, ROOM_W } from "./room-scene";
 import { createStrip } from "./status-strip";
 import { roomView, type RoomView } from "./view-model";
@@ -51,7 +51,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     target: () => (view ? target(view) : null),
     busy: (uid: string) => scene.busy(uid),
     popOut: "documentPictureInPicture" in window ? () => void popOut() : undefined,
-    drink: (d: "mug" | "bottle") => scene.queueMotion(me.uid, d),
+    drink: (d: Vessel) => scene.queueMotion(me.uid, d),
   };
   const chat = chatPanel(roomId, me.uid, (on) => tabButtons.find((b) => b.dataset.tab === "chat")?.classList.toggle("unread", on));
   const panels: Record<Tab, Panel> = {
@@ -174,7 +174,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
         if (e.to === me.uid) {
           if (e.type === "action" && e.kind === "drink-water") scene.queueMotion(me.uid, "bottle");
           const from = view.members.find((m) => m.uid === e.from)?.name ?? "Someone";
-          notifier.notify(e.type === "physical" ? physicalSentence(from, e.kind) : `${from}: ${actionArt[e.kind]?.label ?? e.kind}`);
+          notifier.notify(e.type === "physical" ? physicalSentence(from, e.kind, e.drink) : `${from}: ${actionArt[e.kind]?.label ?? e.kind}`);
         }
       }
     },

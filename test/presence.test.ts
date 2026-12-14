@@ -80,12 +80,12 @@ describe("Presence", () => {
 });
 
 describe("Mugs", () => {
-  it("an Offline Member's Mug is cold; an Online one's is not", async () => {
+  it("an Offline Member's Mug is cooled; an Online one's is not", async () => {
     const { roomId, people } = await roomWith("alice", "bob");
     const [alice, bob] = people;
-    await alice.see(roomId, (v) => v.members.some((m) => m.uid === bob.uid && m.mug.cold));
+    await alice.see(roomId, (v) => v.members.some((m) => m.uid === bob.uid && m.mug.cooled));
     bob.client.connect(roomId, "desktop");
-    await alice.see(roomId, (v) => v.members.some((m) => m.uid === bob.uid && !m.mug.cold));
+    await alice.see(roomId, (v) => v.members.some((m) => m.uid === bob.uid && !m.mug.cooled));
   });
 
   it("leaving right after opening leaves no connection behind", async () => {

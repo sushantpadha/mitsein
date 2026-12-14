@@ -11,7 +11,8 @@ import {
   WALL, WATER_CUP, WATER_SPOT, WATER_STATION, lowRoute, machineSpot, solidCounter, sweep,
 } from "./desk-layout";
 import { h, svg } from "./dom";
-import { BOTTLE_FULL, MUG_FULL, type Character, type RoomTheme } from "./room-client";
+import { drinkInfo, drinkName } from "./drinks";
+import { BOTTLE_FULL, MUG_FULL, type Character, type RoomTheme, type Vessel } from "./room-client";
 import type { EventView, MemberView, RoomView } from "./view-model";
 
 export { ROOM_H, ROOM_W };
@@ -50,7 +51,8 @@ export function mugSprite() {
 
 export function setMug(el: HTMLElement, mug: MemberView["mug"]) {
   el.style.setProperty("--level", String(mug.level));
-  el.classList.toggle("cold", mug.cold);
+  el.style.setProperty("--drink", drinkInfo[mug.drink].color);
+  el.classList.toggle("cooled", mug.cooled);
 }
 
 export function bottleSprite() {
@@ -87,7 +89,7 @@ export interface SceneHandlers {
   /** Tapped the Football while my Break Activity is Football: its roll, bounce points then resting spot (Room px, its feet). */
   onKick?(path: Pt[]): void;
   /** My Character's working motion took a sip from my Mug or Water Bottle. */
-  onSip?(drink: "mug" | "bottle"): void;
+  onSip?(drink: Vessel): void;
 }
 
 /** The Desk prop each working motion reaches for. */
@@ -341,7 +343,7 @@ export function createScene(handlers: SceneHandlers) {
     const deskTop = h("button", { class: "desk-top", "data-name": "desk", onclick: () => handlers.onSelect(m.uid) }, sprite(furniture.desk, "desk-art"));
     for (const [name, markup] of Object.entries(deskProps)) deskTop.append(onDesk(named(sprite(markup), name, true), markup, propPlaces[name as keyof typeof deskProps]));
     const marshmallow = h("span", { class: "marshmallow", "aria-hidden": "true" });
-    const mug = h("button", { class: "mug", onclick: () => (m.isMe ? handlers.onRefill() : handlers.onSelect(m.uid)) }, mugSprite(), marshmallow);
+    const mug = h("button", { class: "mug", onclick: () => (m.isMe ? handlers.onRefill() : handlers.onSelect(m.uid)) }, mugSprite(), marshmallow, h("span", { class: "steam", "aria-hidden": "true" }, h("i"), h("i"), h("i")), h("span", { class: "drips", "aria-hidden": "true" }, h("i"), h("i")));
     const bottle = h("span", { class: "bottle", role: "img" }, bottleSprite());
     onDesk(named(mug, "mug", true), icons.mug, propPlaces.mug);
     onDesk(named(bottle, "bottle", true), icons.bottle, propPlaces.bottle);
@@ -435,11 +437,10 @@ export function createScene(handlers: SceneHandlers) {
   /** Walking, on a refill trip or in a Physical Action: no working motion, and no new Physical Action. */
   const busy = (p: Parts) => p.walking || p.walk !== undefined || p.phys || !!p.trip;
 
-  type Drink = "mug" | "bottle";
   const full = { mug: MUG_FULL, bottle: BOTTLE_FULL };
   const setLevel = (s: HTMLElement, level: number) => s.style.setProperty("--level", String(level));
   /** Puts a copy of a drink at `level` in `p`'s paw (null empties it), with an optional one-shot class (wiping, capping, to-mouth). */
-  function carry(p: Parts, drink: Drink, level: number | null, cls = "") {
+  function carry(p: Parts, drink: Vessel, level: number | null, cls = "") {
     if (level === null) return p.carry.replaceChildren();
     const s = drink === "mug" ? mugSprite() : bottleSprite();
     setLevel(s, level);
@@ -451,7 +452,7 @@ export function createScene(handlers: SceneHandlers) {
    * At the Refill Machine or Water Station, following `plan` (see machinePlan), with `at(ms, f)` running `f` that many ms
    * after arriving. The drink starts at `level` in the paw and ends full in the paw. Returns a cleanup for a cut-short trip.
    */
-  function visit(p: Parts, drink: Drink, spot: Pt, level: number, plan: MachinePlan, at: (ms: number, f: () => void) => void, hits: (b: Box) => number) {
+  function visit(p: Parts, drink: Vessel, spot: Pt, level: number, plan: MachinePlan, at: (ms: number, f: () => void) => void, hits: (b: Box) => number) {
     const cupAt = drink === "mug" ? REFILL_CUP : WATER_CUP;
     // Side-on, facing the machine: the Refill Machine is on the left wall, the Water Station on the right.
     const toMachine = drink === "mug" ? "left" : "right";
@@ -596,7 +597,7 @@ export function createScene(handlers: SceneHandlers) {
     const gm = view.members.find((m) => m.uid === e.from), rm = view.members.find((m) => m.uid === e.to);
     const skip = () => void shownFull.add(e.id);
     if (!giver || !recv || !gm || !rm || giver.phys || recv.phys || rm.presence === "away") return skip();
-    const drink: Drink = e.kind === "fill-mug" ? "mug" : "bottle";
+    const drink: Vessel = e.kind === "fill-mug" ? "mug" : "bottle";
     const floor = floorOf(view, e.from);
     const home = gm.spot.atDesk;
     const spot = besideSpot(rm.spot.atDesk, floor.without(e.to));
@@ -769,7 +770,7 @@ export function createScene(handlers: SceneHandlers) {
         if (mugNew || bottleNew) {
           if (p.pose === "desk" && p.walk === undefined && !p.trip) {
             // Carry the drink to the machine, fill it there and carry it back. Every screen plays the same plan.
-            const kind: Drink = mugNew ? "mug" : "bottle";
+            const kind: Vessel = mugNew ? "mug" : "bottle";
             const floor = floorOf(view, m.uid);
             const spot = machineSpot(mugNew ? REFILL_SPOT : WATER_SPOT, floor.all);
             const onDesk = mugNew ? p.mug : p.bottle;
@@ -826,7 +827,17 @@ export function createScene(handlers: SceneHandlers) {
           m.presence !== "away" && view.events.some((e) => e.type === "physical" && e.kind === kind && e.to === m.uid && !shownFull.has(e.id) && now - e.at < FILL_HOLD_MAX);
         if (!(filling("fill-mug") && p.mug.style.getPropertyValue("--level"))) setMug(p.mug, m.mug);
         const pct = Math.round(m.mug.level * 100);
-        p.mug.setAttribute("aria-label", m.isMe ? `Your Mug, ${pct}% full. Refill` : `${m.name}'s Mug, ${m.mug.cold ? "cold" : `${pct}% full`}`);
+        const info = drinkInfo[m.mug.drink];
+        // Steam on hot Drinks and condensation on cold ones, only while Online with sips left. A lifted Mug is hidden whole.
+        const live = m.presence === "online" && m.mug.sips > 0;
+        p.mug.classList.toggle("steaming", live && info.hot);
+        p.mug.classList.toggle("sweating", live && !info.hot);
+        p.mug.setAttribute(
+          "aria-label",
+          m.isMe
+            ? `Your Mug of ${info.label}, ${pct}% full. Refill with ${drinkName(m.mug.drink)}`
+            : `${m.name}'s Mug of ${info.label}, ${m.mug.cooled ? "cooled" : `${info.hot ? "hot" : "cold"}, ${pct}% full`}`,
+        );
         p.marshmallow.hidden = !m.mug.marshmallow;
         if (!(filling("fill-water") && p.bottle.style.getPropertyValue("--level"))) setBottle(p.bottle, m.bottle);
         p.bottle.setAttribute("aria-label", `${m.isMe ? "Your" : `${m.name}'s`} Water Bottle, ${Math.round(m.bottle.level * 100)}% full`);

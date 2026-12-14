@@ -17,6 +17,7 @@ import {
 } from "firebase/database";
 
 import { deriveTimer, type BreakActivity, type RawTimer } from "./timers";
+import { drinkOf, type DrinkKind } from "./drinks";
 
 export type Base = "cat" | "dog" | "octopus";
 export interface Character {
@@ -54,7 +55,7 @@ export const physicalKinds = ["kiss", "hug", "fill-mug", "fill-water"] as const;
 export type PhysicalKind = (typeof physicalKinds)[number];
 export type RawEvent =
   | { type: "action"; from: string; to: string; kind: ActionKind; at: number }
-  | { type: "physical"; from: string; to: string; kind: PhysicalKind; at: number }
+  | { type: "physical"; from: string; to: string; kind: PhysicalKind; at: number; drink?: DrinkKind }
   | { type: "reaction"; from: string; to: string; kind: ReactionKind; at: number; replyTo: string };
 
 export interface RawRoom {
@@ -63,7 +64,7 @@ export interface RawRoom {
   members: Record<string, RawMember>;
   connections?: Record<string, Record<string, RawConnection>>;
   /** `level` is sips left, 0..FULL; a Room from before v3 has none, which reads as full. */
-  mugs?: Record<string, { level?: number; refilledAt: number }>;
+  mugs?: Record<string, { level?: number; refilledAt: number; drink?: DrinkKind }>;
   bottles?: Record<string, { level?: number; refilledAt: number }>;
   /** The one Football: where it rests (Room px, its feet), who kicked it last and when. */
   football?: { x: number; y: number; by: string; at: number; via?: { x: number; y: number }[] };
@@ -103,6 +104,8 @@ export const EVENT_TTL = 7 * 24 * 60 * 60_000;
 /** Sips in a full Mug and a full Water Bottle. */
 export const MUG_FULL = 8;
 export const BOTTLE_FULL = 5;
+/** The two things a Member drinks from. A Drink is only the beverage in a Mug. */
+export type Vessel = "mug" | "bottle";
 const FULL = { mug: MUG_FULL, bottle: BOTTLE_FULL };
 
 /** A Reaction's key is derived from its Action's, so the rules allow only one. */
@@ -144,6 +147,8 @@ export function roomClient(auth: Auth, db: Database) {
     return u.uid;
   };
   const r = (path: string) => (path ? ref(db, path) : ref(db));
+  /** The Drink in my Mug now; coffee if it has none. */
+  const myDrink = async (roomId: string) => drinkOf((await get(r(`rooms/${roomId}/mugs/${uid()}/drink`))).val());
   /** This client's open presence connections, by roomId. */
   const presences = new Map<string, Presence>();
   let serverOffset = 0;
@@ -189,7 +194,7 @@ export function roomClient(auth: Auth, db: Database) {
           meta: { name, createdAt: serverTimestamp(), joinKey },
           desks: { 0: me },
           members: { [me]: { desk: "0", joinedAt: serverTimestamp(), joinKey } },
-          mugs: { [me]: { level: MUG_FULL, refilledAt: serverTimestamp() } },
+          mugs: { [me]: { level: MUG_FULL, refilledAt: serverTimestamp(), drink: "coffee" } },
           bottles: { [me]: { level: BOTTLE_FULL, refilledAt: serverTimestamp() } },
         },
         [`joinKeys/${joinKey}`]: roomId,
@@ -211,7 +216,7 @@ export function roomClient(auth: Auth, db: Database) {
           await update(r(""), {
             [`rooms/${roomId}/desks/${desk}`]: me,
             [`rooms/${roomId}/members/${me}`]: { desk: String(desk), joinedAt: serverTimestamp(), joinKey },
-            [`rooms/${roomId}/mugs/${me}`]: { level: MUG_FULL, refilledAt: serverTimestamp() },
+            [`rooms/${roomId}/mugs/${me}`]: { level: MUG_FULL, refilledAt: serverTimestamp(), drink: "coffee" },
             [`rooms/${roomId}/bottles/${me}`]: { level: BOTTLE_FULL, refilledAt: serverTimestamp() },
             [`profiles/${me}/rooms/${roomId}`]: true,
           });
@@ -287,17 +292,19 @@ export function roomClient(auth: Auth, db: Database) {
       await set(r(`rooms/${roomId}/members/${uid()}/manualAway`), away);
     },
 
-    async refill(roomId: string) {
-      await set(r(`rooms/${roomId}/mugs/${uid()}`), { level: MUG_FULL, refilledAt: serverTimestamp() });
+    /** Fills my Mug with `drink` (default: what it last held), replacing whatever was left. */
+    async refill(roomId: string, drink?: DrinkKind) {
+      const d = drink ?? (await myDrink(roomId));
+      await set(r(`rooms/${roomId}/mugs/${uid()}`), { level: MUG_FULL, refilledAt: serverTimestamp(), drink: d });
     },
 
     async refillBottle(roomId: string): Promise<void> {
       await set(r(`rooms/${roomId}/bottles/${uid()}`), { level: BOTTLE_FULL, refilledAt: serverTimestamp() });
     },
     /** Takes one sip from my Mug or Water Bottle. A missing level counts as full; an empty one stays empty. */
-    async sip(roomId: string, drink: "mug" | "bottle"): Promise<void> {
-      await runTransaction(r(`rooms/${roomId}/${drink}s/${uid()}/level`), (level: number | null) => {
-        const old = level ?? FULL[drink];
+    async sip(roomId: string, vessel: Vessel): Promise<void> {
+      await runTransaction(r(`rooms/${roomId}/${vessel}s/${uid()}/level`), (level: number | null) => {
+        const old = level ?? FULL[vessel];
         return old > 0 ? old - 1 : undefined;
       });
     },
@@ -360,14 +367,22 @@ export function roomClient(auth: Auth, db: Database) {
       await push(r(`rooms/${roomId}/events`), { type: "action", from: me, to, kind, at: serverTimestamp() });
     },
 
-    /** Sends a Physical Action. The rules refuse a Kiss or Hug while the receiver is Offline; a fill also fills their drink, in the same write. */
-    async sendPhysical(roomId: string, to: string, kind: PhysicalKind) {
+    /**
+     * Sends a Physical Action. The rules refuse a Kiss or Hug while the receiver is Offline; a fill also fills their Mug or
+     * Water Bottle in the same write. Fill Mug carries `drink` (default: my own Mug's) and works on a full Mug.
+     */
+    async sendPhysical(roomId: string, to: string, kind: PhysicalKind, drink?: DrinkKind) {
       if (to === uid()) throw new Error("can't send an Action to yourself");
-      const event = { type: "physical", from: uid(), to, kind, at: serverTimestamp() };
-      const drink = kind === "fill-mug" ? "mug" : kind === "fill-water" ? "bottle" : null;
-      if (!drink) return void (await push(r(`rooms/${roomId}/events`), event));
+      const vessel: Vessel | null = kind === "fill-mug" ? "mug" : kind === "fill-water" ? "bottle" : null;
+      const d = vessel === "mug" ? (drink ?? (await myDrink(roomId))) : undefined;
+      const event = { type: "physical", from: uid(), to, kind, at: serverTimestamp(), ...(d ? { drink: d } : {}) };
+      if (!vessel) return void (await push(r(`rooms/${roomId}/events`), event));
       const id = push(r(`rooms/${roomId}/events`)).key!;
-      await update(r(`rooms/${roomId}`), { [`events/${id}`]: event, [`${drink}s/${to}/level`]: FULL[drink] });
+      await update(r(`rooms/${roomId}`), {
+        [`events/${id}`]: event,
+        [`${vessel}s/${to}/level`]: FULL[vessel],
+        ...(d ? { [`mugs/${to}/drink`]: d } : {}),
+      });
     },
 
     /** Reacts to one or more Actions sent to me. return-it also sends each Action back. */

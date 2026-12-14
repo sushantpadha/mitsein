@@ -1,6 +1,7 @@
 // Pure functions: raw Room state + who I am + `now` -> what the UI shows.
 import { deskLayout, type DeskSpot } from "./desk-layout";
 import { deriveTimer, type BreakActivity, type Timer } from "./timers";
+import { drinkOf, type DrinkKind } from "./drinks";
 import { BOTTLE_FULL, CHAT_SIZE, EVENT_TTL, GROUP_CHAT, MUG_FULL, pairId, reactionKey, type ActionKind, type Character, type PhysicalKind, type ChatMessage, type Device, type RawChat, type RawEvent, type RawRoom, type RoomState, type RoomTheme } from "./room-client";
 
 export const AWAY_AFTER = 5 * 60_000;
@@ -26,7 +27,7 @@ export interface MemberView {
   /** The device of their most recently active connection. */
   device?: Device;
   /** `sips` left, 0..FULL; `level` is the same as a fraction, for the fill. */
-  mug: { sips: number; level: number; cold: boolean; refilledAt?: number; marshmallow: boolean };
+  mug: { sips: number; level: number; /** Offline: grey, with no steam or condensation. */ cooled: boolean; drink: DrinkKind; refilledAt?: number; marshmallow: boolean };
   bottle: { sips: number; level: number; refilledAt?: number };
   /** What they do on a Break; "couch" when not on one. */
   activity: BreakActivity;
@@ -52,6 +53,8 @@ export interface PhysicalLine {
   from: string;
   fromName: string;
   kind: PhysicalKind;
+  /** The Drink a Fill Mug carried; coffee when the event has none. */
+  drink?: DrinkKind;
   count: number;
   latestAt: number;
 }
@@ -75,8 +78,8 @@ export interface RoomView {
   lastRead: Record<string, number>;
 }
 
-/** A drink's sips and fill; a missing level (a Room from before v3) reads as full. */
-const drink = (level: number | undefined, full: number) => {
+/** A Mug or Water Bottle's sips and fill; a missing level (a Room from before v3) reads as full. */
+const vesselLevel = (level: number | undefined, full: number) => {
   const sips = level ?? full;
   return { sips, level: sips / full };
 };
@@ -139,12 +142,13 @@ export function roomView(state: RoomState, me: string, now: number): RoomView {
         ...p,
         manualAway: !!m.manualAway,
         mug: {
-          ...drink(room.mugs?.[uid]?.level, MUG_FULL),
-          cold: p.presence === "offline",
+          ...vesselLevel(room.mugs?.[uid]?.level, MUG_FULL),
+          cooled: p.presence === "offline",
+          drink: drinkOf(room.mugs?.[uid]?.drink),
           refilledAt,
           marshmallow: actions.some((a) => a.to === uid && a.kind === "marshmallow" && a.at > (refilledAt ?? 0)),
         },
-        bottle: { ...drink(room.bottles?.[uid]?.level, BOTTLE_FULL), refilledAt: bottleAt },
+        bottle: { ...vesselLevel(room.bottles?.[uid]?.level, BOTTLE_FULL), refilledAt: bottleAt },
         timer,
         activity: timer.phase === "break" ? (room.timers?.[uid]?.activity ?? "couch") : "couch",
         pending: waiting(uid),
@@ -159,10 +163,11 @@ export function roomView(state: RoomState, me: string, now: number): RoomView {
   // Newest first, so each line's first event is its newest and the Map keeps lines newest first.
   for (const e of [...events].reverse()) {
     if (e.type !== "physical" || e.to !== me || e.at <= clearedAt || now - e.at >= EVENT_TTL || !room.members[e.from]) continue;
-    const key = `${e.from} ${e.kind}`;
+    const drink = e.kind === "fill-mug" ? drinkOf(e.drink) : undefined;
+    const key = `${e.from} ${e.kind} ${drink ?? ""}`;
     const line = lines.get(key);
     if (line) line.count++;
-    else lines.set(key, { from: e.from, fromName: state.profiles[e.from]?.name ?? "Someone", kind: e.kind, count: 1, latestAt: e.at });
+    else lines.set(key, { from: e.from, fromName: state.profiles[e.from]?.name ?? "Someone", kind: e.kind, drink, count: 1, latestAt: e.at });
   }
   const physical = [...lines.values()];
   const myTimer = members.find((m) => m.isMe)?.timer;

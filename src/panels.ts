@@ -4,7 +4,8 @@ import { accessories, actionArt, baseNames, tints, type AccessoryPlace } from ".
 import { h } from "./dom";
 import { client } from "./firebase";
 import { notifier } from "./notifier";
-import { actionKinds, BOTTLE_FULL, MUG_FULL, physicalKinds, type Character } from "./room-client";
+import { drinkInfo, drinkKinds, drinkName, drinkOption } from "./drinks";
+import { actionKinds, BOTTLE_FULL, physicalKinds, type Character, type Vessel } from "./room-client";
 import type { BreakActivity } from "./timers";
 import { actionIcon, characterSprite } from "./room-scene";
 import type { RoomView } from "./view-model";
@@ -25,7 +26,7 @@ export interface RoomContext {
   /** Opens the Room in an always-on-top mini window; absent where unsupported. */
   popOut?: () => void;
   /** Makes my Character take a sip of `drink` next. */
-  drink(drink: "mug" | "bottle"): void;
+  drink(vessel: Vessel): void;
 }
 
 /**
@@ -209,8 +210,8 @@ export function sendPanel(ctx: RoomContext): Panel {
       for (const b of physButtons) {
         const kind = b.dataset.kind as keyof typeof physLabel;
         const label = physLabel[kind];
-        // A fill works on an Offline receiver, but not on a drink that's already full.
-        const full = kind === "fill-mug" ? recv?.mug.sips === MUG_FULL : kind === "fill-water" ? recv?.bottle.sips === BOTTLE_FULL : false;
+        // A fill works on an Offline receiver. Fill Mug works on a full Mug too (a new Drink); Fill water not on a full Bottle.
+        const full = kind === "fill-water" && recv?.bottle.sips === BOTTLE_FULL;
         const can = !!name && meFree && seated(to!, kind.startsWith("fill-")) && !full;
         b.disabled = !can;
         b.setAttribute("aria-label", name ? `${label} ${name}: walk over${can ? "" : ", not now"}` : label);
@@ -225,10 +226,25 @@ function myDrinks(ctx: RoomContext): Panel {
   const water = h("button", { class: "btn small", onclick: () => ctx.drink("bottle") }, "Drink water");
   const refill = h("button", { class: "btn small", onclick: () => client.refill(ctx.roomId) }, "Refill Mug");
   const refillBottle = h("button", { class: "btn small", onclick: () => client.refillBottle(ctx.roomId) }, "Refill Water Bottle");
+  const choose = h("button", { class: "btn small", "aria-expanded": "false", "aria-controls": "drink-picker", onclick: () => togglePicker() }, "Choose drink");
+  // A picker of text buttons ("Cocoa, hot"): plain buttons, so Tab, Enter and screen readers work. Escape closes it.
+  const options = drinkKinds.map((d) =>
+    h("button", { class: "btn small", "data-drink": d, "aria-pressed": "false", onclick: () => (client.refill(ctx.roomId, d).catch((e) => console.warn("Not refilled:", e)), togglePicker(false)) }, drinkOption(d)),
+  );
+  const picker = h("div", { class: "row", id: "drink-picker", role: "group", "aria-label": "Choose drink", hidden: true, onkeydown: (e: KeyboardEvent) => e.key === "Escape" && (togglePicker(false), choose.focus()) }, ...options);
+  function togglePicker(open = picker.hidden) {
+    picker.hidden = !open;
+    choose.setAttribute("aria-expanded", String(open));
+    if (open) (picker.querySelector("[aria-pressed=true]") as HTMLElement | null ?? options[0]).focus();
+  }
   return {
-    el: section("Me", h("div", { class: "row" }, coffee, water, refill, refillBottle)),
+    el: section("Me", h("div", { class: "row" }, coffee, water, refill, choose, refillBottle), picker),
     update(view) {
       const m = view.members.find((x) => x.isMe);
+      const d = m?.mug.drink ?? "coffee";
+      coffee.textContent = `Drink ${drinkInfo[d].label}`;
+      refill.textContent = `Refill with ${drinkName(d)}`;
+      for (const b of options) b.setAttribute("aria-pressed", String(b.dataset.drink === d));
       coffee.disabled = !m?.mug.sips;
       water.disabled = !m?.bottle.sips;
     },

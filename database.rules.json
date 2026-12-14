@@ -136,6 +136,10 @@
             "refilledAt": {
               ".validate": "newData.isNumber() && newData.val() <= now"
             },
+            "drink": {
+              ".write": "auth != null && root.child('rooms').child($roomId).child('members').child(auth.uid).exists()",
+              ".validate": "newData.isString() && newData.val().matches(/^(coffee|tea|cocoa|matcha|lemonade|berry-juice|milk|iced-tea)$/)"
+            },
             "$other": {
               ".validate": false
             }
@@ -214,6 +218,9 @@
             },
             "replyTo": {
               ".validate": "newData.isString()"
+            },
+            "drink": {
+              ".validate": "newData.parent().child('kind').val() == 'fill-mug' && newData.val().matches(/^(coffee|tea|cocoa|matcha|lemonade|berry-juice|milk|iced-tea)$/)"
             },
             "$other": {
               ".validate": false

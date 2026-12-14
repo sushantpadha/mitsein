@@ -24,6 +24,7 @@ body {
 h1, h2 { font-size: 1rem; margin: 0.6em 0; }
 .muted { color: var(--muted); }
 .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.row[hidden] { display: none; }
 
 /* Framed panels and buttons, roguelike style. */
 .frame {
@@ -280,11 +281,30 @@ h1, h2 { font-size: 1rem; margin: 0.6em 0; }
   bottom: 2px;
   width: 4px;
   height: calc(var(--level, 0) * 4px);
-  background: #c9874f;
+  background: var(--drink, #c9874f);
 }
 .mug-sprite::before { content: ""; position: absolute; left: 1px; top: 0; width: 4px; height: 5px; background: var(--line); }
-.cold .mug-sprite { filter: grayscale(1) brightness(0.7); }
-.cold .mug-fill { background: #6b7a8f; }
+.cooled .mug-sprite { filter: grayscale(1) brightness(0.7); }
+.cooled .mug-fill { background: #6b7a8f; }
+/* Steam over a hot Drink, condensation on a cold one. Shown only while Online with sips left (the scene toggles .steaming / .sweating); a lifted Mug hides whole. */
+.mug .steam, .mug .drips { display: none; position: absolute; pointer-events: none; }
+.mug.steaming .steam, .mug.sweating .drips { display: block; }
+.mug .steam { left: 1px; top: -4px; width: 5px; height: 4px; }
+.mug .steam i { position: absolute; bottom: 0; width: 1px; height: 2px; background: #fff; opacity: 0; animation: steam 2.4s ease-out infinite; }
+.mug .steam i:nth-child(1) { left: 0; }
+.mug .steam i:nth-child(2) { left: 2px; animation-delay: 0.8s; }
+.mug .steam i:nth-child(3) { left: 4px; animation-delay: 1.6s; }
+@keyframes steam { 0% { opacity: 0; transform: translateY(0); } 25% { opacity: 0.8; } 100% { opacity: 0; transform: translateY(-4px); } }
+.mug .drips { left: 1px; top: 1px; width: 4px; height: 5px; }
+.mug .drips i { position: absolute; width: 1px; height: 1px; background: #d8f0ff; animation: drip 3s ease-in infinite; }
+.mug .drips i:nth-child(1) { left: 0; top: 0; }
+.mug .drips i:nth-child(2) { left: 3px; top: 1px; animation-delay: 1.4s; }
+@keyframes drip { 0%, 30% { transform: translateY(0); opacity: 1; } 100% { transform: translateY(3px); opacity: 0; } }
+/* Reduced motion: the wisps and droplets stay as still marks. */
+@media (prefers-reduced-motion: reduce) {
+  .mug .steam i, .mug .drips i { animation: none; opacity: 0.8; }
+  .mug .steam i:nth-child(2) { bottom: 1px; }
+}
 
 /* Water Bottles: same idea, a fill from --level. */
 .bottle { position: absolute; width: 4px; height: 8px; }
@@ -341,7 +361,7 @@ h1, h2 { font-size: 1rem; margin: 0.6em 0; }
 .chip-mug .mug-sprite, .chip-mug .bottle-sprite { zoom: 2; }
 .bar { flex: 1; height: 4px; background: var(--ink); border: 1px solid var(--muted); }
 .bar-fill { display: block; height: 100%; background: #c9874f; }
-.chip.cold .bar-fill { background: #6b7a8f; }
+.chip.cooled .bar-fill { background: #6b7a8f; }
 @media (prefers-reduced-motion: reduce) {
   .character-btn .character, .character > svg, .paws > svg, .held > svg, .character-btn.presence-offline::after, .football.rolling svg { animation: none !important; }
 }
