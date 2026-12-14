@@ -4,7 +4,7 @@
 // logical area scaled by a whole number. Elements are kept per Member and
 // updated in place, so animations survive the once-a-second refresh.
 // Stacking: everything on the floor gets z-index = its feet's y.
-import { accessories, actionArt, bases, blushArt, deskProps, furniture, gifts, icons, motionArt, profileArt, profiles, spriteSize, xmasTree, type AccessoryPlace } from "./assets";
+import { accessoryArt, actionArt, bases, blushSprite, deskProps, furniture, gifts, icons, motionArt, profileArt, profiles, spriteSize, xmasTree, type AccessoryPlace } from "./assets";
 import { machinePlan, motions, nextMotion, TOP_UP_MS, TRIP_STEP, type MachinePlan, type Motion } from "./motion";
 import {
   besideSpot, bodyAt, type Box, COUCH, couchSpot, DESK_H, DESK_W, footballFloor, footballSpot, iso, kickTarget, propPlaces, REFILL_CUP, REFILL_MACHINE, REFILL_SPOT, ROOM_H, ROOM_W, roll, route, standSpot, steps,
@@ -21,20 +21,27 @@ type Pt = { x: number; y: number };
 export function characterSprite(c: Character | undefined) {
   const el = h("span", { class: "sprite character", style: { color: c?.tint ?? "#f2c48d" } });
   const base = c?.base && c.base in bases ? c.base : "cat";
-  el.append(svg(bases[base]));
+  // One body group: the Base, blush and Accessories share every motion (see style.css `.body`).
+  const body = h("span", { class: "body" });
+  el.append(body);
+  body.append(svg(bases[base]));
   const layer = (cls: string, markup: string) => {
     const o = svg(markup);
     o.classList.add(cls);
-    el.append(o);
+    body.append(o);
   };
   // Hidden until a Kiss or Hug shows them (see style.css): the front blush and the giver's profile, under the Accessories.
-  layer("blush", blushArt);
+  layer("blush", blushSprite(base, "#ff7a9c"));
   layer("profile", profiles[base]);
   layer("side-eye", profileArt.eyeClosed);
   layer("side-blush", profileArt.blush);
   for (const place of ["neck", "face", "head"] as AccessoryPlace[]) {
-    const item = c && (accessories[place] as Record<string, { svg: string }>)[c[place]];
-    if (item) el.append(svg(item.svg));
+    const item = c && accessoryArt(place, c[place], base);
+    if (item) {
+      const o = svg(item.svg);
+      if (item.at[0] || item.at[1]) (o as SVGElement).style.translate = `${item.at[0]}px ${item.at[1]}px`;
+      body.append(o);
+    }
   }
   // The giver's lips and paws reach over the receiver, so they go on top.
   layer("lips", profileArt.lips);
@@ -983,5 +990,10 @@ export function createScene(handlers: SceneHandlers) {
   };
 }
 
-/** Largest whole-number scale at which the Room fits `w` x `h`. */
-export const fitScale = (w: number, hgt: number) => Math.max(1, Math.floor(Math.min(w / ROOM_W, hgt / ROOM_H)));
+/** Narrow screens: below this stage width the Room scale may be fractional, to fill the width. */
+export const NARROW = 600;
+/** The scale at which the Room fits `w` x `h`: whole on desktop, fractional (pixelated) under `NARROW`. */
+export const fitScale = (w: number, hgt: number) => {
+  const k = Math.min(w / ROOM_W, hgt / ROOM_H);
+  return Math.max(1, w < NARROW ? k : Math.floor(k));
+};

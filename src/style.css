@@ -174,12 +174,14 @@ h1, h2 { font-size: 1rem; margin: 0.6em 0; }
   font: inherit;
   color: inherit;
 }
-.character-btn.face-left .character > svg { transform: scaleX(-1); }
+.character-btn.face-left .character > .body { transform: scaleX(-1); }
 /* Only a Character's painted pixels catch taps, so the Mug behind it stays tappable. */
 .character-btn { pointer-events: none; }
 .character-btn rect, .character-btn .name-tag { pointer-events: visiblePainted; }
 .character { position: relative; display: block; width: 16px; height: 16px; }
-.character > svg { position: absolute; inset: 0; }
+/* The body group: Base, blush and Accessories move as one. Every motion goes on this box, never on a layer. */
+.character > .body { position: absolute; inset: 0; display: block; }
+.body > svg { position: absolute; inset: 0; }
 .name-tag {
   position: absolute;
   top: -7px;
@@ -227,8 +229,8 @@ h1, h2 { font-size: 1rem; margin: 0.6em 0; }
   color: var(--text);
   animation: zzz 2.4s linear infinite;
 }
-.character.drinking > svg { transform-origin: 50% 100%; animation: drinking 1.4s steps(3); }
-.character.tilting > svg { transform-origin: 50% 100%; animation: tilting 0.4s; }
+.character.drinking > .body { transform-origin: 50% 100%; animation: drinking 1.4s steps(3); }
+.character.tilting > .body { transform-origin: 50% 100%; animation: tilting 0.4s; }
 /* Working motions at the Desk: paws (tinted by the Base colour) and prop frames, each a 2-frame loop.
    The paws' box has a real size so a mirrored Desk flips them in place, not 5 px outward. */
 .paws, .held { position: absolute; pointer-events: none; }
@@ -248,15 +250,15 @@ h1, h2 { font-size: 1rem; margin: 0.6em 0; }
 @keyframes frame-a { 50% { visibility: hidden; } }
 /* Kiss and Hug. Individual translate/scale, so they stack on the svg's mirroring and never touch .character's transform. */
 /* The giver turns side-on: only its profile layers show, Accessories hidden. The paws are 32 wide, centred on the Character. */
-.character > :is(.blush, .profile, .side-eye, .side-blush, .lips, .hug-paws) { display: none; }
-.giver .character > :not(.profile, .side-eye, .side-blush, .lips, .hug-paws) { display: none; }
-.giver .character > .profile, .giver.act-kiss .character > .lips, .giver.shut .character > .side-eye, .giver.act-hug .character > .hug-paws,
-.giver.blushing .character > .side-blush, .blushing:not(.giver) .character > .blush { display: block; }
-.character > .hug-paws { left: -8px; }
+.body > :is(.blush, .profile, .side-eye, .side-blush, .lips, .hug-paws) { display: none; }
+.giver .body > :not(.profile, .side-eye, .side-blush, .lips, .hug-paws) { display: none; }
+.giver .body > .profile, .giver.act-kiss .body > .lips, .giver.shut .body > .side-eye, .giver.act-hug .body > .hug-paws,
+.giver.blushing .body > .side-blush, .blushing:not(.giver) .body > .blush { display: block; }
+.body > .hug-paws { left: -8px; }
 /* The giver's lips and paws draw over the receiver, even a selected or hovered one. */
 .character-btn.giver { z-index: 901 !important; }
-.act-kiss .character > svg { translate: var(--lean, 0) 0; animation: nod 3.5s steps(1); }
-.act-hug .character > svg { transform-origin: bottom; animation: squash 3.5s steps(1); }
+.act-kiss .character > .body { translate: var(--lean, 0) 0; animation: nod 3.5s steps(1); }
+.act-hug .character > .body { transform-origin: bottom; animation: squash 3.5s steps(1); }
 /* steps(1) holds each keyframe until the next: one nod, and two 1 px squashes. */
 @keyframes nod { 40% { translate: var(--lean, 0) 1px; } 60% { translate: var(--lean, 0) 0; } }
 @keyframes squash { 25%, 75% { scale: 1 0.9375; } 50% { scale: 1 1; } }
@@ -343,7 +345,7 @@ h1, h2 { font-size: 1rem; margin: 0.6em 0; }
 .bar-fill { display: block; height: 100%; background: #c9874f; }
 .chip.cold .bar-fill { background: #6b7a8f; }
 @media (prefers-reduced-motion: reduce) {
-  .character-btn .character, .character > svg, .paws > svg, .held > svg, .character-btn.presence-offline::after, .football.rolling svg { animation: none !important; }
+  .character-btn .character, .character > .body, .paws > svg, .held > svg, .character-btn.presence-offline::after, .football.rolling svg { animation: none !important; }
 }
 
 /* Actions: bubbles over receivers, projectiles, pops. */
@@ -464,7 +466,7 @@ button.bubble { cursor: pointer; box-shadow: 0 0 0 1px var(--accent); }
 .carry.capping::after { content: ""; position: absolute; left: 0; top: -1px; width: 4px; height: 1px; background: #4d7ce5; animation: cap 0.8s steps(4) forwards; }
 @keyframes cap { 0% { translate: 0 -3px; } 40% { translate: 0 0; } 60% { translate: 1px 0; } 80% { translate: -1px 0; } 100% { translate: 0 0; } }
 /* Checking out the view: chin up toward the window. */
-.gazing .character > svg { translate: 0 -1px; }
+.gazing .character > .body { translate: 0 -1px; }
 @media (prefers-reduced-motion: reduce) {
   .at-machine :is(.mug-fill, .bottle-fill) { transition: none !important; }
   .carry::after, .at-machine::after { animation: none !important; }

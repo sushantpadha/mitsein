@@ -93,7 +93,7 @@ export const accessories = {
   face: {
     sunglasses: { label: "Sunglasses", svg: pix(row(6, "..okkkkokkkkko..", "...okkko.okko...")) },
     glasses: { label: "Glasses", svg: pix(row(6, "..oo..ooo..oo...", "...oo.o.o.oo....")) },
-    blush: { label: "Blush", svg: pix(row(8, "...pp.....pp....")) },
+    blush: { label: "Blush", svg: "" }, // drawn per Base by `blushSprite`
   },
   neck: {
     tie: { label: "Tie", svg: pix(row(11, ".......oo.......", "......orro......", ".......rr.......", "......orro......"), { r: "#e5484d" }) },
@@ -103,6 +103,32 @@ export const accessories = {
   },
 } as const;
 export type AccessoryPlace = keyof typeof accessories;
+
+/**
+ * Where each Base's features sit, so Accessories can follow. The art above is drawn once: face on the
+ * octopus (eyes at rows 6-7), head and neck on the cat and dog. `at` is each place's (x, y) shift for a
+ * Base. `cheek` is the blush row and the left x of each 2px cheek, on the row under the eyes.
+ */
+export const anchors: Record<BaseName, { at: Record<AccessoryPlace, [number, number]>; cheek: { y: number; x: [number, number] } }> = {
+  cat: { at: { head: [0, 0], face: [0, 1], neck: [0, 0] }, cheek: { y: 9, x: [3, 10] } },
+  dog: { at: { head: [0, 0], face: [0, 1], neck: [0, 0] }, cheek: { y: 9, x: [4, 11] } },
+  octopus: { at: { head: [0, -1], face: [0, 0], neck: [0, -1] }, cheek: { y: 8, x: [4, 10] } },
+};
+
+/** The blush for a Base, on its cheek anchor: the face Accessory and the Kiss and Hug overlay. */
+export const blushSprite = (base: BaseName, color: string) => {
+  const { y, x } = anchors[base].cheek;
+  const line = [...blank].map((_, i) => (x.some((c) => i === c || i === c + 1) ? "r" : ".")).join("");
+  return pix(row(y, line), { r: color });
+};
+
+/** An Accessory's art for a Base, with its shift. Undefined for "" or an unknown id. */
+export function accessoryArt(place: AccessoryPlace, id: string, base: BaseName): { svg: string; at: [number, number] } | undefined {
+  const item = (accessories[place] as Record<string, { svg: string }>)[id];
+  if (!item) return undefined;
+  if (place === "face" && id === "blush") return { svg: blushSprite(base, "#f58fa8"), at: [0, 0] };
+  return { svg: item.svg, at: anchors[base].at[place] };
+}
 
 /**
  * The giver's side view during a Kiss or Hug, facing right (mirrored to face left). Every profile puts its
@@ -166,8 +192,6 @@ export const profiles: Record<BaseName, string> = {
   ]),
 };
 const blushPink = { r: "#ff7a9c" };
-/** The blush after a Kiss or Hug: one overlay every Base shares. */
-export const blushArt = pix(row(9, "...rr.....rr...."), blushPink);
 /** Overlays for the profiles. `hugPaws` is 32 wide, centred on the giver, so it reaches over the receiver's body. */
 export const profileArt = {
   eyeClosed: pix(row(7, "..........bb....", "..........kk....")),
