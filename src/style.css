@@ -550,3 +550,4 @@ button.bubble { cursor: pointer; box-shadow: 0 0 0 1px var(--accent); }
 .wardrobe .preview { align-self: center; zoom: 3; }
 .danger > summary { color: #e07a7a; }
 [hidden] { display: none !important; }
+.break-banner { position: absolute; left: 8px; right: 8px; bottom: 8px; display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; z-index: 4; }

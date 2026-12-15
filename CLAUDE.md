@@ -37,6 +37,7 @@ The human tunes layout with the dev Layout Editor (`?edit`) and leaves art notes
 - `docs/agents/codebase.md`: code layout, testing conventions and traps.
 - `GLOSSARY.md` and `docs/adr/`: see `docs/agents/domain.md`.
 - `docs/goals.md`: ideas not yet ticketed.
+- `CHANGELOG.md` and `docs/release.md`: add each user-visible change to `[Unreleased]`. Every deploy ships under a new release tag, so read `docs/release.md` before deploying.
 - Issues: GitHub (`sushantpadha/mitsein`) via `gh`. See `docs/agents/issue-tracker.md`. Triage labels (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`): `docs/agents/triage-labels.md`.
 
 ## Model usage

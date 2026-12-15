@@ -274,7 +274,10 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     fit();
     store.set(ZOOM_KEY, String(zoom));
   };
-  stage.append(h("div", { class: "scene-scroll" }, sceneBox), overlay);
+  // "Join X's Break" offers float over the top of the stage.
+  const banner = h("div", { class: "break-banner", role: "group", "aria-label": "Break invitations" });
+  let bannerKey = "";
+  stage.append(h("div", { class: "scene-scroll" }, sceneBox), banner, overlay);
   const screen = h(
     "div",
     { class: "room-screen" },
@@ -347,6 +350,12 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     scene.update(devHolds ? devHolds(view) : view, sel, now);
     strip.update(view, sel, now);
     for (const p of [...Object.values(panels), settings]) p.update(view);
+    const inv = JSON.stringify(view.invitations.map((i) => i.host));
+    if (inv !== bannerKey) {
+      bannerKey = inv;
+      banner.replaceChildren(...view.invitations.map((i) => h("button", { class: "btn primary", onclick: () => void client.joinBreak(roomId, i.host) }, `Join ${i.hostName}'s Break`)));
+    }
+    banner.hidden = !view.invitations.length;
     jamChip.hidden = !view.jamLink;
     if (view.jamLink) jamChip.href = view.jamLink;
   }

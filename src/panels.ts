@@ -184,7 +184,7 @@ function soundsSection(): Panel {
     "aria-label": "Master volume",
     oninput: () => sounds.set({ ...sounds.settings(), volume: Number(volume.value) / 100 }),
   });
-  const groupLabel: Record<SoundGroup, string> = { effects: "Effects", music: "Music", ambient: "Focus music" };
+  const groupLabel: Record<SoundGroup, string> = { effects: "Effects", music: "Lofi", ambient: "Focus music" };
   const groupBtns = groups.map((g) =>
     h("button", { class: "btn small", "data-group": g, onclick: () => sounds.set({ ...sounds.settings(), groups: { ...sounds.settings().groups, [g]: !sounds.settings().groups[g] } }) }, groupLabel[g]),
   );
@@ -222,7 +222,7 @@ function soundsSection(): Panel {
       h("div", { class: "row" }, h("span", { class: "label" }, "Volume"), volume),
       h("div", { class: "row", role: "group", "aria-label": "Sound groups" }, ...groupBtns),
       h("div", { class: "row", role: "group", "aria-label": "Focus music loop" }, h("span", { class: "label" }, "Focus music"), ...loopBtns),
-      h("div", { class: "row" }, next, h("span", { class: "muted" }, "Music and Focus music play during your Focus.")),
+      h("div", { class: "row" }, next, h("span", { class: "muted" }, "Lofi and Focus music play during your Focus.")),
       h("details", { class: "advanced" }, h("summary", {}, "Advanced: each effect"), h("div", { class: "sound-list" }, ...effects.map((e) => h("div", { class: "sound-row" }, e.toggle, e.play)))),
   );
   return {
@@ -368,16 +368,12 @@ export function timerPanel(ctx: RoomContext): Panel {
     h("button", { class: "btn small", "data-activity": a, onclick: () => client.setBreakActivity(ctx.roomId, a).catch((e) => console.warn("Activity not set:", e)) }, label),
   );
   const activityRow = h("div", { class: "row", role: "group", "aria-label": "Break Activity" }, h("span", { class: "label" }, "On my Break"), ...activityBtns);
-  const invites = h("div", { class: "row" });
   const focusLen = h("input", { class: "input num", type: "number", min: 1, max: 180, "aria-label": "Focus minutes" });
   const breakLen = h("input", { class: "input num", type: "number", min: 1, max: 60, "aria-label": "Break minutes" });
-  let invitesKey = "";
-  const invitesSection = section("Breaks together", invites);
   const el = h(
     "div",
     { class: "panel-stack" },
     section("Timer", status, h("div", { class: "row timer-row" }, startFocus, startBreak, stop), activityRow),
-    invitesSection,
     h(
       "details",
       { class: "advanced" },
@@ -416,16 +412,6 @@ export function timerPanel(ctx: RoomContext): Panel {
       activityRow.hidden = t.phase !== "break";
       for (const b of activityBtns) b.setAttribute("aria-pressed", String(b.dataset.activity === me.activity));
       for (const [input, v] of [[focusLen, t.focusMin], [breakLen, t.breakMin]] as const) if (input.ownerDocument.activeElement !== input) input.value = String(v);
-      invitesSection.hidden = !view.invitations.length;
-      const key = JSON.stringify(view.invitations.map((i) => i.host));
-      if (key !== invitesKey) {
-        invitesKey = key;
-        invites.replaceChildren(
-          ...(view.invitations.length
-            ? view.invitations.map((i) => h("button", { class: "btn primary", onclick: () => client.joinBreak(ctx.roomId, i.host) }, `Join ${i.hostName}'s Break`))
-            : []),
-        );
-      }
     },
   };
 }
