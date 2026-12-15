@@ -14,6 +14,4 @@ Ideas we want eventually but haven't specced. When one becomes a GitHub issue, r
 
 From playtesting Drinks (#20) and Sounds (#21).
 
-- **Fill popup.** While filling someone else's Mug, the Drink choice should show only at the machine. Today it also shows up front on the Fill Mug press.
-- **Paws while drinking.** The paws move away from the body during a sip.
 - **Accessories during rotation, Hug and Kiss.** They still don't stay on the body. This is the open part of #19 (accessories move as one).
