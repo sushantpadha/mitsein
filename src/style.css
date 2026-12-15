@@ -521,3 +521,4 @@ button.bubble { cursor: pointer; box-shadow: 0 0 0 1px var(--accent); }
 .drink-pop { position: absolute; z-index: 6; display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 6px; background: var(--bg, #fff); border: 2px solid var(--line); }
 .drink-pop[hidden] { display: none; }
 .drink-pop .refill-same { grid-column: 1 / -1; padding: 8px; font-weight: bold; }
+.drink-pop .drink-group { grid-column: 1 / -1; font-size: 0.75em; text-transform: uppercase; opacity: 0.7; }

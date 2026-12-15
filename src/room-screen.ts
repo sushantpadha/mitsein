@@ -13,7 +13,7 @@ import { actionsPanel, mePanel, timerPanel, timerText, type Panel } from "./pane
 import { actionArt } from "./assets";
 import { chatPanel } from "./chat-panel";
 import type { ReactionKind, RoomState, Vessel } from "./room-client";
-import { drinkInfo, drinkKinds, drinkName, type DrinkKind } from "./drinks";
+import { drinkGroups, drinkInfo, drinkName, type DrinkKind } from "./drinks";
 import { createScene, fitScale, ROOM_H, ROOM_W } from "./room-scene";
 import { createStrip } from "./status-strip";
 import { roomView, type RoomView } from "./view-model";
@@ -109,8 +109,13 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     pickDrink: (pick: (d: DrinkKind) => void, same: DrinkKind, from?: HTMLElement) => pickDrink(pick, same, from),
     refillMug,
     fillMug(to: string, same: DrinkKind) {
-      const send = (d: DrinkKind) => void client.sendPhysical(roomId, to, "fill-mug", d).catch((e) => console.warn("Not sent:", e));
-      if (!scene.startAsk(me.uid, (cancel) => pickDrink((d) => (scene.endAsk(me.uid), send(d)), same, undefined, cancel))) pickDrink(send, same);
+      // Mid ask-walk (or any busy state): no second ask, and no popup up front.
+      if (scene.busy(me.uid)) return;
+      const send = (d: DrinkKind, failed?: () => void) =>
+        void client.sendPhysical(roomId, to, "fill-mug", d).catch((e) => (console.warn("Not sent:", e), failed?.()));
+      const asked = (d: DrinkKind) => (scene.endAsk(me.uid, to), send(d, () => scene.cancelAsk(me.uid)));
+      if (scene.startAsk(me.uid, (cancel) => pickDrink(asked, same, undefined, cancel))) refresh();
+      else pickDrink((d) => send(d), same);
     },
   };
   const chat = chatPanel(roomId, me.uid, (on) => tabButtons.find((b) => b.dataset.tab === "chat")?.classList.toggle("unread", on), (from) => hear("chat", from));
@@ -184,14 +189,25 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
   }
   /** My Mug refill: walk to the machine and ask there; with no walk possible, ask at once. */
   function refillMug() {
-    if (!scene.startRefill(me.uid)) pickDrink(refillWith(), myDrink());
+    if (scene.busy(me.uid)) return;
+    if (scene.startRefill(me.uid)) refresh();
+    else pickDrink(refillWith(), myDrink());
   }
   let popCancel: (() => void) | undefined;
   const myDrink = () => view?.members.find((m) => m.isMe)?.mug.drink ?? "coffee";
   function pickDrink(pick: (d: DrinkKind) => void, same: DrinkKind, from?: HTMLElement, cancel?: () => void) {
+    // A popup already open is cancelled first, so its trip doesn't stay stuck at the machine.
+    closeDrinkPop();
     popFrom = from;
     popCancel = cancel;
-    drinkPop.replaceChildren(h("button", { class: "btn refill-same", onclick: () => ((popCancel = undefined), closeDrinkPop(), pick(same)) }, `Refill ${drinkInfo[same].label}`), ...drinkKinds.map((d) => h("button", { class: "btn small", onclick: () => ((popCancel = undefined), closeDrinkPop(), pick(d)) }, drinkName(d))));
+    const choose = (d: DrinkKind) => () => ((popCancel = undefined), closeDrinkPop(), pick(d));
+    drinkPop.replaceChildren(
+      h("button", { class: "btn refill-same", onclick: choose(same) }, `Refill ${drinkInfo[same].label}`),
+      ...drinkGroups.flatMap(([group, ds]) => [
+        h("span", { class: "drink-group", "aria-hidden": "true" }, group),
+        ...ds.map((d) => h("button", { class: "btn small", "aria-label": `${drinkName(d)}, ${group.toLowerCase()}`, onclick: choose(d) }, drinkName(d))),
+      ]),
+    );
     drinkPop.style.left = `${22 * sceneK}px`;
     drinkPop.style.top = `${4 * sceneK}px`;
     drinkPop.style.maxWidth = `${(ROOM_W - 22) * sceneK}px`;

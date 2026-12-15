@@ -1,7 +1,7 @@
 import { ref, serverTimestamp, set, update } from "firebase/database";
 import { describe, expect, it } from "vitest";
 import { roomWith } from "./people";
-import { drinkInfo, drinkKinds } from "../src/drinks";
+import { drinkGroups, drinkInfo, drinkKinds } from "../src/drinks";
 import { physicalSentence } from "../src/inbox";
 import { MUG_FULL } from "../src/room-client";
 import type { RoomView } from "../src/view-model";
@@ -13,6 +13,13 @@ describe("Drinks", () => {
   it("there are eight, four hot and four cold", () => {
     expect(drinkKinds).toHaveLength(8);
     expect(drinkKinds.filter((d) => drinkInfo[d].hot)).toEqual(["coffee", "tea", "cocoa", "matcha"]);
+  });
+
+  it("the Drink choice groups them under Hot and Cold, so temperature never rests on colour", () => {
+    expect(drinkGroups).toEqual([
+      ["Hot", ["coffee", "tea", "cocoa", "matcha"]],
+      ["Cold", ["lemonade", "berry-juice", "milk", "iced-tea"]],
+    ]);
   });
 
   it("a new Mug holds coffee, and a Mug with no Drink record reads as coffee", async () => {

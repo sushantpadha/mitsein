@@ -85,6 +85,8 @@ export function ago(ms: number) {
 
 /** At most how long a fill holds the receiver's drink at its old level on screen, should its walk never finish. */
 const FILL_HOLD_MAX = 120_000;
+/** How long I wait at the machine after choosing a Fill Mug's Drink for its event (queued offline, say) before walking home. */
+const FILL_WAIT_MS = 15_000;
 /** How long a Kiss or Hug walk-up takes, from its event's `at`. A client later than this skips it. */
 export const WALKUP_MS = 8500;
 
@@ -293,6 +295,8 @@ interface Parts {
   choose?: (seed: number, drink: DrinkKind) => void;
   /** Cancels my own refill trip under way. */
   trip?: () => void;
+  /** My Fill Mug ask at the machine: `to` once the Drink is chosen, until the Fill's walk takes over; `home` walks back. */
+  ask?: { to?: string; timer?: number; home: () => void };
   /** Giving or getting a Kiss or Hug. */
   phys: boolean;
   pos: Pt;
@@ -622,8 +626,13 @@ export function createScene(handlers: SceneHandlers) {
   function fillWalk(e: EventView, view: RoomView, now: () => number) {
     const giver = parts.get(e.from), recv = parts.get(e.to);
     const gm = view.members.find((m) => m.uid === e.from), rm = view.members.find((m) => m.uid === e.to);
+    // My own Fill Mug after an ask: I wait at the machine, held busy (see endAsk). The walk starts from there, or I go home.
+    const ask = e.kind === "fill-mug" && giver?.ask?.to === e.to ? giver.ask : undefined;
+    if (ask) (clearTimeout(ask.timer), (giver!.ask = undefined), (giver!.trip = undefined), (giver!.phys = false));
     const skip = () => void shownFull.add(e.id);
-    if (!giver || !recv || !gm || !rm || giver.phys || recv.phys || rm.presence === "away") return skip();
+    // Not walked: show it full, and send me home from the machine.
+    const bail = () => (skip(), ask?.home());
+    if (!giver || !recv || !gm || !rm || giver.phys || recv.phys || rm.presence === "away") return bail();
     const drink: Vessel = e.kind === "fill-mug" ? "mug" : "bottle";
     const floor = floorOf(view, e.from);
     const home = gm.spot.atDesk;
@@ -639,7 +648,7 @@ export function createScene(handlers: SceneHandlers) {
     const plan = machinePlan(e.at);
     const pick = ms(legs.there), atMachine = pick + 400 + ms(legs.toMachine), back = atMachine + plan.end;
     const putDownAt = back + ms(legs.back), homeAt = putDownAt + 500, endMs = homeAt + ms(legs.home);
-    if (now() - e.at > endMs) return skip();
+    if (now() - e.at > endMs) return bail();
     giver.phys = recv.phys = true;
     rest(giver, gm);
     rest(recv, rm);
@@ -742,9 +751,10 @@ export function createScene(handlers: SceneHandlers) {
       onDesk.classList.remove("carried");
       p.trip = undefined;
     };
-    p.trip = () => (end(), paint(p));
+    const trip = () => (end(), paint(p));
+    p.trip = trip;
     const home = (then?: () => void) =>
-      walk(p, lowRoute(spot, atDesk, floor.all, floor.all, floor.without(m.uid)), () => {
+      walk(p, lowRoute(p.pos, atDesk, floor.all, floor.all, floor.without(m.uid)), () => {
         end();
         p.face = m.spot.facing;
         paint(p);
@@ -762,7 +772,15 @@ export function createScene(handlers: SceneHandlers) {
       p.face = "left";
       p.act = "giver";
       paint(p);
+      // Before the choice, or after a refill write that failed once its local copy had started the pour: stop the
+      // visit (its steps and the cup at the machine) and walk home once.
       const cancel = () => {
+        // A write that fails after the trip ended leaves whatever comes next alone.
+        if (p.trip !== trip) return;
+        timers.forEach(clearTimeout);
+        timers.length = 0;
+        undo();
+        undo = () => {};
         p.choose = undefined;
         p.act = "";
         carry(p, kind, null);
@@ -803,26 +821,47 @@ export function createScene(handlers: SceneHandlers) {
       if (!p || !m || !last || p.pose !== "desk" || p.walk !== undefined || p.trip || p.phys) return false;
       const floor = floorOf(last, uid);
       const spot = machineSpot(REFILL_SPOT, floor.all);
-      p.trip = () => ((p.trip = undefined), paint(p));
+      const home = () => {
+        const held = !!p.ask?.to;
+        clearTimeout(p.ask?.timer);
+        p.ask = undefined;
+        p.act = "";
+        // The walk keeps them busy; held, they are free again from here.
+        if (held) p.phys = false;
+        walk(p, lowRoute(p.pos, m.spot.atDesk, floor.all, floor.all, floor.without(uid)), () => {
+          p.trip = undefined;
+          p.face = m.spot.facing;
+          paint(p);
+        }, TRIP_STEP);
+      };
+      p.trip = () => ((p.trip = undefined), (p.ask = undefined), paint(p));
+      p.ask = { home };
       walk(p, lowRoute(m.spot.atDesk, spot, floor.all, floor.without(uid)), () => {
         p.face = "left";
         p.act = "giver";
         paint(p);
-        ask(() => {
-          p.act = "";
-          walk(p, lowRoute(spot, m.spot.atDesk, floor.all, floor.all, floor.without(uid)), () => {
-            p.trip = undefined;
-            p.face = m.spot.facing;
-            paint(p);
-          }, TRIP_STEP);
-        });
+        ask(home);
       }, TRIP_STEP);
       return true;
     },
-    /** The Drink is chosen: the Fill's walk takes over from the machine. */
-    endAsk(uid: string) {
+    /**
+     * The Drink is chosen and the Fill to `to` is being sent: held busy at the machine until its walk takes over (see
+     * fillWalk). With no Fill in FILL_WAIT_MS, or after cancelAsk, they walk home.
+     */
+    endAsk(uid: string, to: string) {
       const p = parts.get(uid);
-      if (p) (p.trip = undefined, (p.act = ""));
+      if (!p?.ask) return;
+      // A goal change (a Break) drops the wait; the Fill, if it comes, walks from wherever they are.
+      p.trip = () => (clearTimeout(p.ask?.timer), (p.ask = undefined), (p.phys = false), (p.trip = undefined), paint(p));
+      p.act = "";
+      paint(p);
+      p.phys = true;
+      p.ask.to = to;
+      p.ask.timer = window.setTimeout(p.ask.home, FILL_WAIT_MS);
+    },
+    /** The Fill was not sent: walk home from the machine. */
+    cancelAsk(uid: string) {
+      parts.get(uid)?.ask?.home();
     },
     update(view: RoomView, selected: string | null, now: number) {
       last = view;

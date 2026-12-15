@@ -17,5 +17,11 @@ export const drinkInfo: Record<DrinkKind, { label: string; hot: boolean; color: 
 /** A missing or unknown Drink reads as coffee. */
 export const drinkOf = (d: string | undefined): DrinkKind => (d && d in drinkInfo ? (d as DrinkKind) : "coffee");
 
+/** The Drink choice's two groups, so temperature never rests on colour. */
+export const drinkGroups: [string, DrinkKind[]][] = [
+  ["Hot", drinkKinds.filter((d) => drinkInfo[d].hot)],
+  ["Cold", drinkKinds.filter((d) => !drinkInfo[d].hot)],
+];
+
 /** "Cocoa" */
 export const drinkName = (d: DrinkKind) => drinkInfo[d].label[0].toUpperCase() + drinkInfo[d].label.slice(1);
