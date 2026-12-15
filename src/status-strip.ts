@@ -22,8 +22,10 @@ interface Chip {
 /** Extra text for a Member's timer slot; filled in by the timer feature. */
 export type TimerText = (m: MemberView, now: number) => string;
 
-export function createStrip(el: HTMLElement, onSelect: (uid: string) => void, timerText: TimerText = () => "") {
+export function createStrip(el: HTMLElement, onSelect: (uid: string) => void, timerText: TimerText = () => "", onAway: (away: boolean) => void = () => {}) {
   const chips = new Map<string, Chip>();
+  let away = false;
+  const awayBtn = h("button", { class: "away-toggle", title: "Appear Away", onclick: () => onAway(!away) }, "💤");
 
   function chipFor(m: MemberView) {
     let c = chips.get(m.uid);
@@ -53,6 +55,12 @@ export function createStrip(el: HTMLElement, onSelect: (uid: string) => void, ti
       for (const m of view.members) {
         const c = chipFor(m);
         order.push(c.el);
+        if (m.isMe) {
+          away = !!m.manualAway;
+          awayBtn.setAttribute("aria-pressed", String(away));
+          awayBtn.setAttribute("aria-label", away ? "Appearing Away, tap to appear Online" : "Appear Away");
+          order.push(awayBtn);
+        }
         const key = JSON.stringify(m.character);
         if (key !== c.key) {
           c.key = key;

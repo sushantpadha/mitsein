@@ -542,3 +542,11 @@ button.bubble { cursor: pointer; box-shadow: 0 0 0 1px var(--accent); }
 .advanced > summary { cursor: pointer; font-size: 11px; color: var(--accent); margin: 4px 0 8px; }
 .timer-row { flex-wrap: wrap; }
 .timer-row .big { flex: 1 1 100%; order: -1; min-height: 44px; }
+.away-toggle { flex: none; align-self: flex-start; padding: 2px 4px; font-size: 12px; background: var(--panel); border: 2px solid var(--panel-hi); cursor: pointer; opacity: 0.6; }
+.away-toggle[aria-pressed="true"] { opacity: 1; border-color: var(--accent); }
+.jam-chip { white-space: nowrap; }
+.wardrobe { position: fixed; inset: 0; z-index: 60; overflow-y: auto; border-radius: 0; display: flex; flex-direction: column; gap: 8px; }
+.wardrobe[hidden] { display: none; }
+.wardrobe .preview { align-self: center; zoom: 3; }
+.danger > summary { color: #e07a7a; }
+[hidden] { display: none !important; }

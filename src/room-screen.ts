@@ -263,11 +263,12 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
         }),
       ),
     );
-  const strip = createStrip(stripEl, select, (m) => timerText(m.timer));
+  const strip = createStrip(stripEl, select, (m) => timerText(m.timer), (away) => void client.setManualAway(roomId, away).catch((e) => console.warn("Away not saved:", e)));
   // Zoom steps away from the fitted scale; zoomed in, the Room scrolls inside its own box so the overlay stays put.
   let zoom = Math.min(ZOOM_MAX, Number(store.get(ZOOM_KEY)) || 0);
-  const zoomOut = h("button", { class: "btn small", "aria-label": "Zoom out", onclick: () => setZoom(zoom - 1) }, "−");
-  const zoomIn = h("button", { class: "btn small", "aria-label": "Zoom in", onclick: () => setZoom(zoom + 1) }, "+");
+  // Pinch or Ctrl+wheel zooms; a plain wheel zooms too while the Room isn't scrolling. Reset shows only when zoomed.
+  const zoomReset = h("button", { class: "btn small", "aria-label": "Reset zoom", hidden: true, onclick: () => setZoom(0) }, "⤢");
+  const jamChip = h("a", { class: "btn small jam-chip", target: "_blank", rel: "noopener noreferrer", hidden: true }, "♪ Join jam");
   const setZoom = (z: number) => {
     zoom = Math.min(ZOOM_MAX, z);
     fit();
@@ -277,7 +278,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
   const screen = h(
     "div",
     { class: "room-screen" },
-    h("header", { class: "room-header" }, h("a", { class: "btn small", href: "#/", "aria-label": "My Rooms" }, "◂"), title, zoomOut, zoomIn, gear),
+    h("header", { class: "room-header" }, h("a", { class: "btn small", href: "#/", "aria-label": "My Rooms" }, "◂"), title, jamChip, zoomReset, gear),
     stage,
     h("aside", { class: "side" }, stripEl, panel, tabbar),
     sheet,
@@ -294,13 +295,38 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     refresh(); // the Chat panel marks a chat read once it shows
   }
   selectTab(tab);
+  const scroller = stage.querySelector(".scene-scroll") as HTMLElement;
+  stage.addEventListener(
+    "wheel",
+    (e) => {
+      if (!e.ctrlKey && scroller.scrollHeight > scroller.clientHeight + 1) return;
+      if (!e.ctrlKey && scroller.scrollWidth > scroller.clientWidth + 1) return;
+      e.preventDefault();
+      setZoom(Math.max(-3, zoom + (e.deltaY < 0 ? 1 : -1)));
+    },
+    { passive: false },
+  );
+  let pinch = 0;
+  const dist = (t: TouchList) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+  stage.addEventListener("touchstart", (e) => e.touches.length === 2 && (pinch = dist(e.touches)), { passive: true });
+  stage.addEventListener(
+    "touchmove",
+    (e) => {
+      if (e.touches.length !== 2 || !pinch) return;
+      const d = dist(e.touches);
+      if (Math.abs(d - pinch) < 40) return;
+      setZoom(Math.max(-3, zoom + (d > pinch ? 1 : -1)));
+      pinch = d;
+    },
+    { passive: true },
+  );
+  stage.addEventListener("touchend", () => (pinch = 0), { passive: true });
 
   const fit = () => {
     const base = fitScale(stage.clientWidth, stage.clientHeight);
     // Never below 1x, even when a saved zoom out came from a bigger screen.
     const k = Math.max(1, base + zoom);
-    zoomOut.disabled = k - 1 < 1;
-    zoomIn.disabled = zoom >= ZOOM_MAX;
+    zoomReset.hidden = zoom === 0;
     sceneBox.style.setProperty("--scene-w", `${ROOM_W * k}px`);
     sceneBox.style.setProperty("--scene-h", `${ROOM_H * k}px`);
     scene.el.style.transform = `scale(${k})`;
@@ -321,6 +347,8 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     scene.update(devHolds ? devHolds(view) : view, sel, now);
     strip.update(view, sel, now);
     for (const p of [...Object.values(panels), settings]) p.update(view);
+    jamChip.hidden = !view.jamLink;
+    if (view.jamLink) jamChip.href = view.jamLink;
   }
   const tick = setInterval(refresh, 1000);
 

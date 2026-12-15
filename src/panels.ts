@@ -66,16 +66,36 @@ function characterEditor(): Panel {
     ]),
   ];
   const choices = groups.flatMap(([, cs]) => cs);
-  const el = section(
-    "Character",
-    preview,
-    ...groups.map(([label, cs]) => h("div", { class: "row", role: "group", "aria-label": label }, h("span", { class: "label" }, label), ...cs.map((c) => c.b))),
+  // The Wardrobe: a full screen over the sheet, one group at a time.
+  let shown = 0;
+  const wardPreview = h("div", { class: "preview" });
+  const rows = groups.map(([label, cs]) => h("div", { class: "row", role: "group", "aria-label": label }, ...cs.map((c) => c.b)));
+  const groupTabs = groups.map(([label], i) => h("button", { class: "btn small choice", role: "tab", onclick: () => showGroup(i) }, label));
+  const showGroup = (i: number) => {
+    shown = i;
+    rows.forEach((r, j) => (r.hidden = j !== i));
+    groupTabs.forEach((t, j) => t.setAttribute("aria-pressed", String(j === i)));
+  };
+  showGroup(0);
+  const wardrobe = h(
+    "div",
+    { class: "wardrobe frame", role: "dialog", "aria-label": "Wardrobe", hidden: true, onkeydown: (e: KeyboardEvent) => e.key === "Escape" && (e.stopPropagation(), closeWardrobe()) },
+    h("div", { class: "sheet-head" }, h("h2", {}, "Wardrobe"), h("button", { class: "btn small", onclick: () => closeWardrobe() }, "Done")),
+    wardPreview,
+    h("div", { class: "row", role: "tablist", "aria-label": "Wardrobe groups" }, ...groupTabs),
+    ...rows,
   );
+  const open = h("button", { class: "btn small", onclick: () => ((wardrobe.hidden = false), (wardrobe.querySelector(".sheet-head button") as HTMLElement).focus()) }, "Change look");
+  function closeWardrobe() {
+    wardrobe.hidden = true;
+    open.focus();
+  }
+  const el = section("Character", preview, open, wardrobe);
   return {
     el,
     update(view) {
       const next = view.members.find((m) => m.isMe)?.character;
-      if (JSON.stringify(next) !== JSON.stringify(current)) preview.replaceChildren(characterSprite(next));
+      if (JSON.stringify(next) !== JSON.stringify(current)) (preview.replaceChildren(characterSprite(next)), wardPreview.replaceChildren(characterSprite(next)));
       current = next;
       choices.forEach((c) => c.sync());
     },
@@ -135,31 +155,6 @@ function roomSettings(ctx: RoomContext): Panel {
       "div",
       { class: "row" },
       h("button", { class: "btn small", onclick: async (e: Event) => (await winOf(e).navigator.clipboard?.writeText(link.value), say("Link copied.")) }, "Copy link"),
-      h(
-        "button",
-        {
-          class: "btn small",
-          onclick: async (e: Event) => {
-            if (!winOf(e).confirm("Reset the share link? The old link will stop working.")) return;
-            await client.resetLink(ctx.roomId);
-            say("New link made.");
-          },
-        },
-        "Reset link",
-      ),
-      h(
-        "button",
-        {
-          class: "btn small",
-          onclick: async (e: Event) => {
-            const last = view?.members.length === 1;
-            if (!winOf(e).confirm(last ? "You're the last Member. Leaving deletes this Room. Leave?" : "Leave this Room? Your Desk will be freed.")) return;
-            await client.leaveRoom(ctx.roomId);
-          },
-        },
-        "Leave Room",
-      ),
-      h("button", { class: "btn small quiet", onclick: () => ctx.signOut() }, "Sign out"),
     ),
     status,
   );
@@ -240,9 +235,9 @@ function stack(...panels: Panel[]): Panel {
   return { el: h("div", { class: "panel-stack" }, ...panels.map((p) => p.el)), update: (v) => panels.forEach((p) => p.update(v)) };
 }
 
-function you(ctx: RoomContext): Panel {
-  let away = false;
-  const awayBtn = h("button", { class: "btn small", onclick: () => client.setManualAway(ctx.roomId, !away) }, "Appear Away");
+/** Alerts and Pop out, then the Danger group: Reset link, Leave Room, Sign out. */
+function account(ctx: RoomContext): Panel {
+  let view: RoomView | undefined;
   const notify = h("button", { class: "btn small", onclick: async () => (await notifier.request(), syncNotify()) }, "Turn on alerts");
   const syncNotify = () => {
     const p = notifier.permission();
@@ -252,12 +247,44 @@ function you(ctx: RoomContext): Panel {
   };
   return {
     el: section(
-      "You",
-      h("div", { class: "row" }, awayBtn, notify, ctx.popOut ? h("button", { class: "btn small", onclick: ctx.popOut }, "Pop out") : null),
+      "Account",
+      h("div", { class: "row" }, notify, ctx.popOut ? h("button", { class: "btn small", onclick: ctx.popOut }, "Pop out") : null),
+      h(
+        "details",
+        { class: "advanced danger" },
+        h("summary", {}, "Danger"),
+        h(
+          "div",
+          { class: "row" },
+          h(
+            "button",
+            {
+              class: "btn small",
+              onclick: async (e: Event) => {
+                if (!winOf(e).confirm("Reset the share link? The old link will stop working.")) return;
+                await client.resetLink(ctx.roomId);
+              },
+            },
+            "Reset link",
+          ),
+          h(
+            "button",
+            {
+              class: "btn small",
+              onclick: async (e: Event) => {
+                const last = view?.members.length === 1;
+                if (!winOf(e).confirm(last ? "You're the last Member. Leaving deletes this Room. Leave?" : "Leave this Room? Your Desk will be freed.")) return;
+                await client.leaveRoom(ctx.roomId);
+              },
+            },
+            "Leave Room",
+          ),
+          h("button", { class: "btn small quiet", onclick: () => ctx.signOut() }, "Sign out"),
+        ),
+      ),
     ),
-    update(view) {
-      away = !!view.members.find((m) => m.isMe)?.manualAway;
-      awayBtn.setAttribute("aria-pressed", String(away));
+    update(v) {
+      view = v;
       syncNotify();
     },
   };
@@ -320,7 +347,7 @@ export function actionsPanel(ctx: RoomContext): Panel {
 }
 
 export function mePanel(ctx: RoomContext): Panel {
-  return stack(you(ctx), soundsSection(), characterEditor(), roomSettings(ctx));
+  return stack(characterEditor(), soundsSection(), roomSettings(ctx), account(ctx));
 }
 
 
