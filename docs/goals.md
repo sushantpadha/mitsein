@@ -12,6 +12,4 @@ Ideas we want eventually but haven't specced. When one becomes a GitHub issue, r
 
 ## Bugs to fix next session
 
-From playtesting Drinks (#20) and Sounds (#21).
-
-- **Accessories during rotation, Hug and Kiss.** They still don't stay on the body. This is the open part of #19 (accessories move as one).
+See #24: Fill Mug ask flow (stranded sender, busy gap, Send tab guard, other clients), hot/cold cue in the Drink popup, and Accessories drifting in rotation, Hug and Kiss (open part of #19).
