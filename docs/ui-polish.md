@@ -56,6 +56,10 @@ The checkboxes toggle five outlines. Drag a box edge to change it; its label sho
 
 Turn on "Notes" in the panel, then click any prop, piece of furniture or Character to pin a short note to it, such as "notebook pages should look open". Clicking an item that already has a note edits it, and saving an empty note deletes it. Notes show as pencil markers on the Room. When items overlap, the click goes to the top one. A note on "desk" applies to every Desk.
 
+### Effects
+
+The Effects section at the bottom of the panel triggers every sound and visual effect by hand, on the Character picked in "On". The ♪ buttons play each sound. Drinking, Tilting, Kick, and Kiss or Hug (to the second pick) play once. The Drink and presence menus, Cooled and Blushing hold until changed or "Clear holds"; a held Drink shows its steam or condensation. Held effects change only your own screen, never Firebase. The section uses the real scene and sound code, so what you see is what the Room does.
+
 ### Hand it to an agent
 
 "Copy for Claude" copies one plain-text block to the clipboard. It lists every changed value written as the code it replaces (for example `mug: [31, 11],` or `const SIT_IN = 15;`), then every note with its item and position. Paste the block into chat and the agent applies it to `src/desk-layout.ts`.

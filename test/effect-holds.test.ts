@@ -1,0 +1,27 @@
+import { describe, expect, it } from "vitest";
+import { applyHolds } from "../src/effect-holds";
+import type { MemberView, RoomView } from "../src/view-model";
+
+const member = (uid: string): MemberView =>
+  ({ uid, presence: "online", mug: { sips: 0, level: 0, cooled: false, drink: "coffee", marshmallow: false } }) as MemberView;
+const view = (): RoomView => ({ members: [member("ana"), member("kai")], football: { x: 88, y: 120 } }) as RoomView;
+
+describe("applyHolds", () => {
+  it("leaves the view alone with no holds", () => {
+    expect(applyHolds(view(), {})).toEqual(view());
+  });
+  it("puts a held Drink in the picked Member's Mug, with a sip left so it steams or sweats", () => {
+    const v = applyHolds(view(), { uid: "ana", drink: "iced-tea" });
+    expect(v.members[0].mug).toMatchObject({ drink: "iced-tea", sips: 1 });
+    expect(v.members[1]).toEqual(member("kai"));
+  });
+  it("cools the Mug when held Offline, as the view model does", () => {
+    const v = applyHolds(view(), { uid: "kai", presence: "offline" });
+    expect(v.members[1].presence).toBe("offline");
+    expect(v.members[1].mug.cooled).toBe(true);
+  });
+  it("holds the Football where it was kicked", () => {
+    const v = applyHolds(view(), { football: { x: 40, y: 110, via: [{ x: 20, y: 115 }] } });
+    expect(v.football).toEqual({ x: 40, y: 110, via: [{ x: 20, y: 115 }] });
+  });
+});

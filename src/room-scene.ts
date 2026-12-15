@@ -1090,6 +1090,16 @@ export function createScene(handlers: SceneHandlers) {
       const p = parts.get(uid);
       return !!p && busy(p);
     },
+    /** For the dev Effects viewer: replays a one-shot body motion. */
+    oneShot(uid: string, cls: "drinking" | "tilting") {
+      const p = parts.get(uid);
+      if (p) replay(p.sprite, cls);
+    },
+    /** For the dev Effects viewer: holds the blush on or off. */
+    blush(uid: string, on: boolean) {
+      const p = parts.get(uid);
+      if (p) ((p.act = on ? "blushing" : ""), paint(p));
+    },
     /**
      * Plays a Physical Action from its event's `at`. A fill: see fillWalk. A Kiss or Hug: the giver walks to the receiver's chair (~2 s), turns side-on and
      * acts (~3.5 s, eyes shut for the last 1.5 s), both blush as one heart floats up (~1 s) and the giver walks back (~2 s). Not played for an Away receiver, or once it's over.

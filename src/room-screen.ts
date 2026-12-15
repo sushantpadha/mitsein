@@ -217,7 +217,20 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     (drinkPop.firstElementChild as HTMLElement).focus();
   }
   const sceneBox = h("div", { class: "scene-box" }, scene.el, drinkPop);
-  if (import.meta.env.DEV && new URLSearchParams(location.search).has("edit")) void import("./layout-editor").then((m) => m.attachEditor(scene.el));
+  /** Dev Effects viewer: held effects laid over the view the scene draws. */
+  let devHolds: ((v: RoomView) => RoomView) | undefined;
+  if (import.meta.env.DEV && new URLSearchParams(location.search).has("edit"))
+    void Promise.all([import("./layout-editor"), import("./effects-viewer"), import("./effect-holds")]).then(([ed, fx, holds]) =>
+      ed.attachEditor(
+        scene.el,
+        fx.effectsSection({
+          scene,
+          view: () => view ?? undefined,
+          now: client.now,
+          hold: (hs) => ((devHolds = (v) => holds.applyHolds(v, hs)), refresh()),
+        }),
+      ),
+    );
   const strip = createStrip(stripEl, select, (m) => timerText(m.timer));
   // Zoom steps away from the fitted scale; zoomed in, the Room scrolls inside its own box so the overlay stays put.
   let zoom = Math.min(ZOOM_MAX, Number(store.get(ZOOM_KEY)) || 0);
@@ -272,7 +285,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     notifier.setTitle(`${view.name} · Mitsein`);
     listen(view, now);
     sounds.focus(view.members.find((m) => m.isMe)?.timer.phase === "focus");
-    scene.update(view, sel, now);
+    scene.update(devHolds ? devHolds(view) : view, sel, now);
     strip.update(view, sel, now);
     for (const p of Object.values(panels)) p.update(view);
   }

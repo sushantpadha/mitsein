@@ -79,7 +79,8 @@ const SVGNS = "http://www.w3.org/2000/svg";
 const LAYERS = { couch: "Couch block", floor: "Football floor", kick: "Kick range", wall: "WALL", walkup: "Walk-up route" } as const;
 type Layer = keyof typeof LAYERS;
 
-export function attachEditor(scene: HTMLElement) {
+/** `extra`: a section shown at the end of the panel (the Effects viewer). */
+export function attachEditor(scene: HTMLElement, extra?: HTMLElement) {
   const s = load();
   apply(s);
   const save = () => {
@@ -260,6 +261,7 @@ export function attachEditor(scene: HTMLElement) {
       h("button", { type: "button", onclick: copy }, "Copy for Claude"),
       " ",
       h("button", { type: "button", onclick: () => (localStorage.removeItem(KEY), location.reload()) }, "Reset"),
+      ...(extra ? [extra] : []),
     );
   }
   async function copy() {

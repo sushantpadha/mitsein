@@ -32,7 +32,7 @@ Anchor things where they touch the floor: centre a rug on the Couch's feet, not 
 | `src/sound-policy.ts`, `src/sounds.ts` | Pure policy for whether a sound plays, how loud and where; and the WebAudio synth with per-device Sounds settings. `sounds.ts` also plays the Focus music and ambient loops from `public/audio` (made by `scripts/make-audio.py`, listed in `CREDITS`); the service worker skips `/audio/`. `room-screen.ts` turns Room changes into sound events. |
 | `src/assets.ts` | The single asset manifest. All pixel art lives here. |
 | `src/home-page.ts`, `src/demo-room.ts` | The signed-out home page, with a demo Room that feeds made-up state through the real `roomView` and scene. No Firebase. |
-| `src/layout-editor.ts` | The dev-only Layout Editor (`?edit`). See `docs/ui-polish.md`. |
+| `src/layout-editor.ts`, `src/effects-viewer.ts`, `src/effect-holds.ts` | The dev-only Layout Editor (`?edit`) and its Effects section. See `docs/ui-polish.md`. |
 | `src/dev.ts` | Emulator config and the `?as=` sign-in. Only reachable behind `import.meta.env.DEV`. |
 | `src/dom.ts`, `src/firebase.ts` | The `h()` element builder, and Firebase bootstrap. |
 | `database.rules.json` | All security. |
