@@ -1,6 +1,6 @@
 // WebAudio synth for every Room sound, plus the per-device settings.
 // Nothing here decides *whether* a sound plays: that is sound-policy.ts.
-import { defaultSettings, groups, soundIds, soundPolicy, type SoundEvent, type SoundId, type SoundSettings } from "./sound-policy";
+import { bedPlays, defaultSettings, groups, soundIds, soundPolicy, type SoundEvent, type SoundId, type SoundSettings } from "./sound-policy";
 
 const KEY = "mitsein:sounds";
 
@@ -144,8 +144,76 @@ function playNow(sound: SoundId, volume: number, pan: number) {
   } catch {}
 }
 
+// Music and ambient: plain audio elements, made on first use, so nothing loads until a Focus starts.
+// They are local, unsynced and keep playing in a background tab.
+export const tracks = ["lofi-1-late-tea", "lofi-2-window-seat", "lofi-3-slow-lamp", "lofi-4-paper-planes", "lofi-5-last-train"] as const;
+export const loops = ["rain", "cafe", "fireplace", "wind"] as const;
+export type Loop = (typeof loops)[number];
+export const loopLabels: Record<Loop, string> = { rain: "Rain", cafe: "Café", fireplace: "Fireplace", wind: "Wind" };
+const BED_KEY = "mitsein:bed";
+const file = (name: string) => `${import.meta.env.BASE_URL}audio/${name}.ogg`;
+let loop: Loop = (() => {
+  try {
+    const l = localStorage.getItem(BED_KEY);
+    return loops.includes(l as Loop) ? (l as Loop) : "rain";
+  } catch {
+    return "rain";
+  }
+})();
+let track = 0;
+let focusing = false;
+let musicEl: HTMLAudioElement | null = null;
+let ambientEl: HTMLAudioElement | null = null;
+
+function bed() {
+  const music = bedPlays("music", settings, focusing);
+  const ambient = bedPlays("ambient", settings, focusing);
+  if (music) {
+    if (!musicEl) {
+      musicEl = new Audio();
+      musicEl.preload = "none";
+      musicEl.addEventListener("ended", () => sounds.nextTrack());
+    }
+    const src = new URL(file(tracks[track]), location.href).href;
+    if (musicEl.src !== src) musicEl.src = src;
+    musicEl.volume = settings.volume;
+    if (musicEl.paused) void musicEl.play().catch(() => {}); // refused before a gesture: the next tick retries
+  } else musicEl?.pause();
+  if (ambient) {
+    if (!ambientEl) {
+      ambientEl = new Audio();
+      ambientEl.preload = "none";
+      ambientEl.loop = true;
+    }
+    const src = new URL(file(`ambient-${loop}`), location.href).href;
+    if (ambientEl.src !== src) ambientEl.src = src;
+    ambientEl.volume = settings.volume;
+    if (ambientEl.paused) void ambientEl.play().catch(() => {});
+  } else ambientEl?.pause();
+}
+
 export const sounds = {
   unlock,
+  /** Tell the audio whether I am in a Focus; called every tick. */
+  focus(on: boolean) {
+    focusing = on;
+    bed();
+  },
+  nextTrack() {
+    track = (track + 1) % tracks.length;
+    bed();
+    listeners.forEach((l) => l());
+  },
+  trackName: () => tracks[track],
+  loop: () => loop,
+  setLoop(l: Loop) {
+    loop = l;
+    try {
+      localStorage.setItem(BED_KEY, l);
+    } catch {}
+    bed();
+    listeners.forEach((l) => l());
+  },
   settings: () => settings,
   /** Change settings and keep them on this device. */
   set(next: SoundSettings) {
@@ -154,6 +222,7 @@ export const sounds = {
       localStorage.setItem(KEY, JSON.stringify(next));
     } catch {}
     listeners.forEach((l) => l());
+    bed();
   },
   onChange(fn: () => void) {
     listeners.add(fn);

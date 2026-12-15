@@ -271,6 +271,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     title.textContent = view.name;
     notifier.setTitle(`${view.name} · Mitsein`);
     listen(view, now);
+    sounds.focus(view.members.find((m) => m.isMe)?.timer.phase === "focus");
     scene.update(view, sel, now);
     strip.update(view, sel, now);
     for (const p of Object.values(panels)) p.update(view);
@@ -396,7 +397,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     pip?.close();
     stop();
     chat.dispose();
-    clearInterval(tick);
+    (clearInterval(tick), sounds.focus(false));
     ro.disconnect();
     for (const e of activity) removeEventListener(e, active);
     document.removeEventListener("visibilitychange", onVisible);
