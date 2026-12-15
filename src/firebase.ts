@@ -1,6 +1,6 @@
 // Firebase bootstrap: config, emulators in dev, sign-in.
 import { initializeApp } from "firebase/app";
-import { getAuth, GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signOut, type User } from "firebase/auth";
+import { browserSessionPersistence, getAuth, GoogleAuthProvider, initializeAuth, onAuthStateChanged, signInWithPopup, signOut, type User } from "firebase/auth";
 import { getDatabase } from "firebase/database";
 import { connectEmulators, devSignIn, emulatorConfig } from "./dev";
 import { roomClient } from "./room-client";
@@ -16,7 +16,9 @@ const app = initializeApp(
         appId: import.meta.env.VITE_FIREBASE_APP_ID,
       },
 );
-export const auth = getAuth(app);
+// Dev `?as=` tabs keep their sign-in per tab; shared storage made bob sign alice out.
+const devAs = import.meta.env.DEV ? new URLSearchParams(location.search).get("as") : null;
+export const auth = import.meta.env.DEV && devAs ? initializeAuth(app, { persistence: browserSessionPersistence }) : getAuth(app);
 export const db = getDatabase(app);
 if (import.meta.env.DEV) connectEmulators(auth, db, location.hostname);
 

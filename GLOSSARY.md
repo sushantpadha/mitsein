@@ -80,6 +80,10 @@ _Avoid_: Idle animation, activity
 A Member's drink on their Desk. It holds 8 sips and empties only when their Character drinks from it.
 _Avoid_: Cup, coffee
 
+**Drink**:
+What is in a Mug: coffee, tea, cocoa, matcha, lemonade, berry juice, milk or iced tea. Each is hot or cold and differs only in colour. Whoever refills a Mug picks its Drink, and a Refill with a new Drink replaces what was left. A Mug whose Member is Offline is cooled: grey, with no steam or condensation.
+_Avoid_: Beverage, flavour
+
 **Water Bottle**:
 A Member's water on their Desk. Like the Mug it empties only when their Character drinks, but it holds 5 sips.
 _Avoid_: Bottle, flask
@@ -120,6 +124,10 @@ _Avoid_: Ball, soccer ball, toy
 **Break Invitation**:
 The offer a Member's Character makes to the Room when that Member starts a Break.
 _Avoid_: Break request, break notification
+
+**Jam link**:
+A link to a shared listening session (Spotify Jam, YouTube and so on) that any Member sets for the Room. Members open it outside Mitsein to listen together.
+_Avoid_: Playlist, stream
 
 ## Chat
 

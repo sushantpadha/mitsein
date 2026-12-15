@@ -515,3 +515,9 @@ button.bubble { cursor: pointer; box-shadow: 0 0 0 1px var(--accent); }
 
 .sound-list { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 8px; }
 .sound-row { display: grid; grid-template-columns: 1fr 30px; gap: 4px; }
+
+/* The Drink choice, popped out beside the coffee machine. */
+.scene-box { position: relative; }
+.drink-pop { position: absolute; z-index: 6; display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 6px; background: var(--bg, #fff); border: 2px solid var(--line); }
+.drink-pop[hidden] { display: none; }
+.drink-pop .refill-same { grid-column: 1 / -1; padding: 8px; font-weight: bold; }

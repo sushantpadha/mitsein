@@ -11,7 +11,7 @@ import {
   WALL, WATER_CUP, WATER_SPOT, WATER_STATION, lowRoute, machineSpot, solidCounter, sweep,
 } from "./desk-layout";
 import { h, svg } from "./dom";
-import { drinkInfo, drinkName } from "./drinks";
+import { drinkInfo, drinkName, drinkOf, type DrinkKind } from "./drinks";
 import { BOTTLE_FULL, MUG_FULL, type Character, type RoomTheme, type Vessel } from "./room-client";
 import type { EventView, MemberView, RoomView } from "./view-model";
 
@@ -97,6 +97,10 @@ export interface SceneHandlers {
   onKick?(path: Pt[]): void;
   /** My Character's working motion took a sip from my Mug or Water Bottle. */
   onSip?(drink: Vessel): void;
+  /** Someone's drink starts to fill at the machine. */
+  onPour?(by: string, drink: Vessel): void;
+  /** My Character stopped at the coffee machine and needs the Drink choice; `cancel` sends it home. */
+  onChoose?(cancel: () => void): void;
 }
 
 /** The Desk prop each working motion reaches for. */
@@ -283,6 +287,10 @@ interface Parts {
   act: string;
   /** The drink in the Character's paw on a trip to the machine. */
   carry: HTMLElement;
+  /** The colour of the drink in the paw on a trip: the old one until it is poured at the machine. */
+  tripColor?: string;
+  /** At the machine, waiting for the Drink choice: called with the refill's time and Drink once it is made. */
+  choose?: (seed: number, drink: DrinkKind) => void;
   /** Cancels my own refill trip under way. */
   trip?: () => void;
   /** Giving or getting a Kiss or Hug. */
@@ -453,17 +461,19 @@ export function createScene(handlers: SceneHandlers) {
     setLevel(s, level);
     p.carry.replaceChildren(s);
     p.carry.className = `carry carry-${drink} ${cls}`;
+    p.carry.style.setProperty("--drink", p.tripColor ?? drinkInfo.coffee.color);
   }
 
   /**
    * At the Refill Machine or Water Station, following `plan` (see machinePlan), with `at(ms, f)` running `f` that many ms
    * after arriving. The drink starts at `level` in the paw and ends full in the paw. Returns a cleanup for a cut-short trip.
    */
-  function visit(p: Parts, drink: Vessel, spot: Pt, level: number, plan: MachinePlan, at: (ms: number, f: () => void) => void, hits: (b: Box) => number) {
+  function visit(p: Parts, uid: string, drink: Vessel, spot: Pt, level: number, plan: MachinePlan, at: (ms: number, f: () => void) => void, hits: (b: Box) => number, newColor?: string) {
     const cupAt = drink === "mug" ? REFILL_CUP : WATER_CUP;
     // Side-on, facing the machine: the Refill Machine is on the left wall, the Water Station on the right.
     const toMachine = drink === "mug" ? "left" : "right";
     const cup = drink === "mug" ? mugSprite() : bottleSprite();
+    cup.style.setProperty("--drink", p.tripColor ?? drinkInfo.coffee.color);
     const sideOn = () => ((p.face = toMachine), (p.act = "giver"), paint(p));
     const setDown = (l: number, cls: string) => {
       carry(p, drink, null);
@@ -474,7 +484,12 @@ export function createScene(handlers: SceneHandlers) {
       el.append(cup);
     };
     /** Pours: the fill's height transitions up to full (see .pouring and .topping). */
-    const pour = () => requestAnimationFrame(() => requestAnimationFrame(() => setLevel(cup, 1)));
+    const pour = () => {
+      // The Drink changes colour here, at the machine, not before.
+      if (newColor) (cup.style.setProperty("--drink", newColor), (p.tripColor = newColor));
+      handlers.onPour?.(uid, drink);
+      requestAnimationFrame(() => requestAnimationFrame(() => setLevel(cup, 1)));
+    };
     at(0, () => {
       sideOn();
       setDown(level, "pouring");
@@ -623,6 +638,7 @@ export function createScene(handlers: SceneHandlers) {
     giver.phys = recv.phys = true;
     rest(giver, gm);
     rest(recv, rm);
+    const newColor = drink === "mug" ? drinkInfo[drinkOf((e.type === "physical" ? e.drink : undefined) ?? rm.mug.drink)].color : undefined;
     const onDesk = drink === "mug" ? recv.mug : recv.bottle;
     const faceRecv = spot.x < rm.spot.atDesk.x ? "right" : "left";
     let undo = () => {};
@@ -666,12 +682,13 @@ export function createScene(handlers: SceneHandlers) {
       snap(spot, faceRecv);
       onDesk.classList.add("carried");
       level = parseFloat(onDesk.style.getPropertyValue("--level")) || 0;
+      giver.tripColor = onDesk.style.getPropertyValue("--drink") || undefined;
       carry(giver, drink, level);
     });
     step(pick + 400, () => walk(giver, legs.toMachine, undefined, TRIP_STEP));
     step(atMachine, () => {
       snap(machine, giver.face);
-      undo = visit(giver, drink, machine, level, plan, (t, f) => step(atMachine + t, f), floor.all);
+      undo = visit(giver, e.from, drink, machine, level, plan, (t, f) => step(atMachine + t, f), floor.all, newColor);
     });
     step(back, () => walk(giver, legs.back, undefined, TRIP_STEP));
     step(putDownAt, () => {
@@ -697,6 +714,60 @@ export function createScene(handlers: SceneHandlers) {
   }
 
   const at = (s: Pt) => ({ left: `${s.x + 8}px`, top: `${s.y + 2}px` });
+  /**
+   * My Character's (or another's) trip to the Refill Machine or Water Station and back, on every client. With `refilledAt`
+   * the refill is in the data already. With null (my own Mug) the Character walks there carrying the old drink, stops at
+   * the machine and asks which Drink (handlers.onChoose); the refill is written then and the trip goes on from there.
+   */
+  function refillTrip(p: Parts, m: MemberView, view: RoomView, kind: Vessel, refilledAt: number | null) {
+    const atDesk = m.spot.atDesk;
+    const floor = floorOf(view, m.uid);
+    const spot = machineSpot(kind === "mug" ? REFILL_SPOT : WATER_SPOT, floor.all);
+    const onDesk = kind === "mug" ? p.mug : p.bottle;
+    const old = p.sips ? p.sips[kind] / full[kind] : m[kind].level;
+    const timers: number[] = [];
+    const at = (ms: number, f: () => void) => void timers.push(window.setTimeout(f, ms));
+    let undo = () => {};
+    // The drink in the paw keeps its old colour until it is poured (the desk Mug still shows it, as the data is applied after this).
+    p.tripColor = kind === "mug" ? p.mug.style.getPropertyValue("--drink") || undefined : undefined;
+    const end = () => {
+      timers.forEach(clearTimeout);
+      undo();
+      p.choose = undefined;
+      onDesk.classList.remove("carried");
+      p.trip = undefined;
+    };
+    p.trip = () => (end(), paint(p));
+    const home = (then?: () => void) =>
+      walk(p, lowRoute(spot, atDesk, floor.all, floor.all, floor.without(m.uid)), () => {
+        end();
+        p.face = m.spot.facing;
+        paint(p);
+        then?.();
+      }, TRIP_STEP);
+    const go = (seed: number, color?: string) => {
+      const plan = machinePlan(seed);
+      undo = visit(p, m.uid, kind, spot, old, plan, at, floor.all, color);
+      at(plan.end, () => home(() => kind === "mug" && drink(p)));
+    };
+    onDesk.classList.add("carried");
+    carry(p, kind, old);
+    walk(p, lowRoute(atDesk, spot, floor.all, floor.without(m.uid)), () => {
+      if (refilledAt !== null) return go(refilledAt, kind === "mug" ? drinkInfo[m.mug.drink].color : undefined);
+      p.face = "left";
+      p.act = "giver";
+      paint(p);
+      const cancel = () => {
+        p.choose = undefined;
+        p.act = "";
+        carry(p, kind, null);
+        home();
+      };
+      p.choose = (seed, d) => ((p.choose = undefined), go(seed, drinkInfo[d].color));
+      handlers.onChoose?.(cancel);
+    }, TRIP_STEP);
+  }
+
   /** An icon popping up and fading over a Character at `to`. */
   function pop(kind: string, to: Pt, type = "action") {
     const p = h("span", { class: `pop ${type}`, style: at(to), "aria-hidden": "true" }, actionIcon(kind));
@@ -711,6 +782,13 @@ export function createScene(handlers: SceneHandlers) {
 
   return {
     el,
+    /** Starts my Mug refill trip: true if my Character can go now (else the caller asks for the Drink without a walk). */
+    startRefill(uid: string) {
+      const p = parts.get(uid), m = last?.members.find((x) => x.uid === uid);
+      if (!p || !m || !last || p.pose !== "desk" || p.walk !== undefined || p.trip || p.phys) return false;
+      refillTrip(p, m, last, "mug", null);
+      return true;
+    },
     update(view: RoomView, selected: string | null, now: number) {
       last = view;
       el.setAttribute("aria-label", `${view.name} Room`);
@@ -775,38 +853,11 @@ export function createScene(handlers: SceneHandlers) {
           p.seen = true;
         }
         if (mugNew || bottleNew) {
-          if (p.pose === "desk" && p.walk === undefined && !p.trip) {
-            // Carry the drink to the machine, fill it there and carry it back. Every screen plays the same plan.
-            const kind: Vessel = mugNew ? "mug" : "bottle";
-            const floor = floorOf(view, m.uid);
-            const spot = machineSpot(mugNew ? REFILL_SPOT : WATER_SPOT, floor.all);
-            const onDesk = mugNew ? p.mug : p.bottle;
-            const old = p.sips ? p.sips[kind] / full[kind] : m[kind].level;
-            const timers: number[] = [];
-            const at = (ms: number, f: () => void) => void timers.push(window.setTimeout(f, ms));
-            let undo = () => {};
-            const end = () => {
-              timers.forEach(clearTimeout);
-              undo();
-              onDesk.classList.remove("carried");
-              p.trip = undefined;
-            };
-            p.trip = () => (end(), paint(p));
-            onDesk.classList.add("carried");
-            carry(p, kind, old);
-            walk(p, lowRoute(atDesk, spot, floor.all, floor.without(m.uid)), () => {
-              const plan = machinePlan((mugNew ? mugAt : bottleAt)!);
-              undo = visit(p, kind, spot, old, plan, at, floor.all);
-              at(plan.end, () =>
-                walk(p, lowRoute(spot, atDesk, floor.all, floor.all, floor.without(m.uid)), () => {
-                  end();
-                  p.face = m.spot.facing;
-                  paint(p);
-                  if (mugNew) drink(p);
-                }, TRIP_STEP),
-              );
-            }, TRIP_STEP);
-          } else if (mugNew) drink(p);
+          if (p.choose && mugNew) p.choose(mugAt!, m.mug.drink);
+          else if (p.trip) {
+            // Already on the trip: this is the server's own timestamp for the same refill.
+          } else if (p.pose === "desk" && p.walk === undefined) refillTrip(p, m, view, mugNew ? "mug" : "bottle", (mugNew ? mugAt : bottleAt)!);
+          else if (mugNew) drink(p);
         }
 
         // Working motions while seated and awake. Walking (or any busy state) stops them at once; they restart at Typing.

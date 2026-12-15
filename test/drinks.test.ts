@@ -61,7 +61,7 @@ describe("Drinks", () => {
   });
 
   it("Inbox text names the Drink", () => {
-    expect(physicalSentence("Ana", "fill-mug", "cocoa")).toBe("Ana filled your Mug with cocoa");
+    expect(physicalSentence("Ana", "fill-mug", "cocoa")).toBe("Ana filled your Mug with hot cocoa");
     expect(physicalSentence("Ana", "fill-mug", "berry-juice")).toBe("Ana filled your Mug with berry juice");
     expect(physicalSentence("Ana", "fill-mug")).toBe("Ana filled your Mug with coffee");
   });

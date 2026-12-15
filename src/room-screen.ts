@@ -13,6 +13,7 @@ import { actionsPanel, mePanel, timerPanel, timerText, type Panel } from "./pane
 import { actionArt } from "./assets";
 import { chatPanel } from "./chat-panel";
 import type { ReactionKind, RoomState, Vessel } from "./room-client";
+import { drinkInfo, drinkKinds, drinkName, type DrinkKind } from "./drinks";
 import { createScene, fitScale, ROOM_H, ROOM_W } from "./room-scene";
 import { createStrip } from "./status-strip";
 import { roomView, type RoomView } from "./view-model";
@@ -87,11 +88,6 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
         if (m.isMe && panel_.drinks > 0) (panel_.drinks--, (silent = true));
         hear("sip", m.uid, silent);
       }
-      for (const [d, at, was] of [["pour", b.mugAt, a.mugAt], ["fill", b.bottleAt, a.bottleAt]] as const) {
-        if (at === was || at === undefined) continue;
-        // A Fill from someone else only sets the level, and is heard from its event.
-        hear(d, m.uid, m.isMe && Date.now() - panel_.refillAt < 4000);
-      }
     }
     for (const uid of prev.keys()) if (!next.has(uid)) hear("leave", uid);
     if (kicked && v.football.by) hear("kick", v.football.by);
@@ -110,6 +106,8 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
       scene.queueMotion(me.uid, d);
     },
     refill: () => (panel_.refillAt = Date.now()),
+    pickDrink: (pick: (d: DrinkKind) => void, same: DrinkKind, from?: HTMLElement) => pickDrink(pick, same, from),
+    refillMug,
   };
   const chat = chatPanel(roomId, me.uid, (on) => tabButtons.find((b) => b.dataset.tab === "chat")?.classList.toggle("unread", on), (from) => hear("chat", from));
   const panels: Record<Tab, Panel> = {
@@ -153,7 +151,9 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
   };
   const scene = createScene({
     onSelect: select,
-    onRefill: () => client.refill(roomId),
+    onRefill: () => refillMug(),
+    onChoose: (cancel) => pickDrink(refillWith(cancel), myDrink(), undefined, cancel),
+    onPour: (by, vessel) => hear(vessel === "mug" ? "pour" : "fill", by),
     onSip: (drink) => client.sip(roomId, drink).catch((e) => console.warn("Sip not saved:", e)),
     onKick: (path) => client.kickFootball(roomId, path[path.length - 1].x, path[path.length - 1].y, path.slice(0, -1)).catch((e) => console.warn("Kick not sent:", e)),
     onBubble: (g) => {
@@ -162,7 +162,39 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
       overlay.querySelector("button")?.focus();
     },
   });
-  const sceneBox = h("div", { class: "scene-box" }, scene.el);
+  // The Drink choice pops out beside the coffee machine (a Refill Mug or Fill Mug asks for it).
+  let sceneK = 1;
+  let popFrom: HTMLElement | undefined;
+  const drinkPop = h("div", { class: "drink-pop", role: "group", "aria-label": "Choose drink", hidden: true, onkeydown: (e: KeyboardEvent) => e.key === "Escape" && closeDrinkPop() });
+  function closeDrinkPop() {
+    if (drinkPop.hidden) return;
+    drinkPop.hidden = true;
+    popFrom?.focus();
+    popFrom = undefined;
+    popCancel?.();
+    popCancel = undefined;
+  }
+  /** Writes my refill; if that fails, cancels the trip. */
+  function refillWith(cancel?: () => void) {
+    return (d: DrinkKind) => void client.refill(roomId, d).catch((e) => (console.warn("Not refilled:", e), cancel?.()));
+  }
+  /** My Mug refill: walk to the machine and ask there; with no walk possible, ask at once. */
+  function refillMug() {
+    if (!scene.startRefill(me.uid)) pickDrink(refillWith(), myDrink());
+  }
+  let popCancel: (() => void) | undefined;
+  const myDrink = () => view?.members.find((m) => m.isMe)?.mug.drink ?? "coffee";
+  function pickDrink(pick: (d: DrinkKind) => void, same: DrinkKind, from?: HTMLElement, cancel?: () => void) {
+    popFrom = from;
+    popCancel = cancel;
+    drinkPop.replaceChildren(h("button", { class: "btn refill-same", onclick: () => ((popCancel = undefined), closeDrinkPop(), pick(same)) }, `Refill ${drinkInfo[same].label}`), ...drinkKinds.map((d) => h("button", { class: "btn small", onclick: () => ((popCancel = undefined), closeDrinkPop(), pick(d)) }, drinkName(d))));
+    drinkPop.style.left = `${22 * sceneK}px`;
+    drinkPop.style.top = `${4 * sceneK}px`;
+    drinkPop.style.maxWidth = `${(ROOM_W - 22) * sceneK}px`;
+    drinkPop.hidden = false;
+    (drinkPop.firstElementChild as HTMLElement).focus();
+  }
+  const sceneBox = h("div", { class: "scene-box" }, scene.el, drinkPop);
   if (import.meta.env.DEV && new URLSearchParams(location.search).has("edit")) void import("./layout-editor").then((m) => m.attachEditor(scene.el));
   const strip = createStrip(stripEl, select, (m) => timerText(m.timer));
   stage.append(sceneBox, overlay);
@@ -174,6 +206,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     h("aside", { class: "side" }, stripEl, panel, tabbar),
   );
   root.append(screen);
+  screen.addEventListener("pointerdown", (e) => !drinkPop.hidden && !drinkPop.contains(e.target as Node) && ((popFrom = undefined), closeDrinkPop()));
 
   function selectTab(t: Tab) {
     tab = t;
@@ -190,6 +223,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     sceneBox.style.setProperty("--scene-w", `${ROOM_W * k}px`);
     sceneBox.style.setProperty("--scene-h", `${ROOM_H * k}px`);
     scene.el.style.transform = `scale(${k})`;
+    sceneK = k;
   };
   const ro = new ResizeObserver(fit);
   ro.observe(stage);
@@ -232,7 +266,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
         else scene.fly(e, view);
         if (e.type === "action") hear(e.from !== me.uid && e.to === me.uid ? "actionReceived" : "actionSent", e.from);
         else if (e.type === "reaction") hear("reaction", e.from);
-        else hear(e.kind === "fill-mug" ? "pour" : e.kind === "fill-water" ? "fill" : e.kind, e.from);
+        else if (e.kind === "kiss" || e.kind === "hug") hear(e.kind, e.from); // fills are heard at the machine
         if (e.to === me.uid) {
           if (e.type === "action" && e.kind === "drink-water") scene.queueMotion(me.uid, "bottle");
           const from = view.members.find((m) => m.uid === e.from)?.name ?? "Someone";

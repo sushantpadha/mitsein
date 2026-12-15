@@ -4,7 +4,7 @@ import { accessories, actionArt, baseNames, tints, type AccessoryPlace } from ".
 import { h } from "./dom";
 import { client } from "./firebase";
 import { notifier } from "./notifier";
-import { drinkInfo, drinkKinds, drinkName, drinkOption } from "./drinks";
+import { drinkInfo, drinkName, type DrinkKind } from "./drinks";
 import { actionKinds, BOTTLE_FULL, physicalKinds, type Character, type Vessel } from "./room-client";
 import { groups, soundIds, soundLabels, type SoundGroup } from "./sound-policy";
 import { sounds } from "./sounds";
@@ -31,6 +31,10 @@ export interface RoomContext {
   drink(vessel: Vessel): void;
   /** Refills from the Me tab's own buttons, which stay silent. */
   refill(vessel: Vessel): void;
+  /** Pops the Drink choice out at the coffee machine; `pick` gets the choice, `same` is what the Mug holds now (a big button refills it). `from` takes focus back on close. */
+  pickDrink(pick: (d: DrinkKind) => void, same: DrinkKind, from?: HTMLElement): void;
+  /** Refills my Mug: walk to the machine, ask which Drink there. */
+  refillMug(): void;
 }
 
 /**
@@ -230,6 +234,7 @@ function you(ctx: RoomContext): Panel {
 
 export function sendPanel(ctx: RoomContext): Panel {
   let to: string | null = null;
+  let sameDrink: DrinkKind = "coffee";
   const heading = h("p", { class: "muted", "aria-live": "polite" });
   const buttons = actionKinds.map((kind) =>
     h(
@@ -241,13 +246,20 @@ export function sendPanel(ctx: RoomContext): Panel {
   );
   const physLabel = { kiss: "Kiss", hug: "Hug", "fill-mug": "Fill Mug", "fill-water": "Fill water" };
   const physButtons = physicalKinds.map((kind) =>
-    h("button", { class: "btn small", "data-kind": kind, onclick: () => to && client.sendPhysical(ctx.roomId, to, kind).catch((e) => console.warn("Not sent:", e)) }, physLabel[kind]),
+    h("button", { class: "btn small", "data-kind": kind, onclick: (e: Event) => {
+      if (!to) return;
+      const send = (drink?: DrinkKind) => client.sendPhysical(ctx.roomId, to!, kind, drink).catch((err) => console.warn("Not sent:", err));
+      // Fill Mug asks which Drink, at the coffee machine.
+      if (kind === "fill-mug") ctx.pickDrink(send, sameDrink, e.currentTarget as HTMLElement);
+      else void send();
+    } }, physLabel[kind]),
   );
   const physRow = h("div", { class: "row", role: "group", "aria-label": "Physical" }, h("span", { class: "label" }, "Physical"), ...physButtons);
   return {
     el: section("Send", heading, h("div", { class: "action-grid" }, ...buttons), physRow),
     update(view) {
       to = ctx.target();
+      sameDrink = view.members.find((m) => m.uid === to)?.mug.drink ?? "coffee";
       const name = view.members.find((m) => m.uid === to)?.name;
       heading.textContent = name ? `To ${name}` : view.members.length < 2 ? "Invite someone to send them Actions." : "Tap a Member to choose who to send to.";
       for (const b of buttons) {
@@ -278,29 +290,18 @@ export function sendPanel(ctx: RoomContext): Panel {
 function myDrinks(ctx: RoomContext): Panel {
   const coffee = h("button", { class: "btn small", onclick: () => ctx.drink("mug") }, "Drink coffee");
   const water = h("button", { class: "btn small", onclick: () => ctx.drink("bottle") }, "Drink water");
-  const refill = h("button", { class: "btn small", onclick: () => (ctx.refill("mug"), client.refill(ctx.roomId)) }, "Refill Mug");
+  const refill = h("button", { class: "btn small", onclick: () => ctx.refillMug() }, "Refill Mug");
   const refillBottle = h("button", { class: "btn small", onclick: () => (ctx.refill("bottle"), client.refillBottle(ctx.roomId)) }, "Refill Water Bottle");
-  const choose = h("button", { class: "btn small", "aria-expanded": "false", "aria-controls": "drink-picker", onclick: () => togglePicker() }, "Choose drink");
-  // A picker of text buttons ("Cocoa, hot"): plain buttons, so Tab, Enter and screen readers work. Escape closes it.
-  const options = drinkKinds.map((d) =>
-    h("button", { class: "btn small", "data-drink": d, "aria-pressed": "false", onclick: () => (ctx.refill("mug"), client.refill(ctx.roomId, d).catch((e) => console.warn("Not refilled:", e)), togglePicker(false), choose.focus()) }, drinkOption(d)),
-  );
-  const picker = h("div", { class: "row", id: "drink-picker", role: "group", "aria-label": "Choose drink", hidden: true, onkeydown: (e: KeyboardEvent) => e.key === "Escape" && (togglePicker(false), choose.focus()) }, ...options);
-  function togglePicker(open = picker.hidden) {
-    picker.hidden = !open;
-    choose.setAttribute("aria-expanded", String(open));
-    if (open) (picker.querySelector("[aria-pressed=true]") as HTMLElement | null ?? options[0]).focus();
-  }
   return {
-    el: section("Me", h("div", { class: "row" }, coffee, water, refill, choose, refillBottle), picker),
+    el: section("Me", h("div", { class: "row" }, coffee, water, refill, refillBottle)),
     update(view) {
       const m = view.members.find((x) => x.isMe);
       const d = m?.mug.drink ?? "coffee";
       coffee.textContent = `Drink ${drinkInfo[d].label}`;
-      refill.textContent = `Refill with ${drinkName(d)}`;
-      for (const b of options) b.setAttribute("aria-pressed", String(b.dataset.drink === d));
-      coffee.disabled = !m?.mug.sips;
-      water.disabled = !m?.bottle.sips;
+      const busy = !!m && ctx.busy(m.uid);
+      coffee.disabled = busy || !m?.mug.sips;
+      water.disabled = busy || !m?.bottle.sips;
+      refill.disabled = refillBottle.disabled = busy;
     },
   };
 }
