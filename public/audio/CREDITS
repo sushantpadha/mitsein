@@ -1,12 +1,12 @@
-Every file here was written for Mitsein by scripts/make-audio.py (synthesised, no samples).
-Licence: CC0 1.0, public domain. Use them for anything.
+Recordings from OpenGameArt (CC0 1.0) and Wikimedia Commons (public domain).
+Re-encoded to Ogg Vorbis, otherwise unmodified.
 
-lofi-1-late-tea.ogg        scripts/make-audio.py  CC0 1.0
-lofi-2-window-seat.ogg     scripts/make-audio.py  CC0 1.0
-lofi-3-slow-lamp.ogg       scripts/make-audio.py  CC0 1.0
-lofi-4-paper-planes.ogg    scripts/make-audio.py  CC0 1.0
-lofi-5-last-train.ogg      scripts/make-audio.py  CC0 1.0
-ambient-rain.ogg           scripts/make-audio.py  CC0 1.0
-ambient-cafe.ogg           scripts/make-audio.py  CC0 1.0
-ambient-fireplace.ogg      scripts/make-audio.py  CC0 1.0
-ambient-wind.ogg           scripts/make-audio.py  CC0 1.0
+lofi-1-late-tea.ogg        "Chill lofi inspired" by isaiah658   https://opengameart.org/content/chill-lofi-inspired   CC0 1.0
+lofi-2-window-seat.ogg     "lofi hip hop" by maruki             https://opengameart.org/content/lofi-hip-hop   CC0 1.0
+lofi-3-slow-lamp.ogg       "Lofi again" by Snabisch             https://opengameart.org/content/lofi-again   CC0 1.0
+lofi-4-paper-planes.ogg    "RNG Lo-Fi"                          https://opengameart.org/content/rng-lo-fi   CC0 1.0
+lofi-5-last-train.ogg      "Sleepy Head"                        https://opengameart.org/content/sleepy-head   CC0 1.0
+ambient-rain.ogg           "AMB Rain Loop 1"                    https://opengameart.org/content/amb-rain-loop-1   CC0 1.0
+ambient-cafe.ogg           "Restaurant ambience" by stephan     https://commons.wikimedia.org/wiki/File:Restaurant_ambience.ogg   Public domain
+ambient-fireplace.ogg      "Fireplace sound loop" by starninjas https://opengameart.org/content/fireplace-sound-loop   CC0 1.0
+ambient-wind.ogg           "Windy ambient noise"                https://opengameart.org/content/windy-ambient-noise   CC0 1.0
