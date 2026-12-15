@@ -7,7 +7,7 @@ import type { Panel } from "./panels";
 import { CHAT_MAX, type RawChat } from "./room-client";
 import { chatTabs, type RoomView } from "./view-model";
 
-export function chatPanel(roomId: string, me: string, onUnread: (on: boolean) => void): Panel & { dispose(): void } {
+export function chatPanel(roomId: string, me: string, onUnread: (on: boolean) => void, onMessage: (from: string) => void = () => {}): Panel & { dispose(): void } {
   let view: RoomView | null = null;
   let selected: string | null = null;
   const pairs: Record<string, RawChat | null> = {};
@@ -16,6 +16,8 @@ export function chatPanel(roomId: string, me: string, onUnread: (on: boolean) =>
   const asked = new Set<string>();
   /** Writes in flight, so a render each second doesn't repeat them. */
   const marked = new Set<string>();
+  /** Messages heard so far per chat; a chat's first load is history. */
+  const heard: Record<string, number> = {};
   let selectorKey = "";
   let listKey = "";
 
@@ -57,6 +59,13 @@ export function chatPanel(roomId: string, me: string, onUnread: (on: boolean) =>
       if (asked.has(uid) || view.members.some((m) => m.uid === uid)) continue;
       asked.add(uid);
       client.profileName(uid).then((n) => ((names[uid] = n), render()), () => {});
+    }
+    for (const t of tabs) {
+      if (t.id !== "group" && pairs[t.id] === undefined) continue;
+      const before = heard[t.id];
+      heard[t.id] = t.seq;
+      const last = t.messages[t.messages.length - 1];
+      if (before !== undefined && t.seq > before && last) onMessage(last.from);
     }
     const visible = el.isConnected && !el.ownerDocument.hidden;
     if (!tabs.some((t) => t.id === selected)) selected = tabs[0]?.id ?? null;

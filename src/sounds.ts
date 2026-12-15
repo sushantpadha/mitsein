@@ -1,0 +1,171 @@
+// WebAudio synth for every Room sound, plus the per-device settings.
+// Nothing here decides *whether* a sound plays: that is sound-policy.ts.
+import { defaultSettings, groups, soundIds, soundPolicy, type SoundEvent, type SoundId, type SoundSettings } from "./sound-policy";
+
+const KEY = "mitsein:sounds";
+
+interface Tone {
+  /** Start and end frequency in Hz (glides when they differ). */
+  f: [number, number?];
+  /** Seconds after the sound starts, and how long it lasts. */
+  at: number;
+  dur: number;
+  type?: OscillatorType;
+  gain?: number;
+}
+interface Noise {
+  at: number;
+  dur: number;
+  /** Band-pass centre in Hz, optionally gliding. */
+  f: [number, number?];
+  gain?: number;
+}
+interface Recipe {
+  tones?: Tone[];
+  noise?: Noise[];
+}
+
+const note = (f: number, at: number, dur = 0.12, type: OscillatorType = "sine", gain = 0.5): Tone => ({ f: [f], at, dur, type, gain });
+const recipes: Record<SoundId, Recipe> = {
+  sip: { tones: [{ f: [420, 260], at: 0, dur: 0.12, gain: 0.5 }, { f: [360, 220], at: 0.14, dur: 0.1, gain: 0.35 }] },
+  pour: { noise: [{ at: 0, dur: 0.6, f: [1800, 900], gain: 0.5 }], tones: [{ f: [300, 600], at: 0.05, dur: 0.5, gain: 0.12 }] },
+  fill: { noise: [{ at: 0, dur: 0.55, f: [900, 2200], gain: 0.5 }], tones: [{ f: [500, 1100], at: 0.05, dur: 0.5, gain: 0.15 }] },
+  actionSent: { tones: [note(660, 0, 0.08), note(880, 0.07, 0.12)] },
+  actionReceived: { tones: [note(784, 0, 0.12, "triangle"), note(1047, 0.1, 0.2, "triangle")] },
+  reaction: { tones: [note(880, 0, 0.1, "square", 0.2), note(1175, 0.08, 0.1, "square", 0.2), note(1568, 0.16, 0.18, "square", 0.2)] },
+  kiss: { tones: [{ f: [1400, 2200], at: 0, dur: 0.08, gain: 0.4 }, note(1800, 0.09, 0.05, "sine", 0.3)] },
+  hug: { tones: [note(262, 0, 0.5, "sine", 0.35), note(330, 0.05, 0.5, "sine", 0.3), note(392, 0.1, 0.5, "sine", 0.25)] },
+  kick: { tones: [{ f: [180, 60], at: 0, dur: 0.15, gain: 0.8 }], noise: [{ at: 0, dur: 0.05, f: [1200], gain: 0.4 }] },
+  focusStart: { tones: [note(523, 0, 0.12, "triangle"), note(659, 0.12, 0.12, "triangle"), note(784, 0.24, 0.25, "triangle")] },
+  focusEnd: { tones: [note(784, 0, 0.18, "triangle"), note(659, 0.18, 0.18, "triangle"), note(523, 0.36, 0.4, "triangle")] },
+  breakStart: { tones: [note(659, 0, 0.15, "sine"), note(988, 0.15, 0.35, "sine")] },
+  breakEnd: { tones: [note(988, 0, 0.15, "sine"), note(659, 0.15, 0.35, "sine")] },
+  chat: { tones: [note(1200, 0, 0.05, "sine", 0.4), note(1500, 0.06, 0.07, "sine", 0.3)] },
+  join: { tones: [note(440, 0, 0.1, "triangle"), note(587, 0.1, 0.1, "triangle"), note(740, 0.2, 0.2, "triangle")] },
+  leave: { tones: [note(740, 0, 0.1, "triangle"), note(587, 0.1, 0.1, "triangle"), note(440, 0.2, 0.25, "triangle")] },
+};
+
+function load(): SoundSettings {
+  const d = defaultSettings();
+  try {
+    const s = JSON.parse(localStorage.getItem(KEY) ?? "null");
+    if (!s || typeof s !== "object") return d;
+    return {
+      volume: typeof s.volume === "number" ? Math.max(0, Math.min(1, s.volume)) : d.volume,
+      groups: { ...d.groups, ...Object.fromEntries(groups.filter((g) => typeof s.groups?.[g] === "boolean").map((g) => [g, s.groups[g]])) },
+      off: Array.isArray(s.off) ? s.off.filter((x: unknown) => soundIds.includes(x as SoundId)) : [],
+    };
+  } catch {
+    return d;
+  }
+}
+
+let settings = load();
+const listeners = new Set<() => void>();
+let ctx: AudioContext | null = null;
+let noiseBuf: AudioBuffer | null = null;
+
+function context(): AudioContext | null {
+  if (ctx) return ctx;
+  const AC = window.AudioContext ?? (window as any).webkitAudioContext;
+  if (!AC) return null;
+  try {
+    ctx = new AC() as AudioContext;
+  } catch {
+    return null;
+  }
+  return ctx;
+}
+
+/** Start (or resume) audio. Browsers only allow this from a user gesture. */
+function unlock() {
+  const c = context();
+  if (c && c.state !== "running") void c.resume().catch(() => {});
+}
+// Sign-in is a gesture, but a reload with a saved session has none: take the first touch or key.
+for (const e of ["pointerdown", "keydown", "touchend"]) addEventListener(e, unlock, { passive: true });
+
+function render(c: AudioContext, r: Recipe, volume: number, pan: number) {
+  const out = c.createGain();
+  out.gain.value = volume;
+  let tail: AudioNode = out;
+  if (c.createStereoPanner) {
+    const p = c.createStereoPanner();
+    p.pan.value = pan;
+    out.connect(p);
+    tail = p;
+  }
+  tail.connect(c.destination);
+  const t0 = c.currentTime + 0.01;
+  const env = (g: GainNode, at: number, dur: number, peak: number) => {
+    g.gain.setValueAtTime(0.0001, t0 + at);
+    g.gain.exponentialRampToValueAtTime(peak, t0 + at + Math.min(0.01, dur / 4));
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + at + dur);
+  };
+  for (const t of r.tones ?? []) {
+    const o = c.createOscillator();
+    const g = c.createGain();
+    o.type = t.type ?? "sine";
+    o.frequency.setValueAtTime(t.f[0], t0 + t.at);
+    if (t.f[1]) o.frequency.exponentialRampToValueAtTime(t.f[1], t0 + t.at + t.dur);
+    env(g, t.at, t.dur, t.gain ?? 0.5);
+    o.connect(g).connect(out);
+    o.start(t0 + t.at);
+    o.stop(t0 + t.at + t.dur + 0.02);
+  }
+  for (const n of r.noise ?? []) {
+    if (!noiseBuf) {
+      noiseBuf = c.createBuffer(1, c.sampleRate, c.sampleRate);
+      const d = noiseBuf.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    }
+    const src = c.createBufferSource();
+    src.buffer = noiseBuf;
+    src.loop = true;
+    const f = c.createBiquadFilter();
+    f.type = "bandpass";
+    f.Q.value = 2;
+    f.frequency.setValueAtTime(n.f[0], t0 + n.at);
+    if (n.f[1]) f.frequency.exponentialRampToValueAtTime(n.f[1], t0 + n.at + n.dur);
+    const g = c.createGain();
+    env(g, n.at, n.dur, n.gain ?? 0.5);
+    src.connect(f).connect(g).connect(out);
+    src.start(t0 + n.at);
+    src.stop(t0 + n.at + n.dur + 0.02);
+  }
+}
+
+function playNow(sound: SoundId, volume: number, pan: number) {
+  const c = context();
+  if (!c) return;
+  if (c.state !== "running") void c.resume().catch(() => {});
+  try {
+    render(c, recipes[sound], volume, pan);
+  } catch {}
+}
+
+export const sounds = {
+  unlock,
+  settings: () => settings,
+  /** Change settings and keep them on this device. */
+  set(next: SoundSettings) {
+    settings = next;
+    try {
+      localStorage.setItem(KEY, JSON.stringify(next));
+    } catch {}
+    listeners.forEach((l) => l());
+  },
+  onChange(fn: () => void) {
+    listeners.add(fn);
+    return () => void listeners.delete(fn);
+  },
+  /** An event in the Room: the policy decides whether it is heard. */
+  event(e: SoundEvent) {
+    const p = soundPolicy(e, settings);
+    if (p.play) playNow(e.sound, p.volume, p.pan);
+  },
+  /** The preview button: plays at the master volume whatever the toggles say. */
+  preview(sound: SoundId) {
+    playNow(sound, Math.max(0.05, settings.volume), 0);
+  },
+};

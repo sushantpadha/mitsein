@@ -6,6 +6,8 @@ import { client } from "./firebase";
 import { notifier } from "./notifier";
 import { drinkInfo, drinkKinds, drinkName, drinkOption } from "./drinks";
 import { actionKinds, BOTTLE_FULL, physicalKinds, type Character, type Vessel } from "./room-client";
+import { groups, soundIds, soundLabels, type SoundGroup } from "./sound-policy";
+import { sounds } from "./sounds";
 import type { BreakActivity } from "./timers";
 import { actionIcon, characterSprite } from "./room-scene";
 import type { RoomView } from "./view-model";
@@ -27,6 +29,8 @@ export interface RoomContext {
   popOut?: () => void;
   /** Makes my Character take a sip of `drink` next. */
   drink(vessel: Vessel): void;
+  /** Refills from the Me tab's own buttons, which stay silent. */
+  refill(vessel: Vessel): void;
 }
 
 /**
@@ -147,6 +151,56 @@ function roomSettings(ctx: RoomContext): Panel {
   };
 }
 
+/** Master volume, group toggles, and a toggle plus play button per effect. Saved on this device. */
+function soundsSection(): Panel {
+  const volume = h("input", {
+    type: "range",
+    min: 0,
+    max: 100,
+    "aria-label": "Master volume",
+    oninput: () => sounds.set({ ...sounds.settings(), volume: Number(volume.value) / 100 }),
+  });
+  const groupLabel: Record<SoundGroup, string> = { effects: "Effects", music: "Music", ambient: "Ambient" };
+  const groupBtns = groups.map((g) =>
+    h("button", { class: "btn small", "data-group": g, onclick: () => sounds.set({ ...sounds.settings(), groups: { ...sounds.settings().groups, [g]: !sounds.settings().groups[g] } }) }, groupLabel[g]),
+  );
+  const effects = soundIds.map((id) => ({
+    id,
+    toggle: h(
+      "button",
+      {
+        class: "btn small",
+        "data-sound": id,
+        onclick: () => {
+          const s = sounds.settings();
+          sounds.set({ ...s, off: s.off.includes(id) ? s.off.filter((x) => x !== id) : [...s.off, id] });
+        },
+      },
+      soundLabels[id],
+    ),
+    play: h("button", { class: "btn small", "aria-label": `Play ${soundLabels[id]}`, title: `Play ${soundLabels[id]}`, onclick: () => sounds.preview(id) }, "▶"),
+  }));
+  const sync = () => {
+    const s = sounds.settings();
+    volume.value = String(Math.round(s.volume * 100));
+    for (const b of groupBtns) b.setAttribute("aria-pressed", String(s.groups[b.dataset.group as SoundGroup]));
+    for (const e of effects) e.toggle.setAttribute("aria-pressed", String(!s.off.includes(e.id)));
+  };
+  sync();
+  // The section lives as long as the Room; drop the listener once it is gone.
+  const off = sounds.onChange(() => (el.isConnected ? sync() : off()));
+  const el = section(
+      "Sounds",
+      h("div", { class: "row" }, h("span", { class: "label" }, "Volume"), volume),
+      h("div", { class: "row", role: "group", "aria-label": "Sound groups" }, ...groupBtns),
+      h("div", { class: "sound-list" }, ...effects.map((e) => h("div", { class: "sound-row" }, e.toggle, e.play))),
+  );
+  return {
+    el,
+    update: sync,
+  };
+}
+
 function stack(...panels: Panel[]): Panel {
   return { el: h("div", { class: "panel-stack" }, ...panels.map((p) => p.el)), update: (v) => panels.forEach((p) => p.update(v)) };
 }
@@ -224,12 +278,12 @@ export function sendPanel(ctx: RoomContext): Panel {
 function myDrinks(ctx: RoomContext): Panel {
   const coffee = h("button", { class: "btn small", onclick: () => ctx.drink("mug") }, "Drink coffee");
   const water = h("button", { class: "btn small", onclick: () => ctx.drink("bottle") }, "Drink water");
-  const refill = h("button", { class: "btn small", onclick: () => client.refill(ctx.roomId) }, "Refill Mug");
-  const refillBottle = h("button", { class: "btn small", onclick: () => client.refillBottle(ctx.roomId) }, "Refill Water Bottle");
+  const refill = h("button", { class: "btn small", onclick: () => (ctx.refill("mug"), client.refill(ctx.roomId)) }, "Refill Mug");
+  const refillBottle = h("button", { class: "btn small", onclick: () => (ctx.refill("bottle"), client.refillBottle(ctx.roomId)) }, "Refill Water Bottle");
   const choose = h("button", { class: "btn small", "aria-expanded": "false", "aria-controls": "drink-picker", onclick: () => togglePicker() }, "Choose drink");
   // A picker of text buttons ("Cocoa, hot"): plain buttons, so Tab, Enter and screen readers work. Escape closes it.
   const options = drinkKinds.map((d) =>
-    h("button", { class: "btn small", "data-drink": d, "aria-pressed": "false", onclick: () => (client.refill(ctx.roomId, d).catch((e) => console.warn("Not refilled:", e)), togglePicker(false), choose.focus()) }, drinkOption(d)),
+    h("button", { class: "btn small", "data-drink": d, "aria-pressed": "false", onclick: () => (ctx.refill("mug"), client.refill(ctx.roomId, d).catch((e) => console.warn("Not refilled:", e)), togglePicker(false), choose.focus()) }, drinkOption(d)),
   );
   const picker = h("div", { class: "row", id: "drink-picker", role: "group", "aria-label": "Choose drink", hidden: true, onkeydown: (e: KeyboardEvent) => e.key === "Escape" && (togglePicker(false), choose.focus()) }, ...options);
   function togglePicker(open = picker.hidden) {
@@ -256,7 +310,7 @@ export function actionsPanel(ctx: RoomContext): Panel {
 }
 
 export function mePanel(ctx: RoomContext): Panel {
-  return stack(you(ctx), characterEditor(), roomSettings(ctx));
+  return stack(you(ctx), soundsSection(), characterEditor(), roomSettings(ctx));
 }
 
 

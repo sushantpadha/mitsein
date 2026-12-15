@@ -9,6 +9,7 @@ import { client, signedInPerson, signIn, signOutNow } from "./firebase";
 import { homePage } from "./home-page";
 import { RoomError } from "./room-client";
 import { openRoom, shareLink, store } from "./room-screen";
+import { sounds } from "./sounds";
 
 const root = document.getElementById("app")!;
 const LAST_ROOM = "mitsein:lastRoom";
@@ -45,6 +46,7 @@ function card(...kids: (Node | string)[]) {
 }
 
 async function startSignIn() {
+  sounds.unlock(); // still inside the sign-in tap, which is what lets audio start
   me = await signIn();
   await client.ensureProfile();
   route();

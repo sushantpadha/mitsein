@@ -6,6 +6,9 @@ import { h } from "./dom";
 import { client } from "./firebase";
 import { inboxCard, physicalSentence, reactionPopover } from "./inbox";
 import { notifier } from "./notifier";
+import { timerSound, type SoundId } from "./sound-policy";
+import type { Timer } from "./timers";
+import { sounds } from "./sounds";
 import { actionsPanel, mePanel, timerPanel, timerText, type Panel } from "./panels";
 import { actionArt } from "./assets";
 import { chatPanel } from "./chat-panel";
@@ -44,6 +47,55 @@ export const store = {
 export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { gone(): void; signOut(): void }) {
   let state: RoomState | null = null;
   let view: RoomView | null = null;
+  // Sounds. Drinks from the Me tab's own buttons stay silent; the rest is told apart by what changed in the Room.
+  const panel_ = { drinks: 0, drinkAt: 0, refillAt: 0 };
+  const hear = (sound: SoundId, by: string, viaMeTab = false) => {
+    const m = view?.members.find((x) => x.uid === by);
+    sounds.event({
+      sound,
+      by,
+      me: me.uid,
+      at: m ? (m.spot.atDesk.x + 8) / ROOM_W : undefined,
+      viaMeTab,
+      myFocus: view?.members.find((x) => x.isMe)?.timer.phase === "focus",
+      visible: !document.hidden || !!pip,
+    });
+  };
+  type Snap = { phase: Timer; mug: number; bottle: number; mugAt?: number; bottleAt?: number };
+  let snap: Map<string, Snap> | null = null;
+  let football: number | undefined;
+  /** Sounds for what changed in the Room since the last look. The first look is history. */
+  function listen(v: RoomView, now: number) {
+    const next = new Map<string, Snap>(v.members.map((m) => [m.uid, { phase: m.timer, mug: m.mug.sips, bottle: m.bottle.sips, mugAt: m.mug.refilledAt, bottleAt: m.bottle.refilledAt }]));
+    const prev = snap;
+    const ball = v.football.at;
+    snap = next;
+    const kicked = football !== ball;
+    football = ball;
+    if (!prev) return;
+    for (const m of v.members) {
+      const a = prev.get(m.uid);
+      const b = next.get(m.uid)!;
+      if (!a) {
+        if (!m.isMe) hear("join", m.uid);
+        continue;
+      }
+      const t = timerSound(a.phase, b.phase, now);
+      if (t) hear(t, m.uid);
+      if (b.mug < a.mug || b.bottle < a.bottle) {
+        let silent = false;
+        if (m.isMe && panel_.drinks > 0) (panel_.drinks--, (silent = true));
+        hear("sip", m.uid, silent);
+      }
+      for (const [d, at, was] of [["pour", b.mugAt, a.mugAt], ["fill", b.bottleAt, a.bottleAt]] as const) {
+        if (at === was || at === undefined) continue;
+        // A Fill from someone else only sets the level, and is heard from its event.
+        hear(d, m.uid, m.isMe && Date.now() - panel_.refillAt < 4000);
+      }
+    }
+    for (const uid of prev.keys()) if (!next.has(uid)) hear("leave", uid);
+    if (kicked && v.football.by) hear("kick", v.football.by);
+  }
   const ctx = {
     roomId,
     shareLink,
@@ -51,9 +103,15 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     target: () => (view ? target(view) : null),
     busy: (uid: string) => scene.busy(uid),
     popOut: "documentPictureInPicture" in window ? () => void popOut() : undefined,
-    drink: (d: Vessel) => scene.queueMotion(me.uid, d),
+    drink: (d: Vessel) => {
+      if (Date.now() - panel_.drinkAt > 20_000) panel_.drinks = 0;
+      panel_.drinks++;
+      panel_.drinkAt = Date.now();
+      scene.queueMotion(me.uid, d);
+    },
+    refill: () => (panel_.refillAt = Date.now()),
   };
-  const chat = chatPanel(roomId, me.uid, (on) => tabButtons.find((b) => b.dataset.tab === "chat")?.classList.toggle("unread", on));
+  const chat = chatPanel(roomId, me.uid, (on) => tabButtons.find((b) => b.dataset.tab === "chat")?.classList.toggle("unread", on), (from) => hear("chat", from));
   const panels: Record<Tab, Panel> = {
     actions: actionsPanel(ctx),
     timer: timerPanel(ctx),
@@ -143,6 +201,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     const sel = target(view);
     title.textContent = view.name;
     notifier.setTitle(`${view.name} · Mitsein`);
+    listen(view, now);
     scene.update(view, sel, now);
     strip.update(view, sel, now);
     for (const p of Object.values(panels)) p.update(view);
@@ -171,6 +230,9 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
         seen.add(e.id);
         if (e.type === "physical") scene.physical(e, view, client.now);
         else scene.fly(e, view);
+        if (e.type === "action") hear(e.from !== me.uid && e.to === me.uid ? "actionReceived" : "actionSent", e.from);
+        else if (e.type === "reaction") hear("reaction", e.from);
+        else hear(e.kind === "fill-mug" ? "pour" : e.kind === "fill-water" ? "fill" : e.kind, e.from);
         if (e.to === me.uid) {
           if (e.type === "action" && e.kind === "drink-water") scene.queueMotion(me.uid, "bottle");
           const from = view.members.find((m) => m.uid === e.from)?.name ?? "Someone";

@@ -512,3 +512,6 @@ button.bubble { cursor: pointer; box-shadow: 0 0 0 1px var(--accent); }
 .home-cta { font-size: 14px; padding: 10px 16px; }
 .home-end { display: grid; justify-items: center; gap: 8px; text-align: center; }
 .home-end p { font-size: 11px; margin: 0; }
+
+.sound-list { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 8px; }
+.sound-row { display: grid; grid-template-columns: 1fr 30px; gap: 4px; }
