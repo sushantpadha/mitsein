@@ -131,6 +131,41 @@ export function accessoryArt(place: AccessoryPlace, id: string, base: BaseName):
 }
 
 /**
+ * Accessories seen side-on, for the giver's profile in a Kiss or Hug. Drawn on the cat's profile, facing
+ * right like it; `sideAt` shifts them for the other Bases. Every profile shares the eye, so face needs none.
+ */
+const sideAccessories: Record<AccessoryPlace, Record<string, string>> = {
+  head: {
+    "party-hat": pix(row(0, ".........o......", "........oyo.....", ".......oyryo....", "......oyyyyo....", ".....oryyyyro..."), { y: "#ffd34d", r: "#e5484d" }),
+    crown: pix(row(1, ".....o.o.o.o....", ".....oyoyoyo....", ".....oyyyyyo....", ".....ooooooo...."), { y: "#ffd34d" }),
+    beanie: pix(row(1, "......ooooo.....", ".....orrrrro....", "....orrrrrrro...", "....owwwwwwwo..."), { r: "#4d7ce5" }),
+    bow: pix(row(2, "....oo..........", "...oppo.........", "....oo..........")),
+  },
+  face: {
+    sunglasses: pix(row(7, "......ooookkk...", "..........kkk...")),
+    glasses: pix(row(6, "..........oo....", "......oooo..o...", ".........o..o...", "..........oo....")),
+    blush: pix(row(9, ".........rr....."), { r: "#f58fa8" }),
+  },
+  neck: {
+    tie: pix(row(11, "..........oro...", "...........ro...", "...........ro..."), { r: "#e5484d" }),
+    scarf: pix(row(11, "....oggggggggo..", "....oggggggggo..", "....ggo........."), { g: "#3fa66b" }),
+    bowtie: pix(row(11, "...........o....", "..........opo...", "...........o....")),
+    bell: pix(row(11, "...........oo...", "..........oyyo..", "...........oo..."), { y: "#ffd34d" }),
+  },
+};
+const sideAt: Record<BaseName, Record<AccessoryPlace, [number, number]>> = {
+  cat: { head: [0, 0], face: [0, 0], neck: [0, 0] },
+  dog: { head: [0, -1], face: [0, 0], neck: [0, 0] },
+  octopus: { head: [-1, -2], face: [0, 0], neck: [1, -1] },
+};
+
+/** An Accessory's side view for a Base, with its shift. Undefined for "" or an unknown id. */
+export function sideAccessoryArt(place: AccessoryPlace, id: string, base: BaseName): { svg: string; at: [number, number] } | undefined {
+  const svg = sideAccessories[place][id];
+  return svg ? { svg, at: sideAt[base][place] } : undefined;
+}
+
+/**
  * The giver's side view during a Kiss or Hug, facing right (mirrored to face left). Every profile puts its
  * eye at (10-11, 7-8), its cheek at (9-10, 9) and its mouth at the right edge of rows 9-10, so the
  * overlays in `profileArt` fit them all.

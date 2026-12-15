@@ -74,8 +74,10 @@ h1, h2 { font-size: 1rem; margin: 0.6em 0; }
 .side { display: contents; }
 .strip { order: 1; display: flex; gap: 6px; padding: 0 8px; overflow-x: auto; }
 .strip:empty { display: none; }
-.stage { order: 2; flex: 1; min-height: 144px; display: grid; place-items: center; overflow: hidden; }
-.scene-box { width: var(--scene-w); height: var(--scene-h); }
+.stage { order: 2; flex: 1; min-height: 144px; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); overflow: hidden; }
+/* Zoomed in, the Room scrolls here; auto margins centre it without cutting off its top or left. */
+.scene-scroll { display: grid; overflow: auto; }
+.scene-box { width: var(--scene-w); height: var(--scene-h); margin: auto; }
 .panel { order: 3; max-height: 42dvh; overflow-y: auto; margin: 0 8px 6px; }
 .tabbar { order: 4; display: flex; border-top: 2px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
 .tab {
@@ -250,10 +252,10 @@ h1, h2 { font-size: 1rem; margin: 0.6em 0; }
 .mug.lifted, .bottle.lifted { visibility: hidden; }
 @keyframes frame-a { 50% { visibility: hidden; } }
 /* Kiss and Hug. Individual translate/scale, so they stack on the svg's mirroring and never touch .character's transform. */
-/* The giver turns side-on: only its profile layers show, Accessories hidden. The paws are 32 wide, centred on the Character. */
-.body > :is(.blush, .profile, .side-eye, .side-blush, .lips, .hug-paws) { display: none; }
-.giver .body > :not(.profile, .side-eye, .side-blush, .lips, .hug-paws) { display: none; }
-.giver .body > .profile, .giver.act-kiss .body > .lips, .giver.shut .body > .side-eye, .giver.act-hug .body > .hug-paws,
+/* The giver turns side-on: only its profile layers and side-on Accessories show. The paws are 32 wide, centred on the Character. */
+.body > :is(.blush, .profile, .side-eye, .side-blush, .side-acc, .lips, .hug-paws) { display: none; }
+.giver .body > :not(.profile, .side-eye, .side-blush, .side-acc, .lips, .hug-paws) { display: none; }
+.giver .body > :is(.profile, .side-acc), .giver.act-kiss .body > .lips, .giver.shut .body > .side-eye, .giver.act-hug .body > .hug-paws,
 .giver.blushing .body > .side-blush, .blushing:not(.giver) .body > .blush { display: block; }
 .body > .hug-paws { left: -8px; }
 /* The giver's lips and paws draw over the receiver, even a selected or hovered one. */

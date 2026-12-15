@@ -22,6 +22,8 @@ export const shareLink = (joinKey: string) => `${location.origin}${location.path
 
 type Tab = "actions" | "timer" | "me" | "chat";
 const TAB_KEY = "mitsein:tab";
+const ZOOM_KEY = "mitsein:zoom";
+const ZOOM_MAX = 4;
 const ACTIVE_EVERY = 60_000;
 
 /** localStorage that fails quietly where storage is blocked. */
@@ -217,11 +219,20 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
   const sceneBox = h("div", { class: "scene-box" }, scene.el, drinkPop);
   if (import.meta.env.DEV && new URLSearchParams(location.search).has("edit")) void import("./layout-editor").then((m) => m.attachEditor(scene.el));
   const strip = createStrip(stripEl, select, (m) => timerText(m.timer));
-  stage.append(sceneBox, overlay);
+  // Zoom steps away from the fitted scale; zoomed in, the Room scrolls inside its own box so the overlay stays put.
+  let zoom = Math.min(ZOOM_MAX, Number(store.get(ZOOM_KEY)) || 0);
+  const zoomOut = h("button", { class: "btn small", "aria-label": "Zoom out", onclick: () => setZoom(zoom - 1) }, "−");
+  const zoomIn = h("button", { class: "btn small", "aria-label": "Zoom in", onclick: () => setZoom(zoom + 1) }, "+");
+  const setZoom = (z: number) => {
+    zoom = Math.min(ZOOM_MAX, z);
+    fit();
+    store.set(ZOOM_KEY, String(zoom));
+  };
+  stage.append(h("div", { class: "scene-scroll" }, sceneBox), overlay);
   const screen = h(
     "div",
     { class: "room-screen" },
-    h("header", { class: "room-header" }, h("a", { class: "btn small", href: "#/", "aria-label": "My Rooms" }, "◂"), title),
+    h("header", { class: "room-header" }, h("a", { class: "btn small", href: "#/", "aria-label": "My Rooms" }, "◂"), title, zoomOut, zoomIn),
     stage,
     h("aside", { class: "side" }, stripEl, panel, tabbar),
   );
@@ -239,7 +250,11 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
   selectTab(tab);
 
   const fit = () => {
-    const k = fitScale(stage.clientWidth, stage.clientHeight);
+    const base = fitScale(stage.clientWidth, stage.clientHeight);
+    // Never below 1x, even when a saved zoom out came from a bigger screen.
+    const k = Math.max(1, base + zoom);
+    zoomOut.disabled = k - 1 < 1;
+    zoomIn.disabled = zoom >= ZOOM_MAX;
     sceneBox.style.setProperty("--scene-w", `${ROOM_W * k}px`);
     sceneBox.style.setProperty("--scene-h", `${ROOM_H * k}px`);
     scene.el.style.transform = `scale(${k})`;

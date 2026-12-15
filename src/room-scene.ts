@@ -4,7 +4,7 @@
 // logical area scaled by a whole number. Elements are kept per Member and
 // updated in place, so animations survive the once-a-second refresh.
 // Stacking: everything on the floor gets z-index = its feet's y.
-import { accessoryArt, actionArt, bases, blushSprite, deskProps, furniture, gifts, icons, motionArt, profileArt, profiles, spriteSize, xmasTree, type AccessoryPlace } from "./assets";
+import { accessoryArt, actionArt, bases, blushSprite, deskProps, furniture, gifts, icons, motionArt, profileArt, profiles, sideAccessoryArt, spriteSize, xmasTree, type AccessoryPlace } from "./assets";
 import { machinePlan, motions, nextMotion, TOP_UP_MS, TRIP_STEP, type MachinePlan, type Motion } from "./motion";
 import {
   besideSpot, bodyAt, type Box, COUCH, couchSpot, DESK_H, DESK_W, footballFloor, footballSpot, iso, kickTarget, propPlaces, REFILL_CUP, REFILL_MACHINE, REFILL_SPOT, ROOM_H, ROOM_W, roll, route, standSpot, steps,
@@ -36,14 +36,17 @@ export function characterSprite(c: Character | undefined) {
   layer("profile", profiles[base]);
   layer("side-eye", profileArt.eyeClosed);
   layer("side-blush", profileArt.blush);
-  for (const place of ["neck", "face", "head"] as AccessoryPlace[]) {
-    const item = c && accessoryArt(place, c[place], base);
-    if (item) {
-      const o = svg(item.svg);
-      if (item.at[0] || item.at[1]) (o as SVGElement).style.translate = `${item.at[0]}px ${item.at[1]}px`;
-      body.append(o);
-    }
-  }
+  const places = ["neck", "face", "head"] as AccessoryPlace[];
+  const wear = (item: { svg: string; at: [number, number] } | undefined, cls?: string) => {
+    if (!item) return;
+    const o = svg(item.svg);
+    if (cls) o.classList.add(cls);
+    if (item.at[0] || item.at[1]) (o as SVGElement).style.translate = `${item.at[0]}px ${item.at[1]}px`;
+    body.append(o);
+  };
+  for (const place of places) wear(c && accessoryArt(place, c[place], base));
+  // The same Accessories side-on, shown only on the giver's profile (see style.css).
+  for (const place of places) wear(c && sideAccessoryArt(place, c[place], base), "side-acc");
   // The giver's lips and paws reach over the receiver, so they go on top.
   layer("lips", profileArt.lips);
   layer("hug-paws", profileArt.hugPaws);
