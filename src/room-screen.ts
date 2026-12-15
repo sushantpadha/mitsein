@@ -48,8 +48,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
   let state: RoomState | null = null;
   let view: RoomView | null = null;
   // Sounds. Drinks from the Me tab's own buttons stay silent; the rest is told apart by what changed in the Room.
-  const panel_ = { drinks: 0, drinkAt: 0, refillAt: 0, sceneRefillAt: 0 };
-  const other = () => view?.members.find((m) => !m.isMe)?.uid ?? "other";
+  const panel_ = { drinks: 0, drinkAt: 0, refillAt: 0 };
   const hear = (sound: SoundId, by: string, viaMeTab = false) => {
     const m = view?.members.find((x) => x.uid === by);
     sounds.event({
@@ -90,9 +89,8 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
       }
       for (const [d, at, was] of [["pour", b.mugAt, a.mugAt], ["fill", b.bottleAt, a.bottleAt]] as const) {
         if (at === was || at === undefined) continue;
-        if (!m.isMe) hear(d, m.uid);
-        else if (Date.now() - panel_.refillAt < 4000) hear(d, m.uid, true);
-        else hear(d, Date.now() - panel_.sceneRefillAt < 4000 ? m.uid : other());
+        // A Fill from someone else only sets the level, and is heard from its event.
+        hear(d, m.uid, m.isMe && Date.now() - panel_.refillAt < 4000);
       }
     }
     for (const uid of prev.keys()) if (!next.has(uid)) hear("leave", uid);
@@ -155,7 +153,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
   };
   const scene = createScene({
     onSelect: select,
-    onRefill: () => ((panel_.sceneRefillAt = Date.now()), client.refill(roomId)),
+    onRefill: () => client.refill(roomId),
     onSip: (drink) => client.sip(roomId, drink).catch((e) => console.warn("Sip not saved:", e)),
     onKick: (path) => client.kickFootball(roomId, path[path.length - 1].x, path[path.length - 1].y, path.slice(0, -1)).catch((e) => console.warn("Kick not sent:", e)),
     onBubble: (g) => {
@@ -234,7 +232,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
         else scene.fly(e, view);
         if (e.type === "action") hear(e.from !== me.uid && e.to === me.uid ? "actionReceived" : "actionSent", e.from);
         else if (e.type === "reaction") hear("reaction", e.from);
-        else if (e.kind === "kiss" || e.kind === "hug") hear(e.kind, e.from);
+        else hear(e.kind === "fill-mug" ? "pour" : e.kind === "fill-water" ? "fill" : e.kind, e.from);
         if (e.to === me.uid) {
           if (e.type === "action" && e.kind === "drink-water") scene.queueMotion(me.uid, "bottle");
           const from = view.members.find((m) => m.uid === e.from)?.name ?? "Someone";

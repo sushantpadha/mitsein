@@ -186,14 +186,16 @@ function soundsSection(): Panel {
     for (const e of effects) e.toggle.setAttribute("aria-pressed", String(!s.off.includes(e.id)));
   };
   sync();
-  sounds.onChange(sync);
-  return {
-    el: section(
+  // The section lives as long as the Room; drop the listener once it is gone.
+  const off = sounds.onChange(() => (el.isConnected ? sync() : off()));
+  const el = section(
       "Sounds",
       h("div", { class: "row" }, h("span", { class: "label" }, "Volume"), volume),
       h("div", { class: "row", role: "group", "aria-label": "Sound groups" }, ...groupBtns),
       h("div", { class: "sound-list" }, ...effects.map((e) => h("div", { class: "sound-row" }, e.toggle, e.play))),
-    ),
+  );
+  return {
+    el,
     update: sync,
   };
 }
