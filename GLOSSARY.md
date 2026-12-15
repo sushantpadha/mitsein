@@ -81,7 +81,7 @@ A Member's drink on their Desk. It holds 8 sips and empties only when their Char
 _Avoid_: Cup, coffee
 
 **Drink**:
-What is in a Mug: coffee, tea, cocoa, matcha, lemonade, berry juice, milk or iced tea. Each is hot or cold and differs only in colour. Whoever refills a Mug picks its Drink, and a Refill with a new Drink replaces what was left. A Mug whose Member is Offline is cooled: grey, with no steam or condensation.
+What is in a Mug: coffee, tea, hot cocoa, matcha, lemonade, berry juice, cold milk or iced tea. Each is hot or cold and differs only in colour. Whoever refills a Mug picks its Drink at the Refill Machine (for a Fill Mug, after picking up the Mug), and a Refill with a new Drink replaces what was left. A Mug whose Member is Offline is cooled: grey, with no steam or condensation.
 _Avoid_: Beverage, flavour
 
 **Water Bottle**:

@@ -31,8 +31,6 @@ export interface RoomContext {
   drink(vessel: Vessel): void;
   /** Refills from the Me tab's own buttons, which stay silent. */
   refill(vessel: Vessel): void;
-  /** Pops the Drink choice out at the coffee machine; `pick` gets the choice, `same` is what the Mug holds now (a big button refills it). `from` takes focus back on close. */
-  pickDrink(pick: (d: DrinkKind) => void, same: DrinkKind, from?: HTMLElement): void;
   /** Fill Mug for `to`: my Character walks to the machine and asks which Drink there, then sends it. */
   fillMug(to: string, same: DrinkKind): void;
   /** Refills my Mug: walk to the machine, ask which Drink there. */

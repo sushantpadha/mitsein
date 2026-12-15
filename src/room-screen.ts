@@ -106,7 +106,6 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
       scene.queueMotion(me.uid, d);
     },
     refill: () => (panel_.refillAt = Date.now()),
-    pickDrink: (pick: (d: DrinkKind) => void, same: DrinkKind, from?: HTMLElement) => pickDrink(pick, same, from),
     refillMug,
     fillMug(to: string, same: DrinkKind) {
       // Mid ask-walk (or any busy state): no second ask, and no popup up front.
@@ -195,6 +194,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
   }
   let popCancel: (() => void) | undefined;
   const myDrink = () => view?.members.find((m) => m.isMe)?.mug.drink ?? "coffee";
+  /** Pops the Drink choice out at the coffee machine; `pick` gets the choice, `same` is what the Mug holds now (a big button refills it). `from` takes focus back on close. */
   function pickDrink(pick: (d: DrinkKind) => void, same: DrinkKind, from?: HTMLElement, cancel?: () => void) {
     // A popup already open is cancelled first, so its trip doesn't stay stuck at the machine.
     closeDrinkPop();

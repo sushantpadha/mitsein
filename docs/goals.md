@@ -12,4 +12,4 @@ Ideas we want eventually but haven't specced. When one becomes a GitHub issue, r
 
 ## Bugs to fix next session
 
-See #24: Fill Mug ask flow (stranded sender, busy gap, Send tab guard, other clients), hot/cold cue in the Drink popup, and Accessories drifting in rotation, Hug and Kiss (open part of #19).
+See #25: Accessories drifting in rotation, Hug and Kiss (open part of #19).
