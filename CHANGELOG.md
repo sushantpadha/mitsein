@@ -4,31 +4,32 @@ All notable changes to Mitsein are recorded here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
-First tagged release will be `v0.1.0`. It covers everything below.
+## [v0.1.0] - TBD
+
+First release. `scripts/release.sh` fills in the date.
+
+### Added
+
+- **Rooms** for up to four Members, with a share link, Room rename, link reset and Leave Room. Each Member has a fixed Desk.
+- **Characters:** a cat, dog or octopus Base, a tint, and Accessories for head, face and neck.
+- **Presence:** Online, Away (idle, hidden or chosen) and Offline, with Characters asleep at an Offline Member's Desk.
+- **Desks and working motions:** monitor, keyboard, notebook, plant, Mug and Water Bottle. Seated Characters type, write, drink and water the plant.
+- **Actions:** Virtual Actions that fly between Characters, and Physical Actions (Kiss, Hug, Fill Mug, Fill water) where a Character walks over. Reactions, an Inbox for missed Actions, and Bundles of repeats.
+- **Drinks:** eight Drinks per Mug, the Refill Machine and Water Station, and refilling someone else's Mug or Bottle. Tap your own Mug or Bottle on the stage to sip, and the machine or station to refill.
+- **Focus and Break timers** with per-Member lengths, shared Break end times, Break Invitations (a "Join X's Break" offer over the stage), and Break Activities (Couch, Football, Stand).
+- **Chat:** a Pair Chat for every pair and a Group Chat once a third Member joins, with unread cues.
+- **Room themes:** Lofi night, Punder Meowfflin office, Christmas and Beach.
+- **Sound:** effects, Lofi tracks and Focus music loops that play during your Focus, with a volume control and per-device settings.
+- **Jam link:** a shared listening link for the Room, shown as a chip in the header.
+- **Alerts** for new Actions, an installable web app, Pop out into an always-on-top mini window, an Away toggle beside your own chip, and a signed-out home page with a live demo Room.
 
 ### Changed
 
 - Simplified the Room screen (#27).
-  - Tabs are now Send, Timer and Chat. The Me tab is gone.
-  - Settings moved behind a ⚙ button in the header: Character, Sounds, Room and Account. It opens as a side drawer on wide screens and a bottom sheet on narrow ones.
+  - Tabs are Send, Timer and Chat.
+  - Settings sit behind a ⚙ button: Character, Sounds, Room and Account. It opens as a side drawer on wide screens and a bottom sheet on narrow ones.
   - Character editing opens as a full-screen Wardrobe, one group at a time.
   - Reset link, Leave Room and Sign out are grouped under Danger in Account.
   - The Timer tab has one primary button for the likeliest next step. Focus and Break lengths are collapsed.
-  - Send holds one grid: Virtual Actions, then the Physical Actions.
-  - Per-effect sound toggles are collapsed under Advanced. The sound groups are now Effects, Lofi and Focus music (formerly Ambient).
-  - Zoom uses pinch and Ctrl+wheel in place of the − and + buttons. A reset button shows while zoomed.
-
-### Added
-
-- Tap your own Mug or Water Bottle on the stage to take a sip. Tap the Refill Machine or Water Station to refill.
-- A Jam link chip in the header, shown once a Member sets a Jam link.
-- An Away toggle next to your own chip in the Member strip.
-- "Join X's Break" offers float over the stage.
-
-### Removed
-
-- The Me section of the Actions tab (Drink, Drink water, Refill Mug, Refill Water Bottle). The same actions are on the stage.
-
-## Before tagging
-
-Work before the first tag is not itemised here. Notable features already in the app: shared Rooms for up to four Members, Characters with Accessories, Virtual and Physical Actions with Reactions and an Inbox, Drinks and the Refill Machine, Focus and Break timers with Break Activities, Group and Pair Chat, Room themes, sound effects, lofi tracks and Focus music, a Room Jam link, Pop out, and the signed-out demo Room.
+  - Per-effect sound toggles are collapsed under Advanced.
+  - Zoom uses pinch and Ctrl+wheel. A reset button shows while zoomed.
