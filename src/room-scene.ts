@@ -95,7 +95,12 @@ export const WALKUP_MS = 8500;
 
 export interface SceneHandlers {
   onSelect(uid: string): void;
+  /** Tapped the coffee machine: refill my Mug. */
   onRefill(): void;
+  /** Tapped my own Mug or Water Bottle: take a sip. */
+  onDrink(vessel: Vessel): void;
+  /** Tapped the Water Station: refill my Water Bottle. */
+  onRefillBottle(): void;
   /** Tapped an Action bubble over my own Character. */
   onBubble(pending: MemberView["pending"][number]): void;
   /** Tapped the Football while my Break Activity is Football: its roll, bounce points then resting spot (Room px, its feet). */
@@ -156,6 +161,16 @@ export const onDesk = (el: HTMLElement, markup: string, [u, v]: readonly [number
 };
 
 /** Tags an item for the dev Layout Editor's notes; a Desk prop also by its `propPlaces` key. */
+/** Makes a scene sprite tappable and reachable by keyboard. */
+const tappable = (el: HTMLElement, label: string, fn: () => void) => {
+  el.classList.add("tappable");
+  el.setAttribute("role", "button");
+  el.tabIndex = 0;
+  el.setAttribute("aria-label", label);
+  el.onclick = fn;
+  el.onkeydown = (e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), fn());
+  return el;
+};
 const named = (el: HTMLElement, name: string, prop = false) => {
   el.dataset.name = name;
   if (prop) el.dataset.prop = name;
@@ -358,8 +373,8 @@ export function createScene(handlers: SceneHandlers) {
   let bgEls = backdrops[theme]();
   el.append(
     ...bgEls,
-    named(stand(furniture.refillMachine, REFILL_MACHINE.x, REFILL_MACHINE.y), "refill machine"),
-    named(stand(furniture.waterStation, WATER_STATION.x, WATER_STATION.y), "water station"),
+    named(tappable(stand(furniture.refillMachine, REFILL_MACHINE.x, REFILL_MACHINE.y), "Refill my Mug", () => handlers.onRefill()), "refill machine"),
+    named(tappable(stand(furniture.waterStation, WATER_STATION.x, WATER_STATION.y), "Refill my Water Bottle", () => handlers.onRefillBottle()), "water station"),
     couch,
     ball,
   );
@@ -380,8 +395,8 @@ export function createScene(handlers: SceneHandlers) {
     const deskTop = h("button", { class: "desk-top", "data-name": "desk", onclick: () => handlers.onSelect(m.uid) }, sprite(furniture.desk, "desk-art"));
     for (const [name, markup] of Object.entries(deskProps)) deskTop.append(onDesk(named(sprite(markup), name, true), markup, propPlaces[name as keyof typeof deskProps]));
     const marshmallow = h("span", { class: "marshmallow", "aria-hidden": "true" });
-    const mug = h("button", { class: "mug", onclick: () => (m.isMe ? handlers.onRefill() : handlers.onSelect(m.uid)) }, mugSprite(), marshmallow, h("span", { class: "steam", "aria-hidden": "true" }, h("i"), h("i"), h("i")), h("span", { class: "drips", "aria-hidden": "true" }, h("i"), h("i")));
-    const bottle = h("span", { class: "bottle", role: "img" }, bottleSprite());
+    const mug = h("button", { class: "mug", onclick: () => (m.isMe ? handlers.onDrink("mug") : handlers.onSelect(m.uid)) }, mugSprite(), marshmallow, h("span", { class: "steam", "aria-hidden": "true" }, h("i"), h("i"), h("i")), h("span", { class: "drips", "aria-hidden": "true" }, h("i"), h("i")));
+    const bottle = h("button", { class: "bottle", "aria-label": m.isMe ? "Drink water" : `${m.name}'s Water Bottle`, onclick: () => (m.isMe ? handlers.onDrink("bottle") : handlers.onSelect(m.uid)) }, bottleSprite());
     onDesk(named(mug, "mug", true), icons.mug, propPlaces.mug);
     onDesk(named(bottle, "bottle", true), icons.bottle, propPlaces.bottle);
     const paws = h("span", { class: "paws", "aria-hidden": "true" });
@@ -1019,12 +1034,12 @@ export function createScene(handlers: SceneHandlers) {
         p.mug.setAttribute(
           "aria-label",
           m.isMe
-            ? `Your Mug of ${info.label}, ${pct}% full. Refill with ${drinkName(m.mug.drink)}`
+            ? `Your Mug of ${info.label}, ${pct}% full. Take a sip`
             : `${m.name}'s Mug of ${info.label}, ${m.mug.cooled ? "cooled" : `${info.hot ? "hot" : "cold"}, ${pct}% full`}`,
         );
         p.marshmallow.hidden = !m.mug.marshmallow;
         if (!(filling("fill-water") && p.bottle.style.getPropertyValue("--level"))) setBottle(p.bottle, m.bottle);
-        p.bottle.setAttribute("aria-label", `${m.isMe ? "Your" : `${m.name}'s`} Water Bottle, ${Math.round(m.bottle.level * 100)}% full`);
+        p.bottle.setAttribute("aria-label", `${m.isMe ? "Your" : `${m.name}'s`} Water Bottle, ${Math.round(m.bottle.level * 100)}% full${m.isMe ? ". Take a sip" : ""}`);
 
         // Unreacted Actions stack over the receiver ("♥ ×3"). Mine are buttons.
         const bubbleKey = JSON.stringify(m.pending);

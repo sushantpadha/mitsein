@@ -30,7 +30,7 @@ export function demoRoom() {
   };
   const room = state.room!;
   const noop = () => {};
-  const scene = createScene({ onSelect: noop, onRefill: noop, onBubble: noop });
+  const scene = createScene({ onSelect: noop, onRefill: noop, onDrink: noop, onRefillBottle: noop, onBubble: noop });
   scene.el.setAttribute("aria-label", "Ana the cat and Kai the octopus sitting at their Desks");
   const box = h("div", { class: "scene-box demo-scene" }, scene.el);
 

@@ -150,7 +150,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
   const panel = h("div", { class: "panel frame", role: "tabpanel" });
   panel.id = "room-panel";
   const tabButtons = (Object.keys(panels) as Tab[]).map((t) =>
-    h("button", { class: "tab", role: "tab", id: `tab-${t}`, "aria-controls": "room-panel", "data-tab": t, onclick: () => selectTab(t) }, t[0].toUpperCase() + t.slice(1), h("span", { class: "dot", "aria-hidden": "true" })),
+    h("button", { class: "tab", role: "tab", id: `tab-${t}`, "aria-controls": "room-panel", "data-tab": t, onclick: () => selectTab(t) }, t === "actions" ? "Send" : t[0].toUpperCase() + t.slice(1), h("span", { class: "dot", "aria-hidden": "true" })),
   );
   const tabbar = h("nav", { class: "tabbar", role: "tablist", "aria-label": "Panels" }, ...tabButtons);
   const overlay = h("div", { class: "overlay" });
@@ -185,6 +185,15 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
   const scene = createScene({
     onSelect: select,
     onRefill: () => refillMug(),
+    onDrink: (v) => {
+      const m = view?.members.find((x) => x.isMe);
+      if (m && !scene.busy(me.uid) && (v === "mug" ? m.mug.sips : m.bottle.sips)) ctx.drink(v);
+    },
+    onRefillBottle: () => {
+      if (scene.busy(me.uid)) return;
+      ctx.refill();
+      client.refillBottle(roomId).catch((e) => console.warn("Not refilled:", e));
+    },
     onChoose: (cancel) => pickDrink(refillWith(cancel), myDrink(), undefined, cancel),
     onPour: (by, vessel) => hear(vessel === "mug" ? "pour" : "fill", by),
     onSip: (drink) => client.sip(roomId, drink).catch((e) => console.warn("Sip not saved:", e)),

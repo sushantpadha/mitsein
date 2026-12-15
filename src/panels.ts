@@ -189,7 +189,7 @@ function soundsSection(): Panel {
     "aria-label": "Master volume",
     oninput: () => sounds.set({ ...sounds.settings(), volume: Number(volume.value) / 100 }),
   });
-  const groupLabel: Record<SoundGroup, string> = { effects: "Effects", music: "Music", ambient: "Ambient" };
+  const groupLabel: Record<SoundGroup, string> = { effects: "Effects", music: "Music", ambient: "Focus music" };
   const groupBtns = groups.map((g) =>
     h("button", { class: "btn small", "data-group": g, onclick: () => sounds.set({ ...sounds.settings(), groups: { ...sounds.settings().groups, [g]: !sounds.settings().groups[g] } }) }, groupLabel[g]),
   );
@@ -226,9 +226,9 @@ function soundsSection(): Panel {
       "Sounds",
       h("div", { class: "row" }, h("span", { class: "label" }, "Volume"), volume),
       h("div", { class: "row", role: "group", "aria-label": "Sound groups" }, ...groupBtns),
-      h("div", { class: "row", role: "group", "aria-label": "Ambient loop" }, h("span", { class: "label" }, "Ambient"), ...loopBtns),
-      h("div", { class: "row" }, next, h("span", { class: "muted" }, "Music and ambient play during your Focus.")),
-      h("div", { class: "sound-list" }, ...effects.map((e) => h("div", { class: "sound-row" }, e.toggle, e.play))),
+      h("div", { class: "row", role: "group", "aria-label": "Focus music loop" }, h("span", { class: "label" }, "Focus music"), ...loopBtns),
+      h("div", { class: "row" }, next, h("span", { class: "muted" }, "Music and Focus music play during your Focus.")),
+      h("details", { class: "advanced" }, h("summary", {}, "Advanced: each effect"), h("div", { class: "sound-list" }, ...effects.map((e) => h("div", { class: "sound-row" }, e.toggle, e.play)))),
   );
   return {
     el,
@@ -283,9 +283,9 @@ export function sendPanel(ctx: RoomContext): Panel {
       else client.sendPhysical(ctx.roomId, to, kind).catch((err) => console.warn("Not sent:", err));
     } }, physLabel[kind]),
   );
-  const physRow = h("div", { class: "row", role: "group", "aria-label": "Physical" }, h("span", { class: "label" }, "Physical"), ...physButtons);
+  const physRow = h("div", { class: "row", role: "group", "aria-label": "Physical" }, ...physButtons);
   return {
-    el: section("Send", heading, h("div", { class: "action-grid" }, ...buttons), physRow),
+    el: section("Send", heading, h("div", { class: "action-grid" }, ...buttons), h("hr", { class: "divider" }), physRow),
     update(view) {
       to = ctx.target();
       sameDrink = view.members.find((m) => m.uid === to)?.mug.drink ?? "coffee";
@@ -315,28 +315,8 @@ export function sendPanel(ctx: RoomContext): Panel {
   };
 }
 
-/** My own drinks: sip or refill the Mug and Water Bottle. */
-function myDrinks(ctx: RoomContext): Panel {
-  const coffee = h("button", { class: "btn small", onclick: () => ctx.drink("mug") }, "Drink coffee");
-  const water = h("button", { class: "btn small", onclick: () => ctx.drink("bottle") }, "Drink water");
-  const refill = h("button", { class: "btn small", onclick: () => ctx.refillMug() }, "Refill Mug");
-  const refillBottle = h("button", { class: "btn small", onclick: () => (ctx.refill("bottle"), client.refillBottle(ctx.roomId)) }, "Refill Water Bottle");
-  return {
-    el: section("Me", h("div", { class: "row" }, coffee, water, refill, refillBottle)),
-    update(view) {
-      const m = view.members.find((x) => x.isMe);
-      const d = m?.mug.drink ?? "coffee";
-      coffee.textContent = `Drink ${drinkInfo[d].label}`;
-      const busy = !!m && ctx.busy(m.uid);
-      coffee.disabled = busy || !m?.mug.sips;
-      water.disabled = busy || !m?.bottle.sips;
-      refill.disabled = refillBottle.disabled = busy;
-    },
-  };
-}
-
 export function actionsPanel(ctx: RoomContext): Panel {
-  return stack(sendPanel(ctx), myDrinks(ctx));
+  return sendPanel(ctx);
 }
 
 export function mePanel(ctx: RoomContext): Panel {
@@ -365,13 +345,16 @@ export function timerPanel(ctx: RoomContext): Panel {
   const focusLen = h("input", { class: "input num", type: "number", min: 1, max: 180, "aria-label": "Focus minutes" });
   const breakLen = h("input", { class: "input num", type: "number", min: 1, max: 60, "aria-label": "Break minutes" });
   let invitesKey = "";
+  const invitesSection = section("Breaks together", invites);
   const el = h(
     "div",
     { class: "panel-stack" },
-    section("Timer", status, h("div", { class: "row" }, startFocus, startBreak, stop), activityRow),
-    section("Breaks together", invites),
-    section(
-      "Lengths",
+    section("Timer", status, h("div", { class: "row timer-row" }, startFocus, startBreak, stop), activityRow),
+    invitesSection,
+    h(
+      "details",
+      { class: "advanced" },
+      h("summary", {}, "Lengths"),
       h(
         "form",
         {
@@ -397,19 +380,23 @@ export function timerPanel(ctx: RoomContext): Panel {
       const t = me.timer;
       status.textContent = t.phase === "none" ? "No timer running." : `${timerText(t)} left${t.joinedBreakOf ? ` (with ${view.members.find((m) => m.uid === t.joinedBreakOf)?.name ?? "someone"})` : ""}`;
       startFocus.textContent = t.phase === "focus" ? "Restart Focus" : "Start Focus";
-      startBreak.textContent = t.phase === "focus" ? "End Focus, take a Break" : t.phase === "break" ? "Restart Break" : "Start Break";
+      startBreak.textContent = t.phase === "focus" ? "Take a Break" : t.phase === "break" ? "Restart Break" : "Start Break";
       stop.textContent = t.phase === "break" ? "End Break" : "Stop";
-      stop.disabled = t.phase === "none";
+      stop.hidden = t.phase === "none";
+      // One big button for the likeliest next step; the rest stay small.
+      const main = t.phase === "focus" ? startBreak : startFocus;
+      for (const b of [startFocus, startBreak, stop]) b.className = b === main ? "btn primary big" : "btn small quiet";
       activityRow.hidden = t.phase !== "break";
       for (const b of activityBtns) b.setAttribute("aria-pressed", String(b.dataset.activity === me.activity));
       for (const [input, v] of [[focusLen, t.focusMin], [breakLen, t.breakMin]] as const) if (input.ownerDocument.activeElement !== input) input.value = String(v);
+      invitesSection.hidden = !view.invitations.length;
       const key = JSON.stringify(view.invitations.map((i) => i.host));
       if (key !== invitesKey) {
         invitesKey = key;
         invites.replaceChildren(
           ...(view.invitations.length
             ? view.invitations.map((i) => h("button", { class: "btn primary", onclick: () => client.joinBreak(ctx.roomId, i.host) }, `Join ${i.hostName}'s Break`))
-            : [h("p", { class: "muted" }, "When someone starts a Break, you can join it here.")]),
+            : []),
         );
       }
     },

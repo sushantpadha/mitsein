@@ -311,7 +311,8 @@ h1, h2 { font-size: 1rem; margin: 0.6em 0; }
 }
 
 /* Water Bottles: same idea, a fill from --level. */
-.bottle { position: absolute; width: 4px; height: 8px; }
+.bottle { position: absolute; width: 4px; height: 8px; padding: 0; border: 0; background: none; cursor: pointer; }
+.tappable { cursor: pointer; }
 .bottle-sprite { position: relative; display: inline-block; width: 4px; height: 8px; }
 .bottle-sprite svg { position: absolute; inset: 0; }
 .bottle-sprite::before { content: ""; position: absolute; left: 1px; top: 2px; width: 2px; height: 5px; background: #d4f3ff; opacity: 0.5; }
@@ -537,3 +538,7 @@ button.bubble { cursor: pointer; box-shadow: 0 0 0 1px var(--accent); }
   .sheet { justify-content: flex-end; align-items: stretch; }
   .sheet-card { width: 380px; max-height: none; height: 100%; }
 }
+.divider { border: 0; border-top: 2px solid var(--line); margin: 10px 0; }
+.advanced > summary { cursor: pointer; font-size: 11px; color: var(--accent); margin: 4px 0 8px; }
+.timer-row { flex-wrap: wrap; }
+.timer-row .big { flex: 1 1 100%; order: -1; min-height: 44px; }
