@@ -44,11 +44,10 @@ export function demoRoom() {
   }
 
   const fit = () => {
-    // Whole-number scales stay crisp; on a narrow phone, fill the width instead of dropping to 1x.
     const parent = box.parentElement;
     const pad = parent ? parseFloat(getComputedStyle(parent).paddingLeft) + parseFloat(getComputedStyle(parent).paddingRight) : 0;
     const w = parent ? parent.clientWidth - pad : ROOM_W * 2;
-    const k = w >= ROOM_W * 2 ? fitScale(w, Infinity) : Math.max(1, w / ROOM_W);
+    const k = fitScale(w, Infinity);
     box.style.setProperty("--scene-w", `${ROOM_W * k}px`);
     box.style.setProperty("--scene-h", `${ROOM_H * k}px`);
     scene.el.style.transform = `scale(${k})`;
