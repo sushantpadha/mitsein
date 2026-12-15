@@ -113,8 +113,8 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
       if (scene.busy(me.uid)) return;
       const send = (d: DrinkKind, failed?: () => void) =>
         void client.sendPhysical(roomId, to, "fill-mug", d).catch((e) => (console.warn("Not sent:", e), failed?.()));
-      const asked = (d: DrinkKind) => (scene.endAsk(me.uid, to), send(d, () => scene.cancelAsk(me.uid)));
-      if (scene.startAsk(me.uid, (cancel) => pickDrink(asked, same, undefined, cancel))) refresh();
+      const asked = (d: DrinkKind) => (scene.endAsk(me.uid), send(d, () => scene.cancelAsk(me.uid)));
+      if (scene.startAsk(me.uid, to, (cancel) => pickDrink(asked, same, undefined, cancel))) refresh();
       else pickDrink((d) => send(d), same);
     },
   };

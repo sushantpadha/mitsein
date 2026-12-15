@@ -295,8 +295,8 @@ interface Parts {
   choose?: (seed: number, drink: DrinkKind) => void;
   /** Cancels my own refill trip under way. */
   trip?: () => void;
-  /** My Fill Mug ask at the machine: `to` once the Drink is chosen, until the Fill's walk takes over; `home` walks back. */
-  ask?: { to?: string; timer?: number; home: () => void };
+  /** My Fill Mug ask for `to`, carrying their Mug at `level`; `held` once the Drink is chosen, until the Fill's walk takes over. `home` takes the Mug back. */
+  ask?: { to: string; level: number; held?: boolean; timer?: number; home: () => void };
   /** Giving or getting a Kiss or Hug. */
   phys: boolean;
   pos: Pt;
@@ -626,11 +626,12 @@ export function createScene(handlers: SceneHandlers) {
   function fillWalk(e: EventView, view: RoomView, now: () => number) {
     const giver = parts.get(e.from), recv = parts.get(e.to);
     const gm = view.members.find((m) => m.uid === e.from), rm = view.members.find((m) => m.uid === e.to);
-    // My own Fill Mug after an ask: I wait at the machine, held busy (see endAsk). The walk starts from there, or I go home.
-    const ask = e.kind === "fill-mug" && giver?.ask?.to === e.to ? giver.ask : undefined;
+    // My own Fill Mug after an ask: I wait at the machine with their Mug, held busy (see endAsk). The walk starts at the
+    // visit, or the Mug goes back and I go home.
+    const ask = e.kind === "fill-mug" && giver?.ask?.held && giver.ask.to === e.to ? giver.ask : undefined;
     if (ask) (clearTimeout(ask.timer), (giver!.ask = undefined), (giver!.trip = undefined), (giver!.phys = false));
     const skip = () => void shownFull.add(e.id);
-    // Not walked: show it full, and send me home from the machine.
+    // Not walked: show it full, and with an ask take the Mug back and go home.
     const bail = () => (skip(), ask?.home());
     if (!giver || !recv || !gm || !rm || giver.phys || recv.phys || rm.presence === "away") return bail();
     const drink: Vessel = e.kind === "fill-mug" ? "mug" : "bottle";
@@ -646,7 +647,8 @@ export function createScene(handlers: SceneHandlers) {
     };
     const ms = (path: Pt[]) => steps(path, TRIP_STEP).length * 60;
     const plan = machinePlan(e.at);
-    const pick = ms(legs.there), atMachine = pick + 400 + ms(legs.toMachine), back = atMachine + plan.end;
+    // After an ask the Mug is already in paw at the machine.
+    const pick = ask ? 0 : ms(legs.there), atMachine = ask ? 0 : pick + 400 + ms(legs.toMachine), back = atMachine + plan.end;
     const putDownAt = back + ms(legs.back), homeAt = putDownAt + 500, endMs = homeAt + ms(legs.home);
     if (now() - e.at > endMs) return bail();
     giver.phys = recv.phys = true;
@@ -691,15 +693,18 @@ export function createScene(handlers: SceneHandlers) {
     };
     // Each step runs at its time from `at`; a tab woken from the background past the end just goes home.
     const step = (t: number, f: () => void) => setTimeout(() => !done && (now() - e.at > endMs ? finish() : f()), Math.max(0, e.at + t - now()));
-    step(0, () => walk(giver, legs.there, undefined, TRIP_STEP));
-    step(pick, () => {
-      snap(spot, faceRecv);
-      onDesk.classList.add("carried");
-      level = parseFloat(onDesk.style.getPropertyValue("--level")) || 0;
-      giver.tripColor = onDesk.style.getPropertyValue("--drink") || undefined;
-      carry(giver, drink, level);
-    });
-    step(pick + 400, () => walk(giver, legs.toMachine, undefined, TRIP_STEP));
+    if (ask) level = ask.level;
+    else {
+      step(0, () => walk(giver, legs.there, undefined, TRIP_STEP));
+      step(pick, () => {
+        snap(spot, faceRecv);
+        onDesk.classList.add("carried");
+        level = parseFloat(onDesk.style.getPropertyValue("--level")) || 0;
+        giver.tripColor = onDesk.style.getPropertyValue("--drink") || undefined;
+        carry(giver, drink, level);
+      });
+      step(pick + 400, () => walk(giver, legs.toMachine, undefined, TRIP_STEP));
+    }
     step(atMachine, () => {
       snap(machine, giver.face);
       undo = visit(giver, e.from, drink, machine, level, plan, (t, f) => step(atMachine + t, f), floor.all, newColor);
@@ -813,50 +818,79 @@ export function createScene(handlers: SceneHandlers) {
       return true;
     },
     /**
-     * My Character walks to the coffee machine to ask which Drink to Fill Mug with; `ask` gets a cancel that sends them home.
-     * Once chosen, call endAsk and send the Fill. True if the walk starts (else the caller asks without one).
+     * My Fill Mug for `to`: my Character walks to their Desk, picks up their Mug, carries it to the coffee machine and asks
+     * there which Drink; `ask` gets a cancel that carries the Mug back and sends them home. Once chosen, call endAsk and send
+     * the Fill. True if the walk starts (else the caller asks without one).
      */
-    startAsk(uid: string, ask: (cancel: () => void) => void) {
+    startAsk(uid: string, to: string, ask: (cancel: () => void) => void) {
       const p = parts.get(uid), m = last?.members.find((x) => x.uid === uid);
-      if (!p || !m || !last || p.pose !== "desk" || p.walk !== undefined || p.trip || p.phys) return false;
+      const r = parts.get(to), rm = last?.members.find((x) => x.uid === to);
+      if (!p || !m || !r || !rm || !last || p.pose !== "desk" || p.walk !== undefined || p.trip || p.phys) return false;
       const floor = floorOf(last, uid);
-      const spot = machineSpot(REFILL_SPOT, floor.all);
-      const home = () => {
-        const held = !!p.ask?.to;
+      const beside = besideSpot(rm.spot.atDesk, floor.without(to));
+      const machine = machineSpot(REFILL_SPOT, floor.all);
+      const faceRecv = beside.x < rm.spot.atDesk.x ? "right" : "left";
+      let picked = false;
+      let live = true;
+      /** The Mug back on its Desk. */
+      const drop = () => {
+        if (picked) (r.mug.classList.remove("carried"), carry(p, "mug", null));
+        picked = false;
+      };
+      /** Ends the ask: free again (the walk home, if any, keeps them busy). */
+      const free = () => {
         clearTimeout(p.ask?.timer);
+        if (p.ask?.held) p.phys = false;
         p.ask = undefined;
         p.act = "";
-        // The walk keeps them busy; held, they are free again from here.
-        if (held) p.phys = false;
-        walk(p, lowRoute(p.pos, m.spot.atDesk, floor.all, floor.all, floor.without(uid)), () => {
+        paint(p);
+      };
+      const toDesk = () =>
+        walk(p, lowRoute(p.pos, m.spot.atDesk, floor.all, floor.without(to), floor.without(uid)), () => {
           p.trip = undefined;
           p.face = m.spot.facing;
           paint(p);
         }, TRIP_STEP);
+      /** No Fill after all: carry the Mug back to its Desk, then walk home. */
+      const home = () => {
+        if (!live) return;
+        live = false;
+        free();
+        if (!picked) return toDesk();
+        walk(p, lowRoute(p.pos, beside, floor.all, floor.all, floor.without(to)), () => ((p.face = faceRecv), drop(), paint(p), toDesk()), TRIP_STEP);
       };
-      p.trip = () => ((p.trip = undefined), (p.ask = undefined), paint(p));
-      p.ask = { home };
-      walk(p, lowRoute(m.spot.atDesk, spot, floor.all, floor.without(uid)), () => {
-        p.face = "left";
-        p.act = "giver";
+      // A goal change (a Break) cuts it short: the Mug goes back at once.
+      p.trip = () => ((live = false), free(), drop(), (p.trip = undefined), paint(p));
+      p.ask = { to, level: 0, home };
+      walk(p, lowRoute(m.spot.atDesk, beside, floor.all, floor.without(uid), floor.without(to)), () => {
+        if (!p.ask) return;
+        p.face = faceRecv;
         paint(p);
-        ask(home);
+        picked = true;
+        r.mug.classList.add("carried");
+        p.ask.level = parseFloat(r.mug.style.getPropertyValue("--level")) || 0;
+        p.tripColor = r.mug.style.getPropertyValue("--drink") || undefined;
+        carry(p, "mug", p.ask.level);
+        p.walk = window.setTimeout(() => walk(p, lowRoute(beside, machine, floor.all, floor.without(to), floor.all), () => {
+          p.face = "left";
+          p.act = "giver";
+          paint(p);
+          ask(home);
+        }, TRIP_STEP), 400);
       }, TRIP_STEP);
       return true;
     },
     /**
-     * The Drink is chosen and the Fill to `to` is being sent: held busy at the machine until its walk takes over (see
-     * fillWalk). With no Fill in FILL_WAIT_MS, or after cancelAsk, they walk home.
+     * The Drink is chosen and the Fill is being sent: held busy at the machine, Mug in paw, until its walk takes over (see
+     * fillWalk). With no Fill in FILL_WAIT_MS, or after cancelAsk, the Mug goes back and they walk home.
      */
-    endAsk(uid: string, to: string) {
+    endAsk(uid: string) {
       const p = parts.get(uid);
       if (!p?.ask) return;
-      // A goal change (a Break) drops the wait; the Fill, if it comes, walks from wherever they are.
-      p.trip = () => (clearTimeout(p.ask?.timer), (p.ask = undefined), (p.phys = false), (p.trip = undefined), paint(p));
       p.act = "";
       paint(p);
       p.phys = true;
-      p.ask.to = to;
+      p.ask.held = true;
       p.ask.timer = window.setTimeout(p.ask.home, FILL_WAIT_MS);
     },
     /** The Fill was not sent: walk home from the machine. */

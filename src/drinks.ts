@@ -10,7 +10,7 @@ export const drinkInfo: Record<DrinkKind, { label: string; hot: boolean; color: 
   matcha: { label: "matcha", hot: true, color: "#8fb35a" },
   lemonade: { label: "lemonade", hot: false, color: "#f2e05c" },
   "berry-juice": { label: "berry juice", hot: false, color: "#b0306a" },
-  milk: { label: "cold milk", hot: false, color: "#f4f1ea" },
+  milk: { label: "cold milk", hot: false, color: "#ddd2bd" },
   "iced-tea": { label: "iced tea", hot: false, color: "#d99a3d" },
 };
 
