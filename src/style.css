@@ -524,3 +524,16 @@ button.bubble { cursor: pointer; box-shadow: 0 0 0 1px var(--accent); }
 .drink-pop[hidden] { display: none; }
 .drink-pop .refill-same { grid-column: 1 / -1; padding: 8px; font-weight: bold; }
 .drink-pop .drink-group { grid-column: 1 / -1; font-size: 0.75em; text-transform: uppercase; opacity: 0.7; }
+
+/* ⚙ settings sheet: bottom sheet on narrow screens, side drawer on wide ones. */
+.sheet { position: fixed; inset: 0; z-index: 50; display: flex; align-items: flex-end; }
+.sheet[hidden] { display: none; }
+.sheet-backdrop { position: absolute; inset: 0; background: rgba(0, 0, 0, 0.5); }
+.sheet-card { position: relative; width: 100%; max-height: 85dvh; display: flex; flex-direction: column; margin: 0; padding-bottom: env(safe-area-inset-bottom); }
+.sheet-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.sheet-head h2 { margin: 0; font-size: 14px; }
+.sheet-body { overflow-y: auto; }
+@media (min-width: 600px) {
+  .sheet { justify-content: flex-end; align-items: stretch; }
+  .sheet-card { width: 380px; max-height: none; height: 100%; }
+}

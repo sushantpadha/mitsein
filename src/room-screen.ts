@@ -20,7 +20,7 @@ import { roomView, type RoomView } from "./view-model";
 
 export const shareLink = (joinKey: string) => `${location.origin}${location.pathname}#/j/${joinKey}`;
 
-type Tab = "actions" | "timer" | "me" | "chat";
+type Tab = "actions" | "timer" | "chat";
 const TAB_KEY = "mitsein:tab";
 const ZOOM_KEY = "mitsein:zoom";
 const ZOOM_MAX = 4;
@@ -123,9 +123,9 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
   const panels: Record<Tab, Panel> = {
     actions: actionsPanel(ctx),
     timer: timerPanel(ctx),
-    me: mePanel(ctx),
     chat,
   };
+  const settings = mePanel(ctx);
   let tab = (store.get(TAB_KEY) as Tab) || "actions";
   if (!(tab in panels)) tab = "actions";
 
@@ -154,6 +154,29 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
   );
   const tabbar = h("nav", { class: "tabbar", role: "tablist", "aria-label": "Panels" }, ...tabButtons);
   const overlay = h("div", { class: "overlay" });
+  // The ⚙ sheet: everything set once (You, Sounds, Character, Room), out of the way of the panels.
+  const gear = h("button", { class: "btn small", "aria-label": "Settings", "aria-haspopup": "dialog", onclick: () => openSheet() }, "⚙");
+  const sheetBody = h("div", { class: "sheet-body" }, settings.el);
+  const sheet = h(
+    "div",
+    { class: "sheet", role: "dialog", "aria-modal": "true", "aria-label": "Settings", hidden: true, onkeydown: (e: KeyboardEvent) => e.key === "Escape" && closeSheet() },
+    h("div", { class: "sheet-backdrop", onclick: () => closeSheet() }),
+    h(
+      "div",
+      { class: "sheet-card frame" },
+      h("div", { class: "sheet-head" }, h("h2", {}, "Settings"), h("button", { class: "btn small", "aria-label": "Close settings", onclick: () => closeSheet() }, "✕")),
+      sheetBody,
+    ),
+  );
+  function openSheet() {
+    sheet.hidden = false;
+    (sheet.querySelector(".sheet-head button") as HTMLElement).focus();
+  }
+  function closeSheet() {
+    if (sheet.hidden) return;
+    sheet.hidden = true;
+    gear.focus();
+  }
   const closeOverlay = () => overlay.replaceChildren();
   const react = (ids: string[], kind: ReactionKind) => {
     closeInbox();
@@ -245,9 +268,10 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
   const screen = h(
     "div",
     { class: "room-screen" },
-    h("header", { class: "room-header" }, h("a", { class: "btn small", href: "#/", "aria-label": "My Rooms" }, "◂"), title, zoomOut, zoomIn),
+    h("header", { class: "room-header" }, h("a", { class: "btn small", href: "#/", "aria-label": "My Rooms" }, "◂"), title, zoomOut, zoomIn, gear),
     stage,
     h("aside", { class: "side" }, stripEl, panel, tabbar),
+    sheet,
   );
   root.append(screen);
   screen.addEventListener("pointerdown", (e) => !drinkPop.hidden && !drinkPop.contains(e.target as Node) && ((popFrom = undefined), closeDrinkPop()));
@@ -287,7 +311,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     sounds.focus(view.members.find((m) => m.isMe)?.timer.phase === "focus");
     scene.update(devHolds ? devHolds(view) : view, sel, now);
     strip.update(view, sel, now);
-    for (const p of Object.values(panels)) p.update(view);
+    for (const p of [...Object.values(panels), settings]) p.update(view);
   }
   const tick = setInterval(refresh, 1000);
 
