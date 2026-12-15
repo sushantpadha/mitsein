@@ -552,6 +552,11 @@ export function createScene(handlers: SceneHandlers) {
       px += (atDesk.x + 8 - px) * TYPING_IN;
       py += (atDesk.y + 8 - py) * TYPING_IN;
     }
+    if (motion === "mug" || motion === "bottle") {
+      // Sipping: the paws hold the drink up at the mouth, at its foot.
+      px = atDesk.x + (mirror ? 16 - REACH.mouth.x : REACH.mouth.x);
+      py = atDesk.y + REACH.mouth.y + spriteSize(icons[motion]).h / 2;
+    }
     const paw = near(PAWS_BOX, py, px);
     place(p.paws, paw[0], paw[1], z + 1);
     const hold = (els: Element[], markup: string, y: number, x?: number) => {
@@ -625,7 +630,7 @@ export function createScene(handlers: SceneHandlers) {
     const spot = besideSpot(rm.spot.atDesk, floor.without(e.to));
     const machine = machineSpot(drink === "mug" ? REFILL_SPOT : WATER_SPOT, floor.all);
     const legs = {
-      there: lowRoute(home, spot, floor.all, floor.without(e.from), floor.without(e.to)),
+      there: lowRoute(giver.pos, spot, floor.all, floor.without(e.from), floor.without(e.to)),
       toMachine: lowRoute(spot, machine, floor.all, floor.without(e.to), floor.all),
       back: lowRoute(machine, spot, floor.all, floor.all, floor.without(e.to)),
       home: lowRoute(spot, home, floor.all, floor.without(e.to), floor.without(e.from)),
@@ -788,6 +793,36 @@ export function createScene(handlers: SceneHandlers) {
       if (!p || !m || !last || p.pose !== "desk" || p.walk !== undefined || p.trip || p.phys) return false;
       refillTrip(p, m, last, "mug", null);
       return true;
+    },
+    /**
+     * My Character walks to the coffee machine to ask which Drink to Fill Mug with; `ask` gets a cancel that sends them home.
+     * Once chosen, call endAsk and send the Fill. True if the walk starts (else the caller asks without one).
+     */
+    startAsk(uid: string, ask: (cancel: () => void) => void) {
+      const p = parts.get(uid), m = last?.members.find((x) => x.uid === uid);
+      if (!p || !m || !last || p.pose !== "desk" || p.walk !== undefined || p.trip || p.phys) return false;
+      const floor = floorOf(last, uid);
+      const spot = machineSpot(REFILL_SPOT, floor.all);
+      p.trip = () => ((p.trip = undefined), paint(p));
+      walk(p, lowRoute(m.spot.atDesk, spot, floor.all, floor.without(uid)), () => {
+        p.face = "left";
+        p.act = "giver";
+        paint(p);
+        ask(() => {
+          p.act = "";
+          walk(p, lowRoute(spot, m.spot.atDesk, floor.all, floor.all, floor.without(uid)), () => {
+            p.trip = undefined;
+            p.face = m.spot.facing;
+            paint(p);
+          }, TRIP_STEP);
+        });
+      }, TRIP_STEP);
+      return true;
+    },
+    /** The Drink is chosen: the Fill's walk takes over from the machine. */
+    endAsk(uid: string) {
+      const p = parts.get(uid);
+      if (p) (p.trip = undefined, (p.act = ""));
     },
     update(view: RoomView, selected: string | null, now: number) {
       last = view;

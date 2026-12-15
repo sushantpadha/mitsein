@@ -108,6 +108,10 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     refill: () => (panel_.refillAt = Date.now()),
     pickDrink: (pick: (d: DrinkKind) => void, same: DrinkKind, from?: HTMLElement) => pickDrink(pick, same, from),
     refillMug,
+    fillMug(to: string, same: DrinkKind) {
+      const send = (d: DrinkKind) => void client.sendPhysical(roomId, to, "fill-mug", d).catch((e) => console.warn("Not sent:", e));
+      if (!scene.startAsk(me.uid, (cancel) => pickDrink((d) => (scene.endAsk(me.uid), send(d)), same, undefined, cancel))) pickDrink(send, same);
+    },
   };
   const chat = chatPanel(roomId, me.uid, (on) => tabButtons.find((b) => b.dataset.tab === "chat")?.classList.toggle("unread", on), (from) => hear("chat", from));
   const panels: Record<Tab, Panel> = {

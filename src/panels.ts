@@ -33,6 +33,8 @@ export interface RoomContext {
   refill(vessel: Vessel): void;
   /** Pops the Drink choice out at the coffee machine; `pick` gets the choice, `same` is what the Mug holds now (a big button refills it). `from` takes focus back on close. */
   pickDrink(pick: (d: DrinkKind) => void, same: DrinkKind, from?: HTMLElement): void;
+  /** Fill Mug for `to`: my Character walks to the machine and asks which Drink there, then sends it. */
+  fillMug(to: string, same: DrinkKind): void;
   /** Refills my Mug: walk to the machine, ask which Drink there. */
   refillMug(): void;
 }
@@ -246,12 +248,10 @@ export function sendPanel(ctx: RoomContext): Panel {
   );
   const physLabel = { kiss: "Kiss", hug: "Hug", "fill-mug": "Fill Mug", "fill-water": "Fill water" };
   const physButtons = physicalKinds.map((kind) =>
-    h("button", { class: "btn small", "data-kind": kind, onclick: (e: Event) => {
+    h("button", { class: "btn small", "data-kind": kind, onclick: () => {
       if (!to) return;
-      const send = (drink?: DrinkKind) => client.sendPhysical(ctx.roomId, to!, kind, drink).catch((err) => console.warn("Not sent:", err));
-      // Fill Mug asks which Drink, at the coffee machine.
-      if (kind === "fill-mug") ctx.pickDrink(send, sameDrink, e.currentTarget as HTMLElement);
-      else void send();
+      if (kind === "fill-mug") ctx.fillMug(to, sameDrink);
+      else client.sendPhysical(ctx.roomId, to, kind).catch((err) => console.warn("Not sent:", err));
     } }, physLabel[kind]),
   );
   const physRow = h("div", { class: "row", role: "group", "aria-label": "Physical" }, h("span", { class: "label" }, "Physical"), ...physButtons);
