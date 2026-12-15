@@ -59,7 +59,7 @@ export type RawEvent =
   | { type: "reaction"; from: string; to: string; kind: ReactionKind; at: number; replyTo: string };
 
 export interface RawRoom {
-  meta: { name: string; createdAt: number; joinKey: string; theme?: RoomTheme };
+  meta: { name: string; createdAt: number; joinKey: string; theme?: RoomTheme; jamLink?: string };
   desks: Record<string, string> | string[];
   members: Record<string, RawMember>;
   connections?: Record<string, Record<string, RawConnection>>;
@@ -253,6 +253,11 @@ export function roomClient(auth: Auth, db: Database) {
 
     async setTheme(roomId: string, theme: RoomTheme) {
       await set(r(`rooms/${roomId}/meta/theme`), theme);
+    },
+
+    /** Any Member can set the Jam link (`https` only) or clear it with null. */
+    async setJamLink(roomId: string, link: string | null) {
+      await set(r(`rooms/${roomId}/meta/jamLink`), link);
     },
 
     /** Replaces the share link; the old one stops working. Returns the new joinKey. */

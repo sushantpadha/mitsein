@@ -62,6 +62,8 @@ export interface PhysicalLine {
 export interface RoomView {
   name: string;
   theme: RoomTheme;
+  /** The Room's shared Jam link, if a Member set one. */
+  jamLink?: string;
   joinKey: string;
   members: MemberView[];
   /** Every event in the Room, oldest first. */
@@ -180,7 +182,7 @@ export function roomView(state: RoomState, me: string, now: number): RoomView {
     const host = members.find((o) => o.uid === m.timer.joinedBreakOf);
     if (m.timer.joinedBreakOf && (host?.timer.phase !== "break" || host.timer.endsAt !== m.timer.endsAt)) delete m.timer.joinedBreakOf;
   }
-  return { name: room.meta.name, theme: room.meta.theme ?? "lofi", joinKey: room.meta.joinKey, members, events, inbox, physical, invitations, football: room.football ?? FOOTBALL_HOME, groupChat: room.chat?.group, lastRead: room.members[me]?.lastRead ?? {} };
+  return { name: room.meta.name, theme: room.meta.theme ?? "lofi", jamLink: room.meta.jamLink, joinKey: room.meta.joinKey, members, events, inbox, physical, invitations, football: room.football ?? FOOTBALL_HOME, groupChat: room.chat?.group, lastRead: room.members[me]?.lastRead ?? {} };
 }
 
 /** A chat's messages, oldest first. */

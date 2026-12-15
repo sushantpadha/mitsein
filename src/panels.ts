@@ -7,7 +7,7 @@ import { notifier } from "./notifier";
 import { drinkInfo, drinkName, type DrinkKind } from "./drinks";
 import { actionKinds, BOTTLE_FULL, physicalKinds, type Character, type Vessel } from "./room-client";
 import { groups, soundIds, soundLabels, type SoundGroup } from "./sound-policy";
-import { sounds } from "./sounds";
+import { loopLabels, loops, sounds } from "./sounds";
 import type { BreakActivity } from "./timers";
 import { actionIcon, characterSprite } from "./room-scene";
 import type { RoomView } from "./view-model";
@@ -87,6 +87,9 @@ function roomSettings(ctx: RoomContext): Panel {
   const name = h("input", { class: "input", maxLength: 60, "aria-label": "Room name" });
   const link = h("input", { class: "input", readOnly: true, "aria-label": "Share link", onfocus: () => link.select() });
   const status = h("p", { class: "muted", role: "status" });
+  const jam = h("input", { class: "input", type: "url", placeholder: "https:// link for a shared jam", maxLength: 500, "aria-label": "Jam link" });
+  const jamHost = h("span", { class: "muted" });
+  const joinJam = h("a", { class: "btn small", target: "_blank", rel: "noopener noreferrer", hidden: true }, "Join jam");
   const themes = ([["lofi", "Lofi night"], ["office", "Punder Meowfflin"], ["christmas", "Christmas"], ["beach", "Beach"]] as const).map(
     ([t, label]) => [t, h("button", { class: "btn small choice", onclick: () => client.setTheme(ctx.roomId, t).catch((e) => console.warn("Theme not set:", e)) }, label)] as const,
   );
@@ -111,6 +114,22 @@ function roomSettings(ctx: RoomContext): Panel {
       h("button", { class: "btn small", type: "submit" }, "Rename"),
     ),
     h("div", { class: "row" }, link),
+    h(
+      "form",
+      {
+        class: "row",
+        onsubmit: async (e: Event) => {
+          e.preventDefault();
+          const v = jam.value.trim();
+          if (v && !/^https:\/\/\S+$/.test(v)) return say("Jam links must start with https://");
+          await client.setJamLink(ctx.roomId, v || null).then(() => say(v ? "Jam link set." : "Jam link cleared."), () => say("Jam link not set."));
+        },
+      },
+      jam,
+      h("button", { class: "btn small", type: "submit" }, "Set"),
+      h("button", { class: "btn small", type: "button", onclick: () => ((jam.value = ""), client.setJamLink(ctx.roomId, null).then(() => say("Jam link cleared."))) }, "Clear"),
+    ),
+    h("div", { class: "row" }, jamHost, joinJam),
     h("div", { class: "row", role: "group", "aria-label": "Room theme" }, h("span", { class: "label" }, "Theme"), ...themes.map(([, b]) => b)),
     h(
       "div",
@@ -151,6 +170,12 @@ function roomSettings(ctx: RoomContext): Panel {
       if (name.ownerDocument.activeElement !== name) name.value = v.name;
       for (const [t, b] of themes) b.setAttribute("aria-pressed", String(v.theme === t));
       link.value = ctx.shareLink(v.joinKey);
+      if (name.ownerDocument.activeElement !== jam) jam.value = v.jamLink ?? "";
+      joinJam.hidden = jamHost.hidden = !v.jamLink;
+      if (v.jamLink) {
+        joinJam.href = v.jamLink;
+        jamHost.textContent = (() => { try { return new URL(v.jamLink).host; } catch { return ""; } })();
+      }
     },
   };
 }
@@ -184,8 +209,12 @@ function soundsSection(): Panel {
     ),
     play: h("button", { class: "btn small", "aria-label": `Play ${soundLabels[id]}`, title: `Play ${soundLabels[id]}`, onclick: () => sounds.preview(id) }, "▶"),
   }));
+  const loopBtns = loops.map((l) => h("button", { class: "btn small choice", "data-loop": l, onclick: () => sounds.setLoop(l) }, loopLabels[l]));
+  const next = h("button", { class: "btn small", onclick: () => sounds.nextTrack() }, "Next track");
   const sync = () => {
     const s = sounds.settings();
+    for (const b of loopBtns) b.setAttribute("aria-pressed", String(sounds.loop() === b.dataset.loop));
+    next.title = `Now: ${sounds.trackName()}`;
     volume.value = String(Math.round(s.volume * 100));
     for (const b of groupBtns) b.setAttribute("aria-pressed", String(s.groups[b.dataset.group as SoundGroup]));
     for (const e of effects) e.toggle.setAttribute("aria-pressed", String(!s.off.includes(e.id)));
@@ -197,6 +226,8 @@ function soundsSection(): Panel {
       "Sounds",
       h("div", { class: "row" }, h("span", { class: "label" }, "Volume"), volume),
       h("div", { class: "row", role: "group", "aria-label": "Sound groups" }, ...groupBtns),
+      h("div", { class: "row", role: "group", "aria-label": "Ambient loop" }, h("span", { class: "label" }, "Ambient"), ...loopBtns),
+      h("div", { class: "row" }, next, h("span", { class: "muted" }, "Music and ambient play during your Focus.")),
       h("div", { class: "sound-list" }, ...effects.map((e) => h("div", { class: "sound-row" }, e.toggle, e.play))),
   );
   return {

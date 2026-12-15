@@ -64,6 +64,9 @@
           "theme": {
             ".validate": "newData.val() == 'lofi' || newData.val() == 'office' || newData.val() == 'christmas' || newData.val() == 'beach'"
           },
+          "jamLink": {
+            ".validate": "newData.isString() && newData.val().matches(/^https:\\/\\/[^ ]+$/) && newData.val().length <= 500"
+          },
           "$other": {
             ".validate": false
           }

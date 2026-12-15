@@ -24,7 +24,7 @@ export const soundLabels: Record<SoundId, string> = {
 
 export const groups = ["effects", "music", "ambient"] as const;
 export type SoundGroup = (typeof groups)[number];
-/** Every sound is an effect for now; Music and Ambient have none yet. */
+/** Every sound effect is in the Effects group; Music and Ambient are the audio files in `sounds.ts`. */
 export const groupOf = (_: SoundId): SoundGroup => "effects";
 
 export interface SoundSettings {
@@ -35,6 +35,9 @@ export interface SoundSettings {
   off: SoundId[];
 }
 export const defaultSettings = (): SoundSettings => ({ volume: 0.3, groups: { effects: true, music: true, ambient: true }, off: [] });
+
+/** Music and ambient loops play only during my own Focus, on this device, when their toggle is on and the volume is up. */
+export const bedPlays = (group: "music" | "ambient", s: SoundSettings, myFocus: boolean) => myFocus && s.groups[group] && s.volume > 0;
 
 /** How much quieter other Members are. */
 export const OTHERS_GAIN = 0.5;

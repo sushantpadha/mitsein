@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { defaultSettings, OTHERS_GAIN, soundPolicy, timerSound, type SoundEvent } from "../src/sound-policy";
+import { bedPlays, defaultSettings, OTHERS_GAIN, soundPolicy, timerSound, type SoundEvent } from "../src/sound-policy";
 import type { Timer } from "../src/timers";
 
 const ev = (o: Partial<SoundEvent> = {}): SoundEvent => ({ sound: "sip", by: "me", me: "me", myFocus: false, visible: true, ...o });
@@ -55,5 +55,15 @@ describe("timer sounds", () => {
   it("a restart is a start, and a plain tick is silent", () => {
     expect(timerSound(t("focus", 100, 10), t("focus", 500, 400), 90)).toBe("focusStart");
     expect(timerSound(t("focus", 100, 10), t("focus", 100, 9), 91)).toBeNull();
+  });
+});
+
+describe("music and ambient", () => {
+  it("play only in my Focus, with their toggle on and the volume up", () => {
+    const s = defaultSettings();
+    expect(bedPlays("music", s, true)).toBe(true);
+    expect(bedPlays("music", s, false)).toBe(false);
+    expect(bedPlays("ambient", { ...s, groups: { ...s.groups, ambient: false } }, true)).toBe(false);
+    expect(bedPlays("music", { ...s, volume: 0 }, true)).toBe(false);
   });
 });
