@@ -150,7 +150,7 @@ A stack of wooden blocks in its own Tower Room that stays up between Breaks. On 
 _Avoid_: Jenga, block game
 
 **Desk Hop**:
-A two-player endless lane-hopper played on a Desk's monitor during a Break. Everyone in a run hops through the same office floor from the same seed, keeps ahead of a Roomba, and can revive a teammate who is knocked down.
+A co-op endless lane-hopper played on a Desk's monitor during a Break. Everyone in a run hops through the same office floor from the same seed, keeps ahead of a Roomba, and can revive a teammate who is knocked down.
 _Avoid_: Frogger, runner, arcade
 
 **Chain**:

@@ -10,7 +10,7 @@ How the code is laid out, how to test it, and the traps that have bitten past se
 - **A Focus that rolls into its Break is stored as an ended Focus.** `setBreakActivity` and `kickFootball` rewrite it as a Break in the same write, and the Football rule checks the timer after the write.
 - **Only one Vite dev server per project.** A second one exits with "Found another Vite dev process". Serve any prototype page from the `dev:emu` server.
 - **The emulator keeps old rules** until they are pushed. `scripts/doctor.sh` detects this and prints the fix.
-- **Match Playwright role names exactly.** `getByRole("tab", { name: "Me" })` also matches "Timer"; pass `exact: true`.
+- **Match Playwright role names exactly.** `getByRole` matches substrings unless you pass `exact: true`.
 - **The service worker only serves offline from the second load.** Reload once after it registers before testing offline.
 - **Restarting the emulators wipes their data.** Open browser tabs keep a stale sign-in and Room link, so their first load logs `permission_denied` and an auth 400. Reload from `?as=<name>`.
 - **`person.see()` only re-checks when data changes.** For something derived from time alone (a Focus rolling into a Break), wait past that moment first, or pass `now`.
@@ -36,7 +36,7 @@ Anchor things where they touch the floor: centre a rug on the Couch's feet, not 
 | `src/desk-layout.ts` | Pixel Desk layouts, `propPlaces`, seats, Couch spots, Break Activity spots, walking routes. Draw anything on a Desk against `propPlaces`. |
 | `src/room-screen.ts` | Wires the shell: tabs, target selection, Inbox overlay, presence activity, Pop out, Football kicks. |
 | `src/room-scene.ts`, `src/status-strip.ts` | Keyed DOM, updated in place every second. Don't rebuild them, or animations restart. `room-scene.ts` also holds the theme `backdrops`. |
-| `src/panels.ts`, `src/inbox.ts`, `src/notifier.ts`, `src/chat-panel.ts` | Tab panels (Actions, Break Activities, refills, Room settings), the Reaction popover and Inbox card, unread cues and system notifications, and Chat. |
+| `src/panels.ts`, `src/inbox.ts`, `src/notifier.ts`, `src/chat-panel.ts` | Tab panels (Send, Timer, Break Activities, refills, Room settings), the Reaction popover and Inbox card, unread cues and system notifications, and Chat. |
 | `src/sound-policy.ts`, `src/sounds.ts` | Pure policy for whether a sound plays, how loud and where; and the WebAudio synth with per-device Sounds settings. `sounds.ts` also plays the Focus music and ambient loops from `public/audio` (CC0 recordings, sources in `CREDITS`); the service worker skips `/audio/`. `room-screen.ts` turns Room changes into sound events. |
 | `src/assets.ts` | The single asset manifest. All pixel art lives here. |
 | `src/home-page.ts`, `src/demo-room.ts` | The signed-out home page, with a demo Room that feeds made-up state through the real `roomView` and scene. No Firebase. |
