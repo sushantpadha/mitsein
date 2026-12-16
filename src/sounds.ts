@@ -36,6 +36,11 @@ const recipes: Record<SoundId, Recipe> = {
   kiss: { tones: [{ f: [1400, 2200], at: 0, dur: 0.08, gain: 0.4 }, note(1800, 0.09, 0.05, "sine", 0.3)] },
   hug: { tones: [note(262, 0, 0.5, "sine", 0.35), note(330, 0.05, 0.5, "sine", 0.3), note(392, 0.1, 0.5, "sine", 0.25)] },
   kick: { tones: [{ f: [180, 60], at: 0, dur: 0.15, gain: 0.8 }], noise: [{ at: 0, dur: 0.05, f: [1200], gain: 0.4 }] },
+  block: { tones: [note(520, 0, 0.05, "square", 0.25), note(390, 0.06, 0.06, "square", 0.2)], noise: [{ at: 0, dur: 0.03, f: [2500], gain: 0.3 }] },
+  crash: {
+    tones: [{ f: [220, 70], at: 0, dur: 0.4, gain: 0.5 }, note(330, 0.1, 0.05, "square", 0.2), note(280, 0.2, 0.05, "square", 0.2), note(410, 0.28, 0.05, "square", 0.18), note(250, 0.38, 0.06, "square", 0.15)],
+    noise: [{ at: 0, dur: 0.5, f: [1400, 400], gain: 0.6 }],
+  },
   focusStart: { tones: [note(523, 0, 0.12, "triangle"), note(659, 0.12, 0.12, "triangle"), note(784, 0.24, 0.25, "triangle")] },
   focusEnd: { tones: [note(784, 0, 0.18, "triangle"), note(659, 0.18, 0.18, "triangle"), note(523, 0.36, 0.4, "triangle")] },
   breakStart: { tones: [note(659, 0, 0.15, "sine"), note(988, 0.15, 0.35, "sine")] },
@@ -43,6 +48,10 @@ const recipes: Record<SoundId, Recipe> = {
   chat: { tones: [note(1200, 0, 0.05, "sine", 0.4), note(1500, 0.06, 0.07, "sine", 0.3)] },
   join: { tones: [note(440, 0, 0.1, "triangle"), note(587, 0.1, 0.1, "triangle"), note(740, 0.2, 0.2, "triangle")] },
   leave: { tones: [note(740, 0, 0.1, "triangle"), note(587, 0.1, 0.1, "triangle"), note(440, 0.2, 0.25, "triangle")] },
+  hop: { tones: [{ f: [320, 560], at: 0, dur: 0.07, type: "square", gain: 0.18 }] },
+  bonk: { tones: [{ f: [220, 70], at: 0, dur: 0.18, type: "triangle", gain: 0.6 }], noise: [{ at: 0, dur: 0.06, f: [700], gain: 0.3 }] },
+  pickup: { tones: [note(988, 0, 0.06, "square", 0.18), note(1319, 0.06, 0.12, "square", 0.18)] },
+  revive: { tones: [note(392, 0, 0.1, "triangle"), note(523, 0.09, 0.1, "triangle"), note(659, 0.18, 0.1, "triangle"), note(784, 0.27, 0.25, "triangle")] },
 };
 
 function load(): SoundSettings {

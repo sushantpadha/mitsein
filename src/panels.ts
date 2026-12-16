@@ -8,7 +8,7 @@ import { drinkInfo, drinkName, type DrinkKind } from "./drinks";
 import { actionKinds, BOTTLE_FULL, physicalKinds, type Character, type Vessel } from "./room-client";
 import { groups, soundIds, soundLabels, type SoundGroup } from "./sound-policy";
 import { loopLabels, loops, sounds } from "./sounds";
-import type { BreakActivity } from "./timers";
+import { atArcade, type BreakActivity } from "./timers";
 import { actionIcon, characterSprite } from "./room-scene";
 import type { RoomView } from "./view-model";
 
@@ -35,6 +35,11 @@ export interface RoomContext {
   fillMug(to: string, same: DrinkKind): void;
   /** Refills my Mug: walk to the machine, ask which Drink there. */
   refillMug(): void;
+  /** Walks my Character to the Arcade (if not there) and pops the list of minigames. */
+  openArcade?(): void;
+  /** Who I follow, if anyone: I copy their Break and Break Activity. */
+  following?(): string | null;
+  follow?(uid: string | null): void;
 }
 
 /**
@@ -311,8 +316,9 @@ export function sendPanel(ctx: RoomContext): Panel {
     } }, physLabel[kind]),
   );
   const physRow = h("div", { class: "row", role: "group", "aria-label": "Physical" }, ...physButtons);
+  const followBtn = h("button", { class: "btn small follow", onclick: () => ctx.follow?.(ctx.following?.() === to ? null : to) });
   return {
-    el: section("Send", heading, h("div", { class: "action-grid" }, ...buttons), h("hr", { class: "divider" }), physRow),
+    el: section("Send", heading, h("div", { class: "action-grid" }, ...buttons), h("hr", { class: "divider" }), physRow, h("div", { class: "row" }, followBtn)),
     update(view) {
       to = ctx.target();
       sameDrink = view.members.find((m) => m.uid === to)?.mug.drink ?? "coffee";
@@ -328,6 +334,11 @@ export function sendPanel(ctx: RoomContext): Panel {
         return !!m && m.timer.phase !== "break" && (offlineOk || m.presence !== "offline") && !ctx.busy(m.uid);
       };
       const recv = view.members.find((m) => m.uid === to);
+      const followed = view.members.find((m) => m.uid === ctx.following?.())?.name;
+      followBtn.hidden = !ctx.follow || (!name && !followed);
+      followBtn.textContent = followed && (!name || ctx.following?.() === to) ? `Following ${followed} · Stop` : `Follow ${name}`;
+      followBtn.setAttribute("aria-pressed", String(!!followed && ctx.following?.() === to));
+      followBtn.title = "Join their Break and do what they do on it";
       const meFree = seated(view.members.find((m) => m.isMe)?.uid);
       for (const b of physButtons) {
         const kind = b.dataset.kind as keyof typeof physLabel;
@@ -363,9 +374,17 @@ export function timerPanel(ctx: RoomContext): Panel {
   const startFocus = h("button", { class: "btn", onclick: () => client.startFocus(ctx.roomId) }, "Start Focus");
   const startBreak = h("button", { class: "btn", onclick: () => client.startBreak(ctx.roomId) }, "Start Break");
   const stop = h("button", { class: "btn quiet", onclick: () => client.stopTimer(ctx.roomId) }, "Stop");
-  const activities: [BreakActivity, string][] = [["couch", "Couch"], ["football", "Football"], ["stand", "Stand"]];
+  const activities: [BreakActivity, string][] = [["couch", "Couch"], ["football", "Football"], ["stand", "Stand"], ["arcade", "Play minigames"]];
   const activityBtns = activities.map(([a, label]) =>
-    h("button", { class: "btn small", "data-activity": a, onclick: () => client.setBreakActivity(ctx.roomId, a).catch((e) => console.warn("Activity not set:", e)) }, label),
+    h(
+      "button",
+      {
+        class: "btn small",
+        "data-activity": a,
+        onclick: () => (a === "arcade" && ctx.openArcade ? ctx.openArcade() : client.setBreakActivity(ctx.roomId, a).catch((e) => console.warn("Activity not set:", e))),
+      },
+      label,
+    ),
   );
   const activityRow = h("div", { class: "row", role: "group", "aria-label": "Break Activity" }, h("span", { class: "label" }, "On my Break"), ...activityBtns);
   const focusLen = h("input", { class: "input num", type: "number", min: 1, max: 180, "aria-label": "Focus minutes" });
@@ -410,7 +429,8 @@ export function timerPanel(ctx: RoomContext): Panel {
       const main = t.phase === "focus" ? startBreak : startFocus;
       for (const b of [startFocus, startBreak, stop]) b.className = b === main ? "btn primary big" : "btn small quiet";
       activityRow.hidden = t.phase !== "break";
-      for (const b of activityBtns) b.setAttribute("aria-pressed", String(b.dataset.activity === me.activity));
+      const pressed = atArcade(me.activity) ? "arcade" : me.activity;
+      for (const b of activityBtns) b.setAttribute("aria-pressed", String(b.dataset.activity === pressed));
       for (const [input, v] of [[focusLen, t.focusMin], [breakLen, t.breakMin]] as const) if (input.ownerDocument.activeElement !== input) input.value = String(v);
     },
   };

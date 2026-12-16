@@ -197,6 +197,43 @@
             ".validate": false
           }
         },
+        "tower": {
+          ".write": "auth != null && newData.exists() && root.child('rooms').child($roomId).child('members').child(auth.uid).exists()",
+          ".validate": "newData.hasChildren(['layers', 'seq', 'by', 'at']) && newData.parent().child('timers').child(auth.uid).child('phase').val() == 'break' && newData.parent().child('timers').child(auth.uid).child('endsAt').val() > now && newData.child('seq').val() == (data.exists() ? data.child('seq').val() : 0) + 1 && (data.child('fell').val() != true || (!newData.hasChild('fell') && newData.child('layers').val() == '777777777777777777'))",
+          "layers": {
+            ".validate": "newData.isString() && newData.val().matches(/^[1-7]{3,60}$/)"
+          },
+          "seq": {
+            ".validate": "newData.isNumber()"
+          },
+          "by": {
+            ".validate": "newData.val() == auth.uid"
+          },
+          "at": {
+            ".validate": "newData.val() == now"
+          },
+          "fell": {
+            ".validate": "newData.val() == true"
+          },
+          "pulled": {
+            ".validate": "newData.hasChildren(['layer', 'slot'])",
+            "layer": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 59"
+            },
+            "slot": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 2"
+            },
+            "$other": {
+              ".validate": false
+            }
+          },
+          "best": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 60"
+          },
+          "$other": {
+            ".validate": false
+          }
+        },
         "events": {
           ".indexOn": [
             "at"
@@ -250,7 +287,7 @@
               ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 60"
             },
             "activity": {
-              ".validate": "(newData.val() == 'couch' || newData.val() == 'football' || newData.val() == 'stand') && newData.parent().child('phase').val() == 'break'"
+              ".validate": "(newData.val() == 'couch' || newData.val() == 'football' || newData.val() == 'stand' || newData.val() == 'arcade' || newData.val() == 'tower' || newData.val() == 'hop') && newData.parent().child('phase').val() == 'break'"
             },
             "joinedBreakOf": {
               ".validate": "newData.isString() && newData.parent().parent().parent().child('members').child(newData.val()).exists()"
@@ -327,6 +364,70 @@
           "$other": {
             ".validate": false
           }
+        }
+      }
+    },
+    "hop": {
+      "$roomId": {
+        ".read": "auth != null && root.child('rooms').child($roomId).child('members').child(auth.uid).exists()",
+        ".write": "auth != null && !newData.exists() && !newData.parent().parent().child('rooms').child($roomId).exists()",
+        "run": {
+          ".write": "auth != null && newData.exists() && root.child('rooms').child($roomId).child('members').child(auth.uid).exists()",
+          ".validate": "newData.hasChildren(['seed', 'startsAt', 'by']) && newData.parent().parent().parent().child('rooms').child($roomId).child('timers').child(auth.uid).child('phase').val() == 'break' && newData.parent().parent().parent().child('rooms').child($roomId).child('timers').child(auth.uid).child('endsAt').val() > now",
+          "seed": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 4294967295"
+          },
+          "startsAt": {
+            ".validate": "newData.isNumber() && newData.val() >= now - 5000 && newData.val() <= now + 10000"
+          },
+          "by": {
+            ".validate": "newData.val() == auth.uid"
+          },
+          "$other": {
+            ".validate": false
+          }
+        },
+        "players": {
+          "$uid": {
+            ".write": "auth != null && auth.uid == $uid && newData.exists() && root.child('rooms').child($roomId).child('members').child(auth.uid).exists()",
+            ".validate": "newData.hasChildren(['seed', 'row', 'col', 'state', 'score', 'at'])",
+            "seed": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 4294967295"
+            },
+            "row": {
+              ".validate": "newData.isNumber() && newData.val() >= -10 && newData.val() <= 1000000"
+            },
+            "col": {
+              ".validate": "newData.isNumber() && newData.val() >= -5 && newData.val() <= 16"
+            },
+            "state": {
+              ".validate": "newData.val() == 'play' || newData.val() == 'down' || newData.val() == 'out'"
+            },
+            "score": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 10000000"
+            },
+            "gates": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100000"
+            },
+            "late": {
+              ".validate": "newData.isBoolean()"
+            },
+            "at": {
+              ".validate": "newData.isNumber() && newData.val() <= now"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
+        "best": {
+          "$uid": {
+            ".write": "auth != null && auth.uid == $uid && newData.exists() && root.child('rooms').child($roomId).child('members').child(auth.uid).exists()",
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 10000000 && (!data.exists() || newData.val() > data.val())"
+          }
+        },
+        "$other": {
+          ".validate": false
         }
       }
     }

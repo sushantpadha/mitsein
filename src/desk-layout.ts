@@ -85,6 +85,10 @@ export function footballSpot(ball: Pt, k: number): Pt & { face: "left" | "right"
   if (onCouch(xOf(left))) left = !left;
   return { x: xOf(left), y, face: left ? "right" : "left" };
 }
+/** The arcade cabinet's feet (bottom-centre): the lower-left floor, right of the corner plant and clear of the Couch, its Stand spots and every Desk layout. Tunable. */
+export const ARCADE: Pt = { x: 26, y: 137 };
+/** Members off playing a game stand in a queue to the cabinet's right, two rows deep, facing it. Tunable. */
+export const arcadeSpot = (k: number): Pt => ({ x: ARCADE.x + 8 + (k >> 1) * 14, y: ARCADE.y - 17 - (k % 2) * 11 });
 /** Fixed furniture feet, and where a Character stands to use the machines. */
 export const REFILL_MACHINE = { x: 13, y: 46 };
 export const WATER_STATION = { x: 163, y: 46 };

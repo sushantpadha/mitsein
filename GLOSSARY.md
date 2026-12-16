@@ -114,12 +114,40 @@ The sofa at the bottom of the Room where Characters sit during a Break.
 _Avoid_: Sofa, lounge, Break spot
 
 **Break Activity**:
-What a Character does during a Break: sit on the Couch (the default), play with the Football, or stand.
+What a Character does during a Break: sit on the Couch (the default), play with the Football, stand, or play minigames at the Arcade (picking one, then the Tower or Desk Hop).
 _Avoid_: Action (that is a gesture sent to another Member), break action
 
 **Football**:
 The one ball in the Room, near the Couch, that Members on a Break can kick around.
 _Avoid_: Ball, soccer ball, toy
+
+**Arcade**:
+The cabinet in the Room's lower-left corner. Members whose Break Activity is minigames stand beside it, with their game's icon overhead once they pick one. Tapping it pops the list of minigames; while the game itself plays in its own game screen.
+_Avoid_: Game Door, game corner
+
+**Tower Room**:
+The Tower's game screen: the Tower huge in the middle, its players standing around it, and the selector bar with the steady-hand meter along the bottom.
+_Avoid_: Tower view, Tower card
+
+**Tower**:
+A stack of wooden blocks in its own Tower Room that stays up between Breaks. On a Tower Break, Members take turns pulling a block from below the top two layers and stacking it on top; a pull can knock it over, and then anyone rebuilds it.
+_Avoid_: Jenga, block game
+
+**Desk Hop**:
+A two-player endless lane-hopper played on a Desk's monitor during a Break. Everyone in a run hops through the same office floor from the same seed, keeps ahead of a Roomba, and can revive a teammate who is knocked down.
+_Avoid_: Frogger, runner, arcade
+
+**Chain**:
+A group of one to three players in a Desk Hop run, picked by sorting the run's players by uid, and tied by a rope: you can't hop more than 4 rows ahead of the rearmost standing member. Each Chain has a colour. Someone who joins after the countdown plays as a Chain of one.
+_Avoid_: Team, party, squad
+
+**Gate**:
+A barrier across the floor of Desk Hop, every 12 rows from row 10. It opens for a Chain once every standing member is on one of that Chain's pressure plates at the same moment, and scores a team bonus.
+_Avoid_: Door, checkpoint, barrier
+
+**Follow**:
+Copying another Member's Break: you join it, then do whatever Break Activity they pick, minigame included. It lasts until you stop it. Picking something yourself holds until they change again.
+_Avoid_: Spectate, mirror
 
 **Break Invitation**:
 The offer a Member's Character makes to the Room when that Member starts a Break.

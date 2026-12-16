@@ -4,13 +4,14 @@
 // logical area scaled by a whole number. Elements are kept per Member and
 // updated in place, so animations survive the once-a-second refresh.
 // Stacking: everything on the floor gets z-index = its feet's y.
-import { accessoryArt, actionArt, bases, blushSprite, deskProps, furniture, gifts, icons, motionArt, profileArt, profiles, sideAccessoryArt, spriteSize, xmasTree, type AccessoryPlace } from "./assets";
+import { accessoryArt, actionArt, bases, blushSprite, deskProps, furniture, gifts, icons, motionArt, profileArt, profiles, sideAccessoryArt, spriteSize, gameBadges, xmasTree, type AccessoryPlace } from "./assets";
 import { machinePlan, motions, nextMotion, TOP_UP_MS, TRIP_STEP, type MachinePlan, type Motion } from "./motion";
 import {
-  besideSpot, bodyAt, type Box, COUCH, couchSpot, DESK_H, DESK_W, footballFloor, footballSpot, iso, kickTarget, propPlaces, REFILL_CUP, REFILL_MACHINE, REFILL_SPOT, ROOM_H, ROOM_W, roll, route, standSpot, steps,
+  besideSpot, bodyAt, type Box, COUCH, couchSpot, DESK_H, DESK_W, footballFloor, footballSpot, iso, kickTarget, propPlaces, REFILL_CUP, REFILL_MACHINE, REFILL_SPOT, ROOM_H, ROOM_W, roll, route, standSpot, steps, ARCADE, arcadeSpot,
   WALL, WATER_CUP, WATER_SPOT, WATER_STATION, lowRoute, machineSpot, solidCounter, sweep,
 } from "./desk-layout";
 import { h, svg } from "./dom";
+import { atArcade } from "./timers";
 import { drinkInfo, drinkName, drinkOf, type DrinkKind } from "./drinks";
 import { BOTTLE_FULL, MUG_FULL, type Character, type RoomTheme, type Vessel } from "./room-client";
 import type { EventView, MemberView, RoomView } from "./view-model";
@@ -105,6 +106,8 @@ export interface SceneHandlers {
   onBubble(pending: MemberView["pending"][number]): void;
   /** Tapped the Football while my Break Activity is Football: its roll, bounce points then resting spot (Room px, its feet). */
   onKick?(path: Pt[]): void;
+  /** Tapped the arcade cabinet while my Break Activity is minigames. */
+  onGame?(): void;
   /** My Character's working motion took a sip from my Mug or Water Bottle. */
   onSip?(drink: Vessel): void;
   /** Someone's drink starts to fill at the machine. */
@@ -305,6 +308,9 @@ interface Parts {
   character: HTMLButtonElement;
   sprite: HTMLElement;
   tag: HTMLElement;
+  /** The game icon over a Character off playing Tower or Desk Hop. */
+  badge: HTMLElement;
+  badgeKey: string;
   mug: HTMLButtonElement;
   bottle: HTMLElement;
   bubbles: HTMLElement;
@@ -367,6 +373,8 @@ export function createScene(handlers: SceneHandlers) {
   ball.append(svg(furniture.football));
   let ballKey = "";
   let ballAt: Pt = { x: 0, y: 0 };
+  // The arcade cabinet: where Members off playing a game stand. Tapping it opens my game.
+  const arcade = named(tappable(stand(furniture.arcade, ARCADE.x, ARCADE.y), "Pick a minigame", () => myGamer() && handlers.onGame?.()), "arcade");
   const couch = named(sprite(furniture.couch), "couch");
   place(couch, COUCH.x, COUCH.y, COUCH.feet);
   let theme: RoomTheme = "lofi";
@@ -377,7 +385,12 @@ export function createScene(handlers: SceneHandlers) {
     named(tappable(stand(furniture.waterStation, WATER_STATION.x, WATER_STATION.y), "Refill my Water Bottle", () => handlers.onRefillBottle()), "water station"),
     couch,
     ball,
+    arcade,
   );
+  const myGamer = () => {
+    const me = last?.members.find((m) => m.isMe);
+    return !!me && me.timer.phase === "break" && atArcade(me.activity);
+  };
 
   const myKickable = () => {
     const me = last?.members.find((m) => m.isMe);
@@ -411,10 +424,11 @@ export function createScene(handlers: SceneHandlers) {
     const chair = named(sprite(furniture.chair, "chair"), "chair");
     const tag = h("span", { class: "name-tag" });
     const carry = h("span", { class: "carry", "aria-hidden": "true" });
-    const character = h("button", { class: "character-btn", "data-name": `character ${m.name}`, onclick: () => handlers.onSelect(m.uid) }, tag, carry);
+    const badge = h("span", { class: "game-badge", "aria-hidden": "true" });
+    const character = h("button", { class: "character-btn", "data-name": `character ${m.name}`, onclick: () => handlers.onSelect(m.uid) }, tag, carry, badge);
     const bubbles = h("div", { class: "bubbles" });
     p = {
-      desk, deskTop, chair, character, sprite: h("span"), tag, mug, bottle, bubbles, marshmallow, paws, held, carry,
+      desk, deskTop, chair, character, sprite: h("span"), tag, badge, badgeKey: "", mug, bottle, bubbles, marshmallow, paws, held, carry,
       deskKey: "", spriteKey: "", bubbleKey: "", pose: "desk", face: "front", state: "", act: "", phys: false, pos: m.spot.atDesk,
       walking: false, fading: false, seen: false, awayMs: 0,
     };
@@ -762,6 +776,11 @@ export function createScene(handlers: SceneHandlers) {
       const { face, ...at } = footballSpot(view.football, k);
       return { at, pose: "play" as Pose, face };
     }
+    // Off playing a game: standing by the arcade cabinet, in one queue for both games.
+    if (atArcade(m.activity)) {
+      const gamers = view.members.filter((o) => o.timer.phase === "break" && atArcade(o.activity));
+      return { at: arcadeSpot(gamers.indexOf(m)), pose: "stand" as Pose, face: "left" as const };
+    }
     if (m.activity === "stand") return { at: standSpot(k), pose: "stand" as Pose, face: "front" as const };
     return { at: couchSpot(k, same.length), pose: "couch" as Pose, face: "front" as const };
   }
@@ -1019,6 +1038,11 @@ export function createScene(handlers: SceneHandlers) {
         );
         if (!m.isMe) p.character.setAttribute("aria-pressed", String(selected === m.uid));
         p.tag.textContent = m.name;
+        const game = m.timer.phase === "break" && (m.activity === "tower" || m.activity === "hop") ? m.activity : "";
+        if (game !== p.badgeKey) {
+          p.badgeKey = game;
+          p.badge.replaceChildren(...(game ? [svg(gameBadges[game])] : []));
+        }
         p.deskTop.setAttribute("aria-label", m.isMe ? "Your Desk" : `${m.name}'s Desk, select ${m.name}`);
 
         // A fill under way: the drink is full in the data at once, but shows full only when the giver puts it down.
@@ -1104,6 +1128,10 @@ export function createScene(handlers: SceneHandlers) {
     busy(uid: string) {
       const p = parts.get(uid);
       return !!p && busy(p);
+    },
+    /** True while this Member's Character is walking (or fading, under reduced motion) somewhere. */
+    walking(uid: string) {
+      return parts.get(uid)?.walk !== undefined;
     },
     /** For the dev Effects viewer: replays a one-shot body motion. */
     oneShot(uid: string, cls: "drinking" | "tilting") {

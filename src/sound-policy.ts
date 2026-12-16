@@ -1,7 +1,7 @@
 // Pure: which sound plays, how loud and where, from the event and my settings.
 import type { Timer } from "./timers";
 
-export const soundIds = ["sip", "pour", "fill", "actionSent", "actionReceived", "reaction", "kiss", "hug", "kick", "focusStart", "focusEnd", "breakStart", "breakEnd", "chat", "join", "leave"] as const;
+export const soundIds = ["sip", "pour", "fill", "actionSent", "actionReceived", "reaction", "kiss", "hug", "kick", "block", "crash", "focusStart", "focusEnd", "breakStart", "breakEnd", "chat", "join", "leave", "hop", "bonk", "pickup", "revive"] as const;
 export type SoundId = (typeof soundIds)[number];
 export const soundLabels: Record<SoundId, string> = {
   sip: "Sip",
@@ -13,6 +13,8 @@ export const soundLabels: Record<SoundId, string> = {
   kiss: "Kiss",
   hug: "Hug",
   kick: "Football kick",
+  block: "Tower block pulled",
+  crash: "Tower falls",
   focusStart: "Focus start",
   focusEnd: "Focus end",
   breakStart: "Break start",
@@ -20,6 +22,10 @@ export const soundLabels: Record<SoundId, string> = {
   chat: "New message",
   join: "Member joins",
   leave: "Member leaves",
+  hop: "Desk Hop: hop",
+  bonk: "Desk Hop: knocked",
+  pickup: "Desk Hop: pickup",
+  revive: "Desk Hop: revive",
 };
 
 export const groups = ["effects", "music", "ambient"] as const;

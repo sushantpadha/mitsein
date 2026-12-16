@@ -1,0 +1,119 @@
+/* Desk Hop: an overlay over the Room stage. The world is a 176x144 logical stage scaled like the Room. */
+.hop-overlay {
+  /* Covers the stage without taking a row in its grid (the Room stays where it is underneath). */
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  display: grid;
+  place-items: center;
+  background: rgba(14, 12, 24, 0.94);
+  min-height: 0;
+  min-width: 0;
+}
+.hop-box {
+  position: relative;
+  width: var(--hop-w);
+  height: var(--hop-h);
+  overflow: hidden;
+  background: var(--ink);
+  outline: 2px solid var(--line);
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+  font-family: var(--font);
+}
+.hop-box:focus { outline: 2px solid var(--accent); }
+.hop-stage { position: absolute; left: 0; top: 0; width: 176px; height: 144px; transform-origin: 0 0; image-rendering: pixelated; overflow: hidden; font-size: 4px; }
+.hop-stage svg { display: block; }
+.hop-world { position: absolute; left: 0; top: 0; width: 176px; height: 0; will-change: transform; }
+.hop-row { position: absolute; left: 0; width: 176px; height: 16px; background-repeat: repeat; image-rendering: pixelated; }
+.hop-row.odd::before { content: ""; position: absolute; inset: 0; background: rgba(255, 255, 255, 0.05); pointer-events: none; }
+.hop-row.spill { animation: hop-slosh 1.6s steps(8) infinite; }
+@keyframes hop-slosh { to { background-position: 16px 0; } }
+.hop-row.warn::after { content: ""; position: absolute; inset: 0; background: rgba(255, 90, 90, 0.4); animation: hop-blink 0.24s steps(2) infinite; }
+@keyframes hop-blink { 50% { opacity: 0; } }
+.hop-obj { position: absolute; left: 0; top: 0; will-change: transform; }
+.hop-obj.flip svg { transform: scaleX(-1); }
+.hop-static { position: absolute; top: 0; }
+.hop-pick { animation: hop-bob 1.2s steps(4) infinite; }
+@keyframes hop-bob { 50% { transform: translateY(-2px); } }
+.hop-pick[hidden] { display: none; }
+.hop-gate { position: absolute; inset: 0; background-repeat: repeat-x; image-rendering: pixelated; z-index: 2; pointer-events: none; }
+.hop-gate.open { opacity: 0.18; }
+.hop-plate { position: absolute; top: 0; }
+.hop-plate.lit { filter: drop-shadow(0 0 2px #fff); }
+.hop-rope { position: absolute; left: 0; top: 0; height: 1px; transform-origin: 0 50%; opacity: 0.85; pointer-events: none; z-index: 500; box-shadow: 0 1px 0 rgba(0, 0, 0, 0.45); }
+.hop-rope.taut { height: 2px; opacity: 1; }
+.hop-rope[hidden] { display: none; }
+.hop-actors { position: absolute; left: 0; top: 0; width: 176px; height: 0; }
+.hop-actor { position: absolute; left: 0; top: 0; width: 16px; height: 16px; will-change: transform; }
+.hop-actor[hidden] { display: none; }
+.hop-shadow { position: absolute; left: 3px; right: 3px; bottom: 0; height: 3px; border-radius: 50%; background: rgba(0, 0, 0, 0.35); }
+.hop-lift { position: absolute; inset: 0; }
+.hop-tilt { position: absolute; inset: 0; transform-origin: 50% 80%; }
+.hop-actor.down .hop-tilt { transform: rotate(80deg); filter: grayscale(0.6); }
+.hop-actor.mate { opacity: 0.88; }
+.hop-actor.inv .hop-lift { animation: hop-flicker 0.2s steps(2) infinite; }
+@keyframes hop-flicker { 50% { opacity: 0.45; } }
+.hop-actor::after { content: ""; position: absolute; left: 5px; top: 13px; width: 6px; height: 2px; background: var(--chain, transparent); }
+.hop-actor.me::before { content: ""; position: absolute; left: 1px; right: 1px; bottom: -1px; height: 4px; border-radius: 50%; background: var(--me); opacity: 0.5; }
+.hop-bubble { position: absolute; left: -3px; top: -3px; width: 22px; height: 22px; display: none; }
+.hop-bubble svg { width: 22px; height: 22px; }
+.hop-actor.shield .hop-bubble { display: block; }
+.hop-stars { position: absolute; left: 4px; top: -5px; width: 8px; height: 6px; display: none; animation: hop-orbit 0.8s steps(4) infinite; }
+.hop-actor.down .hop-stars { display: block; }
+@keyframes hop-orbit { 25% { transform: translate(3px, 1px); } 50% { transform: translate(0, 2px); } 75% { transform: translate(-3px, 1px); } }
+.hop-name { position: absolute; left: 50%; top: -6px; transform: translateX(-50%); white-space: nowrap; color: var(--text); text-shadow: 1px 0 var(--ink), -1px 0 var(--ink), 0 1px var(--ink), 0 -1px var(--ink); line-height: 1; pointer-events: none; }
+.hop-roomba { position: absolute; left: 0; width: 176px; height: 28px; background-repeat: repeat-x; image-rendering: pixelated; }
+.hop-roomba .face { position: absolute; left: 72px; top: 9px; }
+.hop-roomba::after { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 6px; animation: hop-spin 0.3s steps(2) infinite; background: repeating-linear-gradient(90deg, transparent 0 2px, rgba(255, 211, 77, 0.55) 2px 4px); }
+@keyframes hop-spin { to { background-position: 4px 0; } }
+.hop-shake { animation: hop-shake 0.18s steps(3); }
+@keyframes hop-shake { 33% { transform: translate(1px, -1px); } 66% { transform: translate(-1px, 1px); } }
+
+/* Real-pixel HUD over the stage. */
+.hop-hud { position: absolute; inset: 0; pointer-events: none; font: 10px/1.4 var(--font); color: var(--text); }
+.hop-hud > * { pointer-events: auto; }
+.hop-score { position: absolute; left: 6px; top: 6px; pointer-events: none; text-shadow: 1px 1px 0 var(--ink); font-size: 11px; }
+.hop-mates { position: absolute; left: 6px; top: 26px; margin: 0; padding: 0; list-style: none; pointer-events: none; text-shadow: 1px 1px 0 var(--ink); font-size: 8px; }
+.hop-mates li::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 4px; background: var(--chain, transparent); }
+.hop-mates li.out { color: var(--muted); }
+.hop-mates li.down { color: #ff9f9f; }
+.hop-hint { position: absolute; left: 0; right: 0; top: 46px; text-align: center; pointer-events: none; font-size: 9px; text-shadow: 1px 1px 0 var(--ink); }
+.hop-hint:empty { display: none; }
+.hop-leave { position: absolute; right: 6px; top: 6px; }
+.hop-leap {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  min-width: 56px;
+  min-height: 56px;
+  display: grid;
+  gap: 4px;
+  place-items: center;
+  padding: 6px 8px;
+}
+.hop-leap[hidden] { display: none; }
+.hop-leap[aria-disabled="true"] { opacity: 0.6; }
+.hop-leap .meter { display: block; width: 100%; height: 5px; background: var(--ink); border: 1px solid var(--line); }
+.hop-leap .meter i { display: block; height: 100%; background: var(--accent); }
+.hop-count { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; font-size: 28px; text-shadow: 2px 2px 0 var(--ink); }
+.hop-count:empty { display: none; }
+.hop-toast { position: absolute; left: 0; right: 0; top: 34%; text-align: center; pointer-events: none; font-size: 11px; text-shadow: 1px 1px 0 var(--ink); }
+.hop-results { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(94%, 320px); max-height: 94%; overflow: auto; display: grid; gap: 8px; pointer-events: auto; font-size: 10px; }
+.hop-results h2 { margin: 0; font-size: 12px; }
+.hop-results table { width: 100%; border-collapse: collapse; font-size: 9px; }
+.hop-results th { color: var(--muted); font-weight: normal; text-align: left; }
+.hop-results th, .hop-results td { padding: 2px 4px 2px 0; }
+.hop-results td.n { text-align: right; }
+.hop-results .row { justify-content: flex-end; }
+
+/* The Timer panel's button when a run is on. */
+.btn.hop-join { animation: hop-pulse 1.2s steps(2) infinite; }
+@keyframes hop-pulse { 50% { outline: 2px solid var(--accent); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .hop-row.spill, .hop-pick, .hop-actor.inv .hop-lift, .hop-stars, .hop-roomba::after, .hop-shake, .btn.hop-join { animation: none; }
+  .hop-row.warn::after { animation: none; background: rgba(255, 90, 90, 0.5); }
+  .hop-actor.inv .hop-lift { opacity: 0.6; }
+}

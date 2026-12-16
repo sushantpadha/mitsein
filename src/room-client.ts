@@ -68,10 +68,58 @@ export interface RawRoom {
   bottles?: Record<string, { level?: number; refilledAt: number }>;
   /** The one Football: where it rests (Room px, its feet), who kicked it last and when. */
   football?: { x: number; y: number; by: string; at: number; via?: { x: number; y: number }[] };
+  /** The Tower: absent until its first pull, which reads as a fresh Tower. */
+  tower?: RawTower;
   events?: Record<string, RawEvent>;
   timers?: Record<string, RawTimer>;
   chat?: { group?: RawChat };
 }
+/**
+ * The Tower, a stack of layers of three blocks each. `layers` has one digit per layer, bottom first:
+ * a bitmask of the blocks still there, 4 left, 2 middle, 1 right (so "7" is a full layer).
+ * `seq` goes up by one with every write, so two pulls at once can't both land.
+ */
+export interface RawTower {
+  layers: string;
+  seq: number;
+  by: string;
+  at: number;
+  /** The last pull: which layer (0 is the bottom) and slot (0 left, 1 middle, 2 right). */
+  pulled?: { layer: number; slot: number };
+  /** The last pull knocked it over. Only a rebuild to a fresh Tower follows. */
+  fell?: true;
+  /** The tallest the Tower has stood in this Room, in layers. */
+  best?: number;
+}
+export const FRESH_TOWER = "7".repeat(18);
+
+/** A Desk Hop run: everyone who joins plays the same world, made from `seed`, from `startsAt` (server ms). Stored at `hop/$roomId`. */
+export interface HopRun {
+  seed: number;
+  startsAt: number;
+  by: string;
+}
+export type HopState = "play" | "down" | "out";
+/** One player in a run, written on every hop. Players whose `seed` isn't the run's are from an older run. */
+export interface HopPlayer {
+  seed: number;
+  row: number;
+  col: number;
+  state: HopState;
+  score: number;
+  /** How many Gates this player's Chain has opened. Written by whichever member saw the Chain all on its plates. Absent is 0. */
+  gates?: number;
+  /** Joined after the countdown, so plays as a Chain of one. Absent is false. */
+  late?: boolean;
+  at: number;
+}
+export interface RawHop {
+  run?: HopRun;
+  players?: Record<string, HopPlayer>;
+  /** Each Member's best score. */
+  best?: Record<string, number>;
+}
+
 /** Everything a Member's client streams about one Room. */
 /** The Room's backdrop: Lofi night (the default), the Punder Meowfflin office, Cold Christmas or Beach. */
 export type RoomTheme = "lofi" | "office" | "christmas" | "beach";
@@ -284,6 +332,7 @@ export function roomClient(auth: Auth, db: Database) {
         if (Object.keys(room.members).length === 1) {
           changes[`rooms/${roomId}`] = null;
           changes[`pairChats/${roomId}`] = null;
+          changes[`hop/${roomId}`] = null;
           changes[`joinKeys/${room.meta.joinKey}`] = null;
         } else {
           for (const part of memberParts) changes[`rooms/${roomId}/${part}/${me}`] = null;
@@ -326,6 +375,43 @@ export function roomClient(auth: Auth, db: Database) {
         ...(rolled ? { [`timers/${me}`]: timer } : {}),
         football: { x, y, by: me, at: serverTimestamp(), ...(via.length ? { via } : {}) },
       });
+    },
+
+    /**
+     * Writes the Tower after my pull (or a rebuild) on my Break. `seq` must be one more than the stored one,
+     * so a pull that raced another is rejected; read `tower.seq` from the view and pass it plus one.
+     */
+    async writeTower(roomId: string, tower: Omit<RawTower, "by" | "at">): Promise<void> {
+      const me = uid();
+      const { timer, rolled } = await myBreak(roomId);
+      await update(r(`rooms/${roomId}`), {
+        ...(rolled ? { [`timers/${me}`]: timer } : {}),
+        tower: { ...tower, by: me, at: serverTimestamp() },
+      });
+    },
+
+    /** Starts a new Desk Hop run on my Break, `delayMs` from now so others can join at the start. */
+    async startHop(roomId: string, seed: number, delayMs = 3000): Promise<HopRun> {
+      const me = uid();
+      const { timer, rolled } = await myBreak(roomId);
+      const run: HopRun = { seed, startsAt: now() + delayMs, by: me };
+      await update(r(""), {
+        ...(rolled ? { [`rooms/${roomId}/timers/${me}`]: timer } : {}),
+        [`hop/${roomId}/run`]: run,
+      });
+      return run;
+    },
+    /** Writes where I am in the run. Not tied to a Break, so a run outlasts the Break it started in. */
+    async hopMove(roomId: string, p: Omit<HopPlayer, "at">): Promise<void> {
+      await set(r(`hop/${roomId}/players/${uid()}`), { ...p, at: serverTimestamp() });
+    },
+    /** Saves `score` as my best if it beats it. */
+    async hopBest(roomId: string, score: number): Promise<void> {
+      await runTransaction(r(`hop/${roomId}/best/${uid()}`), (old: number | null) => (old === null || score > old ? score : undefined));
+    },
+    /** Streams `hop/$roomId`. Returns unsubscribe. */
+    watchHop(roomId: string, onHop: (h: RawHop) => void, onError: (e: Error) => void = () => {}) {
+      return onValue(r(`hop/${roomId}`), (s) => onHop(s.val() ?? {}), onError);
     },
 
     /**

@@ -524,6 +524,10 @@ button.bubble { cursor: pointer; box-shadow: 0 0 0 1px var(--accent); }
 .drink-pop { position: absolute; z-index: 6; display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 6px; background: var(--bg, #fff); border: 2px solid var(--line); }
 .drink-pop[hidden] { display: none; }
 .drink-pop .refill-same { grid-column: 1 / -1; padding: 8px; font-weight: bold; }
+.drink-pop.arcade-pop { grid-template-columns: 1fr; }
+.arcade-game { display: flex; align-items: center; gap: 6px; }
+.arcade-icon { line-height: 0; }
+.arcade-icon svg { width: 14px; height: 14px; image-rendering: pixelated; }
 .drink-pop .drink-group { grid-column: 1 / -1; font-size: 0.75em; text-transform: uppercase; opacity: 0.7; }
 
 /* ⚙ settings sheet: bottom sheet on narrow screens, side drawer on wide ones. */
@@ -551,3 +555,65 @@ button.bubble { cursor: pointer; box-shadow: 0 0 0 1px var(--accent); }
 .danger > summary { color: #e07a7a; }
 [hidden] { display: none !important; }
 .break-banner { position: absolute; left: 8px; right: 8px; bottom: 8px; display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; z-index: 4; }
+
+/* The Tower Room's steady-hand meter. */
+.tr-tower.wobble svg { animation: tower-wobble 0.6s steps(6); transform-origin: 50% 100%; }
+@keyframes tower-wobble { 0%, 100% { transform: rotate(0); } 20% { transform: rotate(-4deg); } 40% { transform: rotate(3deg); } 60% { transform: rotate(-2deg); } 80% { transform: rotate(1deg); } }
+.tower-bar { position: relative; width: min(100%, 260px); height: 18px; background: #c9503c; border: 2px solid var(--line); overflow: hidden; }
+.meter-amber, .meter-green { position: absolute; top: 0; bottom: 0; left: 50%; transform: translateX(-50%); }
+.meter-amber { width: var(--amber, 60%); background: #e9b33b; }
+.meter-green { width: var(--green, 24%); background: #5fb35a; }
+.meter-mark { position: absolute; top: -2px; bottom: -2px; width: 3px; margin-left: -1px; background: var(--ink, #1d1a2b); }
+
+/* A game icon over a Character off playing Tower or Desk Hop. */
+.game-badge { position: absolute; left: 50%; top: -9px; transform: translateX(-50%); line-height: 0; pointer-events: none; }
+.game-badge:empty { display: none; }
+.pose-stand:not(.presence-offline) .game-badge { animation: badge-bob 1.2s steps(2) infinite; }
+@keyframes badge-bob { 50% { top: -10px; } }
+@media (prefers-reduced-motion: reduce) { .game-badge { animation: none !important; } }
+
+/* The game screen over the Room stage. */
+.game-frame { position: absolute; inset: 0; z-index: 30; display: flex; flex-direction: column; background: var(--bg, #14121f); }
+.game-head { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-bottom: 2px solid var(--line); flex-wrap: wrap; }
+.game-title { margin: 0; font-size: 1em; color: var(--accent); }
+.game-players { display: flex; gap: 6px; margin-left: auto; flex-wrap: wrap; }
+.game-player { display: inline-flex; align-items: center; gap: 3px; font-size: 0.8em; }
+.game-player.me { color: var(--me, var(--accent)); }
+.game-player-art { width: 16px; height: 16px; zoom: 1.5; position: relative; image-rendering: pixelated; }
+.game-player-art .character { position: absolute; inset: 0; }
+.game-body { position: relative; flex: 1; min-height: 0; }
+
+/* The Tower Room: its own little room, the Tower huge in the middle, players around it, the selector bar below. */
+.tower-room { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 6px; padding: 6px; outline: none; }
+.tr-stage { flex: 1; min-height: 0; display: grid; place-items: center; overflow: hidden; }
+.tr-room-box { position: relative; overflow: hidden; }
+.tr-room { position: absolute; left: 0; top: 0; width: 176px; height: 144px; transform-origin: 0 0; image-rendering: pixelated; overflow: hidden;
+  background: repeating-linear-gradient(0deg, #6b4630 0 7px, #5c3c29 7px 8px); }
+.tr-wall { position: absolute; left: 0; right: 0; top: 0; height: 58px; background: #3a2f52; border-bottom: 3px solid #2a2240; }
+.tr-wall::after { content: ""; position: absolute; left: 66px; top: 12px; width: 44px; height: 26px; background: #22304f; border: 2px solid #1d1a2b; box-shadow: inset 0 0 0 1px #6f8fc8; }
+.tr-rug { position: absolute; left: 40px; top: 108px; width: 96px; height: 32px; border-radius: 50%; background: #7c4f7a; box-shadow: inset 0 0 0 2px #9b6697; }
+.tr-tower { position: absolute; z-index: 134; line-height: 0; }
+.tr-tower svg { display: block; transform-origin: 50% 100%; }
+.tr-tower.wobble svg { animation: tower-wobble 0.6s steps(6); }
+.tr-hit { position: absolute; z-index: 200; padding: 0; border: 0; background: transparent; cursor: pointer; }
+.tr-hit:disabled { cursor: default; }
+.tr-hit:focus-visible { outline: 1px solid var(--accent); }
+.tr-pick { position: absolute; z-index: 201; outline: 1px solid var(--accent, #f2c14e); background: rgba(255, 255, 255, 0.25); transform: translateX(3px); pointer-events: none; }
+.tr-rubble { position: absolute; inset: 0; z-index: 140; pointer-events: none; }
+.tr-block { position: absolute; line-height: 0; }
+.tr-people { position: absolute; inset: 0; }
+.tr-person { position: absolute; width: 16px; height: 16px; }
+.tr-sprite { position: absolute; inset: 0; }
+.tr-sprite .character { position: absolute; inset: 0; }
+.tr-person.face-right .tr-sprite { transform: scaleX(-1); }
+.tr-name { position: absolute; top: 17px; left: 50%; transform: translateX(-50%); white-space: nowrap; font-size: 4px; line-height: 5px; padding: 0 1px; background: var(--ink, #1d1a2b); color: var(--text, #fff); }
+.tr-person.me .tr-name { color: var(--me, var(--accent)); }
+.tr-person.turn::before { content: "▼"; position: absolute; top: -7px; left: 50%; transform: translateX(-50%); font-size: 5px; line-height: 5px; color: var(--accent, #f2c14e); animation: badge-bob 0.8s steps(2) infinite; }
+.tr-selector { display: grid; gap: 6px; padding: 8px; justify-items: center; }
+.tr-selector [hidden] { display: none !important; }
+.tr-status { margin: 0; text-align: center; }
+.tr-meter { display: flex; gap: 8px; align-items: center; justify-content: center; width: 100%; }
+.tr-meter .tower-bar { flex: 1; max-width: 320px; }
+@media (prefers-reduced-motion: reduce) { .tr-tower.wobble svg, .tr-person.turn::before { animation: none; } }
+/* On a phone a game takes the whole screen; Back to Room returns to the Room and its panels. */
+@media (max-width: 599px) { .game-frame { position: fixed; inset: 0; z-index: 50; } }

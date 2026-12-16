@@ -2,7 +2,7 @@
 // Room, panel, tab bar. Wide (>= 600px): Room in the centre, sidebar with
 // the strip and panels. CSS does the switch; this file wires the parts.
 import type { User } from "firebase/auth";
-import { h } from "./dom";
+import { h, svg } from "./dom";
 import { client } from "./firebase";
 import { inboxCard, physicalSentence, reactionPopover } from "./inbox";
 import { notifier } from "./notifier";
@@ -10,13 +10,19 @@ import { timerSound, type SoundId } from "./sound-policy";
 import type { Timer } from "./timers";
 import { sounds } from "./sounds";
 import { actionsPanel, mePanel, timerPanel, timerText, type Panel } from "./panels";
-import { actionArt } from "./assets";
+import { actionArt, gameBadges } from "./assets";
 import { chatPanel } from "./chat-panel";
+import { towerRoom, type TowerRoom } from "./tower-room";
+import { openGameFrame, type GameFrame } from "./game-frame";
 import type { ReactionKind, RoomState, Vessel } from "./room-client";
 import { drinkGroups, drinkInfo, drinkName, type DrinkKind } from "./drinks";
 import { createScene, fitScale, ROOM_H, ROOM_W } from "./room-scene";
+import { ARCADE } from "./desk-layout";
+import { atArcade } from "./timers";
 import { createStrip } from "./status-strip";
+import { createHopLauncher } from "./hop/launcher";
 import { roomView, type RoomView } from "./view-model";
+import { followKey, followStep } from "./follow";
 
 export const shareLink = (joinKey: string) => `${location.origin}${location.pathname}#/j/${joinKey}`;
 
@@ -67,6 +73,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
   type Snap = { phase: Timer; mug: number; bottle: number; mugAt?: number; bottleAt?: number };
   let snap: Map<string, Snap> | null = null;
   let football: number | undefined;
+  let towerSeq: number | undefined;
   /** Sounds for what changed in the Room since the last look. The first look is history. */
   function listen(v: RoomView, now: number) {
     const next = new Map<string, Snap>(v.members.map((m) => [m.uid, { phase: m.timer, mug: m.mug.sips, bottle: m.bottle.sips, mugAt: m.mug.refilledAt, bottleAt: m.bottle.refilledAt }]));
@@ -75,7 +82,10 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     snap = next;
     const kicked = football !== ball;
     football = ball;
+    const pulled = towerSeq !== undefined && v.tower.seq > towerSeq;
+    towerSeq = v.tower.seq;
     if (!prev) return;
+    if (pulled && v.tower.by && (v.tower.pulled || v.tower.fell)) hear(v.tower.fell ? "crash" : "block", v.tower.by);
     for (const m of v.members) {
       const a = prev.get(m.uid);
       const b = next.get(m.uid)!;
@@ -94,7 +104,17 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     for (const uid of prev.keys()) if (!next.has(uid)) hear("leave", uid);
     if (kicked && v.football.by) hear("kick", v.football.by);
   }
+  // Desk Hop plays over the Room stage (declared below).
+  const hopLauncher = createHopLauncher({ roomId, me: me.uid, host: () => stage, hear, onLeave: () => leaveGame() });
   const ctx = {
+    openArcade: () => openArcade(),
+    following: () => following,
+    follow: (uid: string | null) => {
+      following = uid;
+      followSeen = null;
+      followRetryAt = 0;
+      refresh();
+    },
     roomId,
     shareLink,
     signOut: opts.signOut,
@@ -128,6 +148,36 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
   const settings = mePanel(ctx);
   let tab = (store.get(TAB_KEY) as Tab) || "actions";
   if (!(tab in panels)) tab = "actions";
+
+  // Follow: I copy what the followed Member does on a Break. Each new thing they do starts a catch-up
+  // (join their Break, then match their Activity); what I pick myself afterwards stands until they change.
+  let following: string | null = null;
+  let followSeen: string | null = null;
+  let followBusy = false;
+  let followCatching = false;
+  /** After a failed write, the next try waits until then. */
+  let followRetryAt = 0;
+  function followUp(v: RoomView) {
+    const mine = v.members.find((m) => m.isMe);
+    const them = v.members.find((m) => m.uid === following);
+    if (!them || !mine) return void (following = null);
+    const key = followKey(them, hopLauncher.liveSeed());
+    if (key !== followSeen) ((followSeen = key), (followCatching = true));
+    if (!followCatching || followBusy || Date.now() < followRetryAt) return;
+    // The view drops joinedBreakOf once the host has gone; the stored timer keeps it.
+    const orphan = !!state?.room?.timers?.[them.uid]?.joinedBreakOf && !them.timer.joinedBreakOf;
+    const step = followStep(mine, them, !orphan);
+    const done = (p: Promise<unknown>) => {
+      followBusy = true;
+      p.catch((e) => ((followRetryAt = Date.now() + 5000), console.warn("Not followed, trying again:", e))).finally(() => (followBusy = false));
+    };
+    if (step && "join" in step) return done(client.joinBreak(roomId, step.join));
+    if (step) return done(client.setBreakActivity(roomId, step.activity));
+    followCatching = false;
+    // Same Break and Activity: step into their game too.
+    if (them.activity === "tower") openTower();
+    else if (them.activity === "hop" && hopLauncher.liveSeed() !== null && !hopLauncher.isOpen()) hopLauncher.play();
+  }
 
   // Who my next Action goes to: the partner in a 2-person Room, else my pick.
   const TARGET_KEY = `mitsein:target:${roomId}`;
@@ -178,6 +228,62 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     gear.focus();
   }
   const closeOverlay = () => overlay.replaceChildren();
+  // The Tower's game screen, while open.
+  let tower: { card: TowerRoom; frame: GameFrame } | null = null;
+  function closeTower() {
+    if (!tower) return;
+    tower.card.close();
+    tower.frame.close();
+    tower = null;
+  }
+  function openTower() {
+    if (tower) return;
+    const frame = openGameFrame(stage, { title: "Tower", game: "tower", onBack: () => (closeTower(), leaveGame()) });
+    const card = towerRoom({ me: me.uid, write: (t) => client.writeTower(roomId, t) });
+    frame.body.append(card.el);
+    tower = { card, frame };
+    if (view) (frame.update(view), card.update(view));
+    card.el.focus();
+  }
+  /** Back to Room from a game: I stay at the Arcade but stop counting as that game's player. */
+  const leaveGame = () => client.setBreakActivity(roomId, "arcade").catch((e) => console.warn("Activity not set:", e));
+  /** Set when I asked for the Arcade; the list of minigames pops once my Character stops walking there. */
+  let arcadeAsked = false;
+  /** Set once my Activity shows the Arcade after I asked; leaving it after that drops the ask. */
+  let arcadeReached = false;
+  /** "Play minigames": walks me to the Arcade unless I'm there, then pops the list. */
+  function openArcade() {
+    const mine = view?.members.find((m) => m.isMe);
+    if (mine?.timer.phase !== "break") return;
+    arcadeAsked = true;
+    arcadeReached = false;
+    if (!atArcade(mine.activity)) client.setBreakActivity(roomId, "arcade").catch((e) => ((arcadeAsked = false), console.warn("Activity not set:", e)));
+    else refresh();
+  }
+  /** Pops every minigame, each with its icon, beside the Arcade cabinet. */
+  function popArcade() {
+    if (!view) return;
+    closeDrinkPop();
+    const play = (game: "tower" | "hop") => () => {
+      closeDrinkPop();
+      client
+        .setBreakActivity(roomId, game)
+        .then(() => (game === "tower" ? openTower() : hopLauncher.play()))
+        .catch((e) => console.warn("Activity not set:", e));
+    };
+    const hop = hopLauncher.label();
+    const games: ["tower" | "hop", string][] = [["tower", "Tower"], ["hop", hop.join ? hop.text : "Desk Hop"]];
+    drinkPop.setAttribute("aria-label", "Choose a minigame");
+    drinkPop.replaceChildren(
+      ...games.map(([g, label]) => h("button", { class: `btn small arcade-game${g === "hop" && hop.join ? " hop-join" : ""}`, onclick: play(g) }, h("span", { class: "arcade-icon", "aria-hidden": "true" }, svg(gameBadges[g])), label)),
+    );
+    drinkPop.classList.add("arcade-pop");
+    drinkPop.style.left = `${4 * sceneK}px`;
+    drinkPop.style.top = `${(ARCADE.y - 70) * sceneK}px`;
+    drinkPop.style.maxWidth = `${(ROOM_W - 8) * sceneK}px`;
+    drinkPop.hidden = false;
+    (drinkPop.firstElementChild as HTMLElement).focus();
+  }
   const react = (ids: string[], kind: ReactionKind) => {
     closeInbox();
     client.react(roomId, ids, kind).catch((e) => console.warn("Reaction not sent:", e));
@@ -197,6 +303,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     onChoose: (cancel) => pickDrink(refillWith(cancel), myDrink(), undefined, cancel),
     onPour: (by, vessel) => hear(vessel === "mug" ? "pour" : "fill", by),
     onSip: (drink) => client.sip(roomId, drink).catch((e) => console.warn("Sip not saved:", e)),
+    onGame: openArcade,
     onKick: (path) => client.kickFootball(roomId, path[path.length - 1].x, path[path.length - 1].y, path.slice(0, -1)).catch((e) => console.warn("Kick not sent:", e)),
     onBubble: (g) => {
       inboxKey = null;
@@ -235,6 +342,8 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     popFrom = from;
     popCancel = cancel;
     const choose = (d: DrinkKind) => () => ((popCancel = undefined), closeDrinkPop(), pick(d));
+    drinkPop.setAttribute("aria-label", "Choose drink");
+    drinkPop.classList.remove("arcade-pop");
     drinkPop.replaceChildren(
       h("button", { class: "btn refill-same", onclick: choose(same) }, `Refill ${drinkInfo[same].label}`),
       ...drinkGroups.flatMap(([group, ds]) => [
@@ -349,6 +458,8 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     sounds.focus(view.members.find((m) => m.isMe)?.timer.phase === "focus");
     scene.update(devHolds ? devHolds(view) : view, sel, now);
     strip.update(view, sel, now);
+    hopLauncher.update(view);
+    if (following) followUp(view);
     for (const p of [...Object.values(panels), settings]) p.update(view);
     const inv = JSON.stringify(view.invitations.map((i) => i.host));
     if (inv !== bannerKey) {
@@ -358,6 +469,22 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     banner.hidden = !view.invitations.length;
     jamChip.hidden = !view.jamLink;
     if (view.jamLink) jamChip.href = view.jamLink;
+    // A game screen stays open only while my Break Activity is that game.
+    const mine = view.members.find((m) => m.isMe);
+    const playing = mine?.timer.phase === "break" ? mine.activity : undefined;
+    if (tower) {
+      if (playing === "tower") (tower.frame.update(view), tower.card.update(view));
+      else closeTower();
+    }
+    // A Desk Hop run outlasts the Break it started in; it closes only when I pick another Activity.
+    if (playing && playing !== "hop") hopLauncher.close();
+    // Kept while the "arcade" write is still landing; dropped only when my Break ends.
+    // The list pops only while I'm at the Arcade still picking; another pick (mine or Follow's) drops the ask.
+    if (!playing) arcadeAsked = false;
+    else if (arcadeAsked && playing === "arcade") {
+      arcadeReached = true;
+      if (!scene.walking(me.uid)) ((arcadeAsked = false), popArcade());
+    } else if (arcadeAsked && (arcadeReached || atArcade(playing))) arcadeAsked = false;
   }
   const tick = setInterval(refresh, 1000);
 
@@ -479,6 +606,8 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     closed = true;
     pip?.close();
     stop();
+    hopLauncher.dispose();
+    closeTower();
     chat.dispose();
     (clearInterval(tick), sounds.focus(false));
     ro.disconnect();

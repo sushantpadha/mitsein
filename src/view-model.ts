@@ -2,7 +2,7 @@
 import { deskLayout, type DeskSpot } from "./desk-layout";
 import { deriveTimer, type BreakActivity, type Timer } from "./timers";
 import { drinkOf, type DrinkKind } from "./drinks";
-import { BOTTLE_FULL, CHAT_SIZE, EVENT_TTL, GROUP_CHAT, MUG_FULL, pairId, reactionKey, type ActionKind, type Character, type PhysicalKind, type ChatMessage, type Device, type RawChat, type RawEvent, type RawRoom, type RoomState, type RoomTheme } from "./room-client";
+import { BOTTLE_FULL, CHAT_SIZE, EVENT_TTL, FRESH_TOWER, GROUP_CHAT, MUG_FULL, pairId, reactionKey, type ActionKind, type Character, type PhysicalKind, type ChatMessage, type Device, type RawChat, type RawEvent, type RawRoom, type RawTower, type RoomState, type RoomTheme } from "./room-client";
 
 export const AWAY_AFTER = 5 * 60_000;
 /** Where the Football rests before anyone has kicked it (Room px, its feet): right of the Couch and its Stand spot. */
@@ -75,10 +75,15 @@ export interface RoomView {
   /** Breaks other Members started themselves that I could join. */
   invitations: { host: string; hostName: string; endsAt: number }[];
   football: { x: number; y: number; by?: string; at?: number; via?: { x: number; y: number }[] };
+  /** The Tower; a fresh one (seq 0) before its first pull. */
+  tower: { layers: string; seq: number; by?: string; at?: number; pulled?: { layer: number; slot: number }; fell: boolean; best: number };
   groupChat?: RawChat;
   /** The `seq` I've read up to, by chat id. */
   lastRead: Record<string, number>;
 }
+
+const towerOf = (t: RawTower | undefined): RoomView["tower"] =>
+  t ? { layers: t.layers, seq: t.seq, by: t.by, at: t.at, pulled: t.pulled, fell: !!t.fell, best: t.best ?? 0 } : { layers: FRESH_TOWER, seq: 0, fell: false, best: 0 };
 
 /** A Mug or Water Bottle's sips and fill; a missing level (a Room from before v3) reads as full. */
 const vesselLevel = (level: number | undefined, full: number) => {
@@ -100,7 +105,7 @@ function presenceOf(room: RawRoom, uid: string, now: number) {
 
 export function roomView(state: RoomState, me: string, now: number): RoomView {
   const room = state.room;
-  if (!room) return { name: "", theme: "lofi", joinKey: "", members: [], events: [], inbox: [], physical: [], invitations: [], football: FOOTBALL_HOME, lastRead: {} };
+  if (!room) return { name: "", theme: "lofi", joinKey: "", members: [], events: [], inbox: [], physical: [], invitations: [], football: FOOTBALL_HOME, tower: towerOf(undefined), lastRead: {} };
   const events: EventView[] = Object.entries(room.events ?? {})
     .map(([id, e]) => ({ ...e, id }))
     .sort((a, b) => a.at - b.at || (a.id < b.id ? -1 : 1));
@@ -182,7 +187,7 @@ export function roomView(state: RoomState, me: string, now: number): RoomView {
     const host = members.find((o) => o.uid === m.timer.joinedBreakOf);
     if (m.timer.joinedBreakOf && (host?.timer.phase !== "break" || host.timer.endsAt !== m.timer.endsAt)) delete m.timer.joinedBreakOf;
   }
-  return { name: room.meta.name, theme: room.meta.theme ?? "lofi", jamLink: room.meta.jamLink, joinKey: room.meta.joinKey, members, events, inbox, physical, invitations, football: room.football ?? FOOTBALL_HOME, groupChat: room.chat?.group, lastRead: room.members[me]?.lastRead ?? {} };
+  return { name: room.meta.name, theme: room.meta.theme ?? "lofi", jamLink: room.meta.jamLink, joinKey: room.meta.joinKey, members, events, inbox, physical, invitations, football: room.football ?? FOOTBALL_HOME, tower: towerOf(room.tower), groupChat: room.chat?.group, lastRead: room.members[me]?.lastRead ?? {} };
 }
 
 /** A chat's messages, oldest first. */

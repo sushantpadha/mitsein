@@ -16,7 +16,9 @@ export interface RawTimer {
   activity?: BreakActivity;
 }
 
-export type BreakActivity = "couch" | "football" | "stand";
+export type BreakActivity = "couch" | "football" | "stand" | "arcade" | "tower" | "hop";
+/** At the Arcade: picking a minigame ("arcade") or playing one. */
+export const atArcade = (a: BreakActivity | undefined) => a === "arcade" || a === "tower" || a === "hop";
 
 export interface Timer {
   phase: "none" | "focus" | "break";

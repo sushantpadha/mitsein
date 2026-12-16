@@ -7,7 +7,7 @@
 import { DESK_H, DESK_L, DESK_SHORT, DESK_W, iso } from "./desk-layout";
 
 const ink = "#1d1a2b";
-function pix(rows: string[], colors: Record<string, string> = {}): string {
+export function pix(rows: string[], colors: Record<string, string> = {}): string {
   const pal: Record<string, string> = { o: ink, b: "currentColor", w: "#fbf5ef", k: ink, p: "#f58fa8", ...colors };
   let rects = "";
   rows.forEach((row, y) =>
@@ -353,6 +353,14 @@ export const gifts = pix([
 
 /** Lofi-night Room furniture. */
 export const furniture = {
+  /** The arcade cabinet in the lower-left: where Members off playing a game stand. */
+  arcade: pix(
+    [
+      ".oooooooooo.", ".oyyyyyyyyo.", ".oyyyyyyyyo.", ".oooooooooo.", ".oakkkkkkao.", ".oakgggkkao.", ".oakkgggkao.", ".oakkkkkkao.", ".oooooooooo.",
+      "oaaaaaaaaaao", "oaaraaauaaao", "oooooooooooo", ".oaaaaaaaao.", ".oaaayyaaao.", ".oaaaaaaaao.", ".oaaaaaaaao.", ".oaaaaaaaao.", ".oooooooooo.",
+    ],
+    { a: "#6a4c9c", y: "#f2c14e", g: "#7fd6c2", r: "#e0605a", u: "#5aa0e0" },
+  ),
   desk: pix(deskRows(), { l: "#c98d5c", d: "#8a5a3b" }),
   chair: pix(["..oooo..", ".oddddo.", ".oddddo.", ".oooooo.", ".o....o."], { d: "#8a5a3b" }),
   couch: pix(couchRows(), { c: "#d98c6a", C: "#b56d50" }),
@@ -465,4 +473,44 @@ export const actionArt: Record<string, { icon: string; label: string }> = {
       "....b........bb.", ".............bb.", ".............bb.", "............bbb.", "....bbbbbbbbbb..", "....bbbbbbbbb...", _, _,
     ]),
   },
+};
+
+/** Tower wood: light top edge and body for blocks seen end-on and side-on, a dark seam, and the shadow in a pulled block's hole. */
+export const TOWER_WOOD = { endTop: "#f0c890", end: "#d39a5c", sideTop: "#f6d6a4", side: "#e2ae6e", seam: "#8a5a32", hole: "#3b2618" };
+/** One Tower layer is 2px tall; a block is 3px wide. */
+export const TOWER_BLOCK = { w: 3, h: 2 };
+/**
+ * The Tower from the front, from its layers string (bottom first, a bitmask per layer: 4 left, 2 middle, 1 right).
+ * Even layers show three block ends, odd layers the long sides, so it reads as a crisscross stack.
+ */
+export function towerArt(layers: string): string {
+  const { w, h } = TOWER_BLOCK, W = w * 3 + 2, H = layers.length * h + 1, c = TOWER_WOOD;
+  let rects = "";
+  const rect = (x: number, y: number, ww: number, hh: number, fill: string) => (rects += `<rect x="${x}" y="${y}" width="${ww}" height="${hh}" fill="${fill}"/>`);
+  [...layers].forEach((d, i) => {
+    const m = Number(d), y = H - 1 - (i + 1) * h, end = i % 2 === 0;
+    for (let s = 0; s < 3; s++) {
+      const x = 1 + s * w;
+      if (!(m & (4 >> s))) {
+        rect(x, y, w, h, c.hole);
+        continue;
+      }
+      rect(x, y, w, h, end ? c.end : c.side);
+      rect(x, y, w, 1, end ? c.endTop : c.sideTop);
+      if (end) rect(x + w - 1, y + 1, 1, 1, c.seam);
+    }
+    // Ink sides.
+    rect(0, y, 1, h, ink);
+    rect(W - 1, y, 1, h, ink);
+  });
+  rect(0, H - 1, W, 1, ink);
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" shape-rendering="crispEdges" aria-hidden="true">${rects}</svg>`;
+}
+/** One loose block on the floor after a fall. */
+export const towerBlockArt = pix(["ooooo", "oyyyo", "oxxxo", "ooooo"], { y: TOWER_WOOD.sideTop, x: TOWER_WOOD.side });
+
+/** The game icon over a Character off playing a game. */
+export const gameBadges = {
+  tower: pix(["ooooooo", "oyyyyyo", "ooooooo", "oxoxoxo", "ooooooo", "oyyyyyo", "ooooooo"], { y: "#f6d6a4", x: "#d39a5c" }),
+  hop: pix(["..ooo..", ".orrro.", "..ooo..", "...o...", "ooooooo", "oaaaaao", "ooooooo"], { r: "#e0605a", a: "#6a4c9c" }),
 };
