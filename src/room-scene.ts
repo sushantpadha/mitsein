@@ -113,6 +113,8 @@ export interface SceneHandlers {
   onGame?(): void;
   /** The radio was tapped: listen on my Break, or pick the next track if I already am. */
   onRadio?(): void;
+  /** The Arcade was tapped by someone not at it: show its high scores. */
+  onArcadeScores?(): void;
   /** My Character's working motion took a sip from my Mug or Water Bottle. */
   onSip?(drink: Vessel): void;
   /** Someone's drink starts to fill at the machine. */
@@ -381,8 +383,8 @@ export function createScene(handlers: SceneHandlers) {
   let ballKey = "";
   let ballAt: Pt = { x: 0, y: 0 };
   // The arcade cabinet: where Members off playing a game stand. Tapping it opens my game.
-  const arcade = named(tappable(stand(furniture.arcade, ARCADE.x, ARCADE.y), "Pick a minigame", () => myGamer() && handlers.onGame?.()), "arcade");
   const radio = named(tappable(stand(furniture.radio, RADIO.x, RADIO.y), "Radio", () => handlers.onRadio?.()), "radio");
+  const arcade = named(tappable(stand(furniture.arcade, ARCADE.x, ARCADE.y), "Pick a minigame", () => (myGamer() ? handlers.onGame?.() : handlers.onArcadeScores?.())), "arcade");
   const couch = named(sprite(furniture.couch), "couch");
   place(couch, COUCH.x, COUCH.y, COUCH.feet);
   // The Focus Plant: its sprite changes with the Room's total Focus (see update).
@@ -1156,6 +1158,7 @@ export function createScene(handlers: SceneHandlers) {
       radio.classList.toggle("playing", view.members.some((m) => m.timer.phase === "break" && m.activity === "radio"));
       radio.setAttribute("aria-label", hearing ? `Radio: ${trackLabel(hearing.track)}. Next track` : me?.timer.phase === "break" ? "Radio. Listen" : "Radio");
       radio.title = hearing ? `Radio: ${trackLabel(hearing.track)}` : "Radio";
+      arcade.setAttribute("aria-label", myGamer() ? "Pick a minigame" : "Arcade: high scores");
     },
     /** Makes `motion` the next working motion of `uid`'s Character, if it is seated and can play it. */
     queueMotion(uid: string, motion: Motion) {
