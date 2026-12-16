@@ -297,6 +297,10 @@
             }
           }
         },
+        "focusTotal": {
+          ".write": "auth != null && newData.exists() && root.child('rooms').child($roomId).child('members').child(auth.uid).exists()",
+          ".validate": "newData.isNumber() && newData.val() > (data.exists() ? data.val() : 0) && newData.val() <= (data.exists() ? data.val() : 0) + 180"
+        },
         "focusLog": {
           "$uid": {
             ".write": "auth != null && auth.uid == $uid && root.child('rooms').child($roomId).child('members').child(auth.uid).exists()",

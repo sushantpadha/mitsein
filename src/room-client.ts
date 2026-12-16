@@ -11,6 +11,7 @@ import {
   runTransaction,
   ref,
   serverTimestamp,
+  increment,
   set,
   update,
   type Database,
@@ -75,6 +76,8 @@ export interface RawRoom {
   timers?: Record<string, RawTimer>;
   /** Each Member's finished Focuses, for together time. */
   focusLog?: Record<string, FocusLog>;
+  /** The Room's total Focus minutes, for the Focus Plant. */
+  focusTotal?: number;
   chat?: { group?: RawChat };
 }
 /**
@@ -214,7 +217,12 @@ export function roomClient(auth: Auth, db: Database) {
   const myTimer = async (roomId: string) => {
     const raw: RawTimer | null = (await get(r(`rooms/${roomId}/timers/${uid()}`))).val();
     const span = endingFocus(raw, now());
-    if (span) await set(r(`rooms/${roomId}/focusLog/${uid()}/f${span.s}`), span);
+    // A new entry also grows the Room's total, in the same write; an entry already logged doesn't.
+    const key = `rooms/${roomId}/focusLog/${uid()}/f${span?.s}`;
+    if (span && !(await get(r(key))).exists()) {
+      const minutes = Math.min(180, Math.round((span.e - span.s) / 60_000));
+      await update(r(""), { [key]: span, ...(minutes ? { [`rooms/${roomId}/focusTotal`]: increment(minutes) } : {}) });
+    }
     return deriveTimer(raw ?? undefined, 0);
   };
   /**

@@ -83,6 +83,8 @@ export interface RoomView {
   lastRead: Record<string, number>;
   /** Each Member's Focuses (logged and running), for together time. */
   focusSpans: Record<string, Span[]>;
+  /** The Room's total Focus minutes, which the Focus Plant grows with. */
+  focusTotal: number;
 }
 
 const towerOf = (t: RawTower | undefined): RoomView["tower"] =>
@@ -108,7 +110,7 @@ function presenceOf(room: RawRoom, uid: string, now: number) {
 
 export function roomView(state: RoomState, me: string, now: number): RoomView {
   const room = state.room;
-  if (!room) return { name: "", theme: "lofi", joinKey: "", members: [], events: [], inbox: [], physical: [], invitations: [], football: FOOTBALL_HOME, tower: towerOf(undefined), lastRead: {}, focusSpans: {} };
+  if (!room) return { name: "", theme: "lofi", joinKey: "", members: [], events: [], inbox: [], physical: [], invitations: [], football: FOOTBALL_HOME, tower: towerOf(undefined), lastRead: {}, focusSpans: {}, focusTotal: 0 };
   const events: EventView[] = Object.entries(room.events ?? {})
     .map(([id, e]) => ({ ...e, id }))
     .sort((a, b) => a.at - b.at || (a.id < b.id ? -1 : 1));
@@ -190,7 +192,7 @@ export function roomView(state: RoomState, me: string, now: number): RoomView {
     const host = members.find((o) => o.uid === m.timer.joinedBreakOf);
     if (m.timer.joinedBreakOf && (host?.timer.phase !== "break" || host.timer.endsAt !== m.timer.endsAt)) delete m.timer.joinedBreakOf;
   }
-  return { name: room.meta.name, theme: room.meta.theme ?? "lofi", jamLink: room.meta.jamLink, joinKey: room.meta.joinKey, members, events, inbox, physical, invitations, football: room.football ?? FOOTBALL_HOME, tower: towerOf(room.tower), groupChat: room.chat?.group, lastRead: room.members[me]?.lastRead ?? {}, focusSpans: Object.fromEntries(members.map((m) => [m.uid, focusSpans(room.focusLog?.[m.uid], room.timers?.[m.uid], now)])) };
+  return { name: room.meta.name, theme: room.meta.theme ?? "lofi", jamLink: room.meta.jamLink, joinKey: room.meta.joinKey, members, events, inbox, physical, invitations, football: room.football ?? FOOTBALL_HOME, tower: towerOf(room.tower), groupChat: room.chat?.group, lastRead: room.members[me]?.lastRead ?? {}, focusSpans: Object.fromEntries(members.map((m) => [m.uid, focusSpans(room.focusLog?.[m.uid], room.timers?.[m.uid], now)])), focusTotal: room.focusTotal ?? 0 };
 }
 
 /** A chat's messages, oldest first. */

@@ -621,3 +621,5 @@ button.bubble { cursor: pointer; box-shadow: 0 0 0 1px var(--accent); }
 /* The Timer tab's "This week" card. */
 .week-total { margin: 0; }
 .week-each { margin: 4px 0 0; padding: 0; list-style: none; color: var(--muted); font-size: 12px; }
+
+.focus-plant { position: absolute; }
