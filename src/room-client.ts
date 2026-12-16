@@ -223,11 +223,11 @@ export function roomClient(auth: Auth, db: Database) {
   const myTimer = async (roomId: string) => {
     const raw: RawTimer | null = (await get(r(`rooms/${roomId}/timers/${uid()}`))).val();
     const span = endingFocus(raw, now());
-    // A new entry also grows the Room's total, in the same write; an entry already logged doesn't.
-    const key = `rooms/${roomId}/focusLog/${uid()}/f${span?.s}`;
-    if (span && !(await get(r(key))).exists()) {
+    // Only the write that creates the entry grows the Room's total, so two devices ending one Focus count it once.
+    if (span) {
+      const logged = await runTransaction(r(`rooms/${roomId}/focusLog/${uid()}/f${span.s}`), (old: unknown) => (old === null ? span : undefined));
       const minutes = Math.min(180, Math.round((span.e - span.s) / 60_000));
-      await update(r(""), { [key]: span, ...(minutes ? { [`rooms/${roomId}/focusTotal`]: increment(minutes) } : {}) });
+      if (logged.committed && minutes) await set(r(`rooms/${roomId}/focusTotal`), increment(minutes));
     }
     return deriveTimer(raw ?? undefined, 0);
   };

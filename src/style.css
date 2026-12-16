@@ -118,7 +118,9 @@ h1, h2 { font-size: 1rem; margin: 0.6em 0; }
 .label { font-size: 10px; color: var(--muted); min-width: 3.5em; }
 /* Rows of only buttons (a label aside) lay out in equal columns, so wrapped lines line up. */
 .panel-section .row:not(:has(> :not(.btn.small, .label))) { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
-.panel-section .row:not(:has(> :not(.btn.small, .label))):has(> .label) { grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); }
+.panel-section .row:not(:has(> :not(.btn.small, .label))):has(> .label) { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); }
+/* A label too long for its cell (Play minigames) wraps instead of spilling out. */
+.panel-section .row:not(:has(> :not(.btn.small, .label))) > .btn.small { overflow-wrap: anywhere; }
 .panel-section .row.row.row.row:has(.swatch) { grid-template-columns: repeat(auto-fill, 30px); }
 .panel-section .row.row.row.row:is([aria-label="Room theme"], [aria-label="Physical"]) { grid-template-columns: 1fr 1fr; }
 /* A labelled row: the label sits in a fixed gutter, level with the first line. */
@@ -211,7 +213,9 @@ h1, h2 { font-size: 1rem; margin: 0.6em 0; }
 .character-btn:hover, .character-btn:focus-visible, .character-btn.selected { z-index: 900 !important; }
 .character-btn.me .name-tag { color: var(--me); }
 /* The "Working on" sign: anchored at its bottom centre (DESK_SIGN). */
-.desk-sign { position: absolute; transform: translate(-50%, -100%); white-space: nowrap; font-size: 4px; line-height: 5px; padding: 0 1px; background: var(--ink); color: var(--text); border: 0.5px solid var(--muted); pointer-events: none; }
+.desk-sign { position: absolute; transform: translate(-50%, -100%); white-space: nowrap; font-size: 4px; line-height: 5px; padding: 0 1px; background: var(--ink); color: var(--text); border: 0.5px solid var(--muted); pointer-events: none; visibility: hidden; }
+/* Shown on hover only, above the Characters and the Lighting tint but under bubbles. */
+.desk-sign.hover { visibility: visible; z-index: 960 !important; }
 .character-btn:focus-visible { outline: 1px solid var(--accent); outline-offset: 0; animation: ring-fade 3.3s forwards; }
 
 /* Presence on Characters: dim when Away, asleep when Offline. Poses: still at the Desk,

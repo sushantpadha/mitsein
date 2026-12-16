@@ -75,7 +75,7 @@ A short animation a seated Character plays at their Desk, such as typing, writin
 _Avoid_: Idle animation, activity
 
 **Working on line**:
-A short line, up to 40 characters, that a Member sets to say what they are working on. It shows on their chip in the status strip and as a small sign above their Desk.
+A short line, up to 40 characters, that a Member sets to say what they are working on. It shows on their chip in the status strip, and as a small sign above their Desk while the pointer is over that Desk or Character.
 _Avoid_: Status, bio, task
 
 ## Drinks

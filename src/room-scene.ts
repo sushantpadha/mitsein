@@ -446,6 +446,11 @@ export function createScene(handlers: SceneHandlers) {
     const carry = h("span", { class: "carry", "aria-hidden": "true" });
     const badge = h("span", { class: "game-badge", "aria-hidden": "true" });
     const character = h("button", { class: "character-btn", "data-name": `character ${m.name}`, onclick: () => handlers.onSelect(m.uid) }, tag, carry, badge);
+    // The sign shows only while the pointer is over this Member's Desk or Character; the chip always has the line.
+    for (const target of [deskTop, character]) {
+      target.addEventListener("pointerenter", () => sign.classList.add("hover"));
+      target.addEventListener("pointerleave", () => sign.classList.remove("hover"));
+    }
     const bubbles = h("div", { class: "bubbles" });
     p = {
       desk, sign, deskTop, chair, character, sprite: h("span"), tag, badge, badgeKey: "", mug, bottle, bubbles, marshmallow, paws, held, carry,

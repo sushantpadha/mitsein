@@ -1,6 +1,6 @@
 import { ref, set } from "firebase/database";
 import { describe, expect, it } from "vitest";
-import { roomWith } from "./people";
+import { roomWith, signInAs } from "./people";
 
 const MIN = 60_000;
 
@@ -20,6 +20,18 @@ describe("Room Focus total", () => {
     await new Promise((r) => setTimeout(r, 300));
     const v = await alice.see(roomId, () => true);
     expect(v.focusTotal).toBe(14);
+  });
+
+  it("counts a Focus once when two of a Member's devices end it at the same time", async () => {
+    const { roomId, people } = await roomWith("alice");
+    const [alice] = people;
+    const laptop = await signInAs("alice");
+    const t = Date.now();
+    await set(ref(alice.db, `rooms/${roomId}/timers/${alice.uid}`), { phase: "focus", startedAt: t - 10 * MIN, endsAt: t + 15 * MIN, focusMin: 25, breakMin: 5 });
+    await Promise.all([alice.client.stopTimer(roomId), laptop.client.stopTimer(roomId)]);
+    await new Promise((r) => setTimeout(r, 300));
+    const v = await alice.see(roomId, (v) => v.focusTotal > 0);
+    expect(v.focusTotal).toBe(10);
   });
 
   it("can't be lowered, or raised by more than 180 at once", async () => {
