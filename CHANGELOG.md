@@ -4,7 +4,7 @@ All notable changes to Mitsein are recorded here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
-## [v0.1.0] - TBD
+## [v0.1.0] - 2026-12-16
 
 First release. `scripts/release.sh` fills in the date.
 
