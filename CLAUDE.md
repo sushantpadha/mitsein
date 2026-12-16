@@ -9,13 +9,13 @@
 
 ## Working with the human
 
-- Push only when the human asks.
 - Never remove or reword a hard rule above. Propose the change instead.
 - Small edits: just make them, fast. Don't plan or ask questions for a one-line tweak.
 - After a change the human will look at, restart the dev server so they see it. Stop stale servers first.
 - When the human hand-tunes values (Layout Editor output, walls, `SIT_IN`, walk paths), keep them when you merge. Say so if your change would move them.
 - Before reporting done, check every item in the human's notes against the code. Unapplied notes have been reported as done before.
 - Keep docs short and plain.
+- For several small unrelated tickets, suggest doing them in parallel worktrees. Merge them, give a demo, and once it's settled, delete every worktree and branch.
 
 ## Checks
 
