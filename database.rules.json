@@ -97,6 +97,9 @@
             "manualAway": {
               ".validate": "newData.isBoolean()"
             },
+            "workingOn": {
+              ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 40"
+            },
             "inboxClearedAt": {
               ".validate": "newData.isNumber() && newData.val() <= now"
             },
