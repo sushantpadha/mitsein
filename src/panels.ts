@@ -1,5 +1,6 @@
 // The Send, Timer and Me panels. Each is built once and updated with the
 // latest view, so inputs keep focus while the Room streams changes.
+import { hoursText, togetherTime, weekStart } from "./together";
 import { accessories, actionArt, baseNames, tints, type AccessoryPlace } from "./assets";
 import { h } from "./dom";
 import { client } from "./firebase";
@@ -389,6 +390,9 @@ export function timerPanel(ctx: RoomContext): Panel {
   const activityRow = h("div", { class: "row", role: "group", "aria-label": "Break Activity" }, h("span", { class: "label" }, "On my Break"), ...activityBtns);
   const focusLen = h("input", { class: "input num", type: "number", min: 1, max: 180, "aria-label": "Focus minutes" });
   const breakLen = h("input", { class: "input num", type: "number", min: 1, max: 60, "aria-label": "Break minutes" });
+  const weekTotal = h("p", { class: "week-total" });
+  const weekEach = h("ul", { class: "week-each" });
+  const week = section("This week", weekTotal, weekEach);
   const el = h(
     "div",
     { class: "panel-stack" },
@@ -413,6 +417,7 @@ export function timerPanel(ctx: RoomContext): Panel {
         h("button", { class: "btn small", type: "submit" }, "Save"),
       ),
     ),
+    week,
   );
   return {
     el,
@@ -431,6 +436,14 @@ export function timerPanel(ctx: RoomContext): Panel {
       activityRow.hidden = t.phase !== "break";
       const pressed = atArcade(me.activity) ? "arcade" : me.activity;
       for (const b of activityBtns) b.setAttribute("aria-pressed", String(b.dataset.activity === pressed));
+      // Together time: my Focus overlapping the others', since Monday.
+      const others = view.members.filter((m) => !m.isMe);
+      week.hidden = !others.length;
+      const now = Date.now();
+      const together = togetherTime(view.focusSpans[me.uid] ?? [], Object.fromEntries(others.map((m) => [m.uid, view.focusSpans[m.uid] ?? []])), weekStart(now), now);
+      weekTotal.textContent = together.total ? `Focused together: ${hoursText(together.total)}` : "No Focus together yet this week.";
+      const lines = together.total ? others.map((m) => `with ${m.name}: ${hoursText(together.withEach[m.uid] ?? 0)}`) : [];
+      if (lines.join("|") !== [...weekEach.children].map((li) => li.textContent).join("|")) weekEach.replaceChildren(...lines.map((l) => h("li", {}, l)));
       for (const [input, v] of [[focusLen, t.focusMin], [breakLen, t.breakMin]] as const) if (input.ownerDocument.activeElement !== input) input.value = String(v);
     },
   };

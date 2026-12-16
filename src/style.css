@@ -617,3 +617,7 @@ button.bubble { cursor: pointer; box-shadow: 0 0 0 1px var(--accent); }
 @media (prefers-reduced-motion: reduce) { .tr-tower.wobble svg, .tr-person.turn::before { animation: none; } }
 /* On a phone a game takes the whole screen; Back to Room returns to the Room and its panels. */
 @media (max-width: 599px) { .game-frame { position: fixed; inset: 0; z-index: 50; } }
+
+/* The Timer tab's "This week" card. */
+.week-total { margin: 0; }
+.week-each { margin: 4px 0 0; padding: 0; list-style: none; color: var(--muted); font-size: 12px; }
