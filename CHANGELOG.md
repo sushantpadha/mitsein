@@ -12,6 +12,8 @@ All notable changes to Mitsein are recorded here. The format follows [Keep a Cha
 - **Follow:** tap a Member, then Follow in the Send tab. You join their Break and do what they do on it, including their minigame, until you tap Stop.
 - **Focus together:** when someone is on a Focus, the Timer tab offers Focus with them, sharing their end time. Follow joins their Focus too.
 - **Working on:** set a short line in the Timer tab to say what you're working on. It shows on your chip and as a small sign above your Desk.
+- **Focus Plant:** a plant on a shelf by the window grows as the Room adds up Focus time, from a sprout at the start to flowers at 100 hours.
+- **This week:** the Timer tab shows how long you focused together with the others since Monday, in total and with each Member.
 
 ## [v0.1.0] - TBD
 

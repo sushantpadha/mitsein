@@ -113,6 +113,14 @@ _Avoid_: Session, pomodoro, work block
 A rest period that one Member starts and others may join, sharing its end time.
 _Avoid_: Pause
 
+**Together time**:
+How long a Member focused while at least one other Member of the Room was also on a Focus, this week (from Monday, local time). Shown in the Timer tab, in total and per Member.
+_Avoid_: Co-working time, shared time, stats
+
+**Focus Plant**:
+The plant on a shelf on the Room's back wall. It grows through six stages, from a sprout to flowering, as the Room's Members add up Focus time.
+_Avoid_: Room plant, tree, garden
+
 **Couch**:
 The sofa at the bottom of the Room where Characters sit during a Break.
 _Avoid_: Sofa, lounge, Break spot

@@ -92,6 +92,8 @@ export const ARCADE: Pt = { x: 26, y: 137 };
 /** Members off playing a game stand in a queue to the cabinet's right, two rows deep, facing it. Tunable. */
 export const arcadeSpot = (k: number): Pt => ({ x: ARCADE.x + 8 + (k >> 1) * 14, y: ARCADE.y - 17 - (k % 2) * 11 });
 /** Fixed furniture feet, and where a Character stands to use the machines. */
+/** The Focus Plant's shelf on the back wall, right of the window: its bottom centre. Tunable. */
+export const FOCUS_PLANT = { x: 141, y: 30 };
 export const REFILL_MACHINE = { x: 13, y: 46 };
 export const WATER_STATION = { x: 163, y: 46 };
 /** Right beside each machine, side-on to it, a step in front. Tunable. */

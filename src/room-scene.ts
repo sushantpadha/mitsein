@@ -8,11 +8,12 @@ import { accessoryArt, actionArt, bases, blushSprite, deskProps, furniture, gift
 import { machinePlan, motions, nextMotion, TOP_UP_MS, TRIP_STEP, type MachinePlan, type Motion } from "./motion";
 import {
   besideSpot, bodyAt, type Box, COUCH, couchSpot, DESK_H, DESK_W, footballFloor, footballSpot, iso, kickTarget, propPlaces, REFILL_CUP, REFILL_MACHINE, REFILL_SPOT, ROOM_H, ROOM_W, roll, route, standSpot, steps, ARCADE, arcadeSpot,
-  WALL, WATER_CUP, WATER_SPOT, WATER_STATION, lowRoute, machineSpot, solidCounter, sweep, DESK_SIGN,
+  WALL, WATER_CUP, WATER_SPOT, WATER_STATION, lowRoute, machineSpot, solidCounter, sweep, DESK_SIGN, FOCUS_PLANT,
 } from "./desk-layout";
 import { signText } from "./working-on";
 import { h, svg } from "./dom";
 import { atArcade } from "./timers";
+import { plantLabel, plantStage } from "./focus-plant";
 import { drinkInfo, drinkName, drinkOf, type DrinkKind } from "./drinks";
 import { BOTTLE_FULL, MUG_FULL, type Character, type RoomTheme, type Vessel } from "./room-client";
 import type { EventView, MemberView, RoomView } from "./view-model";
@@ -380,6 +381,9 @@ export function createScene(handlers: SceneHandlers) {
   const arcade = named(tappable(stand(furniture.arcade, ARCADE.x, ARCADE.y), "Pick a minigame", () => myGamer() && handlers.onGame?.()), "arcade");
   const couch = named(sprite(furniture.couch), "couch");
   place(couch, COUCH.x, COUCH.y, COUCH.feet);
+  // The Focus Plant: its sprite changes with the Room's total Focus (see update).
+  let plantKey = -1;
+  const focusPlant = named(h("span", { class: "focus-plant", role: "img" }), "focus plant");
   let theme: RoomTheme = "lofi";
   let bgEls = backdrops[theme]();
   el.append(
@@ -389,6 +393,7 @@ export function createScene(handlers: SceneHandlers) {
     couch,
     ball,
     arcade,
+    focusPlant,
   );
   const myGamer = () => {
     const me = last?.members.find((m) => m.isMe);
@@ -1128,6 +1133,16 @@ export function createScene(handlers: SceneHandlers) {
       const kickable = myKickable();
       ball.disabled = !kickable;
       ball.setAttribute("aria-label", kickable ? "Football. Kick it" : "Football");
+      const stage = plantStage(view.focusTotal);
+      if (stage !== plantKey) {
+        plantKey = stage;
+        const art = furniture.focusPlant[stage];
+        const { w, h: hh } = spriteSize(art);
+        focusPlant.replaceChildren(svg(art));
+        place(focusPlant, Math.round(FOCUS_PLANT.x - w / 2), FOCUS_PLANT.y - hh, FOCUS_PLANT.y);
+      }
+      focusPlant.setAttribute("aria-label", plantLabel(view.focusTotal));
+      focusPlant.title = plantLabel(view.focusTotal);
     },
     /** Makes `motion` the next working motion of `uid`'s Character, if it is seated and can play it. */
     queueMotion(uid: string, motion: Motion) {

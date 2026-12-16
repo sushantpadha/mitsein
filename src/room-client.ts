@@ -11,12 +11,14 @@ import {
   runTransaction,
   ref,
   serverTimestamp,
+  increment,
   set,
   update,
   type Database,
 } from "firebase/database";
 
 import { cleanWorkingOn } from "./working-on";
+import { endingFocus, LOG_KEEP, type FocusLog } from "./together";
 import { deriveTimer, type BreakActivity, type RawTimer } from "./timers";
 import { drinkOf, type DrinkKind } from "./drinks";
 
@@ -75,6 +77,10 @@ export interface RawRoom {
   tower?: RawTower;
   events?: Record<string, RawEvent>;
   timers?: Record<string, RawTimer>;
+  /** Each Member's finished Focuses, for together time. */
+  focusLog?: Record<string, FocusLog>;
+  /** The Room's total Focus minutes, for the Focus Plant. */
+  focusTotal?: number;
   chat?: { group?: RawChat };
 }
 /**
@@ -165,7 +171,7 @@ export const reactionKey = (actionId: string) => `${actionId}_r`;
 export const defaultCharacter: Character = { base: "cat", tint: "#f2c48d", head: "", face: "", neck: "" };
 
 /** Per-Member branches of a Room, cleared when a Member leaves. */
-const memberParts = ["members", "connections", "mugs", "bottles", "timers"];
+const memberParts = ["members", "connections", "mugs", "bottles", "timers", "focusLog"];
 
 export type RoomErrorCode = "full" | "invalid-link" | "already-member";
 export class RoomError extends Error {
@@ -207,7 +213,21 @@ export function roomClient(auth: Auth, db: Database) {
   const now = () => Date.now() + serverOffset;
   const lastRead = (roomId: string, chatId: string) => r(`rooms/${roomId}/members/${uid()}/lastRead/${chatId}`);
 
-  const myTimer = async (roomId: string) => deriveTimer((await get(r(`rooms/${roomId}/timers/${uid()}`))).val() ?? undefined, 0);
+  /**
+   * Logs the Focus my next timer write ends, if any, and returns my timer's lengths. Call it before every write to my timer.
+   * The key is the Focus's start, so logging the same Focus twice is harmless.
+   */
+  const myTimer = async (roomId: string) => {
+    const raw: RawTimer | null = (await get(r(`rooms/${roomId}/timers/${uid()}`))).val();
+    const span = endingFocus(raw, now());
+    // A new entry also grows the Room's total, in the same write; an entry already logged doesn't.
+    const key = `rooms/${roomId}/focusLog/${uid()}/f${span?.s}`;
+    if (span && !(await get(r(key))).exists()) {
+      const minutes = Math.min(180, Math.round((span.e - span.s) / 60_000));
+      await update(r(""), { [key]: span, ...(minutes ? { [`rooms/${roomId}/focusTotal`]: increment(minutes) } : {}) });
+    }
+    return deriveTimer(raw ?? undefined, 0);
+  };
   /**
    * My running Break as a raw timer. A Focus that rolled into a Break is still
    * stored as a Focus, which the rules don't count, so `rolled` says it must be
@@ -218,6 +238,7 @@ export function roomClient(auth: Auth, db: Database) {
     const t = deriveTimer(raw ?? undefined, now());
     if (!raw || t.phase !== "break") throw new Error("not on a Break");
     if (raw.phase === "break") return { timer: raw, rolled: false };
+    await myTimer(roomId);
     const timer: RawTimer = { phase: "break", startedAt: raw.endsAt, endsAt: t.endsAt, focusMin: t.focusMin, breakMin: t.breakMin };
     return { timer, rolled: true };
   };
@@ -535,12 +556,14 @@ export function roomClient(auth: Auth, db: Database) {
       await set(r(`rooms/${roomId}/members/${uid()}/inboxClearedAt`), serverTimestamp());
     },
 
-    /** Housekeeping on opening a Room: deletes events older than 7 days. */
+    /** Housekeeping on opening a Room: deletes events older than 7 days, and my Focus log older than 8. */
     async trimEvents(roomId: string) {
       const old = await get(query(r(`rooms/${roomId}/events`), orderByChild("at"), endAt(now() - EVENT_TTL)));
       const deletes: Promise<void>[] = [];
       // One by one, so an event the server thinks is still fresh can't block the rest.
       old.forEach((e) => void deletes.push(set(e.ref, null)));
+      const log: FocusLog | null = (await get(r(`rooms/${roomId}/focusLog/${uid()}`))).val();
+      for (const [k, x] of Object.entries(log ?? {})) if (x.e < now() - LOG_KEEP) deletes.push(set(r(`rooms/${roomId}/focusLog/${uid()}/${k}`), null));
       await Promise.allSettled(deletes);
     },
 
@@ -588,6 +611,8 @@ export function roomClient(auth: Auth, db: Database) {
      * rolled into a Break doesn't move that Break's end (others may have joined it).
      */
     async setTimerLengths(roomId: string, focusMin: number, breakMin: number) {
+      // A running Focus restarts from now, so what ran so far is logged.
+      await myTimer(roomId);
       const raw: RawTimer | null = (await get(r(`rooms/${roomId}/timers/${uid()}`))).val();
       const t = deriveTimer(raw ?? undefined, now());
       // The rules only accept joinedBreakOf while the host is still a Member.
