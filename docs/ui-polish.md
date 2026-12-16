@@ -77,6 +77,8 @@ Most placement questions end in `src/desk-layout.ts`. These are the values the e
 - `COUCH_BLOCK`, `FLOOR_EDGE` and `KICK`: the Football's walls and reach.
 - `WALL`: the back wall's height.
 
+The editor can't drag these yet, so change them by value: `DESK_SIGN` (the "Working on" sign), `FOCUS_PLANT` (its shelf) and `RADIO`.
+
 The art itself is in `src/assets.ts`, and `src/room-scene.ts` draws the Room and handles stacking (everything on the floor gets `z-index` equal to its feet's `y`). Items the editor can note carry a `data-name` attribute there, and Desk props also carry `data-prop`.
 
 ## Explore a new look

@@ -30,10 +30,13 @@ When you want more than presence, it's one click away: send a Heart, walk over f
 - **Chat**: a private chat for every pair, plus a group chat once a third Member joins.
 
 **Working side by side**
-- **Focus timer**: everyone runs their own.
-- **Breaks**: start one and the others are invited. Everyone on Break shares an end time and can hang out on the Couch, kick the Football around or just stand.
-- **Themes**: switch the Room between a lofi night room, an office, Christmas and a beach.
-- **Notifications** for new Actions while a Mitsein tab is open in the background.
+- **Focus timer**: everyone runs their own, or joins someone else's to share its end time.
+- **Working on**: a short line saying what you're working on, on your chip and on a sign at your Desk.
+- **This week**: how long you focused together with each Member since Monday. The Focus Plant by the window grows with the Room's total Focus time.
+- **Breaks**: start one and the others are invited. Everyone on Break shares an end time and can hang out on the Couch, kick the Football around, stand, listen to the Radio together or play minigames at the Arcade.
+- **Follow** someone to copy their Focus and Break.
+- **Themes**: switch the Room between a lofi night room, an office, Christmas and a beach. Lighting follows your own clock from dawn to night.
+- **Notifications** for new Actions while a Mitsein tab is open in the background, and, if you turn them on, for someone coming Online, starting a Break or inviting you.
 - **Installable** as a web app on phones.
 
 ## Using it

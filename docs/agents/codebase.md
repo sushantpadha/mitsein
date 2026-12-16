@@ -12,6 +12,8 @@ How the code is laid out, how to test it, and the traps that have bitten past se
 - **The emulator keeps old rules** until they are pushed. `scripts/doctor.sh` detects this and prints the fix.
 - **Match Playwright role names exactly.** `getByRole("tab", { name: "Me" })` also matches "Timer"; pass `exact: true`.
 - **The service worker only serves offline from the second load.** Reload once after it registers before testing offline.
+- **Restarting the emulators wipes their data.** Open browser tabs keep a stale sign-in and Room link, so their first load logs `permission_denied` and an auth 400. Reload from `?as=<name>`.
+- **`person.see()` only re-checks when data changes.** For something derived from time alone (a Focus rolling into a Break), wait past that moment first, or pass `now`.
 
 ## Design rule
 
@@ -23,8 +25,14 @@ Anchor things where they touch the floor: centre a rug on the Couch's feet, not 
 |---|---|
 | `src/room-client.ts` | The only module that talks to Firebase about Rooms. The main test seam. |
 | `src/view-model.ts` | Pure: raw state + me + `now` gives what the UI shows: presence, Mug, Water Bottle, timer, Break Activity, Football, Inbox, Invitations, Desk spots. |
-| `src/timers.ts` | Phase derivation and `BreakActivity`. |
+| `src/timers.ts` | Phase derivation and `BreakActivity`. A joined Break or Focus records its host in `joinedBreakOf` or `joinedFocusOf`. |
 | `src/motion.ts` | Working motions at the Desk. Pure. |
+| `src/working-on.ts` | Cleans the "Working on" line (`members/$uid/workingOn`) and shortens it for the Desk sign. Pure. |
+| `src/together.ts` | Together time from the Focus log (`focusLog/$uid/f<start>`, kept 8 days). Every timer write logs the Focus it ends first, in `myTimer`. Pure. |
+| `src/focus-plant.ts` | The Focus Plant's growth stage from the Room's `focusTotal` minutes. Only the write that creates a log entry adds to it. Pure. |
+| `src/radio.ts` | The Lofi track list, and which track a Radio listener hears (`radio`, tied to one Break by its `endsAt`). Pure. |
+| `src/room-alerts.ts` | Opt-in alerts (Online, Break, Invitation) from the previous and next view. Per-device choices in localStorage. |
+| `src/arcade-scores.ts`, `src/lighting.ts` | The Arcade's high-score lines, and the Lighting phase from the local clock. Pure. |
 | `src/desk-layout.ts` | Pixel Desk layouts, `propPlaces`, seats, Couch spots, Break Activity spots, walking routes. Draw anything on a Desk against `propPlaces`. |
 | `src/room-screen.ts` | Wires the shell: tabs, target selection, Inbox overlay, presence activity, Pop out, Football kicks. |
 | `src/room-scene.ts`, `src/status-strip.ts` | Keyed DOM, updated in place every second. Don't rebuild them, or animations restart. `room-scene.ts` also holds the theme `backdrops`. |
