@@ -1,4 +1,8 @@
 :root {
+  /* Day and night lighting over the Room (lighting.ts). */
+  --light-dawn: rgba(255, 170, 190, 0.12);
+  --light-dusk: rgba(255, 150, 70, 0.16);
+  --light-night: rgba(20, 24, 70, 0.32);
   --ink: #1d1a2b;
   --bg: #1d1a2b;
   --panel: #2b2640;
@@ -634,6 +638,13 @@ button.bubble { cursor: pointer; box-shadow: 0 0 0 1px var(--accent); }
 .alert-choices { border: 0; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; }
 .alert-choices legend { padding: 0; margin-bottom: 4px; color: var(--muted); font-size: 12px; }
 .alert-choices .check { display: flex; gap: 6px; align-items: center; }
+
 /* The radio bobs to the beat while anyone listens. */
 [data-name="radio"].playing > svg { animation: radio-bob 0.6s steps(2) infinite; }
 @keyframes radio-bob { 50% { transform: translateY(-1px); } }
+
+/* Day and night: above the Characters, below bubbles (1000) and pops. */
+.light { position: absolute; inset: 0; z-index: 950; pointer-events: none; transition: background-color 2s; }
+.light-dawn { background: var(--light-dawn); }
+.light-dusk { background: var(--light-dusk); mix-blend-mode: soft-light; }
+.light-night { background: var(--light-night); mix-blend-mode: multiply; }

@@ -121,6 +121,10 @@ _Avoid_: Co-working time, shared time, stats
 The plant on a shelf on the Room's back wall. It grows through six stages, from a sprout to flowering, as the Room's Members add up Focus time.
 _Avoid_: Room plant, tree, garden
 
+**Lighting**:
+The tint over the Room for the time of day on the viewer's own clock: dawn, day, dusk or night. Each viewer sees their own.
+_Avoid_: Theme (that is the Room's backdrop), day mode
+
 **Couch**:
 The sofa at the bottom of the Room where Characters sit during a Break.
 _Avoid_: Sofa, lounge, Break spot

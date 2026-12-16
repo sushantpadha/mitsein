@@ -15,6 +15,7 @@ import { h, svg } from "./dom";
 import { atArcade } from "./timers";
 import { plantLabel, plantStage } from "./focus-plant";
 import { radioFor, trackLabel } from "./radio";
+import { lightPhase } from "./lighting";
 import { drinkInfo, drinkName, drinkOf, type DrinkKind } from "./drinks";
 import { BOTTLE_FULL, MUG_FULL, type Character, type RoomTheme, type Vessel } from "./room-client";
 import type { EventView, MemberView, RoomView } from "./view-model";
@@ -385,6 +386,8 @@ export function createScene(handlers: SceneHandlers) {
   // The arcade cabinet: where Members off playing a game stand. Tapping it opens my game.
   const radio = named(tappable(stand(furniture.radio, RADIO.x, RADIO.y), "Radio", () => handlers.onRadio?.()), "radio");
   const arcade = named(tappable(stand(furniture.arcade, ARCADE.x, ARCADE.y), "Pick a minigame", () => (myGamer() ? handlers.onGame?.() : handlers.onArcadeScores?.())), "arcade");
+  // Day and night: one tint over the whole stage from my own clock, swapped only when the phase changes.
+  const light = h("div", { class: "light", "aria-hidden": "true" });
   const couch = named(sprite(furniture.couch), "couch");
   place(couch, COUCH.x, COUCH.y, COUCH.feet);
   // The Focus Plant: its sprite changes with the Room's total Focus (see update).
@@ -401,6 +404,7 @@ export function createScene(handlers: SceneHandlers) {
     arcade,
     focusPlant,
     radio,
+    light,
   );
   const myGamer = () => {
     const me = last?.members.find((m) => m.isMe);
@@ -1159,6 +1163,8 @@ export function createScene(handlers: SceneHandlers) {
       radio.setAttribute("aria-label", hearing ? `Radio: ${trackLabel(hearing.track)}. Next track` : me?.timer.phase === "break" ? "Radio. Listen" : "Radio");
       radio.title = hearing ? `Radio: ${trackLabel(hearing.track)}` : "Radio";
       arcade.setAttribute("aria-label", myGamer() ? "Pick a minigame" : "Arcade: high scores");
+      const phase = `light light-${lightPhase(new Date())}`;
+      if (light.className !== phase) light.className = phase;
     },
     /** Makes `motion` the next working motion of `uid`'s Character, if it is seated and can play it. */
     queueMotion(uid: string, motion: Motion) {

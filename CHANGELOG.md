@@ -17,6 +17,7 @@ All notable changes to Mitsein are recorded here. The format follows [Keep a Cha
 - **More alerts:** in ⚙ Account, choose to be alerted when someone comes Online, starts a Break or invites you to one. Each is off until you turn it on, and saved per device.
 - **Radio:** a Break Activity. Tap the radio in front of the Couch to listen on your Break; tap it again to change the Lofi track for everyone on that Break.
 - **Arcade high scores:** tap the Arcade cabinet to see the Tower's best height and each Member's best Desk Hop run. The minigame list shows them too.
+- **Lighting:** the Room is tinted for dawn, dusk and night by your own clock, and untinted by day.
 
 ## [v0.1.0] - TBD
 
