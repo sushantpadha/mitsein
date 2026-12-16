@@ -12,6 +12,7 @@ import {
 } from "./desk-layout";
 import { h, svg } from "./dom";
 import { atArcade } from "./timers";
+import { lightPhase } from "./lighting";
 import { drinkInfo, drinkName, drinkOf, type DrinkKind } from "./drinks";
 import { BOTTLE_FULL, MUG_FULL, type Character, type RoomTheme, type Vessel } from "./room-client";
 import type { EventView, MemberView, RoomView } from "./view-model";
@@ -375,6 +376,8 @@ export function createScene(handlers: SceneHandlers) {
   let ballAt: Pt = { x: 0, y: 0 };
   // The arcade cabinet: where Members off playing a game stand. Tapping it opens my game.
   const arcade = named(tappable(stand(furniture.arcade, ARCADE.x, ARCADE.y), "Pick a minigame", () => myGamer() && handlers.onGame?.()), "arcade");
+  // Day and night: one tint over the whole stage from my own clock, swapped only when the phase changes.
+  const light = h("div", { class: "light", "aria-hidden": "true" });
   const couch = named(sprite(furniture.couch), "couch");
   place(couch, COUCH.x, COUCH.y, COUCH.feet);
   let theme: RoomTheme = "lofi";
@@ -386,6 +389,7 @@ export function createScene(handlers: SceneHandlers) {
     couch,
     ball,
     arcade,
+    light,
   );
   const myGamer = () => {
     const me = last?.members.find((m) => m.isMe);
@@ -1119,6 +1123,8 @@ export function createScene(handlers: SceneHandlers) {
       const kickable = myKickable();
       ball.disabled = !kickable;
       ball.setAttribute("aria-label", kickable ? "Football. Kick it" : "Football");
+      const phase = `light light-${lightPhase(new Date())}`;
+      if (light.className !== phase) light.className = phase;
     },
     /** Makes `motion` the next working motion of `uid`'s Character, if it is seated and can play it. */
     queueMotion(uid: string, motion: Motion) {

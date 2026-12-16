@@ -109,6 +109,10 @@ _Avoid_: Session, pomodoro, work block
 A rest period that one Member starts and others may join, sharing its end time.
 _Avoid_: Pause
 
+**Lighting**:
+The tint over the Room for the time of day on the viewer's own clock: dawn, day, dusk or night. Each viewer sees their own.
+_Avoid_: Theme (that is the Room's backdrop), day mode
+
 **Couch**:
 The sofa at the bottom of the Room where Characters sit during a Break.
 _Avoid_: Sofa, lounge, Break spot

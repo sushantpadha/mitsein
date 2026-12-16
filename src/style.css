@@ -1,4 +1,8 @@
 :root {
+  /* Day and night lighting over the Room (lighting.ts). */
+  --light-dawn: rgba(255, 170, 190, 0.12);
+  --light-dusk: rgba(255, 150, 70, 0.16);
+  --light-night: rgba(20, 24, 70, 0.32);
   --ink: #1d1a2b;
   --bg: #1d1a2b;
   --panel: #2b2640;
@@ -617,3 +621,9 @@ button.bubble { cursor: pointer; box-shadow: 0 0 0 1px var(--accent); }
 @media (prefers-reduced-motion: reduce) { .tr-tower.wobble svg, .tr-person.turn::before { animation: none; } }
 /* On a phone a game takes the whole screen; Back to Room returns to the Room and its panels. */
 @media (max-width: 599px) { .game-frame { position: fixed; inset: 0; z-index: 50; } }
+
+/* Day and night: above the Characters, below bubbles (1000) and pops. */
+.light { position: absolute; inset: 0; z-index: 950; pointer-events: none; transition: background-color 2s; }
+.light-dawn { background: var(--light-dawn); }
+.light-dusk { background: var(--light-dusk); mix-blend-mode: soft-light; }
+.light-night { background: var(--light-night); mix-blend-mode: multiply; }
