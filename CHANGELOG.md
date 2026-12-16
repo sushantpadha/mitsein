@@ -26,7 +26,7 @@ First release.
 - **Radio:** tap the radio in front of the Couch on a Break to see the Lofi tracks, with the playing one marked. Pick one to play it for everyone on that Break.
 - **Arcade:** the minigames run in their own game screen. In the Room, their players stand at the Arcade cabinet with their game's icon overhead. The Play minigames button walks you to the cabinet. Tap the cabinet to see the high scores.
 - **Tower:** a Break Activity in its own Tower Room. A block tower stays up between Breaks. Members stand around it and take turns pulling a block, using a steady-hand meter, and stacking it on top. A fall scatters the blocks until someone rebuilds it. The Room keeps its best height.
-- **Desk Hop:** a two-player endless hopper played on the Desk monitor. Hop across rolling chairs, paper planes and coffee spills, Leap over trouble, outrun the Roomba, and hop onto a knocked-down teammate to revive them. Everyone in a run plays the same live world, each player's view follows their own Character, and each Member's best score is kept.
+- **Desk Hop:** a co-op endless hopper played on the Desk monitor. Hop across rolling chairs, paper planes and coffee spills, Leap over trouble, outrun the Roomba, and hop onto a knocked-down teammate to revive them. Everyone in a run plays the same live world, each player's view follows their own Character, and each Member's best score is kept.
 - **Chat:** a Pair Chat for every pair and a Group Chat once a third Member joins, with unread cues.
 - **Room themes:** Lofi night, Punder Meowfflin office, Christmas and Beach.
 - **Lighting:** the Room is tinted for dawn, dusk and night by your own clock.

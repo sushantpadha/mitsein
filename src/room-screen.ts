@@ -59,7 +59,7 @@ export const store = {
 export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { gone(): void; signOut(): void }) {
   let state: RoomState | null = null;
   let view: RoomView | null = null;
-  // Sounds. Drinks from the Me tab's own buttons stay silent; the rest is told apart by what changed in the Room.
+  // Sounds. My own sips and refills from tapping my Mug or Bottle stay silent; the rest is told apart by what changed in the Room.
   const panel_ = { drinks: 0, drinkAt: 0, refillAt: 0 };
   const hear = (sound: SoundId, by: string, viaMeTab = false) => {
     const m = view?.members.find((x) => x.uid === by);

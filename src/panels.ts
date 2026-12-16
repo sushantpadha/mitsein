@@ -33,7 +33,7 @@ export interface RoomContext {
   popOut?: () => void;
   /** Makes my Character take a sip of `drink` next. */
   drink(vessel: Vessel): void;
-  /** Refills from the Me tab's own buttons, which stay silent. */
+  /** Refills from tapping my own Bottle, which stays silent. */
   refill(vessel: Vessel): void;
   /** Fill Mug for `to`: my Character walks to the machine and asks which Drink there, then sends it. */
   fillMug(to: string, same: DrinkKind): void;
