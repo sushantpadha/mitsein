@@ -149,7 +149,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
   let tab = (store.get(TAB_KEY) as Tab) || "actions";
   if (!(tab in panels)) tab = "actions";
 
-  // Follow: I copy what the followed Member does on a Break. Each new thing they do starts a catch-up
+  // Follow: I copy the followed Member's Focus, and what they do on a Break. Each new thing they do starts a catch-up
   // (join their Break, then match their Activity); what I pick myself afterwards stands until they change.
   let following: string | null = null;
   let followSeen: string | null = null;
@@ -172,6 +172,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
       p.catch((e) => ((followRetryAt = Date.now() + 5000), console.warn("Not followed, trying again:", e))).finally(() => (followBusy = false));
     };
     if (step && "join" in step) return done(client.joinBreak(roomId, step.join));
+    if (step && "joinFocus" in step) return done(client.joinFocus(roomId, step.joinFocus));
     if (step) return done(client.setBreakActivity(roomId, step.activity));
     followCatching = false;
     // Same Break and Activity: step into their game too.

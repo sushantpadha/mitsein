@@ -292,6 +292,9 @@
             "joinedBreakOf": {
               ".validate": "newData.isString() && newData.parent().parent().parent().child('members').child(newData.val()).exists()"
             },
+            "joinedFocusOf": {
+              ".validate": "newData.isString() && newData.parent().child('phase').val() == 'focus' && newData.parent().parent().parent().child('members').child(newData.val()).exists()"
+            },
             "$other": {
               ".validate": false
             }

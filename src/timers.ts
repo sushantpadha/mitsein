@@ -12,6 +12,8 @@ export interface RawTimer {
   breakMin: number;
   /** The host's uid, if this Break was joined. */
   joinedBreakOf?: string;
+  /** The host's uid, if this Focus was joined. */
+  joinedFocusOf?: string;
   /** What the Character does during this Break. Absent means "couch". Cleared by every new timer write. */
   activity?: BreakActivity;
 }
@@ -27,6 +29,7 @@ export interface Timer {
   focusMin: number;
   breakMin: number;
   joinedBreakOf?: string;
+  joinedFocusOf?: string;
 }
 
 export function deriveTimer(raw: RawTimer | undefined, now: number): Timer {
@@ -34,10 +37,10 @@ export function deriveTimer(raw: RawTimer | undefined, now: number): Timer {
   const breakMin = raw?.breakMin ?? DEFAULT_BREAK_MIN;
   const none: Timer = { phase: "none", leftMs: 0, focusMin, breakMin };
   if (!raw || raw.phase === "none" || raw.endsAt === undefined) return none;
-  const running = (phase: "focus" | "break", endsAt: number, joinedBreakOf?: string): Timer =>
-    now < endsAt ? { phase, endsAt, leftMs: endsAt - now, focusMin, breakMin, ...(joinedBreakOf ? { joinedBreakOf } : {}) } : none;
-  if (raw.phase === "break") return running("break", raw.endsAt, raw.joinedBreakOf);
-  // A Focus that has ended rolls into the owner's own Break.
-  if (now < raw.endsAt) return running("focus", raw.endsAt);
+  const running = (phase: "focus" | "break", endsAt: number, joined?: Partial<Timer>): Timer =>
+    now < endsAt ? { phase, endsAt, leftMs: endsAt - now, focusMin, breakMin, ...joined } : none;
+  if (raw.phase === "break") return running("break", raw.endsAt, raw.joinedBreakOf ? { joinedBreakOf: raw.joinedBreakOf } : {});
+  // A Focus that has ended, joined or not, rolls into the owner's own Break.
+  if (now < raw.endsAt) return running("focus", raw.endsAt, raw.joinedFocusOf ? { joinedFocusOf: raw.joinedFocusOf } : {});
   return running("break", raw.endsAt + breakMin * MIN);
 }

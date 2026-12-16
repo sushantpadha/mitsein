@@ -102,7 +102,7 @@ _Avoid_: Water cooler, tap
 ## Focus and breaks
 
 **Focus**:
-A stretch of work time on a Member's own timer.
+A stretch of work time on a Member's own timer. Another Member may join it, sharing its end time; when it ends, each rolls into their own Break.
 _Avoid_: Session, pomodoro, work block
 
 **Break**:
@@ -146,7 +146,7 @@ A barrier across the floor of Desk Hop, every 12 rows from row 10. It opens for 
 _Avoid_: Door, checkpoint, barrier
 
 **Follow**:
-Copying another Member's Break: you join it, then do whatever Break Activity they pick, minigame included. It lasts until you stop it. Picking something yourself holds until they change again.
+Copying another Member's Focus and Break: you join their Focus, or join their Break and then do whatever Break Activity they pick, minigame included. It lasts until you stop it. Picking something yourself holds until they change again.
 _Avoid_: Spectate, mirror
 
 **Break Invitation**:

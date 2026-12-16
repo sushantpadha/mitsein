@@ -338,7 +338,7 @@ export function sendPanel(ctx: RoomContext): Panel {
       followBtn.hidden = !ctx.follow || (!name && !followed);
       followBtn.textContent = followed && (!name || ctx.following?.() === to) ? `Following ${followed} · Stop` : `Follow ${name}`;
       followBtn.setAttribute("aria-pressed", String(!!followed && ctx.following?.() === to));
-      followBtn.title = "Join their Break and do what they do on it";
+      followBtn.title = "Join their Focus or Break and do what they do on it";
       const meFree = seated(view.members.find((m) => m.isMe)?.uid);
       for (const b of physButtons) {
         const kind = b.dataset.kind as keyof typeof physLabel;
@@ -374,6 +374,8 @@ export function timerPanel(ctx: RoomContext): Panel {
   const startFocus = h("button", { class: "btn", onclick: () => client.startFocus(ctx.roomId) }, "Start Focus");
   const startBreak = h("button", { class: "btn", onclick: () => client.startBreak(ctx.roomId) }, "Start Break");
   const stop = h("button", { class: "btn quiet", onclick: () => client.stopTimer(ctx.roomId) }, "Stop");
+  let focusHost: string | undefined;
+  const joinFocus = h("button", { class: "btn", onclick: () => focusHost && client.joinFocus(ctx.roomId, focusHost).catch((e) => console.warn("Focus not joined:", e)) });
   const activities: [BreakActivity, string][] = [["couch", "Couch"], ["football", "Football"], ["stand", "Stand"], ["arcade", "Play minigames"]];
   const activityBtns = activities.map(([a, label]) =>
     h(
@@ -392,7 +394,7 @@ export function timerPanel(ctx: RoomContext): Panel {
   const el = h(
     "div",
     { class: "panel-stack" },
-    section("Timer", status, h("div", { class: "row timer-row" }, startFocus, startBreak, stop), activityRow),
+    section("Timer", status, h("div", { class: "row timer-row" }, joinFocus, startFocus, startBreak, stop), activityRow),
     h(
       "details",
       { class: "advanced" },
@@ -420,14 +422,21 @@ export function timerPanel(ctx: RoomContext): Panel {
       const me = view.members.find((m) => m.isMe);
       if (!me) return;
       const t = me.timer;
-      status.textContent = t.phase === "none" ? "No timer running." : `${timerText(t)} left${t.joinedBreakOf ? ` (with ${view.members.find((m) => m.uid === t.joinedBreakOf)?.name ?? "someone"})` : ""}`;
+      const withUid = t.joinedBreakOf ?? t.joinedFocusOf;
+      status.textContent = t.phase === "none" ? "No timer running." : `${timerText(t)} left${withUid ? ` (with ${view.members.find((m) => m.uid === withUid)?.name ?? "someone"})` : ""}`;
+      // Someone else's own Focus I'm not on: the selected Member's first, else anyone's.
+      const focusing = view.members.filter((m) => !m.isMe && m.timer.phase === "focus" && !m.timer.joinedFocusOf && !(t.phase === "focus" && t.endsAt === m.timer.endsAt));
+      const host = focusing.find((m) => m.uid === ctx.target()) ?? focusing[0];
+      focusHost = host?.uid;
+      joinFocus.hidden = !host;
+      joinFocus.textContent = host ? `Focus with ${host.name}` : "";
       startFocus.textContent = t.phase === "focus" ? "Restart Focus" : "Start Focus";
       startBreak.textContent = t.phase === "focus" ? "Take a Break" : t.phase === "break" ? "Restart Break" : "Start Break";
       stop.textContent = t.phase === "break" ? "End Break" : "Stop";
       stop.hidden = t.phase === "none";
       // One big button for the likeliest next step; the rest stay small.
-      const main = t.phase === "focus" ? startBreak : startFocus;
-      for (const b of [startFocus, startBreak, stop]) b.className = b === main ? "btn primary big" : "btn small quiet";
+      const main = t.phase === "focus" ? startBreak : host && t.phase === "none" ? joinFocus : startFocus;
+      for (const b of [joinFocus, startFocus, startBreak, stop]) b.className = b === main ? "btn primary big" : "btn small quiet";
       activityRow.hidden = t.phase !== "break";
       const pressed = atArcade(me.activity) ? "arcade" : me.activity;
       for (const b of activityBtns) b.setAttribute("aria-pressed", String(b.dataset.activity === pressed));

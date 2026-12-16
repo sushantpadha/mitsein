@@ -558,6 +558,17 @@ export function roomClient(auth: Auth, db: Database) {
       await set(r(`rooms/${roomId}/timers/${uid()}`), { phase: "break", startedAt: t, endsAt: hostTimer.endsAt, focusMin, breakMin, joinedBreakOf: host });
     },
 
+    /** Joins another Member's Focus, sharing its end time. Joining a joined Focus joins its host. */
+    async joinFocus(roomId: string, host: string) {
+      const t = now();
+      const hostTimer = deriveTimer((await get(r(`rooms/${roomId}/timers/${host}`))).val() ?? undefined, t);
+      if (hostTimer.phase !== "focus") throw new Error("no Focus to join");
+      const { focusMin, breakMin } = await myTimer(roomId);
+      // The rules only accept a host who is still a Member.
+      const root = hostTimer.joinedFocusOf && (await get(r(`rooms/${roomId}/members/${hostTimer.joinedFocusOf}`))).exists() ? hostTimer.joinedFocusOf : host;
+      await set(r(`rooms/${roomId}/timers/${uid()}`), { phase: "focus", startedAt: t, endsAt: hostTimer.endsAt, focusMin, breakMin, joinedFocusOf: root });
+    },
+
     async stopTimer(roomId: string) {
       const { focusMin, breakMin } = await myTimer(roomId);
       await set(r(`rooms/${roomId}/timers/${uid()}`), { phase: "none", focusMin, breakMin });
@@ -572,7 +583,8 @@ export function roomClient(auth: Auth, db: Database) {
       const raw: RawTimer | null = (await get(r(`rooms/${roomId}/timers/${uid()}`))).val();
       const t = deriveTimer(raw ?? undefined, now());
       // The rules only accept joinedBreakOf while the host is still a Member.
-      const host = t.joinedBreakOf && (await get(r(`rooms/${roomId}/members/${t.joinedBreakOf}`))).exists() ? { joinedBreakOf: t.joinedBreakOf } : {};
+      const joinedOf = t.joinedBreakOf ?? t.joinedFocusOf;
+      const host = joinedOf && (await get(r(`rooms/${roomId}/members/${joinedOf}`))).exists() ? (t.joinedBreakOf ? { joinedBreakOf: joinedOf } : { joinedFocusOf: joinedOf }) : {};
       // The same Break goes on, so its Activity does too.
       const activity = t.phase === "break" && raw?.phase === "break" && raw.activity ? { activity: raw.activity } : {};
       const running = t.phase === "none" ? {} : { startedAt: now(), endsAt: t.endsAt, ...host, ...activity };
