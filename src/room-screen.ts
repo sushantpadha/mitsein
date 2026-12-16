@@ -6,6 +6,7 @@ import { h, svg } from "./dom";
 import { client } from "./firebase";
 import { inboxCard, physicalSentence, reactionPopover } from "./inbox";
 import { notifier } from "./notifier";
+import { loadAlertPrefs, roomAlerts } from "./room-alerts";
 import { timerSound, type SoundId } from "./sound-policy";
 import type { Timer } from "./timers";
 import { sounds } from "./sounds";
@@ -448,10 +449,14 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
   const ro = new ResizeObserver(fit);
   ro.observe(stage);
 
+  /** The view the opt-in Room alerts last compared against. */
+  let alertView: RoomView | null = null;
   function refresh() {
     if (!state) return;
     const now = client.now();
     view = roomView(state, me.uid, now);
+    for (const text of roomAlerts(alertView, view, loadAlertPrefs(), now)) notifier.notify(text);
+    alertView = view;
     const sel = target(view);
     title.textContent = view.name;
     notifier.setTitle(`${view.name} · Mitsein`);

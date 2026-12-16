@@ -14,6 +14,7 @@ All notable changes to Mitsein are recorded here. The format follows [Keep a Cha
 - **Working on:** set a short line in the Timer tab to say what you're working on. It shows on your chip and as a small sign above your Desk.
 - **Focus Plant:** a plant on a shelf by the window grows as the Room adds up Focus time, from a sprout at the start to flowers at 100 hours.
 - **This week:** the Timer tab shows how long you focused together with the others since Monday, in total and with each Member.
+- **More alerts:** in ⚙ Account, choose to be alerted when someone comes Online, starts a Break or invites you to one. Each is off until you turn it on, and saved per device.
 
 ## [v0.1.0] - TBD
 
