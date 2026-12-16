@@ -16,6 +16,7 @@ import { atArcade } from "./timers";
 import { plantLabel, plantStage } from "./focus-plant";
 import { radioFor, trackLabel } from "./radio";
 import { lightPhase } from "./lighting";
+import { applyLighting, memberColor, memberStyle } from "./theme";
 import { drinkInfo, drinkName, drinkOf, type DrinkKind } from "./drinks";
 import { BOTTLE_FULL, MUG_FULL, type Character, type RoomTheme, type Vessel } from "./room-client";
 import type { EventView, MemberView, RoomView } from "./view-model";
@@ -460,6 +461,7 @@ export function createScene(handlers: SceneHandlers) {
       walking: false, fading: false, seen: false, awayMs: 0,
     };
     character.prepend(p.sprite);
+    for (const e of [chair, character]) e.style.setProperty("--member", memberColor(m.desk));
     el.append(desk, sign, chair, character, held, paws, bubbles);
     parts.set(m.uid, p);
     return p;
@@ -1125,8 +1127,8 @@ export function createScene(handlers: SceneHandlers) {
               const text = [actionIcon(g.kind), g.count > 1 ? `×${g.count}` : ""];
               const label = `${actionArt[g.kind]?.label ?? g.kind}${g.count > 1 ? ` ×${g.count}` : ""} from ${g.fromName}`;
               return m.isMe
-                ? h("button", { class: "bubble", "aria-label": `${label} for you. React`, onclick: () => handlers.onBubble(g) }, ...text)
-                : h("span", { class: "bubble", role: "img", "aria-label": `${label} for ${m.name}` }, ...text);
+                ? h("button", { class: "bubble", style: memberStyle(view.members, g.from), "aria-label": `${label} for you. React`, onclick: () => handlers.onBubble(g) }, ...text)
+                : h("span", { class: "bubble", style: memberStyle(view.members, g.from), role: "img", "aria-label": `${label} for ${m.name}` }, ...text);
             }),
           );
         }
@@ -1187,8 +1189,10 @@ export function createScene(handlers: SceneHandlers) {
       radio.setAttribute("aria-label", hearing ? `Radio: ${trackLabel(hearing.track)}. Choose track` : me?.timer.phase === "break" ? "Radio. Choose track" : "Radio");
       radio.title = hearing ? `Radio: ${trackLabel(hearing.track)}` : "Radio";
       arcade.setAttribute("aria-label", myGamer() ? "Pick a minigame" : "Arcade: high scores");
-      const phase = `light light-${lightPhase(new Date())}`;
+      const lit = lightPhase(new Date());
+      const phase = `light light-${lit}`;
       if (light.className !== phase) light.className = phase;
+      applyLighting(lit);
     },
     /** Makes `motion` the next working motion of `uid`'s Character, if it is seated and can play it. */
     queueMotion(uid: string, motion: Motion) {
@@ -1289,6 +1293,8 @@ export function createScene(handlers: SceneHandlers) {
       if (!from || !to) return;
       if (reducedMotion()) return pop(e.kind, to, e.type);
       const shot = h("span", { class: `projectile ${e.type}`, style: at(from), "aria-hidden": "true" }, actionIcon(e.kind));
+      const sender = e.type === "action" && last && memberStyle(last.members, e.from);
+      if (sender) shot.style.cssText += sender;
       el.append(shot);
       const win = el.ownerDocument.defaultView ?? window;
       win.requestAnimationFrame(() =>

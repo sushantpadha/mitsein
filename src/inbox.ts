@@ -4,7 +4,8 @@ import { actionIcon, ago } from "./room-scene";
 import { h } from "./dom";
 import { drinkInfo, drinkOf, type DrinkKind } from "./drinks";
 import { reactionKinds, type PhysicalKind, type ReactionKind } from "./room-client";
-import type { Bundle, PhysicalLine } from "./view-model";
+import { memberStyle } from "./theme";
+import type { Bundle, MemberView, PhysicalLine } from "./view-model";
 
 const art = (kind: string) => actionArt[kind] ?? { label: kind };
 
@@ -25,7 +26,7 @@ export function reactionPopover(kind: string, count: number, onReact: (k: Reacti
   return h(
     "div",
     { class: "frame card", role: "dialog", "aria-label": `React to ${what}` },
-    h("p", {}, actionIcon(kind), ` ${what} for you`),
+    h("p", {}, h("span", { class: "sticker" }, actionIcon(kind)), ` ${what} for you`),
     reactionButtons(onReact, what),
     h("button", { class: "btn small quiet", onclick: onClose }, "Close"),
   );
@@ -39,7 +40,8 @@ export const physicalSentence = (from: string, kind: PhysicalKind, drink?: Drink
 export const physicalText = (l: PhysicalLine, now: number) =>
   `${physicalSentence(l.fromName, l.kind, l.drink)}${l.count > 1 ? ` (x${l.count})` : ""} · ${ago(now - l.latestAt).replace(" ago", "")}`;
 
-export function inboxCard(groups: Bundle[], physical: PhysicalLine[], now: number, onReact: (ids: string[], k: ReactionKind) => void, onDismiss: () => void) {
+/** `members` gives each sender's Member colour. */
+export function inboxCard(groups: Bundle[], physical: PhysicalLine[], members: readonly MemberView[], now: number, onReact: (ids: string[], k: ReactionKind) => void, onDismiss: () => void) {
   return h(
     "div",
     { class: "frame card inbox", role: "dialog", "aria-label": "While you were away" },
@@ -49,7 +51,7 @@ export function inboxCard(groups: Bundle[], physical: PhysicalLine[], now: numbe
       { class: "inbox-list" },
       ...groups.map((g) => {
         const what = `${describe(g.kind, g.count)} from ${g.fromName}`;
-        return h("li", {}, h("p", {}, actionIcon(g.kind), ` ${what}`), reactionButtons((k) => onReact(g.ids, k), what));
+        return h("li", { style: memberStyle(members, g.from) }, h("p", {}, h("span", { class: "sticker" }, actionIcon(g.kind)), ` ${what}`), reactionButtons((k) => onReact(g.ids, k), what));
       }),
       ...physical.map((l) => h("li", {}, h("p", {}, physicalText(l, now)))),
     ),

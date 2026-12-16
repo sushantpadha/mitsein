@@ -15,8 +15,8 @@
   width: var(--hop-w);
   height: var(--hop-h);
   overflow: hidden;
-  background: var(--ink);
-  outline: 2px solid var(--line);
+  background: var(--frame);
+  outline: 2px solid var(--on-dark);
   user-select: none;
   -webkit-user-select: none;
   touch-action: none;
@@ -56,14 +56,14 @@
 .hop-actor.inv .hop-lift { animation: hop-flicker 0.2s steps(2) infinite; }
 @keyframes hop-flicker { 50% { opacity: 0.45; } }
 .hop-actor::after { content: ""; position: absolute; left: 5px; top: 13px; width: 6px; height: 2px; background: var(--chain, transparent); }
-.hop-actor.me::before { content: ""; position: absolute; left: 1px; right: 1px; bottom: -1px; height: 4px; border-radius: 50%; background: var(--me); opacity: 0.5; }
+.hop-actor.me::before { content: ""; position: absolute; left: 1px; right: 1px; bottom: -1px; height: 4px; border-radius: 50%; background: var(--accent); opacity: 0.5; }
 .hop-bubble { position: absolute; left: -3px; top: -3px; width: 22px; height: 22px; display: none; }
 .hop-bubble svg { width: 22px; height: 22px; }
 .hop-actor.shield .hop-bubble { display: block; }
 .hop-stars { position: absolute; left: 4px; top: -5px; width: 8px; height: 6px; display: none; animation: hop-orbit 0.8s steps(4) infinite; }
 .hop-actor.down .hop-stars { display: block; }
 @keyframes hop-orbit { 25% { transform: translate(3px, 1px); } 50% { transform: translate(0, 2px); } 75% { transform: translate(-3px, 1px); } }
-.hop-name { position: absolute; left: 50%; top: -6px; transform: translateX(-50%); white-space: nowrap; color: var(--text); text-shadow: 1px 0 var(--ink), -1px 0 var(--ink), 0 1px var(--ink), 0 -1px var(--ink); line-height: 1; pointer-events: none; }
+.hop-name { position: absolute; left: 50%; top: -6px; transform: translateX(-50%); white-space: nowrap; color: var(--on-dark); text-shadow: 1px 0 var(--frame), -1px 0 var(--frame), 0 1px var(--frame), 0 -1px var(--frame); line-height: 1; pointer-events: none; }
 .hop-roomba { position: absolute; left: 0; width: 176px; height: 28px; background-repeat: repeat-x; image-rendering: pixelated; }
 .hop-roomba .face { position: absolute; left: 72px; top: 9px; }
 .hop-roomba::after { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 6px; animation: hop-spin 0.3s steps(2) infinite; background: repeating-linear-gradient(90deg, transparent 0 2px, rgba(255, 211, 77, 0.55) 2px 4px); }
@@ -72,14 +72,14 @@
 @keyframes hop-shake { 33% { transform: translate(1px, -1px); } 66% { transform: translate(-1px, 1px); } }
 
 /* Real-pixel HUD over the stage. */
-.hop-hud { position: absolute; inset: 0; pointer-events: none; font: 10px/1.4 var(--font); color: var(--text); }
+.hop-hud { position: absolute; inset: 0; pointer-events: none; font: var(--fs)/var(--lh) var(--font); color: var(--on-dark); }
 .hop-hud > * { pointer-events: auto; }
-.hop-score { position: absolute; left: 6px; top: 6px; pointer-events: none; text-shadow: 1px 1px 0 var(--ink); font-size: 11px; }
-.hop-mates { position: absolute; left: 6px; top: 26px; margin: 0; padding: 0; list-style: none; pointer-events: none; text-shadow: 1px 1px 0 var(--ink); font-size: 8px; }
+.hop-score { position: absolute; left: 6px; top: 6px; pointer-events: none; text-shadow: 1px 1px 0 var(--frame); font-size: var(--fs); }
+.hop-mates { position: absolute; left: 6px; top: 26px; margin: 0; padding: 0; list-style: none; pointer-events: none; text-shadow: 1px 1px 0 var(--frame); font-size: var(--fs); }
 .hop-mates li::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 4px; background: var(--chain, transparent); }
-.hop-mates li.out { color: var(--muted); }
+.hop-mates li.out { color: var(--ink-soft); }
 .hop-mates li.down { color: #ff9f9f; }
-.hop-hint { position: absolute; left: 0; right: 0; top: 46px; text-align: center; pointer-events: none; font-size: 9px; text-shadow: 1px 1px 0 var(--ink); }
+.hop-hint { position: absolute; left: 0; right: 0; top: 46px; text-align: center; pointer-events: none; font-size: var(--fs); text-shadow: 1px 1px 0 var(--frame); }
 .hop-hint:empty { display: none; }
 .hop-leave { position: absolute; right: 6px; top: 6px; }
 .hop-leap {
@@ -95,15 +95,15 @@
 }
 .hop-leap[hidden] { display: none; }
 .hop-leap[aria-disabled="true"] { opacity: 0.6; }
-.hop-leap .meter { display: block; width: 100%; height: 5px; background: var(--ink); border: 1px solid var(--line); }
+.hop-leap .meter { display: block; width: 100%; height: 5px; background: var(--frame); border: 1px solid var(--on-dark); }
 .hop-leap .meter i { display: block; height: 100%; background: var(--accent); }
-.hop-count { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; font-size: 28px; text-shadow: 2px 2px 0 var(--ink); }
+.hop-count { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; font-size: var(--fs-2); text-shadow: 2px 2px 0 var(--frame); }
 .hop-count:empty { display: none; }
-.hop-toast { position: absolute; left: 0; right: 0; top: 34%; text-align: center; pointer-events: none; font-size: 11px; text-shadow: 1px 1px 0 var(--ink); }
-.hop-results { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(94%, 320px); max-height: 94%; overflow: auto; display: grid; gap: 8px; pointer-events: auto; font-size: 10px; }
-.hop-results h2 { margin: 0; font-size: 12px; }
-.hop-results table { width: 100%; border-collapse: collapse; font-size: 9px; }
-.hop-results th { color: var(--muted); font-weight: normal; text-align: left; }
+.hop-toast { position: absolute; left: 0; right: 0; top: 34%; text-align: center; pointer-events: none; font-size: var(--fs); text-shadow: 1px 1px 0 var(--frame); }
+.hop-results { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(94%, 320px); max-height: 94%; overflow: auto; display: grid; gap: 8px; pointer-events: auto; font-size: var(--fs); }
+.hop-results h2 { margin: 0; font-size: var(--fs); }
+.hop-results table { width: 100%; border-collapse: collapse; font-size: var(--fs); }
+.hop-results th { color: var(--ink-soft); font-weight: normal; text-align: left; }
 .hop-results th, .hop-results td { padding: 2px 4px 2px 0; }
 .hop-results td.n { text-align: right; }
 .hop-results .row { justify-content: flex-end; }

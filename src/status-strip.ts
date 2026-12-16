@@ -4,6 +4,7 @@ import { icons } from "./assets";
 import { h, svg } from "./dom";
 import { drinkInfo } from "./drinks";
 import { bottleSprite, characterSprite, mugSprite, presenceLabel, setBottle, setMug } from "./room-scene";
+import { memberColor } from "./theme";
 import type { MemberView, RoomView } from "./view-model";
 
 interface Chip {
@@ -46,6 +47,7 @@ export function createStrip(el: HTMLElement, onSelect: (uid: string) => void, ti
       portrait,
       h("span", { class: "chip-body" }, h("span", { class: "chip-top" }, name, device), presence, timer, work, h("span", { class: "chip-mug" }, mug, h("span", { class: "bar" }, bar), bottle)),
     );
+    el.style.setProperty("--member", memberColor(m.desk));
     c = { el, portrait, name, presence, device, timer, work, mug, bottle, bar, key: "" };
     chips.set(m.uid, c);
     return c;
@@ -71,7 +73,7 @@ export function createStrip(el: HTMLElement, onSelect: (uid: string) => void, ti
         c.name.textContent = m.isMe ? `${m.name} (you)` : m.name;
         const presence = presenceLabel(m, now);
         c.presence.textContent = presence.replace("Offline, last here", "Offline ·");
-        c.el.className = `chip presence-${m.presence}${selected === m.uid ? " selected" : ""}${m.isMe ? " me" : ""}`;
+        c.el.className = `chip presence-${m.presence} phase-${m.timer.phase}${selected === m.uid ? " selected" : ""}${m.isMe ? " me" : ""}`;
         c.device.replaceChildren(m.device && m.presence !== "offline" ? svg(icons[m.device]) : "");
         c.device.title = m.device && m.presence !== "offline" ? `On ${m.device}` : "";
         const timer = timerText(m, now);

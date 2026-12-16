@@ -2,6 +2,7 @@
 // Pair Chats stream on their own listeners (they live outside the Room); the Group Chat
 // and my lastRead come with the Room view.
 import { h } from "./dom";
+import { memberStyle } from "./theme";
 import { client } from "./firebase";
 import type { Panel } from "./panels";
 import { CHAT_MAX, type RawChat } from "./room-client";
@@ -111,7 +112,7 @@ export function chatPanel(roomId: string, me: string, onUnread: (on: boolean) =>
           ? current.messages.map((m) =>
               h(
                 "li",
-                { class: `chat-msg${m.mine ? " mine" : ""}`, tabIndex: 0 },
+                { class: `chat-msg${m.mine ? " mine" : ""}`, tabIndex: 0, style: memberStyle(view!.members, m.from) },
                 h("span", { class: "chat-name" }, m.name),
                 h("span", { class: "chat-text" }, m.text),
                 h("time", { class: "chat-time", dateTime: new Date(m.at).toISOString() }, new Date(m.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })),

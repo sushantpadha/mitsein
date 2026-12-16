@@ -1,0 +1,14 @@
+/* Dev-only style toggles (style-dev.ts). Not in production builds. */
+@font-face { font-family: "m6x11"; src: url("./fonts/m6x11.woff2") format("woff2"); font-display: block; }
+@font-face { font-family: "Departure Mono"; src: url("./fonts/departure-mono.woff2") format("woff2"); font-display: block; }
+/* Each font at its own grid: m6x11 16/32, Departure Mono 11/22. */
+:root[data-font="m6x11"] { --font: "m6x11", ui-monospace, monospace; --lh: 18px; }
+:root[data-font="departure"] { --font: "Departure Mono", ui-monospace, monospace; --fs: 11px; --fs-2: 22px; --lh: 14px; }
+
+/* All wood and paper: wooden frames with a paper inset, Stardew-style. */
+:root[data-material="wood"] :is(.frame, .chip, .drink-pop) {
+  border-width: calc(4 * var(--px));
+  border-image: var(--pf-wood-panel) 4 fill / calc(4 * var(--px)) stretch;
+}
+/* All paper notes: the top bar too. */
+:root[data-material="paper"] .room-header { border-image-source: var(--pf-note); color: var(--ink); }

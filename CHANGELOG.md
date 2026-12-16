@@ -17,6 +17,7 @@ All notable changes to Mitsein are recorded here. The format follows [Keep a Cha
 - **More alerts:** in ⚙ Account, choose to be alerted when someone comes Online, starts a Break or invites you to one. Each is off until you turn it on, and saved per device.
 - **Radio:** a Break Activity. Tap the radio in front of the Couch on your Break to see the Lofi tracks, with the playing one marked. Pick one to play it for everyone on that Break.
 - **Arcade high scores:** tap the Arcade cabinet to see the Tower's best height and each Member's best Desk Hop run. The minigame list shows them too.
+- **New look:** the interface is drawn in the Room's own pixel style. Panels are paper notes, the top bar is wood, and buttons press down. Colours come from one warm palette: cream paper by day, plum-brown with an amber lamp at dusk and night, following the Room's Lighting. Text uses the Monogram pixel font. Amber means Focus, green Break and soft red Offline, and each Member has a colour on their chip, chat messages and sent Actions. Actions show as stickers in the Send tab and the Inbox.
 - **Lighting:** the Room is tinted for dawn, dusk and night by your own clock, and untinted by day.
 
 ### Changed

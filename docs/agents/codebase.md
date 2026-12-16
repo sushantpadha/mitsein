@@ -45,6 +45,7 @@ Anchor things where they touch the floor: centre a rug on the Couch's feet, not 
 | `src/game-frame.ts` | The game screen frame both minigames open in, over the Room stage. In the Room, their players stand at the Arcade (`room-scene.ts`). |
 | `src/tower.ts`, `src/tower-room.ts` | The Tower: pure pull, risk and stacking rules, and the Tower Room (the big Tower, its players, the selector bar). |
 | `src/hop/` | Desk Hop. `world.ts` is the pure world from (seed, row, t), so every client agrees without talking; `sim.ts` the player; Chains, the rope and Gates (a barrier: every standing Chain member on a plate) are pure in `world.ts`, and `game.ts` checks them each tick from streamed positions; `game.ts` the overlay, input and sync; `launcher.ts` the Timer panel's Play or Join. Its data lives at top-level `hop/$roomId`, not in the Room, so hops don't stream to the whole Room. |
+| `src/theme.ts`, `src/style-dev.ts` | Chrome colours by role (one Resurrect 64 list per day and night variant, following Lighting), Member colours, and the 9-slice pixel frames as SVG data URIs set as CSS variables. `style-dev.ts` holds the dev-only `?edit` Style toggles (font, panel material, night palette) and their CSS and fonts. Fonts and credits: `src/fonts/`. |
 | `src/dom.ts`, `src/firebase.ts` | The `h()` element builder, and Firebase bootstrap. |
 | `database.rules.json` | All security. |
 | `test/people.ts` | Signs fake people into the emulators. `person.see(roomId, pred, now?)` waits for a view of the Room that matches `pred`. |

@@ -394,15 +394,20 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
   /** Dev Effects viewer: held effects laid over the view the scene draws. */
   let devHolds: ((v: RoomView) => RoomView) | undefined;
   if (import.meta.env.DEV && new URLSearchParams(location.search).has("edit"))
-    void Promise.all([import("./layout-editor"), import("./effects-viewer"), import("./effect-holds")]).then(([ed, fx, holds]) =>
+    void Promise.all([import("./layout-editor"), import("./effects-viewer"), import("./effect-holds"), import("./style-dev")]).then(([ed, fx, holds, style]) =>
       ed.attachEditor(
         scene.el,
-        fx.effectsSection({
-          scene,
-          view: () => view ?? undefined,
-          now: client.now,
-          hold: (hs) => ((devHolds = (v) => holds.applyHolds(v, hs)), refresh()),
-        }),
+        h(
+          "div",
+          {},
+          style.styleSection(),
+          fx.effectsSection({
+            scene,
+            view: () => view ?? undefined,
+            now: client.now,
+            hold: (hs) => ((devHolds = (v) => holds.applyHolds(v, hs)), refresh()),
+          }),
+        ),
       ),
     );
   const strip = createStrip(stripEl, select, (m) => timerText(m.timer), (away) => void client.setManualAway(roomId, away).catch((e) => console.warn("Away not saved:", e)));
@@ -572,6 +577,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
       inboxCard(
         view.inbox,
         view.physical,
+        view.members,
         client.now(),
         (ids, k) => client.react(roomId, ids, k).catch((e) => console.warn("Reaction not sent:", e)),
         async () => {

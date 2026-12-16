@@ -453,6 +453,7 @@ export function timerPanel(ctx: RoomContext): Panel {
       if (!me) return;
       const t = me.timer;
       const withUid = t.joinedBreakOf ?? t.joinedFocusOf;
+      status.className = `timer-status phase-${t.phase}`;
       status.textContent = t.phase === "none" ? "No timer running." : `${timerText(t)} left${withUid ? ` (with ${view.members.find((m) => m.uid === withUid)?.name ?? "someone"})` : ""}`;
       // Someone else's own Focus I'm not on: the selected Member's first, else anyone's.
       const focusing = view.members.filter((m) => !m.isMe && m.timer.phase === "focus" && !m.timer.joinedFocusOf && !(t.phase === "focus" && t.endsAt === m.timer.endsAt));
