@@ -1,4 +1,4 @@
-import { ref, set } from "firebase/database";
+import { goOffline, ref, set } from "firebase/database";
 import { describe, expect, it } from "vitest";
 import { roomWith, signInAs } from "./people";
 import type { RoomView } from "../src/view-model";
@@ -180,5 +180,27 @@ describe("Focus together", () => {
     await expect(set(mine, { phase: "break", startedAt: t, endsAt: t + MIN, focusMin: 25, breakMin: 5, joinedFocusOf: alice.uid })).rejects.toThrow(/permission/i);
     await expect(set(mine, { phase: "focus", startedAt: t, endsAt: t + MIN, focusMin: 25, breakMin: 5, joinedFocusOf: "nobody" })).rejects.toThrow(/permission/i);
     await set(mine, { phase: "focus", startedAt: t, endsAt: t + MIN, focusMin: 25, breakMin: 5, joinedFocusOf: alice.uid });
+  });
+});
+
+describe("Offline Focus", () => {
+  it("a Focus that ends while its Member is Offline still becomes a Break the others can join", async () => {
+    const { roomId, people } = await roomWith("alice", "bob");
+    const [alice, bob] = people;
+    alice.client.connect(roomId, "desktop");
+    // A Focus about to end, so the test needn't wait 25 minutes.
+    const t = Date.now();
+    const endsAt = t + 1500;
+    await set(ref(alice.db, `rooms/${roomId}/timers/${alice.uid}`), { phase: "focus", startedAt: t - 25 * MIN, endsAt, focusMin: 25, breakMin: 5 });
+    await bob.see(roomId, (v) => v.members.some((m) => m.uid === alice.uid && m.presence === "online"));
+    goOffline(alice.db);
+    await bob.see(roomId, (v) => v.members.some((m) => m.uid === alice.uid && m.presence === "offline"));
+    // Nobody writes anything when the Focus ends: Bob's own clock rolls it into her Break.
+    await new Promise((r) => setTimeout(r, Math.max(0, endsAt - Date.now() + 200)));
+    const v = await bob.see(roomId, (v) => v.invitations.some((i) => i.host === alice.uid));
+    expect(v.invitations.find((i) => i.host === alice.uid)!.endsAt).toBe(endsAt + 5 * MIN);
+    await bob.client.joinBreak(roomId, alice.uid);
+    const joined = await bob.see(roomId, (v) => timerOf(v, bob.uid).phase === "break");
+    expect(timerOf(joined, bob.uid)).toMatchObject({ endsAt: endsAt + 5 * MIN, joinedBreakOf: alice.uid });
   });
 });
