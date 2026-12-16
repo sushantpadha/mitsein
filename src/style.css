@@ -617,3 +617,7 @@ button.bubble { cursor: pointer; box-shadow: 0 0 0 1px var(--accent); }
 @media (prefers-reduced-motion: reduce) { .tr-tower.wobble svg, .tr-person.turn::before { animation: none; } }
 /* On a phone a game takes the whole screen; Back to Room returns to the Room and its panels. */
 @media (max-width: 599px) { .game-frame { position: fixed; inset: 0; z-index: 50; } }
+
+/* The radio bobs to the beat while anyone listens. */
+[data-name="radio"].playing > svg { animation: radio-bob 0.6s steps(2) infinite; }
+@keyframes radio-bob { 50% { transform: translateY(-1px); } }

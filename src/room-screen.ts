@@ -6,6 +6,7 @@ import { h, svg } from "./dom";
 import { client } from "./firebase";
 import { inboxCard, physicalSentence, reactionPopover } from "./inbox";
 import { notifier } from "./notifier";
+import { nextRadioTrack, radioFor } from "./radio";
 import { timerSound, type SoundId } from "./sound-policy";
 import type { Timer } from "./timers";
 import { sounds } from "./sounds";
@@ -304,6 +305,12 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     onPour: (by, vessel) => hear(vessel === "mug" ? "pour" : "fill", by),
     onSip: (drink) => client.sip(roomId, drink).catch((e) => console.warn("Sip not saved:", e)),
     onGame: openArcade,
+    onRadio: () => {
+      const mine = view?.members.find((m) => m.isMe);
+      if (!mine || mine.timer.phase !== "break") return;
+      const hearing = radioFor(mine, view!.radio);
+      (hearing ? client.setRadio(roomId, nextRadioTrack(hearing.track)) : client.setBreakActivity(roomId, "radio")).catch((e) => console.warn("Radio:", e));
+    },
     onKick: (path) => client.kickFootball(roomId, path[path.length - 1].x, path[path.length - 1].y, path.slice(0, -1)).catch((e) => console.warn("Kick not sent:", e)),
     onBubble: (g) => {
       inboxKey = null;
@@ -455,7 +462,9 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     title.textContent = view.name;
     notifier.setTitle(`${view.name} · Mitsein`);
     listen(view, now);
-    sounds.focus(view.members.find((m) => m.isMe)?.timer.phase === "focus");
+    const mine = view.members.find((m) => m.isMe);
+    sounds.focus(mine?.timer.phase === "focus");
+    sounds.radio(mine ? radioFor(mine, view.radio) : null);
     scene.update(devHolds ? devHolds(view) : view, sel, now);
     strip.update(view, sel, now);
     hopLauncher.update(view);
@@ -470,7 +479,6 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     jamChip.hidden = !view.jamLink;
     if (view.jamLink) jamChip.href = view.jamLink;
     // A game screen stays open only while my Break Activity is that game.
-    const mine = view.members.find((m) => m.isMe);
     const playing = mine?.timer.phase === "break" ? mine.activity : undefined;
     if (tower) {
       if (playing === "tower") (tower.frame.update(view), tower.card.update(view));
@@ -609,7 +617,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     hopLauncher.dispose();
     closeTower();
     chat.dispose();
-    (clearInterval(tick), sounds.focus(false));
+    (clearInterval(tick), sounds.focus(false), sounds.radio(null));
     ro.disconnect();
     for (const e of activity) removeEventListener(e, active);
     document.removeEventListener("visibilitychange", onVisible);

@@ -3,7 +3,6 @@
 Ideas we want eventually but haven't specced. When one becomes a GitHub issue, remove it from this list.
 
 - **Desk props per Member.** Each Member picks their own Desk props, stored with their profile.
-- **Music Break Activity.**
 - **Jenga Break Activity.**
 - **Offline Focus becomes a Break.** When an Offline Member's Focus ends, it should still turn into a Break the others can join. Not confirmed in code or tests.
 - **Action icon size.** At 1:1 a 16x16 icon is as big as a Character, so the bubbles over Characters may need another look.

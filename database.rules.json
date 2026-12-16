@@ -197,6 +197,25 @@
             ".validate": false
           }
         },
+        "radio": {
+          ".write": "auth != null && newData.exists() && root.child('rooms').child($roomId).child('members').child(auth.uid).exists()",
+          ".validate": "newData.hasChildren(['track', 'by', 'at', 'endsAt']) && newData.parent().child('timers').child(auth.uid).child('phase').val() == 'break' && newData.parent().child('timers').child(auth.uid).child('activity').val() == 'radio' && newData.parent().child('timers').child(auth.uid).child('endsAt').val() > now && newData.child('endsAt').val() == newData.parent().child('timers').child(auth.uid).child('endsAt').val()",
+          "track": {
+            ".validate": "newData.isNumber() && (newData.val() == 0 || newData.val() == 1 || newData.val() == 2 || newData.val() == 3 || newData.val() == 4)"
+          },
+          "by": {
+            ".validate": "newData.val() == auth.uid"
+          },
+          "at": {
+            ".validate": "newData.val() == now"
+          },
+          "endsAt": {
+            ".validate": "newData.isNumber()"
+          },
+          "$other": {
+            ".validate": false
+          }
+        },
         "tower": {
           ".write": "auth != null && newData.exists() && root.child('rooms').child($roomId).child('members').child(auth.uid).exists()",
           ".validate": "newData.hasChildren(['layers', 'seq', 'by', 'at']) && newData.parent().child('timers').child(auth.uid).child('phase').val() == 'break' && newData.parent().child('timers').child(auth.uid).child('endsAt').val() > now && newData.child('seq').val() == (data.exists() ? data.child('seq').val() : 0) + 1 && (data.child('fell').val() != true || (!newData.hasChild('fell') && newData.child('layers').val() == '777777777777777777'))",
@@ -287,7 +306,7 @@
               ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 60"
             },
             "activity": {
-              ".validate": "(newData.val() == 'couch' || newData.val() == 'football' || newData.val() == 'stand' || newData.val() == 'arcade' || newData.val() == 'tower' || newData.val() == 'hop') && newData.parent().child('phase').val() == 'break'"
+              ".validate": "(newData.val() == 'couch' || newData.val() == 'football' || newData.val() == 'stand' || newData.val() == 'arcade' || newData.val() == 'tower' || newData.val() == 'hop' || newData.val() == 'radio') && newData.parent().child('phase').val() == 'break'"
             },
             "joinedBreakOf": {
               ".validate": "newData.isString() && newData.parent().parent().parent().child('members').child(newData.val()).exists()"

@@ -16,6 +16,7 @@ import {
   type Database,
 } from "firebase/database";
 
+import type { RawRadio } from "./radio";
 import { deriveTimer, type BreakActivity, type RawTimer } from "./timers";
 import { drinkOf, type DrinkKind } from "./drinks";
 
@@ -72,6 +73,8 @@ export interface RawRoom {
   tower?: RawTower;
   events?: Record<string, RawEvent>;
   timers?: Record<string, RawTimer>;
+  /** The Room's radio: the last track picked on a Radio Break. */
+  radio?: RawRadio;
   chat?: { group?: RawChat };
 }
 /**
@@ -368,6 +371,13 @@ export function roomClient(auth: Auth, db: Database) {
       await set(r(`rooms/${roomId}/timers/${uid()}`), { ...timer, activity });
     },
     /** Moves the Football to x, y (Room px), rolling through the bounce points `via` (at most 2). Only while I'm on a Break. */
+    /** Picks the track for everyone on my Radio Break. */
+    async setRadio(roomId: string, track: number): Promise<void> {
+      const { timer, rolled } = await myBreak(roomId);
+      if (rolled || timer.activity !== "radio") throw new Error("not on a Radio Break");
+      await set(r(`rooms/${roomId}/radio`), { track, by: uid(), at: serverTimestamp(), endsAt: timer.endsAt });
+    },
+
     async kickFootball(roomId: string, x: number, y: number, via: { x: number; y: number }[] = []): Promise<void> {
       const me = uid();
       const { timer, rolled } = await myBreak(roomId);

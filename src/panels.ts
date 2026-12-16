@@ -374,7 +374,7 @@ export function timerPanel(ctx: RoomContext): Panel {
   const startFocus = h("button", { class: "btn", onclick: () => client.startFocus(ctx.roomId) }, "Start Focus");
   const startBreak = h("button", { class: "btn", onclick: () => client.startBreak(ctx.roomId) }, "Start Break");
   const stop = h("button", { class: "btn quiet", onclick: () => client.stopTimer(ctx.roomId) }, "Stop");
-  const activities: [BreakActivity, string][] = [["couch", "Couch"], ["football", "Football"], ["stand", "Stand"], ["arcade", "Play minigames"]];
+  const activities: [BreakActivity, string][] = [["couch", "Couch"], ["football", "Football"], ["stand", "Stand"], ["radio", "Radio"], ["arcade", "Play minigames"]];
   const activityBtns = activities.map(([a, label]) =>
     h(
       "button",

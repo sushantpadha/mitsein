@@ -114,7 +114,7 @@ The sofa at the bottom of the Room where Characters sit during a Break.
 _Avoid_: Sofa, lounge, Break spot
 
 **Break Activity**:
-What a Character does during a Break: sit on the Couch (the default), play with the Football, stand, or play minigames at the Arcade (picking one, then the Tower or Desk Hop).
+What a Character does during a Break: sit on the Couch (the default), play with the Football, stand, listen to the Radio, or play minigames at the Arcade (picking one, then the Tower or Desk Hop).
 _Avoid_: Action (that is a gesture sent to another Member), break action
 
 **Football**:
@@ -144,6 +144,10 @@ _Avoid_: Team, party, squad
 **Gate**:
 A barrier across the floor of Desk Hop, every 12 rows from row 10. It opens for a Chain once every standing member is on one of that Chain's pressure plates at the same moment, and scores a team bonus.
 _Avoid_: Door, checkpoint, barrier
+
+**Radio**:
+The radio in front of the Couch, and the Break Activity of listening to it. Everyone on one Break who listens hears the same Lofi track, and any of them can tap the radio to change it for all.
+_Avoid_: Music Break, stereo, jukebox
 
 **Follow**:
 Copying another Member's Break: you join it, then do whatever Break Activity they pick, minigame included. It lasts until you stop it. Picking something yourself holds until they change again.
