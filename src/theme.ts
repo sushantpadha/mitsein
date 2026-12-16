@@ -38,13 +38,13 @@ export interface Roles {
 
 export const palettes: Record<Variant, Roles> = {
   day: {
-    bg: "#694f62", paper: "#fdcbb0", paperHi: "#ffffff", paperLo: "#fca790", ink: "#45293f", inkSoft: "#966c6c",
+    bg: "#694f62", paper: "#fdcbb0", paperHi: "#ffffff", paperLo: "#fca790", ink: "#45293f", inkSoft: "#694f62",
     frame: "#2e222f", wood: "#9e4539", woodHi: "#cd683d", woodLo: "#6e2727", onDark: "#fdcbb0", sticker: "#ffffff",
     accent: "#cd683d", focus: "#f79617", break: "#239063", offline: "#cf657f",
     members: ["#4d65b4", "#0b8a8f", "#905ea9", "#676633"],
   },
   night: {
-    bg: "#2e222f", paper: "#3e3546", paperHi: "#625565", paperLo: "#45293f", ink: "#fdcbb0", inkSoft: "#ab947a",
+    bg: "#2e222f", paper: "#3e3546", paperHi: "#625565", paperLo: "#45293f", ink: "#fdcbb0", inkSoft: "#fca790",
     frame: "#2e222f", wood: "#6e2727", woodHi: "#9e4539", woodLo: "#45293f", onDark: "#fdcbb0", sticker: "#fdcbb0",
     accent: "#fbb954", focus: "#f79617", break: "#1ebc73", offline: "#f68181",
     members: ["#4d9be6", "#0eaf9b", "#a884f3", "#a2a947"],
@@ -66,7 +66,7 @@ function pixels(rows: string[], key: Record<string, string>): string {
   return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
 }
 
-// Frames are 9-slices: corners 3 px (4 on wood panels and the button's bottom), drawn at 2 css px per pixel.
+// Frames are 9-slices drawn at 2 css px per pixel: corners 3 px (the button's bottom 4, the wood panel's 4).
 // O outline, H highlight, B body, S shade, P paper, W/w/L wood ramp.
 const NOTE = [".OOOOO.", "OHHHHHO", "OHBBBSO", "OHBBBSO", "OHBBBSO", "OSSSSSO", ".OOOOO."];
 const BUTTON = [".OOOOOOO.", "OHHHHHHHO", "OBBBBBBBO", "OBBBBBBBO", "OBBBBBBBO", "OSSSSSSSO", ".OOOOOOO.", ".OOOOOOO."];
@@ -74,26 +74,94 @@ const BUTTON = [".OOOOOOO.", "OHHHHHHHO", "OBBBBBBBO", "OBBBBBBBO", "OBBBBBBBO",
 const BUTTON_DOWN = [".........", ".OOOOOOO.", "OSSSSSSSO", "OBBBBBBBO", "OBBBBBBBO", "OBBBBBBBO", "OBBBBBBBO", ".OOOOOOO."];
 const INSET = [".OOOOO.", "OSSSSSO", "OSBBBBO", "OSBBBBO", "OSBBBBO", "OBBBBBO", ".OOOOO."];
 const WOOD_PANEL = [".OOOOOOO.", "OWWWWWWWO", "OWwwwwwLO", "OWwOOOwLO", "OWwOPOwLO", "OWwOOOwLO", "OWwwwwwLO", "OLLLLLLLO", ".OOOOOOO."];
+// Stone: square corners and a bevel, light on the top and left, dark on the bottom and right.
+const STONE = ["OOOOOOO", "OHHHHBO", "OHBBBSO", "OHBBBSO", "OHBBBSO", "OBSSSSO", "OOOOOOO"];
+const STONE_BUTTON = ["OOOOOOOOO", "OHHHHHHHO", "OHBBBBBSO", "OHBBBBBSO", "OHBBBBBSO", "OSSSSSSSO", "OOOOOOOOO", "OOOOOOOOO"];
+const STONE_DOWN = [".........", "OOOOOOOOO", "OSSSSSSSO", "OSBBBBBHO", "OSBBBBBHO", "OSBBBBBHO", "OSBBBBBHO", "OOOOOOOOO"];
+const STONE_INSET = ["OOOOOOO", "OSSSSSO", "OSBBBBO", "OSBBBBO", "OSBBBBO", "OBBBBBO", "OOOOOOO"];
 
-export function themeVars(v: Variant): Record<string, string> {
-  const r = palettes[v];
-  const note = (B: string, H: string, S: string) => pixels(NOTE, { O: r.frame, H, B, S });
+export type PanelTheme = "notes" | "stardew" | "stone";
+/** Panel looks, each a change to the role list and the frame shapes. Notes is the default. */
+export const panelThemes: Record<PanelTheme, { label: string; day: Partial<Roles>; night: Partial<Roles>; shape: "notes" | "wood" | "stone" }> = {
+  notes: { label: "Paper notes", day: {}, night: {}, shape: "notes" },
+  stardew: {
+    label: "Farmhouse wood",
+    shape: "wood",
+    day: { paper: "#fbb954", paperHi: "#fdcbb0", paperLo: "#e6904e", inkSoft: "#7a3045", frame: "#6e2727", wood: "#cd683d", woodHi: "#e6904e", woodLo: "#9e4539" },
+    night: { paper: "#45293f", paperHi: "#694f62", paperLo: "#2e222f", wood: "#9e4539", woodHi: "#cd683d", woodLo: "#6e2727" },
+  },
+  stone: {
+    label: "Stone blocks",
+    shape: "stone",
+    day: { bg: "#313638", paper: "#9babb2", paperHi: "#c7dcd0", paperLo: "#7f708a", ink: "#2e222f", inkSoft: "#3e3546", frame: "#2e222f", wood: "#625565", woodHi: "#7f708a", woodLo: "#3e3546", onDark: "#ffffff", accent: "#4d9be6" },
+    night: { bg: "#2e222f", paper: "#625565", paperHi: "#7f708a", paperLo: "#3e3546", ink: "#ffffff", inkSoft: "#c7dcd0", frame: "#2e222f", wood: "#3e3546", woodHi: "#625565", woodLo: "#2e222f", onDark: "#ffffff", accent: "#4d9be6" },
+  },
+};
+
+export function themeVars(v: Variant, panels: PanelTheme = "notes"): Record<string, string> {
+  const t = panelThemes[panels];
+  const r: Roles = { ...palettes[v], ...t[v] };
+  const stone = t.shape === "stone";
+  const note = (B: string, H: string, S: string) => pixels(stone ? STONE : NOTE, { O: r.frame, H, B, S });
   const button = (rows: string[], B: string, H: string, S: string) => pixels(rows, { O: r.frame, H, B, S });
+  const [up, down] = stone ? [STONE_BUTTON, STONE_DOWN] : [BUTTON, BUTTON_DOWN];
+  const woodPanel = pixels(WOOD_PANEL, { O: r.frame, W: r.woodHi, w: r.wood, L: r.woodLo, P: r.paper });
   return {
     "--bg": r.bg, "--paper": r.paper, "--paper-hi": r.paperHi, "--paper-lo": r.paperLo, "--ink": r.ink, "--ink-soft": r.inkSoft,
     "--frame": r.frame, "--wood": r.wood, "--wood-hi": r.woodHi, "--wood-lo": r.woodLo, "--on-dark": r.onDark, "--sticker": r.sticker,
     "--accent": r.accent, "--focus": r.focus, "--break": r.break, "--offline": r.offline,
     ...Object.fromEntries(r.members.map((c, i) => [`--m${i}`, c])),
-    "--pf-note": note(r.paper, r.paperHi, r.paperLo),
+    // Panels: the paper note, or the wood panel with its paper inset (4 px corners).
+    "--pf-panel": t.shape === "wood" ? woodPanel : note(r.paper, r.paperHi, r.paperLo),
+    "--panel-slice": t.shape === "wood" ? "4" : "3",
     "--pf-wood": note(r.wood, r.woodHi, r.woodLo),
-    "--pf-wood-panel": pixels(WOOD_PANEL, { O: r.frame, W: r.woodHi, w: r.wood, L: r.woodLo, P: r.paper }),
-    "--pf-inset": pixels(INSET, { O: r.frame, S: r.paperLo, B: r.paperHi }),
-    "--pf-btn": button(BUTTON, r.paper, r.paperHi, r.paperLo),
-    "--pf-btn-hover": button(BUTTON, r.paperHi, r.paperHi, r.paper),
-    "--pf-btn-down": button(BUTTON_DOWN, r.paperLo, r.paperHi, r.inkSoft),
-    "--pf-btn-ink": button(BUTTON, r.ink, r.inkSoft, r.frame),
-    "--pf-btn-ink-down": button(BUTTON_DOWN, r.ink, r.inkSoft, r.frame),
+    "--pf-inset": pixels(stone ? STONE_INSET : INSET, { O: r.frame, S: r.paperLo, B: r.paperHi }),
+    "--pf-btn": button(up, r.paper, r.paperHi, r.paperLo),
+    "--pf-btn-hover": button(up, r.paperHi, r.paperHi, r.paper),
+    "--pf-btn-down": button(down, r.paperLo, r.paperHi, r.inkSoft),
+    "--pf-btn-ink": button(up, r.ink, r.inkSoft, r.frame),
+    "--pf-btn-ink-down": button(down, r.ink, r.inkSoft, r.frame),
   };
+}
+
+export type FontId = "m6x11" | "monogram" | "departure" | "press-start";
+/** Interface fonts. `unit` is the size that draws one font pixel per css px; `lh` the line height at that size. */
+export const fonts: Record<FontId, { label: string; family: string; unit: number; lh: number }> = {
+  m6x11: { label: "m6x11", family: `"m6x11"`, unit: 16, lh: 18 },
+  monogram: { label: "Monogram", family: `"Monogram"`, unit: 16, lh: 16 },
+  departure: { label: "Departure Mono", family: `"Departure Mono"`, unit: 11, lh: 14 },
+  "press-start": { label: "Press Start 2P", family: `"Press Start 2P"`, unit: 8, lh: 12 },
+};
+/** The sizes a font stays crisp at: whole multiples of its grid, from 11 to 33 px. */
+export const fontSizes = (f: FontId) => [1, 2, 3, 4].map((k) => k * fonts[f].unit).filter((px) => px >= 11 && px <= 33);
+
+export interface Look {
+  font: FontId;
+  /** In css px; one of `fontSizes(font)`. */
+  size: number;
+  panels: PanelTheme;
+}
+export const DEFAULT_LOOK: Look = { font: "m6x11", size: 16, panels: "notes" };
+
+/** The CSS variables for a Look's type. A size off the font's grid falls back to its first size. */
+export function lookVars(l: Look): Record<string, string> {
+  const f = fonts[l.font];
+  const size = fontSizes(l.font).includes(l.size) ? l.size : fontSizes(l.font)[0];
+  return { "--font": `${f.family}, ui-monospace, monospace`, "--fs": `${size}px`, "--fs-2": `${size * 2}px`, "--lh": `${(f.lh * size) / f.unit}px` };
+}
+
+const LOOK_KEY = "mitsein:look";
+/** This device's saved Look. */
+export function loadLook(): Look {
+  try {
+    const saved = JSON.parse(localStorage.getItem(LOOK_KEY) ?? "{}");
+    const look = { ...DEFAULT_LOOK, ...saved };
+    if (!(look.font in fonts)) look.font = DEFAULT_LOOK.font;
+    if (!(look.panels in panelThemes)) look.panels = DEFAULT_LOOK.panels;
+    return look;
+  } catch {
+    return { ...DEFAULT_LOOK };
+  }
 }
 
 /** The colour of the Member at Desk `desk`, for a `--member` property. */
@@ -105,14 +173,31 @@ export const memberStyle = (members: readonly { uid: string; desk: number }[], u
   return m ? `--member: ${memberColor(m.desk)}` : undefined;
 };
 
-/** The palette list last written to the page; a new list (or variant) writes again. */
-let applied: Roles | undefined;
+let look = loadLook();
+let variant: Variant = "day";
+/** What was last written to the page: the palette list and panel theme. A change to either writes again. */
+let applied: [Roles, PanelTheme] | undefined;
+
+function write(root: HTMLElement) {
+  applied = [palettes[variant], look.panels];
+  root.dataset.variant = variant;
+  root.dataset.panels = look.panels;
+  for (const [k, val] of Object.entries({ ...themeVars(variant, look.panels), ...lookVars(look) })) root.style.setProperty(k, val);
+}
 
 /** Puts the variant for `phase` on the page. Cheap to call every second: it writes only on a change. */
 export function applyLighting(phase: LightPhase, root: HTMLElement = document.documentElement) {
-  const v = variantFor(phase);
-  if (palettes[v] === applied) return;
-  applied = palettes[v];
-  root.dataset.variant = v;
-  for (const [k, val] of Object.entries(themeVars(v))) root.style.setProperty(k, val);
+  variant = variantFor(phase);
+  if (applied && applied[0] === palettes[variant] && applied[1] === look.panels) return;
+  write(root);
 }
+
+/** Saves and shows a new Look on this device. */
+export function setLook(l: Look, root: HTMLElement = document.documentElement) {
+  look = { ...l, size: fontSizes(l.font).includes(l.size) ? l.size : fontSizes(l.font)[0] };
+  try {
+    localStorage.setItem(LOOK_KEY, JSON.stringify(look));
+  } catch {}
+  write(root);
+}
+export const currentLook = () => look;

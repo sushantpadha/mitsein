@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { themeVars, variantFor } from "../src/theme";
+import { fontSizes, lookVars, panelThemes, themeVars, variantFor, type PanelTheme } from "../src/theme";
 
 // Resurrect 64 by Kerrie Lake, as listed on https://lospec.com/palette-list/resurrect-64
 const R64 = new Set(
@@ -13,6 +13,16 @@ const R64 = new Set(
 const colours = (s: string) => s.toLowerCase().match(/#[0-9a-f]{6}/g) ?? [];
 
 describe("themeVars", () => {
+  for (const v of ["day", "night"] as const)
+    for (const t of Object.keys(panelThemes) as PanelTheme[])
+      it(`draws every ${v} colour of the ${t} panels, frames included, from Resurrect 64`, () => {
+        const all = Object.values(themeVars(v, t)).flatMap((s) => colours(decodeURIComponent(s)));
+        expect(all.length).toBeGreaterThan(20);
+        expect(all.filter((c) => !R64.has(c))).toEqual([]);
+      });
+  it("gives each panel theme its own paper", () => {
+    expect(new Set(Object.keys(panelThemes).map((t) => themeVars("day", t as PanelTheme)["--paper"])).size).toBe(3);
+  });
   for (const v of ["day", "night"] as const) {
     it(`draws every ${v} colour, frames included, from Resurrect 64`, () => {
       const all = Object.values(themeVars(v)).flatMap((s) => colours(decodeURIComponent(s)));
@@ -37,5 +47,26 @@ describe("variantFor", () => {
     expect(variantFor("day")).toBe("day");
     expect(variantFor("dusk")).toBe("night");
     expect(variantFor("night")).toBe("night");
+  });
+});
+
+describe("fontSizes", () => {
+  it("offers each pixel font only at whole multiples of its own grid", () => {
+    expect(fontSizes("m6x11")).toEqual([16, 32]);
+    expect(fontSizes("monogram")).toEqual([16, 32]);
+    expect(fontSizes("departure")).toEqual([11, 22, 33]);
+    expect(fontSizes("press-start")).toEqual([16, 24, 32]);
+  });
+});
+
+describe("lookVars", () => {
+  it("sets the font at the chosen size, with the large size at twice that", () => {
+    const v = lookVars({ font: "departure", size: 22, panels: "notes" });
+    expect(v["--fs"]).toBe("22px");
+    expect(v["--fs-2"]).toBe("44px");
+    expect(v["--font"]).toContain("Departure Mono");
+  });
+  it("falls back to the font's first size when the saved one is off its grid", () => {
+    expect(lookVars({ font: "m6x11", size: 22, panels: "notes" })["--fs"]).toBe("16px");
   });
 });

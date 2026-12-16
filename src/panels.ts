@@ -1,5 +1,6 @@
 // The Send, Timer and Me panels. Each is built once and updated with the
 // latest view, so inputs keep focus while the Room streams changes.
+import { currentLook, fontSizes, fonts, panelThemes, setLook, type FontId, type PanelTheme } from "./theme";
 import { WORKING_ON_MAX } from "./working-on";
 import { hoursText, togetherTime, weekStart } from "./together";
 import { accessories, actionArt, baseNames, tints, type AccessoryPlace } from "./assets";
@@ -241,6 +242,39 @@ function soundsSection(): Panel {
   };
 }
 
+/** Appearance, per device: the interface font, its size (only sizes on the font's pixel grid) and the panel theme. */
+function appearanceSection(): Panel {
+  const fontBtns = (Object.keys(fonts) as FontId[]).map((f) =>
+    h("button", { class: "btn small choice", "data-font": f, style: `font-family: ${fonts[f].family}`, onclick: () => (setLook({ ...currentLook(), font: f }), sync()) }, fonts[f].label),
+  );
+  const sizeRow = h("div", { class: "row", role: "group", "aria-label": "Text size" });
+  const panelBtns = (Object.keys(panelThemes) as PanelTheme[]).map((t) =>
+    h("button", { class: "btn small choice", "data-panels": t, onclick: () => (setLook({ ...currentLook(), panels: t }), sync()) }, panelThemes[t].label),
+  );
+  function sync() {
+    const l = currentLook();
+    for (const b of fontBtns) b.setAttribute("aria-pressed", String(b.dataset.font === l.font));
+    for (const b of panelBtns) b.setAttribute("aria-pressed", String(b.dataset.panels === l.panels));
+    sizeRow.replaceChildren(
+      h("span", { class: "label" }, "Size"),
+      ...fontSizes(l.font).map((px) =>
+        h("button", { class: "btn small choice", "aria-pressed": String(px === l.size), onclick: () => (setLook({ ...l, size: px }), sync()) }, `${px} px`),
+      ),
+    );
+  }
+  sync();
+  return {
+    el: section(
+      "Appearance",
+      h("div", { class: "row", role: "group", "aria-label": "Font" }, h("span", { class: "label" }, "Font"), ...fontBtns),
+      sizeRow,
+      h("div", { class: "row", role: "group", "aria-label": "Panels" }, h("span", { class: "label" }, "Panels"), ...panelBtns),
+      h("p", { class: "muted" }, "Saved on this device."),
+    ),
+    update: () => {},
+  };
+}
+
 function stack(...panels: Panel[]): Panel {
   return { el: h("div", { class: "panel-stack" }, ...panels.map((p) => p.el)), update: (v) => panels.forEach((p) => p.update(v)) };
 }
@@ -375,7 +409,7 @@ export function actionsPanel(ctx: RoomContext): Panel {
 }
 
 export function mePanel(ctx: RoomContext): Panel {
-  return stack(characterEditor(), soundsSection(), roomSettings(ctx), account(ctx));
+  return stack(characterEditor(), soundsSection(), appearanceSection(), roomSettings(ctx), account(ctx));
 }
 
 

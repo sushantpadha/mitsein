@@ -427,8 +427,10 @@ export const motionArt = {
 };
 
 export const icons = {
-  phone: pix(["ooooo", "owwwo", "owwwo", "owwwo", "ooooo"].map((r) => r), {}),
-  desktop: pix(["ooooooo", "owwwwwo", "owwwwwo", "ooooooo", "..ooo.."]),
+  // A small phone, 4x6: screen and a chin.
+  phone: pix(["oooo", "osso", "osso", "osso", "oooo", "oooo"], { s: "#8fd3ff" }),
+  // A desktop, 11x7: monitor on a stand, and a CPU tower with a power light.
+  desktop: pix(["ooooooo.ooo", "ossssso.ogo", "ossssso.olo", "ossssso.ogo", "ooooooo.ogo", "...o....ogo", "..ooo...ooo"], { s: "#8fd3ff", g: "#9babb2", l: "#1ebc73" }),
   // A Mug, 7x7; its fill is drawn by CSS from the level.
   mug: pix(["o....o.", "o....oo", "o....o.o", "o....oo", "o....o.", ".oooo..", "......."]),
   // A Water Bottle, 4x8; its fill is drawn by CSS from the level.
