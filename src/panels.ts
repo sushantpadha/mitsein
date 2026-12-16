@@ -4,6 +4,7 @@ import { accessories, actionArt, baseNames, tints, type AccessoryPlace } from ".
 import { h } from "./dom";
 import { client } from "./firebase";
 import { notifier } from "./notifier";
+import { alertLabels, loadAlertPrefs, saveAlertPrefs, type AlertKind } from "./room-alerts";
 import { drinkInfo, drinkName, type DrinkKind } from "./drinks";
 import { actionKinds, BOTTLE_FULL, physicalKinds, type Character, type Vessel } from "./room-client";
 import { groups, soundIds, soundLabels, type SoundGroup } from "./sound-policy";
@@ -240,12 +241,23 @@ function stack(...panels: Panel[]): Panel {
   return { el: h("div", { class: "panel-stack" }, ...panels.map((p) => p.el)), update: (v) => panels.forEach((p) => p.update(v)) };
 }
 
-/** Alerts and Pop out, then the Danger group: Reset link, Leave Room, Sign out. */
+/** Alerts (with the opt-in Room alerts) and Pop out, then the Danger group: Reset link, Leave Room, Sign out. */
 function account(ctx: RoomContext): Panel {
   let view: RoomView | undefined;
   const notify = h("button", { class: "btn small", onclick: async () => (await notifier.request(), syncNotify()) }, "Turn on alerts");
+  // Opt-in Room alerts, per device.
+  const alertBoxes = (Object.keys(alertLabels) as AlertKind[]).map((k) =>
+    h(
+      "label",
+      { class: "check" },
+      h("input", { type: "checkbox", checked: loadAlertPrefs()[k], onchange: (e: Event) => saveAlertPrefs({ ...loadAlertPrefs(), [k]: (e.target as HTMLInputElement).checked }) }),
+      ` ${alertLabels[k]}`,
+    ),
+  );
+  const alertChoices = h("fieldset", { class: "alert-choices" }, h("legend", {}, "Also alert me when someone"), ...alertBoxes);
   const syncNotify = () => {
     const p = notifier.permission();
+    alertChoices.hidden = !notifier.supported();
     notify.hidden = !notifier.supported();
     notify.disabled = p !== "default";
     notify.textContent = p === "granted" ? "Alerts on" : p === "denied" ? "Alerts blocked" : "Turn on alerts";
@@ -254,6 +266,7 @@ function account(ctx: RoomContext): Panel {
     el: section(
       "Account",
       h("div", { class: "row" }, notify, ctx.popOut ? h("button", { class: "btn small", onclick: ctx.popOut }, "Pop out") : null),
+      alertChoices,
       h(
         "details",
         { class: "advanced danger" },
