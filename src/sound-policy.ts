@@ -43,7 +43,8 @@ export interface SoundSettings {
 export const defaultSettings = (): SoundSettings => ({ volume: 0.3, groups: { effects: true, music: true, ambient: true }, off: [] });
 
 /** Music and ambient loops play only during my own Focus, on this device, when their toggle is on and the volume is up. */
-export const bedPlays = (group: "music" | "ambient", s: SoundSettings, myFocus: boolean) => myFocus && s.groups[group] && s.volume > 0;
+/** Music plays in my Focus or on my Radio Break; the ambient loop only in my Focus. */
+export const bedPlays = (group: "music" | "ambient", s: SoundSettings, myFocus: boolean, radio = false) => (myFocus || (radio && group === "music")) && s.groups[group] && s.volume > 0;
 
 /** How much quieter other Members are. */
 export const OTHERS_GAIN = 0.5;

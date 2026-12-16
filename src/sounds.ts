@@ -155,7 +155,8 @@ function playNow(sound: SoundId, volume: number, pan: number) {
 
 // Music and ambient: plain audio elements, made on first use, so nothing loads until a Focus starts.
 // They are local, unsynced and keep playing in a background tab.
-export const tracks = ["lofi-1-late-tea", "lofi-2-window-seat", "lofi-3-slow-lamp", "lofi-4-paper-planes", "lofi-5-last-train"] as const;
+import { tracks } from "./radio";
+export { tracks };
 export const loops = ["rain", "cafe", "fireplace", "wind"] as const;
 export type Loop = (typeof loops)[number];
 export const loopLabels: Record<Loop, string> = { rain: "Rain", cafe: "Café", fireplace: "Fireplace", wind: "Wind" };
@@ -171,11 +172,13 @@ let loop: Loop = (() => {
 })();
 let track = 0;
 let focusing = false;
+/** The Radio track I hear and when it was picked, or null off a Radio Break. */
+let radio: { track: number; at?: number } | null = null;
 let musicEl: HTMLAudioElement | null = null;
 let ambientEl: HTMLAudioElement | null = null;
 
 function bed() {
-  const music = bedPlays("music", settings, focusing);
+  const music = bedPlays("music", settings, focusing, !!radio);
   const ambient = bedPlays("ambient", settings, focusing);
   if (music) {
     if (!musicEl) {
@@ -183,8 +186,14 @@ function bed() {
       musicEl.preload = "none";
       musicEl.addEventListener("ended", () => sounds.nextTrack());
     }
-    const src = new URL(file(tracks[track]), location.href).href;
-    if (musicEl.src !== src) musicEl.src = src;
+    const src = new URL(file(tracks[radio ? radio.track : track]), location.href).href;
+    // The Radio loops its pick and joins it where the others are; my Focus music moves on.
+    musicEl.loop = !!radio;
+    if (musicEl.src !== src) {
+      musicEl.src = src;
+      const at = radio?.at;
+      if (at) musicEl.addEventListener("loadedmetadata", () => musicEl && isFinite(musicEl.duration) && (musicEl.currentTime = ((Date.now() - at) / 1000) % musicEl.duration), { once: true });
+    }
     musicEl.volume = settings.volume;
     if (musicEl.paused) void musicEl.play().catch(() => {}); // refused before a gesture: the next tick retries
   } else musicEl?.pause();
@@ -206,6 +215,11 @@ export const sounds = {
   /** Tell the audio whether I am in a Focus; called every tick. */
   focus(on: boolean) {
     focusing = on;
+    bed();
+  },
+  /** Tell the audio what my Radio plays (see radioFor); called every tick. */
+  radio(next: { track: number; at?: number } | null) {
+    radio = next;
     bed();
   },
   nextTrack() {

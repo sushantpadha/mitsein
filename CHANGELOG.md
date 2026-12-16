@@ -15,6 +15,7 @@ All notable changes to Mitsein are recorded here. The format follows [Keep a Cha
 - **Focus Plant:** a plant on a shelf by the window grows as the Room adds up Focus time, from a sprout at the start to flowers at 100 hours.
 - **This week:** the Timer tab shows how long you focused together with the others since Monday, in total and with each Member.
 - **More alerts:** in ⚙ Account, choose to be alerted when someone comes Online, starts a Break or invites you to one. Each is off until you turn it on, and saved per device.
+- **Radio:** a Break Activity. Tap the radio in front of the Couch to listen on your Break; tap it again to change the Lofi track for everyone on that Break.
 
 ## [v0.1.0] - TBD
 

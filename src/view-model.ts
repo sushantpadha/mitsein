@@ -2,6 +2,7 @@
 import { deskLayout, type DeskSpot } from "./desk-layout";
 import { deriveTimer, type BreakActivity, type Timer } from "./timers";
 import { focusSpans, type Span } from "./together";
+import type { RawRadio } from "./radio";
 import { drinkOf, type DrinkKind } from "./drinks";
 import { BOTTLE_FULL, CHAT_SIZE, EVENT_TTL, FRESH_TOWER, GROUP_CHAT, MUG_FULL, pairId, reactionKey, type ActionKind, type Character, type PhysicalKind, type ChatMessage, type Device, type RawChat, type RawEvent, type RawRoom, type RawTower, type RoomState, type RoomTheme } from "./room-client";
 
@@ -87,6 +88,8 @@ export interface RoomView {
   focusSpans: Record<string, Span[]>;
   /** The Room's total Focus minutes, which the Focus Plant grows with. */
   focusTotal: number;
+  /** The Room's radio pick, if any. */
+  radio?: RawRadio;
 }
 
 const towerOf = (t: RawTower | undefined): RoomView["tower"] =>
@@ -197,7 +200,7 @@ export function roomView(state: RoomState, me: string, now: number): RoomView {
     const focusHost = members.find((o) => o.uid === m.timer.joinedFocusOf);
     if (m.timer.joinedFocusOf && (focusHost?.timer.phase !== "focus" || focusHost.timer.endsAt !== m.timer.endsAt)) delete m.timer.joinedFocusOf;
   }
-  return { name: room.meta.name, theme: room.meta.theme ?? "lofi", jamLink: room.meta.jamLink, joinKey: room.meta.joinKey, members, events, inbox, physical, invitations, football: room.football ?? FOOTBALL_HOME, tower: towerOf(room.tower), groupChat: room.chat?.group, lastRead: room.members[me]?.lastRead ?? {}, focusSpans: Object.fromEntries(members.map((m) => [m.uid, focusSpans(room.focusLog?.[m.uid], room.timers?.[m.uid], now)])), focusTotal: room.focusTotal ?? 0 };
+  return { name: room.meta.name, theme: room.meta.theme ?? "lofi", jamLink: room.meta.jamLink, joinKey: room.meta.joinKey, members, events, inbox, physical, invitations, football: room.football ?? FOOTBALL_HOME, tower: towerOf(room.tower), groupChat: room.chat?.group, lastRead: room.members[me]?.lastRead ?? {}, focusSpans: Object.fromEntries(members.map((m) => [m.uid, focusSpans(room.focusLog?.[m.uid], room.timers?.[m.uid], now)])), focusTotal: room.focusTotal ?? 0, radio: room.radio };
 }
 
 /** A chat's messages, oldest first. */

@@ -400,7 +400,7 @@ export function timerPanel(ctx: RoomContext): Panel {
     onchange: () => client.setWorkingOn(ctx.roomId, workingOn.value).catch((e) => console.warn("Not saved:", e)),
     onkeydown: (e: KeyboardEvent) => e.key === "Enter" && workingOn.blur(),
   });
-  const activities: [BreakActivity, string][] = [["couch", "Couch"], ["football", "Football"], ["stand", "Stand"], ["arcade", "Play minigames"]];
+  const activities: [BreakActivity, string][] = [["couch", "Couch"], ["football", "Football"], ["stand", "Stand"], ["radio", "Radio"], ["arcade", "Play minigames"]];
   const activityBtns = activities.map(([a, label]) =>
     h(
       "button",

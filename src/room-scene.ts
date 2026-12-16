@@ -8,12 +8,13 @@ import { accessoryArt, actionArt, bases, blushSprite, deskProps, furniture, gift
 import { machinePlan, motions, nextMotion, TOP_UP_MS, TRIP_STEP, type MachinePlan, type Motion } from "./motion";
 import {
   besideSpot, bodyAt, type Box, COUCH, couchSpot, DESK_H, DESK_W, footballFloor, footballSpot, iso, kickTarget, propPlaces, REFILL_CUP, REFILL_MACHINE, REFILL_SPOT, ROOM_H, ROOM_W, roll, route, standSpot, steps, ARCADE, arcadeSpot,
-  WALL, WATER_CUP, WATER_SPOT, WATER_STATION, lowRoute, machineSpot, solidCounter, sweep, DESK_SIGN, FOCUS_PLANT,
+  WALL, WATER_CUP, WATER_SPOT, WATER_STATION, lowRoute, machineSpot, solidCounter, sweep, DESK_SIGN, FOCUS_PLANT, RADIO,
 } from "./desk-layout";
 import { signText } from "./working-on";
 import { h, svg } from "./dom";
 import { atArcade } from "./timers";
 import { plantLabel, plantStage } from "./focus-plant";
+import { radioFor, trackLabel } from "./radio";
 import { drinkInfo, drinkName, drinkOf, type DrinkKind } from "./drinks";
 import { BOTTLE_FULL, MUG_FULL, type Character, type RoomTheme, type Vessel } from "./room-client";
 import type { EventView, MemberView, RoomView } from "./view-model";
@@ -110,6 +111,8 @@ export interface SceneHandlers {
   onKick?(path: Pt[]): void;
   /** Tapped the arcade cabinet while my Break Activity is minigames. */
   onGame?(): void;
+  /** The radio was tapped: listen on my Break, or pick the next track if I already am. */
+  onRadio?(): void;
   /** My Character's working motion took a sip from my Mug or Water Bottle. */
   onSip?(drink: Vessel): void;
   /** Someone's drink starts to fill at the machine. */
@@ -379,6 +382,7 @@ export function createScene(handlers: SceneHandlers) {
   let ballAt: Pt = { x: 0, y: 0 };
   // The arcade cabinet: where Members off playing a game stand. Tapping it opens my game.
   const arcade = named(tappable(stand(furniture.arcade, ARCADE.x, ARCADE.y), "Pick a minigame", () => myGamer() && handlers.onGame?.()), "arcade");
+  const radio = named(tappable(stand(furniture.radio, RADIO.x, RADIO.y), "Radio", () => handlers.onRadio?.()), "radio");
   const couch = named(sprite(furniture.couch), "couch");
   place(couch, COUCH.x, COUCH.y, COUCH.feet);
   // The Focus Plant: its sprite changes with the Room's total Focus (see update).
@@ -394,6 +398,7 @@ export function createScene(handlers: SceneHandlers) {
     ball,
     arcade,
     focusPlant,
+    radio,
   );
   const myGamer = () => {
     const me = last?.members.find((m) => m.isMe);
@@ -779,7 +784,9 @@ export function createScene(handlers: SceneHandlers) {
   function goalOf(m: MemberView, view: RoomView) {
     const { atDesk, facing } = m.spot;
     if (m.timer.phase !== "break") return { at: atDesk, pose: "desk" as Pose, face: facing };
-    const same = view.members.filter((o) => o.timer.phase === "break" && o.activity === m.activity);
+    // Radio listeners sit on the Couch with the couch sitters.
+    const seat = (a: string) => (a === "radio" ? "couch" : a);
+    const same = view.members.filter((o) => o.timer.phase === "break" && seat(o.activity) === seat(m.activity));
     const k = same.indexOf(m);
     if (m.activity === "football") {
       const { face, ...at } = footballSpot(view.football, k);
@@ -1143,6 +1150,12 @@ export function createScene(handlers: SceneHandlers) {
       }
       focusPlant.setAttribute("aria-label", plantLabel(view.focusTotal));
       focusPlant.title = plantLabel(view.focusTotal);
+      // The radio bobs while anyone listens; its label says what I hear, or how to tune in.
+      const me = view.members.find((m) => m.isMe);
+      const hearing = me && radioFor(me, view.radio);
+      radio.classList.toggle("playing", view.members.some((m) => m.timer.phase === "break" && m.activity === "radio"));
+      radio.setAttribute("aria-label", hearing ? `Radio: ${trackLabel(hearing.track)}. Next track` : me?.timer.phase === "break" ? "Radio. Listen" : "Radio");
+      radio.title = hearing ? `Radio: ${trackLabel(hearing.track)}` : "Radio";
     },
     /** Makes `motion` the next working motion of `uid`'s Character, if it is seated and can play it. */
     queueMotion(uid: string, motion: Motion) {

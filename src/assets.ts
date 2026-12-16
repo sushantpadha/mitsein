@@ -382,6 +382,8 @@ export const furniture = {
   ].map((r) => r.padEnd(12, ".")), { g: "#5fae5a", G: "#3d7f3f", t: "#c9724a" }),
   // The Focus Plant's six growth stages, sprout to flowering, on a shelf (see focus-plant.ts).
   focusPlant: focusPlantStages(),
+  // The Radio Break Activity's radio: antenna, speaker grille and dial.
+  radio: pix([".......o.", "......o..", "ooooooooo", "oRRRRRRRo", "okwkoRwRo", "owkwoRRRo", "okwkoRwRo", "ooooooooo"], { R: "#c9583c" }),
   football: pix(["..ooo..", ".owwwo.", "owkwkwo", "owwkwwo", "owkwkwo", ".owwwo.", "..ooo.."]),
 };
 

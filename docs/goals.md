@@ -3,7 +3,6 @@
 Ideas we want eventually but haven't specced. When one becomes a GitHub issue, remove it from this list.
 
 - **Desk props per Member.** Each Member picks their own Desk props, stored with their profile.
-- **Music Break Activity.**
 - **Jenga Break Activity.**
 - **Action icon size.** At 1:1 a 16x16 icon is as big as a Character, so the bubbles over Characters may need another look.
 - **`seat` in the glossary.** The code says `seat` throughout `src/desk-layout.ts`, but `GLOSSARY.md` lists "seat" under Desk's _Avoid_. Define it as its own term (where a Character sits at a Desk) or rename it.

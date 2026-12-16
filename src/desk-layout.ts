@@ -91,6 +91,8 @@ export function footballSpot(ball: Pt, k: number): Pt & { face: "left" | "right"
 export const ARCADE: Pt = { x: 26, y: 137 };
 /** Members off playing a game stand in a queue to the cabinet's right, two rows deep, facing it. Tunable. */
 export const arcadeSpot = (k: number): Pt => ({ x: ARCADE.x + 8 + (k >> 1) * 14, y: ARCADE.y - 17 - (k % 2) * 11 });
+/** The radio's feet (bottom-centre): on the rug in front of the Couch's right end. Tunable. */
+export const RADIO: Pt = { x: 130, y: 138 };
 /** Fixed furniture feet, and where a Character stands to use the machines. */
 /** The Focus Plant's shelf on the back wall, right of the window: its bottom centre. Tunable. */
 export const FOCUS_PLANT = { x: 141, y: 30 };
