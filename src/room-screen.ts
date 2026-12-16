@@ -348,7 +348,17 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
   let sceneK = 1;
   let popFrom: HTMLElement | undefined;
   const drinkPop = h("div", { class: "drink-pop", role: "group", "aria-label": "Choose drink", hidden: true, onkeydown: (e: KeyboardEvent) => e.key === "Escape" && closeDrinkPop() });
+  /** With no activity in the Drink choice for this long, it refills the same Drink. */
+  const AUTO_REFILL_MS = 60_000;
+  let autoRefill: { timer: number; pick: () => void } | undefined;
+  const stopAutoRefill = () => (autoRefill && clearTimeout(autoRefill.timer), (autoRefill = undefined));
+  const armAutoRefill = (pick: () => void) => {
+    stopAutoRefill();
+    autoRefill = { pick, timer: window.setTimeout(pick, AUTO_REFILL_MS) };
+  };
+  for (const ev of ["pointerdown", "pointermove", "keydown", "wheel"]) drinkPop.addEventListener(ev, () => autoRefill && armAutoRefill(autoRefill.pick));
   function closeDrinkPop() {
+    stopAutoRefill();
     if (drinkPop.hidden) return;
     drinkPop.hidden = true;
     popFrom?.focus();
@@ -389,6 +399,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     drinkPop.style.maxWidth = `${(ROOM_W - 22) * sceneK}px`;
     drinkPop.hidden = false;
     (drinkPop.firstElementChild as HTMLElement).focus();
+    armAutoRefill(choose(same));
   }
   const sceneBox = h("div", { class: "scene-box" }, scene.el, drinkPop);
   /** Dev Effects viewer: held effects laid over the view the scene draws. */

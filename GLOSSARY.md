@@ -38,7 +38,7 @@ A Member who is connected but idle or hidden for a while, or who chose to appear
 _Avoid_: Idle, busy
 
 **Offline**:
-A Member who is not connected. Their Desk stays, with their Character asleep.
+A Member who is not connected. Their Desk stays, with their Character asleep at it.
 
 ## Interactions
 
@@ -170,7 +170,7 @@ Copying another Member's Focus and Break: you join their Focus, or join their Br
 _Avoid_: Spectate, mirror
 
 **Break Invitation**:
-The offer a Member's Character makes to the Room when that Member starts a Break.
+The offer a Member's Character makes to the Room when that Member starts a Break. It ends when that Member goes Offline; anyone who already joined keeps the Break's end time.
 _Avoid_: Break request, break notification
 
 **Jam link**:
