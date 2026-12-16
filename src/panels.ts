@@ -40,6 +40,8 @@ export interface RoomContext {
   refillMug(): void;
   /** Walks my Character to the Arcade (if not there) and pops the list of minigames. */
   openArcade?(): void;
+  /** Tunes me in to the radio and pops its track list. */
+  openRadio?(): void;
   /** Who I follow, if anyone: I copy their Break and Break Activity. */
   following?(): string | null;
   follow?(uid: string | null): void;
@@ -407,7 +409,7 @@ export function timerPanel(ctx: RoomContext): Panel {
       {
         class: "btn small",
         "data-activity": a,
-        onclick: () => (a === "arcade" && ctx.openArcade ? ctx.openArcade() : client.setBreakActivity(ctx.roomId, a).catch((e) => console.warn("Activity not set:", e))),
+        onclick: () => (a === "arcade" && ctx.openArcade ? ctx.openArcade() : a === "radio" && ctx.openRadio ? ctx.openRadio() : client.setBreakActivity(ctx.roomId, a).catch((e) => console.warn("Activity not set:", e))),
       },
       label,
     ),

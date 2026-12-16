@@ -348,6 +348,8 @@ interface Parts {
   ask?: { to: string; level: number; held?: boolean; timer?: number; home: () => void };
   /** Giving or getting a Kiss or Hug. */
   phys: boolean;
+  /** Side-on at the Desk, writing in the notebook. */
+  writing?: boolean;
   pos: Pt;
   /** A running walk interval or trip pause timeout. */
   walk?: number;
@@ -611,6 +613,13 @@ export function createScene(handlers: SceneHandlers) {
     p.held.replaceChildren();
     p.held.className = `held held-${motion}${m.spot.mirror ? " mirror" : ""}`;
     p.paws.classList.toggle("mirror", m.spot.mirror);
+    // Writing turned the Character side-on to its notebook; anything else turns it back.
+    if (p.writing && motion !== "notebook") {
+      p.writing = false;
+      if (p.act === "giver writing") p.act = "";
+      if (!p.walking) p.face = m.spot.facing;
+      paint(p);
+    }
     if (!motion) return;
     // The prop's anchor in Room px, pulled into the Character's reach. Drawn over the Character, which sits in front of the Desk.
     const { desk, atDesk, mirror } = m.spot;
@@ -646,9 +655,19 @@ export function createScene(handlers: SceneHandlers) {
       if (motion === "mug") setMug(s, m.mug);
       else setBottle(s, m.bottle);
       hold([s], icons[motion], atDesk.y + REACH.mouth.y + spriteSize(icons[motion]).h / 2, atDesk.x + (mirror ? 16 - REACH.mouth.x : REACH.mouth.x));
-    } else if (motion === "notebook" || motion === "plant") {
-      const art = motion === "notebook" ? motionArt.page : motionArt.can;
-      hold(art.map((f) => svg(f)), art[0], paw[1] + 1);
+    } else if (motion === "notebook") {
+      // The notebook lies behind the Character, so it turns side-on to write: no paws in front, the page on the Desk behind.
+      p.writing = true;
+      p.paws.hidden = true;
+      p.act = "giver writing";
+      p.face = ax < atDesk.x + 8 ? "left" : "right";
+      paint(p);
+      const art = motionArt.page;
+      const { w, h: hh } = spriteSize(art[0]);
+      p.held.append(...art.map((f) => svg(f)));
+      place(p.held, Math.round(ax - w / 2), Math.round(ay - hh / 2), atDesk.y);
+    } else if (motion === "plant") {
+      hold(motionArt.can.map((f) => svg(f)), motionArt.can[0], paw[1] + 1);
     }
   }
 
@@ -680,7 +699,7 @@ export function createScene(handlers: SceneHandlers) {
     clearTimeout(p.motionTimer);
     p.motionTimer = p.motion = p.queued = undefined;
     p.awayMs = 0;
-    if (!p.paws.hidden) show(p, m, undefined);
+    if (!p.paws.hidden || p.writing) show(p, m, undefined);
   }
 
   /** Solid-pixel counters for a low walk by `walker`: every Desk and seated Character, and the same without one Member's Desk. */
@@ -1165,7 +1184,7 @@ export function createScene(handlers: SceneHandlers) {
       const me = view.members.find((m) => m.isMe);
       const hearing = me && radioFor(me, view.radio);
       radio.classList.toggle("playing", view.members.some((m) => m.timer.phase === "break" && m.activity === "radio"));
-      radio.setAttribute("aria-label", hearing ? `Radio: ${trackLabel(hearing.track)}. Next track` : me?.timer.phase === "break" ? "Radio. Listen" : "Radio");
+      radio.setAttribute("aria-label", hearing ? `Radio: ${trackLabel(hearing.track)}. Choose track` : me?.timer.phase === "break" ? "Radio. Choose track" : "Radio");
       radio.title = hearing ? `Radio: ${trackLabel(hearing.track)}` : "Radio";
       arcade.setAttribute("aria-label", myGamer() ? "Pick a minigame" : "Arcade: high scores");
       const phase = `light light-${lightPhase(new Date())}`;

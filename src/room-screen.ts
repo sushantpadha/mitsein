@@ -7,7 +7,7 @@ import { client } from "./firebase";
 import { inboxCard, physicalSentence, reactionPopover } from "./inbox";
 import { notifier } from "./notifier";
 import { loadAlertPrefs, roomAlerts } from "./room-alerts";
-import { nextRadioTrack, radioFor } from "./radio";
+import { radioFor, trackLabel, tracks } from "./radio";
 import { arcadeLines } from "./arcade-scores";
 import { timerSound, type SoundId } from "./sound-policy";
 import type { Timer } from "./timers";
@@ -20,7 +20,7 @@ import { openGameFrame, type GameFrame } from "./game-frame";
 import type { ReactionKind, RoomState, Vessel } from "./room-client";
 import { drinkGroups, drinkInfo, drinkName, type DrinkKind } from "./drinks";
 import { createScene, fitScale, ROOM_H, ROOM_W } from "./room-scene";
-import { ARCADE } from "./desk-layout";
+import { ARCADE, RADIO } from "./desk-layout";
 import { atArcade } from "./timers";
 import { createStrip } from "./status-strip";
 import { createHopLauncher } from "./hop/launcher";
@@ -111,6 +111,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
   const hopLauncher = createHopLauncher({ roomId, me: me.uid, host: () => stage, hear, onLeave: () => leaveGame() });
   const ctx = {
     openArcade: () => openArcade(),
+    openRadio: () => popRadio(),
     following: () => following,
     follow: (uid: string | null) => {
       following = uid;
@@ -290,6 +291,30 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     drinkPop.hidden = false;
     (drinkPop.firstElementChild as HTMLElement).focus();
   }
+  /** Pops the Lofi tracks beside the radio, the one I hear marked; picking one tunes me in and plays it for the Room. */
+  function popRadio() {
+    const mine = view?.members.find((m) => m.isMe);
+    if (!mine || mine.timer.phase !== "break") return;
+    closeDrinkPop();
+    const hearing = radioFor(mine, view!.radio);
+    if (!hearing) client.setBreakActivity(roomId, "radio").catch((e) => console.warn("Radio:", e));
+    const now = hearing?.track ?? 0;
+    const play = (t: number) => () => {
+      closeDrinkPop();
+      if (t === now) return;
+      (hearing ? Promise.resolve() : client.setBreakActivity(roomId, "radio")).then(() => client.setRadio(roomId, t)).catch((e) => console.warn("Radio:", e));
+    };
+    drinkPop.setAttribute("aria-label", "Choose a track");
+    drinkPop.classList.add("arcade-pop");
+    drinkPop.replaceChildren(
+      ...tracks.map((_, t) => h("button", { class: `btn small radio-track${t === now ? " now" : ""}`, "aria-pressed": String(t === now), onclick: play(t) }, `${t === now ? "▶ " : ""}${trackLabel(t)}`)),
+    );
+    drinkPop.style.left = `${Math.max(4, RADIO.x - 60) * sceneK}px`;
+    drinkPop.style.top = `${(RADIO.y - 90) * sceneK}px`;
+    drinkPop.style.maxWidth = `${(ROOM_W - 8) * sceneK}px`;
+    drinkPop.hidden = false;
+    ((drinkPop.querySelector(".now") ?? drinkPop.firstElementChild) as HTMLElement).focus();
+  }
   const react = (ids: string[], kind: ReactionKind) => {
     closeInbox();
     client.react(roomId, ids, kind).catch((e) => console.warn("Reaction not sent:", e));
@@ -310,12 +335,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     onPour: (by, vessel) => hear(vessel === "mug" ? "pour" : "fill", by),
     onSip: (drink) => client.sip(roomId, drink).catch((e) => console.warn("Sip not saved:", e)),
     onGame: openArcade,
-    onRadio: () => {
-      const mine = view?.members.find((m) => m.isMe);
-      if (!mine || mine.timer.phase !== "break") return;
-      const hearing = radioFor(mine, view!.radio);
-      (hearing ? client.setRadio(roomId, nextRadioTrack(hearing.track)) : client.setBreakActivity(roomId, "radio")).catch((e) => console.warn("Radio:", e));
-    },
+    onRadio: () => popRadio(),
     onArcadeScores: () => popArcade(true),
     onKick: (path) => client.kickFootball(roomId, path[path.length - 1].x, path[path.length - 1].y, path.slice(0, -1)).catch((e) => console.warn("Kick not sent:", e)),
     onBubble: (g) => {

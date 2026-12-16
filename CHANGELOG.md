@@ -15,9 +15,13 @@ All notable changes to Mitsein are recorded here. The format follows [Keep a Cha
 - **Focus Plant:** a plant on a shelf by the window grows as the Room adds up Focus time, from a sprout at the start to flowers at 100 hours.
 - **This week:** the Timer tab shows how long you focused together with the others since Monday, in total and with each Member.
 - **More alerts:** in ⚙ Account, choose to be alerted when someone comes Online, starts a Break or invites you to one. Each is off until you turn it on, and saved per device.
-- **Radio:** a Break Activity. Tap the radio in front of the Couch to listen on your Break; tap it again to change the Lofi track for everyone on that Break.
+- **Radio:** a Break Activity. Tap the radio in front of the Couch on your Break to see the Lofi tracks, with the playing one marked. Pick one to play it for everyone on that Break.
 - **Arcade high scores:** tap the Arcade cabinet to see the Tower's best height and each Member's best Desk Hop run. The minigame list shows them too.
 - **Lighting:** the Room is tinted for dawn, dusk and night by your own clock, and untinted by day.
+
+### Changed
+
+- **Notebook:** a Character writing in its notebook turns side-on toward it, and the page stays on the Desk behind it.
 
 ## [v0.1.0] - TBD
 

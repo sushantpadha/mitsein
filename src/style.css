@@ -269,7 +269,7 @@ h1, h2 { font-size: 1rem; margin: 0.6em 0; }
 .giver.blushing .body > .side-blush, .blushing:not(.giver) .body > .blush { display: block; }
 .body > .hug-paws { left: -8px; }
 /* The giver's lips and paws draw over the receiver, even a selected or hovered one. */
-.character-btn.giver { z-index: 901 !important; }
+.character-btn.giver:not(.writing) { z-index: 901 !important; }
 .act-kiss .character > .body { translate: var(--lean, 0) 0; animation: nod 3.5s steps(1); }
 .act-hug .character > .body { transform-origin: bottom; animation: squash 3.5s steps(1); }
 /* steps(1) holds each keyframe until the next: one nod, and two 1 px squashes. */
