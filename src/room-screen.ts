@@ -6,6 +6,7 @@ import { h, svg } from "./dom";
 import { client } from "./firebase";
 import { inboxCard, physicalSentence, reactionPopover } from "./inbox";
 import { notifier } from "./notifier";
+import { arcadeLines } from "./arcade-scores";
 import { timerSound, type SoundId } from "./sound-policy";
 import type { Timer } from "./timers";
 import { sounds } from "./sounds";
@@ -260,10 +261,11 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     if (!atArcade(mine.activity)) client.setBreakActivity(roomId, "arcade").catch((e) => ((arcadeAsked = false), console.warn("Activity not set:", e)));
     else refresh();
   }
-  /** Pops every minigame, each with its icon, beside the Arcade cabinet. */
-  function popArcade() {
+  /** Pops every minigame, each with its icon, beside the Arcade cabinet, with the high scores; or only the scores. */
+  function popArcade(scoresOnly = false) {
     if (!view) return;
     closeDrinkPop();
+    const scores = h("div", { class: "arcade-scores", tabindex: -1, "aria-label": "High scores" }, ...arcadeLines(view.members, view.tower.best, hopLauncher.best()).map((l) => h("p", {}, l)));
     const play = (game: "tower" | "hop") => () => {
       closeDrinkPop();
       client
@@ -273,9 +275,10 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     };
     const hop = hopLauncher.label();
     const games: ["tower" | "hop", string][] = [["tower", "Tower"], ["hop", hop.join ? hop.text : "Desk Hop"]];
-    drinkPop.setAttribute("aria-label", "Choose a minigame");
+    drinkPop.setAttribute("aria-label", scoresOnly ? "Arcade high scores" : "Choose a minigame");
     drinkPop.replaceChildren(
-      ...games.map(([g, label]) => h("button", { class: `btn small arcade-game${g === "hop" && hop.join ? " hop-join" : ""}`, onclick: play(g) }, h("span", { class: "arcade-icon", "aria-hidden": "true" }, svg(gameBadges[g])), label)),
+      ...(scoresOnly ? [] : games).map(([g, label]) => h("button", { class: `btn small arcade-game${g === "hop" && hop.join ? " hop-join" : ""}`, onclick: play(g) }, h("span", { class: "arcade-icon", "aria-hidden": "true" }, svg(gameBadges[g])), label)),
+      scores,
     );
     drinkPop.classList.add("arcade-pop");
     drinkPop.style.left = `${4 * sceneK}px`;
@@ -304,6 +307,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     onPour: (by, vessel) => hear(vessel === "mug" ? "pour" : "fill", by),
     onSip: (drink) => client.sip(roomId, drink).catch((e) => console.warn("Sip not saved:", e)),
     onGame: openArcade,
+    onArcadeScores: () => popArcade(true),
     onKick: (path) => client.kickFootball(roomId, path[path.length - 1].x, path[path.length - 1].y, path.slice(0, -1)).catch((e) => console.warn("Kick not sent:", e)),
     onBubble: (g) => {
       inboxKey = null;

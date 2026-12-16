@@ -20,6 +20,8 @@ export interface HopLauncher {
   isOpen(): boolean;
   /** The live run's seed, if one is on. */
   liveSeed(): number | null;
+  /** Each Member's best score, by uid. */
+  best(): Record<string, number>;
   dispose(): void;
 }
 
@@ -138,6 +140,7 @@ export function createHopLauncher(o: LauncherOpts): HopLauncher {
     },
     isOpen: () => !!game,
     liveSeed: () => liveRun(hop, client.now())?.run.seed ?? null,
+    best: () => hop.best ?? {},
     dispose() {
       disposed = true;
       stop();

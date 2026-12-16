@@ -526,6 +526,8 @@ button.bubble { cursor: pointer; box-shadow: 0 0 0 1px var(--accent); }
 .drink-pop .refill-same { grid-column: 1 / -1; padding: 8px; font-weight: bold; }
 .drink-pop.arcade-pop { grid-template-columns: 1fr; }
 .arcade-game { display: flex; align-items: center; gap: 6px; }
+.arcade-scores { font-size: 11px; color: var(--muted); }
+.arcade-scores p { margin: 2px 0; }
 .arcade-icon { line-height: 0; }
 .arcade-icon svg { width: 14px; height: 14px; image-rendering: pixelated; }
 .drink-pop .drink-group { grid-column: 1 / -1; font-size: 0.75em; text-transform: uppercase; opacity: 0.7; }

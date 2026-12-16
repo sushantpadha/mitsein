@@ -108,6 +108,8 @@ export interface SceneHandlers {
   onKick?(path: Pt[]): void;
   /** Tapped the arcade cabinet while my Break Activity is minigames. */
   onGame?(): void;
+  /** The Arcade was tapped by someone not at it: show its high scores. */
+  onArcadeScores?(): void;
   /** My Character's working motion took a sip from my Mug or Water Bottle. */
   onSip?(drink: Vessel): void;
   /** Someone's drink starts to fill at the machine. */
@@ -374,7 +376,7 @@ export function createScene(handlers: SceneHandlers) {
   let ballKey = "";
   let ballAt: Pt = { x: 0, y: 0 };
   // The arcade cabinet: where Members off playing a game stand. Tapping it opens my game.
-  const arcade = named(tappable(stand(furniture.arcade, ARCADE.x, ARCADE.y), "Pick a minigame", () => myGamer() && handlers.onGame?.()), "arcade");
+  const arcade = named(tappable(stand(furniture.arcade, ARCADE.x, ARCADE.y), "Pick a minigame", () => (myGamer() ? handlers.onGame?.() : handlers.onArcadeScores?.())), "arcade");
   const couch = named(sprite(furniture.couch), "couch");
   place(couch, COUCH.x, COUCH.y, COUCH.feet);
   let theme: RoomTheme = "lofi";
@@ -1119,6 +1121,7 @@ export function createScene(handlers: SceneHandlers) {
       const kickable = myKickable();
       ball.disabled = !kickable;
       ball.setAttribute("aria-label", kickable ? "Football. Kick it" : "Football");
+      arcade.setAttribute("aria-label", myGamer() ? "Pick a minigame" : "Arcade: high scores");
     },
     /** Makes `motion` the next working motion of `uid`'s Character, if it is seated and can play it. */
     queueMotion(uid: string, motion: Motion) {
