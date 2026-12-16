@@ -1,5 +1,5 @@
 // One party-frame chip per Member: portrait, name, presence, device,
-// timer, Mug and Water Bottle level. Tapping a chip selects that Member.
+// timer, "Working on" line, Mug and Water Bottle level. Tapping a chip selects that Member.
 import { icons } from "./assets";
 import { h, svg } from "./dom";
 import { drinkInfo } from "./drinks";
@@ -13,6 +13,7 @@ interface Chip {
   presence: HTMLElement;
   device: HTMLElement;
   timer: HTMLElement;
+  work: HTMLElement;
   mug: HTMLElement;
   bottle: HTMLElement;
   bar: HTMLElement;
@@ -35,6 +36,7 @@ export function createStrip(el: HTMLElement, onSelect: (uid: string) => void, ti
     const presence = h("span", { class: "chip-presence" });
     const device = h("span", { class: "chip-device" });
     const timer = h("span", { class: "chip-timer" });
+    const work = h("span", { class: "chip-work" });
     const mug = mugSprite();
     const bottle = bottleSprite();
     const bar = h("span", { class: "bar-fill" });
@@ -42,9 +44,9 @@ export function createStrip(el: HTMLElement, onSelect: (uid: string) => void, ti
       "button",
       { class: "chip", role: "listitem", onclick: () => onSelect(m.uid) },
       portrait,
-      h("span", { class: "chip-body" }, h("span", { class: "chip-top" }, name, device), presence, timer, h("span", { class: "chip-mug" }, mug, h("span", { class: "bar" }, bar), bottle)),
+      h("span", { class: "chip-body" }, h("span", { class: "chip-top" }, name, device), presence, timer, work, h("span", { class: "chip-mug" }, mug, h("span", { class: "bar" }, bar), bottle)),
     );
-    c = { el, portrait, name, presence, device, timer, mug, bottle, bar, key: "" };
+    c = { el, portrait, name, presence, device, timer, work, mug, bottle, bar, key: "" };
     chips.set(m.uid, c);
     return c;
   }
@@ -74,13 +76,14 @@ export function createStrip(el: HTMLElement, onSelect: (uid: string) => void, ti
         c.device.title = m.device && m.presence !== "offline" ? `On ${m.device}` : "";
         const timer = timerText(m, now);
         c.timer.textContent = timer;
+        c.work.textContent = m.workingOn ?? "";
         setMug(c.mug, m.mug);
         setBottle(c.bottle, m.bottle);
         c.bar.style.width = `${Math.round(m.mug.level * 100)}%`;
         c.el.classList.toggle("cooled", m.mug.cooled);
         const mug = m.mug.cooled ? "Mug cooled" : `Mug of ${drinkInfo[m.mug.drink].label} ${Math.round(m.mug.level * 100)}% full`;
         const device = m.device && m.presence !== "offline" ? `, on ${m.device}` : "";
-        c.el.setAttribute("aria-label", `${m.name}${m.isMe ? " (you)" : ""}: ${presence}${device}${timer ? `, ${timer}` : ""}, ${mug}, Water Bottle ${Math.round(m.bottle.level * 100)}% full`);
+        c.el.setAttribute("aria-label", `${m.name}${m.isMe ? " (you)" : ""}: ${presence}${device}${timer ? `, ${timer}` : ""}${m.workingOn ? `, working on ${m.workingOn}` : ""}, ${mug}, Water Bottle ${Math.round(m.bottle.level * 100)}% full`);
         if (!m.isMe) c.el.setAttribute("aria-pressed", String(selected === m.uid));
       }
       for (const [uid, c] of chips) if (!view.members.some((m) => m.uid === uid)) (c.el.remove(), chips.delete(uid));

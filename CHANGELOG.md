@@ -10,6 +10,7 @@ All notable changes to Mitsein are recorded here. The format follows [Keep a Cha
 - **Tower:** a Break Activity in its own Tower Room, with a huge block tower that stays up between Breaks. Members stand around it and take turns pulling a block with a steady-hand meter and stacking it on top. A fall scatters the blocks until someone rebuilds it. The Room keeps its best height.
 - **Desk Hop:** a Break Activity and a two-player endless hopper played on the Desk monitor. Hop across rolling chairs, paper planes and coffee spills, Leap over trouble, outrun the Roomba, and hop onto a knocked-down teammate to revive them. Everyone in a run plays the same world live, and each Member's best score is kept. Each player's view follows their own Character, not the run's leader.
 - **Follow:** tap a Member, then Follow in the Send tab. You join their Break and do what they do on it, including their minigame, until you tap Stop.
+- **Working on:** set a short line in the Timer tab to say what you're working on. It shows on your chip and as a small sign above your Desk.
 
 ## [v0.1.0] - TBD
 

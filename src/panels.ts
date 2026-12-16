@@ -1,5 +1,6 @@
 // The Send, Timer and Me panels. Each is built once and updated with the
 // latest view, so inputs keep focus while the Room streams changes.
+import { WORKING_ON_MAX } from "./working-on";
 import { accessories, actionArt, baseNames, tints, type AccessoryPlace } from "./assets";
 import { h } from "./dom";
 import { client } from "./firebase";
@@ -374,6 +375,15 @@ export function timerPanel(ctx: RoomContext): Panel {
   const startFocus = h("button", { class: "btn", onclick: () => client.startFocus(ctx.roomId) }, "Start Focus");
   const startBreak = h("button", { class: "btn", onclick: () => client.startBreak(ctx.roomId) }, "Start Break");
   const stop = h("button", { class: "btn quiet", onclick: () => client.stopTimer(ctx.roomId) }, "Stop");
+  const workingOn = h("input", {
+    class: "input",
+    type: "text",
+    maxlength: WORKING_ON_MAX,
+    placeholder: "What are you working on?",
+    "aria-label": "Working on",
+    onchange: () => client.setWorkingOn(ctx.roomId, workingOn.value).catch((e) => console.warn("Not saved:", e)),
+    onkeydown: (e: KeyboardEvent) => e.key === "Enter" && workingOn.blur(),
+  });
   const activities: [BreakActivity, string][] = [["couch", "Couch"], ["football", "Football"], ["stand", "Stand"], ["arcade", "Play minigames"]];
   const activityBtns = activities.map(([a, label]) =>
     h(
@@ -392,7 +402,7 @@ export function timerPanel(ctx: RoomContext): Panel {
   const el = h(
     "div",
     { class: "panel-stack" },
-    section("Timer", status, h("div", { class: "row timer-row" }, startFocus, startBreak, stop), activityRow),
+    section("Timer", status, h("label", { class: "row working-on" }, h("span", { class: "label" }, "Working on"), workingOn), h("div", { class: "row timer-row" }, startFocus, startBreak, stop), activityRow),
     h(
       "details",
       { class: "advanced" },
@@ -431,6 +441,7 @@ export function timerPanel(ctx: RoomContext): Panel {
       activityRow.hidden = t.phase !== "break";
       const pressed = atArcade(me.activity) ? "arcade" : me.activity;
       for (const b of activityBtns) b.setAttribute("aria-pressed", String(b.dataset.activity === pressed));
+      if (workingOn.ownerDocument.activeElement !== workingOn) workingOn.value = me.workingOn ?? "";
       for (const [input, v] of [[focusLen, t.focusMin], [breakLen, t.breakMin]] as const) if (input.ownerDocument.activeElement !== input) input.value = String(v);
     },
   };

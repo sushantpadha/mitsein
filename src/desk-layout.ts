@@ -29,6 +29,8 @@ export const propPlaces: Record<"plant" | "bottle" | "monitor" | "keyboard" | "m
 };
 
 type Pt = { x: number; y: number };
+/** Where the "Working on" sign's bottom centre sits, from the left-hand Desk box's top-left (mirrored on the right). Tunable. */
+export const DESK_SIGN: Pt = { x: 35, y: -5 };
 export interface DeskSpot {
   /** Top-left of the Desk box (DESK_W wide). */
   desk: Pt;

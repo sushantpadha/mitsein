@@ -22,6 +22,8 @@ export interface MemberView {
   spot: DeskSpot;
   presence: Presence;
   manualAway: boolean;
+  /** Their "Working on" line, if set. */
+  workingOn?: string;
   /** When they were last here, if Offline and known. */
   lastSeen?: number;
   /** The device of their most recently active connection. */
@@ -148,6 +150,7 @@ export function roomView(state: RoomState, me: string, now: number): RoomView {
         spot: undefined as unknown as DeskSpot,
         ...p,
         manualAway: !!m.manualAway,
+        workingOn: m.workingOn,
         mug: {
           ...vesselLevel(room.mugs?.[uid]?.level, MUG_FULL),
           cooled: p.presence === "offline",

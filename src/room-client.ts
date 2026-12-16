@@ -16,6 +16,7 @@ import {
   type Database,
 } from "firebase/database";
 
+import { cleanWorkingOn } from "./working-on";
 import { deriveTimer, type BreakActivity, type RawTimer } from "./timers";
 import { drinkOf, type DrinkKind } from "./drinks";
 
@@ -38,6 +39,8 @@ export interface RawMember {
   joinedAt: number;
   lastSeen?: number;
   manualAway?: boolean;
+  /** The Member's "Working on" line for this Room. */
+  workingOn?: string;
   inboxClearedAt?: number;
   /** The `seq` I've read up to, by chat id. */
   lastRead?: Record<string, number>;
@@ -340,6 +343,11 @@ export function roomClient(auth: Auth, db: Database) {
         }
       }
       await update(r(""), changes);
+    },
+
+    /** Sets or clears my "Working on" line. */
+    async setWorkingOn(roomId: string, text: string) {
+      await set(r(`rooms/${roomId}/members/${uid()}/workingOn`), cleanWorkingOn(text));
     },
 
     async setManualAway(roomId: string, away: boolean) {

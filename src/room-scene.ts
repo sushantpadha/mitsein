@@ -8,8 +8,9 @@ import { accessoryArt, actionArt, bases, blushSprite, deskProps, furniture, gift
 import { machinePlan, motions, nextMotion, TOP_UP_MS, TRIP_STEP, type MachinePlan, type Motion } from "./motion";
 import {
   besideSpot, bodyAt, type Box, COUCH, couchSpot, DESK_H, DESK_W, footballFloor, footballSpot, iso, kickTarget, propPlaces, REFILL_CUP, REFILL_MACHINE, REFILL_SPOT, ROOM_H, ROOM_W, roll, route, standSpot, steps, ARCADE, arcadeSpot,
-  WALL, WATER_CUP, WATER_SPOT, WATER_STATION, lowRoute, machineSpot, solidCounter, sweep,
+  WALL, WATER_CUP, WATER_SPOT, WATER_STATION, lowRoute, machineSpot, solidCounter, sweep, DESK_SIGN,
 } from "./desk-layout";
+import { signText } from "./working-on";
 import { h, svg } from "./dom";
 import { atArcade } from "./timers";
 import { drinkInfo, drinkName, drinkOf, type DrinkKind } from "./drinks";
@@ -303,6 +304,8 @@ interface Visit {
 type Pose = "desk" | "couch" | "stand" | "play";
 interface Parts {
   desk: HTMLElement;
+  /** The "Working on" sign above the Desk; not inside `desk`, which mirrors. */
+  sign: HTMLElement;
   deskTop: HTMLButtonElement;
   chair: HTMLElement;
   character: HTMLButtonElement;
@@ -423,17 +426,18 @@ export function createScene(handlers: SceneHandlers) {
     const desk = h("div", { class: "desk" }, deskTop, mug, bottle);
     const chair = named(sprite(furniture.chair, "chair"), "chair");
     const tag = h("span", { class: "name-tag" });
+    const sign = h("span", { class: "desk-sign", "data-name": "desk sign", hidden: true });
     const carry = h("span", { class: "carry", "aria-hidden": "true" });
     const badge = h("span", { class: "game-badge", "aria-hidden": "true" });
     const character = h("button", { class: "character-btn", "data-name": `character ${m.name}`, onclick: () => handlers.onSelect(m.uid) }, tag, carry, badge);
     const bubbles = h("div", { class: "bubbles" });
     p = {
-      desk, deskTop, chair, character, sprite: h("span"), tag, badge, badgeKey: "", mug, bottle, bubbles, marshmallow, paws, held, carry,
+      desk, sign, deskTop, chair, character, sprite: h("span"), tag, badge, badgeKey: "", mug, bottle, bubbles, marshmallow, paws, held, carry,
       deskKey: "", spriteKey: "", bubbleKey: "", pose: "desk", face: "front", state: "", act: "", phys: false, pos: m.spot.atDesk,
       walking: false, fading: false, seen: false, awayMs: 0,
     };
     character.prepend(p.sprite);
-    el.append(desk, chair, character, held, paws, bubbles);
+    el.append(desk, sign, chair, character, held, paws, bubbles);
     parts.set(m.uid, p);
     return p;
   }
@@ -970,6 +974,7 @@ export function createScene(handlers: SceneHandlers) {
           p.deskKey = deskKey;
           place(p.desk, desk.x, desk.y, desk.y + 20);
           p.desk.classList.toggle("mirror", mirror);
+          place(p.sign, desk.x + (mirror ? DESK_W - DESK_SIGN.x : DESK_SIGN.x), desk.y + DESK_SIGN.y, desk.y + 21);
           place(p.chair, atDesk.x + 4, atDesk.y + 11, atDesk.y + 23);
           p.atDesk = atDesk;
           p.character.style.setProperty("--dir", mirror ? "-1" : "1");
@@ -1038,6 +1043,10 @@ export function createScene(handlers: SceneHandlers) {
         );
         if (!m.isMe) p.character.setAttribute("aria-pressed", String(selected === m.uid));
         p.tag.textContent = m.name;
+        const sign = m.workingOn ? signText(m.workingOn) : "";
+        if (p.sign.textContent !== sign) p.sign.textContent = sign;
+        p.sign.hidden = !sign;
+        p.sign.title = m.workingOn ? `${m.isMe ? "You are" : `${m.name} is`} working on: ${m.workingOn}` : "";
         const game = m.timer.phase === "break" && (m.activity === "tower" || m.activity === "hop") ? m.activity : "";
         if (game !== p.badgeKey) {
           p.badgeKey = game;
