@@ -6,3 +6,4 @@ dist
 # local Claude Code settings and worktrees
 .claude/settings.local.json
 .claude/worktrees/
+.agents/memory/local/

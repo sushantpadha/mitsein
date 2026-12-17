@@ -1,0 +1,1 @@
+- [Release tag before deploy](release-tag-before-deploy.md) — remind to tag and update CHANGELOG.md before every deploy
