@@ -308,7 +308,7 @@ if (import.meta.env.DEV) {
       set: (v) => void Object.assign(propPlaces[k], v),
       code: (v) => `  ${k}: [${v.join(", ")}],`,
     });
-  register<number>({ type: "number", name: "SIT_IN", file, min: 0, max: 36, step: 1, get: getSitIn, set: setSitIn, code: (v) => `const SIT_IN = ${v};` });
+  register<number>({ type: "number", name: "SIT_IN", file, min: 0, max: 36, step: 1, get: getSitIn, set: setSitIn, code: (v) => `let SIT_IN = ${v};` });
   register<typeof COUCH>({
     type: "point", name: "COUCH", file, anchor: "topleft", layer: "furniture", el: "couch", also: "[data-rug]",
     get: () => COUCH,
@@ -331,8 +331,8 @@ if (import.meta.env.DEV) {
       return [b.x0 - c.x, b.y0 - c.y, b.x1 - c.x - c.w, b.y1 - c.feet];
     },
     code: (c) =>
-      `export const COUCH_BLOCK: Box = { x0: ${signed("standSpot(0).x", c.x0 - standSpot(0).x)}, y0: ${signed("COUCH.y", c.y0 - COUCH.y)}, ` +
-      `x1: ${signed("standSpot(1).x", c.x1 - standSpot(1).x)}, y1: ${signed("COUCH.feet", c.y1 - COUCH.feet)} };`,
+      `export const COUCH_BLOCK: Box = { x0: ${signed("COUCH.x", c.x0 - COUCH.x)}, y0: ${signed("COUCH.y", c.y0 - COUCH.y)}, ` +
+      `x1: ${signed("COUCH.x + COUCH.w", c.x1 - COUCH.x - COUCH.w)}, y1: ${signed("COUCH.feet", c.y1 - COUCH.feet)} };`,
   });
   register<typeof FLOOR_EDGE>({
     type: "box", name: "FLOOR_EDGE", file, color: "#6f6",

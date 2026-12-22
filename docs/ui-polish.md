@@ -72,7 +72,7 @@ The Effects section at the bottom of the panel triggers every sound and visual e
 
 ### Hand it to an agent
 
-"Copy for Claude" copies one plain-text block to the clipboard. It lists every changed value written as the code it replaces (for example `mug: [31, 11],` or `const SIT_IN = 15;`), grouped by file, then every note with its item and position. Paste the block into chat and the agent applies it.
+"Copy for Claude" copies one plain-text block to the clipboard. It lists every changed value written as the code it replaces (for example `mug: [31, 11],` or `let SIT_IN = 15;`), grouped by file, then every note with its item and position. Paste the block into chat and the agent applies it.
 
 Edits and notes live in this browser's `localStorage` only and survive a reload. Nothing is written to Firebase or to files. "Reset" drops them. Once the agent has applied your changes, press Reset so the editor reads the new values from code.
 

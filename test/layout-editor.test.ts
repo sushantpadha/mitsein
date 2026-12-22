@@ -34,8 +34,8 @@ describe("handoff", () => {
     const t = handoff(s, o);
     expect(t).toContain("  mug: [31, 11],");
     expect(t).not.toContain("notebook: [");
-    expect(t).toContain("const SIT_IN = 16;");
-    expect(t).toMatch(/COUCH_BLOCK: Box = \{ x0: standSpot\(0\)\.x - \d+, y0: COUCH\.y [-+] \d+/);
+    expect(t).toContain("let SIT_IN = 16;");
+    expect(t).toContain("export const COUCH_BLOCK: Box = { x0: COUCH.x - 24, y0: COUCH.y - 2, x1: COUCH.x + COUCH.w + 24, y1: COUCH.feet + 4 };");
     expect(t).toContain("export const FLOOR_EDGE = { side: 22, underDesks: 8, bottom: 2 };");
     expect(t).not.toContain("KICK");
     expect(t).toContain("- notebook (u, v 30, 8; room x 60, y 58): pages look open");
@@ -88,7 +88,7 @@ describe("copy block by value type", () => {
     expect(changed({ mug: [30, 3] })).toBe("Layout Editor changes for src/desk-layout.ts:\npropPlaces:\n  mug: [30, 3],");
   });
   it("writes a number", () => {
-    expect(changed({ SIT_IN: 20 })).toContain("const SIT_IN = 20;");
+    expect(changed({ SIT_IN: 20 })).toContain("let SIT_IN = 20;");
   });
   it("writes a box", () => {
     expect(changed({ KICK: { x: 70, y: 30 } })).toContain("export const KICK = { x: 70, y: 30 };");
@@ -129,7 +129,7 @@ describe("registering", () => {
     const BENCH = { x: 1, y: 2 };
     registerPoint("BENCH", BENCH, { anchor: "feet", el: "bench", file: "src/garden.ts" });
     expect(changed({ BENCH: { x: 3, y: 2 }, SIT_IN: 20 })).toBe(
-      "Layout Editor changes for src/desk-layout.ts:\nconst SIT_IN = 20;\n\nLayout Editor changes for src/garden.ts:\nexport const BENCH = { x: 3, y: 2 };",
+      "Layout Editor changes for src/desk-layout.ts:\nlet SIT_IN = 20;\n\nLayout Editor changes for src/garden.ts:\nexport const BENCH = { x: 3, y: 2 };",
     );
   });
 });

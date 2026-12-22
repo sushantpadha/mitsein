@@ -156,7 +156,8 @@ export function attachEditor(scene: HTMLElement, extra?: HTMLElement) {
       removeEventListener("pointerup", up);
       removeEventListener("pointercancel", up);
       dragging = false;
-      end(moved);
+      // A cancelled touch is not a tap.
+      end(moved || m.type === "pointercancel");
     };
     addEventListener("pointermove", on);
     addEventListener("pointerup", up);
@@ -326,10 +327,8 @@ export function attachEditor(scene: HTMLElement, extra?: HTMLElement) {
     const picker = h("select", { "aria-label": "Scene" }, ...[...scenes].map(([id, t]) => h("option", { value: id, selected: id === current }, t)));
     picker.addEventListener("change", () => ((current = picker.value as SceneId), render()));
     const toggle = h("button", { type: "button", "aria-expanded": String(open), onclick: () => ((open = !open), drawPanel()) }, `Layout Editor ${open ? "▾" : "▸"}`);
-    if (!open) return panel.replaceChildren(toggle);
-    panel.replaceChildren(
-      toggle,
-      " ",
+    // Hidden, not removed, while collapsed: the sections keep themselves up to date only while on the page.
+    const body = h("div", { hidden: !open },
       h("label", {}, "Scene ", picker),
       h("pre", { style: { margin: "4px 0" } }, [current === "room" ? readout : "", ...moved].filter(Boolean).join("\n")),
       ...numbers.filter((e) => !e.section).map(slider),
@@ -350,6 +349,7 @@ export function attachEditor(scene: HTMLElement, extra?: HTMLElement) {
       }),
       ...(extra ? [extra] : []),
     );
+    panel.replaceChildren(toggle, body);
   }
   async function copy() {
     const t = handoff({ ...snapshot(), notes: saved.notes });
