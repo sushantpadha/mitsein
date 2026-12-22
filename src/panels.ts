@@ -1,11 +1,11 @@
 // The Send, Timer and Me panels. Each is built once and updated with the
 // latest view, so inputs keep focus while the Room streams changes.
-import { currentLook, fontSizes, fonts, panelThemes, setLook, type FontId, type PanelTheme } from "./theme";
+import { currentLook, DEFAULT_LOOK, fontSizes, fonts, panelThemes, setLook, type FontId, type PanelTheme } from "./theme";
 import { WORKING_ON_MAX } from "./working-on";
 import { hoursText, togetherTime, weekStart } from "./together";
 import { accessories, actionArt, baseNames, tints, type AccessoryPlace } from "./assets";
 import { h } from "./dom";
-import { client } from "./firebase";
+import { client } from "./client";
 import { notifier } from "./notifier";
 import { alertLabels, loadAlertPrefs, saveAlertPrefs, type AlertKind } from "./room-alerts";
 import { drinkInfo, drinkName, type DrinkKind } from "./drinks";
@@ -269,6 +269,7 @@ function appearanceSection(): Panel {
       h("div", { class: "row", role: "group", "aria-label": "Font" }, h("span", { class: "label" }, "Font"), ...fontBtns),
       sizeRow,
       h("div", { class: "row", role: "group", "aria-label": "Panels" }, h("span", { class: "label" }, "Panels"), ...panelBtns),
+      h("div", { class: "row" }, h("button", { class: "btn reset-look", onclick: () => (setLook({ ...DEFAULT_LOOK }), sync()) }, "Reset look")),
       h("p", { class: "muted" }, "Saved on this device."),
     ),
     update: () => {},

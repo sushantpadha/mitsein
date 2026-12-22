@@ -8,7 +8,7 @@ How the code is laid out, how to test it, and the traps that have bitten past se
 - **Desk keys are numeric**, so a Room's `desks` can come back as an array. Treat it generically.
 - **A CSS `transform` on `.character` breaks the idle animation.** Mirror the Desk element or the inner `svg`s instead.
 - **A Focus that rolls into its Break is stored as an ended Focus.** `setBreakActivity` and `kickFootball` rewrite it as a Break in the same write, and the Football rule checks the timer after the write.
-- **Only one Vite dev server per project.** A second one exits with "Found another Vite dev process". Serve any prototype page from the `dev:emu` server.
+- **Only one Vite dev server per project.** A second one exits with "Found another Vite dev process". Serve any prototype page from the `dev:emu` server. `check:sandbox` makes its server through Vite's API, which takes no lock.
 - **The emulator keeps old rules** until they are pushed. `scripts/doctor.sh` detects this and prints the fix.
 - **Match Playwright role names exactly.** `getByRole` matches substrings unless you pass `exact: true`.
 - **The service worker only serves offline from the second load.** Reload once after it registers before testing offline.
@@ -46,12 +46,14 @@ Anchor things where they touch the floor: centre a rug on the Couch's feet, not 
 | `src/layout-registry.ts` | What the Layout Editor can move or tune: one registration each, next to the value, behind `import.meta.env.DEV`. |
 | `src/layout-editor.ts`, `src/effects-viewer.ts`, `src/effect-holds.ts` | The dev-only Layout Editor (`?edit`) and its Effects section. See `docs/ui-polish.md`. |
 | `src/sprites.ts`, `src/pixel-edit.ts`, `src/pixel-painter.ts` | Dev-only pixel painter: `pix()` records its rows in dev, under an id on the `<svg>`; the pure edits, undo, names and printing; and the painter itself. |
+| `src/client.ts` | The app's one `client`, set by `startFirebase` or by the sandbox. Import it from here, and don't read it at import time. |
+| `src/sandbox/`, `scripts/check-sandbox.mjs` | Dev-only `?sandbox` scenes (`scenes.ts`, also used by tests), their runner and dev bar (`run.ts`), and the page-side checks (`checks.ts`) of `npm run check:sandbox`. |
 | `src/dev.ts` | Emulator config and the `?as=` sign-in. Only reachable behind `import.meta.env.DEV`. |
 | `src/game-frame.ts` | The game screen frame both minigames open in, over the Room stage. In the Room, their players stand at the Arcade (`room-scene.ts`). |
 | `src/tower.ts`, `src/tower-room.ts` | The Tower: pure pull, risk and stacking rules, and the Tower Room (the big Tower, its players, the selector bar). |
 | `src/hop/` | Desk Hop. `world.ts` is the pure world from (seed, row, t), so every client agrees without talking; `sim.ts` the player; Chains, the rope and Gates (a barrier: every standing Chain member on a plate) are pure in `world.ts`, and `game.ts` checks them each tick from streamed positions; `game.ts` the overlay, input and sync; `launcher.ts` the Timer panel's Play or Join. Its data lives at top-level `hop/$roomId`, not in the Room, so hops don't stream to the whole Room. |
 | `src/theme.ts`, `src/style-dev.ts` | Chrome colours by role (one Resurrect 64 list per day and night variant, following Lighting), panel themes, Member colours, the 9-slice pixel frames as SVG data URIs set as CSS variables, and the per-device Look (font, size, panels) from ⚙ Appearance. `style-dev.ts` is the dev-only `?edit` night-palette toggle. Fonts and credits: `src/fonts/`, also credited in the README. |
-| `src/dom.ts`, `src/firebase.ts` | The `h()` element builder, and Firebase bootstrap. |
+| `src/dom.ts`, `src/firebase.ts` | The `h()` element builder, and Firebase bootstrap (`startFirebase`). |
 | `database.rules.json` | All security. |
 | `test/people.ts`, `test/memory-people.ts` | Fake people on the emulators, or in memory. Same interface: `person.see(roomId, pred, now?)` waits for a view of the Room that matches `pred`, and `person.store` reads and writes raw data. |
 

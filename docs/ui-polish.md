@@ -24,6 +24,12 @@ The human's own play, followed by a new prompt, is the main feedback loop. Layou
 
 When a change touches what other Members see, open the same Room as two people, for example `?as=alice` on desktop and `?as=bob` on mobile, and confirm each side sees the other's changes.
 
+## Sandbox scenes
+
+`?sandbox` on the dev server lists scenes: the real Room screen on the in-memory store, with no sign-in or emulators. `&as=bob` picks who you are and `&edit` adds the Layout Editor. ⚒ in the header switches person and moves the clock. Scenes are in `src/sandbox/scenes.ts`; add one there for a new state worth looking at.
+
+`npm run check:sandbox` loads every scene at desktop and phone size and fails on console errors and warnings, uncaught exceptions, requests leaving localhost and unlabelled controls. `npm run check:sandbox -- <name>` checks one. It runs its own server, so `dev:emu` may be up or not.
+
 ## Tune the layout with the Layout Editor
 
 The Layout Editor is a dev-only overlay on the live Room. Use it for "move the Mug a bit" and "where can the Football actually roll" questions instead of going back and forth in chat.

@@ -92,7 +92,7 @@ export function memoryServer(clock: Clock = createClock()) {
     clock.advance(1);
   }
 
-  /** Push-id shaped: 8 characters of time, then 12 that only go up. */
+  /** Push-id shaped: 8 characters of time, to the minute so that a scene's Room id is the same each load, then 12 that only go up. */
   function newKey() {
     const abc = "-0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz";
     const chars = (n: number, length: number) => {
@@ -100,7 +100,7 @@ export function memoryServer(clock: Clock = createClock()) {
       for (; s.length < length; n = Math.floor(n / 64)) s = abc[n % 64] + s;
       return s;
     };
-    return chars(clock.now(), 8) + chars(++keyCount, 12);
+    return chars(Math.floor(clock.now() / 60_000) * 60_000, 8) + chars(++keyCount, 12);
   }
 
   function connect(): MemoryStore {

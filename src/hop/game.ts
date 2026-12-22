@@ -1,7 +1,7 @@
 // The Desk Hop overlay: input, the frame loop, the camera, live teammates and the results card.
 // Rules live in sim.ts and world.ts; this file wires them to the DOM and to the Room's `hop` data.
 import { h } from "../dom";
-import { client } from "../firebase";
+import { client } from "../client";
 import type { HopPlayer, HopRun, RawHop } from "../room-client";
 import { fitScale } from "../room-scene";
 import type { SoundId } from "../sound-policy";
