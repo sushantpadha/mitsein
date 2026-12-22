@@ -317,6 +317,30 @@
             "joinedFocusOf": {
               ".validate": "newData.isString() && newData.parent().child('phase').val() == 'focus' && newData.parent().parent().parent().child('members').child(newData.val()).exists()"
             },
+            "changedAt": {
+              ".validate": "newData.isNumber() && newData.val() <= now + 60000"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
+        "places": {
+          "$uid": {
+            ".write": "auth != null && auth.uid == $uid && (root.child('rooms').child($roomId).child('members').child(auth.uid).exists() || newData.parent().parent().child('members').child(auth.uid).exists())",
+            ".validate": "$uid == auth.uid && newData.hasChildren(['scene', 'x', 'y', 'at'])",
+            "scene": {
+              ".validate": "newData.val() == 'room' || newData.val() == 'garden'"
+            },
+            "x": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 160 && newData.val() % 1 == 0"
+            },
+            "y": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 128 && newData.val() % 1 == 0"
+            },
+            "at": {
+              ".validate": "newData.val() == now"
+            },
             "$other": {
               ".validate": false
             }

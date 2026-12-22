@@ -7,6 +7,7 @@ All notable changes to Mitsein are recorded here. The format follows [Keep a Cha
 ### Added
 
 - **Reset look** button in Settings, Appearance: back to the default font, size and panels.
+- Walking: with no timer or on a Break, tap the floor and your Character walks there, around the furniture. Everyone in the Room sees it. Starting or ending a timer, or going Away, sends it back.
 
 ### Changed
 

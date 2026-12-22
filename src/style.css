@@ -196,6 +196,13 @@ h1, h2 { font-size: var(--fs); margin: 0.6em 0; }
 .desk { width: 57px; height: 38px; }
 .desk-top { position: absolute; inset: 0; padding: 0; border: 0; background: none; cursor: pointer; display: block; }
 .desk-top > .desk-art { position: absolute; left: 0; top: 0; }
+/* Only the Desk's painted pixels catch taps, so the floor around it can be walked to. */
+.desk-top { pointer-events: none; }
+.desk-top rect { pointer-events: visiblePainted; }
+/* Where a floor tap landed: a ring at the Character's feet-to-be, gone by itself. */
+.floor-mark { position: absolute; width: 10px; height: 5px; margin: -2.5px 0 0 -5px; box-sizing: border-box; border: 1px solid #fff; border-radius: 50%; box-shadow: 0 0 0 0.5px #0008; pointer-events: none; z-index: 1; animation: floor-mark 0.9s ease-out forwards; }
+@keyframes floor-mark { 0% { scale: 1.4; } 30% { scale: 1; } 70% { opacity: 1; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .floor-mark { animation-name: fade; } }
 .scene button:focus-visible { outline: 1px solid var(--accent); outline-offset: 0; }
 /* My own Desk: a glowing rug under my chair, while I sit there (not on Breaks). */
 .chair.mine:not(.empty)::before {
