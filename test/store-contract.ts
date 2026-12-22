@@ -76,8 +76,9 @@ export function storeContract(
       expect(await a.store.get(at("x"))).toEqual([{ x: 1 }, { x: 2 }]);
     });
 
-    it("refuses undefined, writing nothing", async () => {
+    it("refuses undefined and bad keys, writing nothing", async () => {
       await expect(a.store.update({ [at("x/ok")]: 1, [at("x/bad")]: { u: undefined } })).rejects.toThrow();
+      await expect(a.store.update({ [at("x/ok")]: 1, [at("x/bad")]: { "a.b": 1 } })).rejects.toThrow();
       expect(await a.store.get(at("x"))).toBeNull();
     });
 

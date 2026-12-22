@@ -52,15 +52,16 @@ export function memoryServer(clock: Clock = createClock()) {
   const read = (path: string) => keysOf(path).reduce(child, root);
 
   /** What gets stored for `value`: server values resolved against what's there, nulls and empty objects dropped. */
-  function clean(value: unknown, old: unknown): unknown {
+  function clean(value: unknown, old: unknown, at: number): unknown {
     if (value === undefined || (typeof value === "number" && !Number.isFinite(value))) throw new Error(`can't store ${value}`);
     if (!isBranch(value)) return value;
     const sv = value[".sv"] as "timestamp" | { increment: number } | undefined;
-    if (sv === "timestamp") return clock.now();
+    if (sv === "timestamp") return at;
     if (sv) return (typeof old === "number" ? old : 0) + sv.increment;
     const out: Branch = {};
     for (const [k, v] of Object.entries(value)) {
-      const kept = clean(v, child(old, k));
+      if (/[.$#[\]/]/.test(k)) throw new Error(`invalid key ${k}`);
+      const kept = clean(v, child(old, k), at);
       if (kept !== null) out[k] = kept;
     }
     return Object.keys(out).length ? out : null;
@@ -83,7 +84,8 @@ export function memoryServer(clock: Clock = createClock()) {
     const paths = Object.keys(changes).map((p) => keysOf(p).join("/"));
     if (paths.some((a, i) => paths.some((b, j) => i !== j && under(a, b)))) throw new Error("update paths overlap");
     // Every value is resolved before any lands, so a bad one writes nothing.
-    const writes = Object.entries(changes).map(([path, value]) => [keysOf(path), clean(value, read(path))] as const);
+    const at = clock.now();
+    const writes = Object.entries(changes).map(([path, value]) => [keysOf(path), clean(value, read(path), at)] as const);
     for (const [keys, value] of writes) root = put(root, keys, value);
     for (const w of watchers) deliver(w);
     // A write takes a moment, as on a real server, so one after another never share a timestamp.
@@ -154,7 +156,7 @@ export function memoryServer(clock: Clock = createClock()) {
         const forget = () => void (onDrop = onDrop.filter((d) => !under(d.path, at)));
         const set = async (value: unknown) => {
           const sent = structuredClone(value);
-          clean(sent, null);
+          clean(sent, null, 0);
           return send(() => {
             forget();
             onDrop.push({ path: at, value: sent, expect });

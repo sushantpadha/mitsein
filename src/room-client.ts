@@ -1,5 +1,5 @@
 // The only module that knows about Rooms. It reads and writes them through a Store (Firebase or in memory).
-import { EXISTS, increment, serverTimestamp, type Store } from "./store";
+import { EXISTS, increment, serverTimestamp, type Expect, type Store } from "./store";
 import { cleanWorkingOn } from "./working-on";
 import { endingFocus, LOG_KEEP, type FocusLog } from "./together";
 import type { RawRadio } from "./radio";
@@ -283,7 +283,7 @@ export function roomClient(auth: SignedIn, store: Store) {
             [`rooms/${roomId}/bottles/${me}`]: { level: BOTTLE_FULL, refilledAt: serverTimestamp() },
             [`profiles/${me}/rooms/${roomId}`]: true,
           };
-          await store.update(claim, { [`rooms/${roomId}/desks/${desk}`]: null });
+          await store.update(claim, { [`rooms/${roomId}/desks/${desk}`]: null, [`rooms/${roomId}/meta/joinKey`]: joinKey });
           return roomId;
         } catch (e) {
           if (!/permission/i.test(String(e))) throw e;
@@ -342,6 +342,7 @@ export function roomClient(auth: SignedIn, store: Store) {
       await presences.get(roomId)?.disconnect();
       const room: RawRoom | null = await store.get(`rooms/${roomId}`);
       const changes: Record<string, null> = { [`profiles/${me}/rooms/${roomId}`]: null };
+      const expect: Expect = {};
       const mine = room?.members?.[me];
       if (room && mine) {
         // ponytail: two last Members leaving at the same instant can strand an empty Room; fine at this scale.
@@ -350,12 +351,14 @@ export function roomClient(auth: SignedIn, store: Store) {
           changes[`pairChats/${roomId}`] = null;
           changes[`hop/${roomId}`] = null;
           changes[`joinKeys/${room.meta.joinKey}`] = null;
+          // Someone who just joined keeps the Room.
+          for (let desk = 0; desk < 4; desk++) if (String(desk) !== mine.desk) expect[`rooms/${roomId}/desks/${desk}`] = null;
         } else {
           for (const part of memberParts) changes[`rooms/${roomId}/${part}/${me}`] = null;
           changes[`rooms/${roomId}/desks/${mine.desk}`] = null;
         }
       }
-      await store.update(changes);
+      await store.update(changes, expect);
     },
 
     /** Sets or clears my "Working on" line. */

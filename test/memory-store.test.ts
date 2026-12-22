@@ -39,6 +39,14 @@ describe("Raced writes, in memory", () => {
     await expect(eve.client.joinRoom(joinKey)).rejects.toMatchObject({ code: "full" });
   });
 
+  it("joining as the last Member leaves never brings back half a Room", async () => {
+    const [alice, bob] = await Promise.all(["alice", "bob"].map(signInAs));
+    const { roomId, joinKey } = await alice.client.createRoom("Race");
+    await Promise.allSettled([bob.client.joinRoom(joinKey), alice.client.leaveRoom(roomId)]);
+    const room = await alice.store.get(`rooms/${roomId}`);
+    if (room) expect(room.meta.joinKey).toBe(joinKey);
+  });
+
   it("an Action takes one Reaction, even from two devices at once", async () => {
     const { roomId, people } = await roomWith("alice", "bob");
     const [alice, bob] = people;
