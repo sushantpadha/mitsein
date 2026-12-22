@@ -4,6 +4,7 @@
 //   #/r/<id>    a Room
 import "./style.css";
 import type { User } from "firebase/auth";
+import { now } from "./clock";
 import { h } from "./dom";
 import { client, signedInPerson, signIn, signOutNow } from "./firebase";
 import { homePage } from "./home-page";
@@ -14,8 +15,8 @@ import { lightPhase } from "./lighting";
 import { applyLighting } from "./theme";
 
 // The chrome follows the Lighting even off the Room (the Room's scene also applies it each second).
-applyLighting(lightPhase(new Date()));
-setInterval(() => applyLighting(lightPhase(new Date())), 60_000);
+applyLighting(lightPhase(new Date(now())));
+setInterval(() => applyLighting(lightPhase(new Date(now()))), 60_000);
 if (import.meta.env.DEV) void import("./style-dev").then((m) => m.applyStoredStyle());
 
 const root = document.getElementById("app")!;

@@ -3,6 +3,7 @@ import { initializeApp } from "firebase/app";
 import { browserSessionPersistence, getAuth, GoogleAuthProvider, initializeAuth, onAuthStateChanged, signInWithPopup, signOut, type User } from "firebase/auth";
 import { getDatabase } from "firebase/database";
 import { connectEmulators, devSignIn, emulatorConfig } from "./dev";
+import { firebaseStore } from "./firebase-store";
 import { roomClient } from "./room-client";
 
 const app = initializeApp(
@@ -22,7 +23,7 @@ export const auth = import.meta.env.DEV && devAs ? initializeAuth(app, { persist
 export const db = getDatabase(app);
 if (import.meta.env.DEV) connectEmulators(auth, db, location.hostname);
 
-export const client = roomClient(auth, db);
+export const client = roomClient(auth, firebaseStore(db));
 
 /** `?as=<name>` in dev; otherwise null. */
 const devName = import.meta.env.DEV ? new URLSearchParams(location.search).get("as") : null;

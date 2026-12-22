@@ -22,7 +22,7 @@
 For a code change, run these and nothing more unless asked:
 
 1. `npx tsc --noEmit`
-2. `npx vitest run` while `dev:emu` is up (`npm test` clashes with it)
+2. `npm run test:fast` (unit and in-memory tests, no emulators). If you changed the rules, a store or the Room client, also run everything: `npx vitest run` while `dev:emu` is up, else `npm test` (which clashes with it)
 3. For a UI change, the one-load console check in the hard rules. Sign in with `?as=<name>`. Open a second person (e.g. `pw-mobile` as `?as=bob`) only when the change touches what other Members see.
 4. Before a deploy, `npm run build` and the dev sign-in grep above.
 

@@ -2,6 +2,7 @@
 // Desks in the real Room scene, bobbing their heads, with no Firebase. It
 // feeds a made-up RoomState through the same roomView and createScene the
 // Room uses.
+import { now } from "./clock";
 import { createScene, fitScale, ROOM_H, ROOM_W } from "./room-scene";
 import { h } from "./dom";
 import type { RoomState } from "./room-client";
@@ -12,7 +13,7 @@ const KAI = "demo-kai";
 const VISITOR = "demo-visitor";
 
 export function demoRoom() {
-  const start = Date.now();
+  const start = now();
   const state: RoomState = {
     profiles: {
       [ANA]: { name: "Ana", character: { base: "cat", tint: "#f2c48d", head: "bow", face: "", neck: "" } },
@@ -35,10 +36,10 @@ export function demoRoom() {
   const box = h("div", { class: "scene-box demo-scene" }, scene.el);
 
   function refresh() {
-    const now = Date.now();
+    const t = now();
     // Both stay Online, so they stay seated and awake.
-    for (const uid of [ANA, KAI]) room.connections![uid] = { demo: { device: "desktop", lastActive: now } };
-    scene.update(roomView(state, VISITOR, now), null, now);
+    for (const uid of [ANA, KAI]) room.connections![uid] = { demo: { device: "desktop", lastActive: t } };
+    scene.update(roomView(state, VISITOR, t), null, t);
     // Out of step, so the two heads don't bob in unison.
     scene.el.querySelectorAll<HTMLElement>(".character-btn").forEach((c, i) => c.style.setProperty("--bob-delay", `${i * -0.45}s`));
   }
