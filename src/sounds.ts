@@ -1,5 +1,6 @@
 // WebAudio synth for every Room sound, plus the per-device settings.
 // Nothing here decides *whether* a sound plays: that is sound-policy.ts.
+import { now } from "./clock";
 import { bedPlays, defaultSettings, groups, soundIds, soundPolicy, type SoundEvent, type SoundId, type SoundSettings } from "./sound-policy";
 
 const KEY = "mitsein:sounds";
@@ -192,7 +193,7 @@ function bed() {
     if (musicEl.src !== src) {
       musicEl.src = src;
       const at = radio?.at;
-      if (at) musicEl.addEventListener("loadedmetadata", () => musicEl && isFinite(musicEl.duration) && (musicEl.currentTime = ((Date.now() - at) / 1000) % musicEl.duration), { once: true });
+      if (at) musicEl.addEventListener("loadedmetadata", () => musicEl && isFinite(musicEl.duration) && (musicEl.currentTime = ((now() - at) / 1000) % musicEl.duration), { once: true });
     }
     musicEl.volume = settings.volume;
     if (musicEl.paused) void musicEl.play().catch(() => {}); // refused before a gesture: the next tick retries

@@ -1189,7 +1189,7 @@ export function createScene(handlers: SceneHandlers) {
       radio.setAttribute("aria-label", hearing ? `Radio: ${trackLabel(hearing.track)}. Choose track` : me?.timer.phase === "break" ? "Radio. Choose track" : "Radio");
       radio.title = hearing ? `Radio: ${trackLabel(hearing.track)}` : "Radio";
       arcade.setAttribute("aria-label", myGamer() ? "Pick a minigame" : "Arcade: high scores");
-      const lit = lightPhase(new Date());
+      const lit = lightPhase(new Date(now));
       const phase = `light light-${lit}`;
       if (light.className !== phase) light.className = phase;
       applyLighting(lit);

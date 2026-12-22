@@ -509,7 +509,7 @@ export function timerPanel(ctx: RoomContext): Panel {
       // Together time: my Focus overlapping the others', since Monday.
       const others = view.members.filter((m) => !m.isMe);
       week.hidden = !others.length;
-      const now = Date.now();
+      const now = client.now();
       const together = togetherTime(view.focusSpans[me.uid] ?? [], Object.fromEntries(others.map((m) => [m.uid, view.focusSpans[m.uid] ?? []])), weekStart(now), now);
       weekTotal.textContent = together.total ? `Focused together: ${hoursText(together.total)}` : "No Focus together yet this week.";
       const lines = together.total ? others.map((m) => `with ${m.name}: ${hoursText(together.withEach[m.uid] ?? 0)}`) : [];

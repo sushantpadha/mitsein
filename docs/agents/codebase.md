@@ -23,7 +23,10 @@ Anchor things where they touch the floor: centre a rug on the Couch's feet, not 
 
 | File | Role |
 |---|---|
-| `src/room-client.ts` | The only module that talks to Firebase about Rooms. The main test seam. |
+| `src/room-client.ts` | The only module that knows about Rooms. It reads and writes through a Store and imports nothing from the database SDK. The main test seam. |
+| `src/store.ts` | The Store interface: get, multi-path update, transaction, watch, new key, on-disconnect writes, server time. `Expect` is for writes the rules would refuse: Firebase ignores it, memory checks it. |
+| `src/firebase-store.ts`, `src/memory-store.ts` | The Store on the Realtime Database, and in memory (`memoryServer`, one `connect()` per person, no security rules). |
+| `src/clock.ts` | The one clock for "what time is it in the Room", settable. Code that needs that uses it or `client.now()`, never `Date.now()`. |
 | `src/view-model.ts` | Pure: raw state + me + `now` gives what the UI shows: presence, Mug, Water Bottle, timer, Break Activity, Football, Inbox, Invitations, Desk spots. |
 | `src/timers.ts` | Phase derivation and `BreakActivity`. A joined Break or Focus records its host in `joinedBreakOf` or `joinedFocusOf`. |
 | `src/motion.ts` | Working motions at the Desk. Pure. |
@@ -48,11 +51,19 @@ Anchor things where they touch the floor: centre a rug on the Couch's feet, not 
 | `src/theme.ts`, `src/style-dev.ts` | Chrome colours by role (one Resurrect 64 list per day and night variant, following Lighting), panel themes, Member colours, the 9-slice pixel frames as SVG data URIs set as CSS variables, and the per-device Look (font, size, panels) from ⚙ Appearance. `style-dev.ts` is the dev-only `?edit` night-palette toggle. Fonts and credits: `src/fonts/`, also credited in the README. |
 | `src/dom.ts`, `src/firebase.ts` | The `h()` element builder, and Firebase bootstrap. |
 | `database.rules.json` | All security. |
-| `test/people.ts` | Signs fake people into the emulators. `person.see(roomId, pred, now?)` waits for a view of the Room that matches `pred`. |
+| `test/people.ts`, `test/memory-people.ts` | Fake people on the emulators, or in memory. Same interface: `person.see(roomId, pred, now?)` waits for a view of the Room that matches `pred`, and `person.store` reads and writes raw data. |
 
 ## Testing conventions
 
-- Test through the Room client and view model against the emulators only.
+Test through the Room client and view model, in three layers:
+
+1. **Unit** (`*.test.ts`): pure functions, no database.
+2. **In memory** (`*.test.ts`, with `./memory-people`): two or more fake people on the in-memory store. Feature behaviour goes here. Don't sleep: `advance(ms)` moves the server's clock, and each write moves it 1 ms.
+3. **Emulators** (`*.emu.test.ts`, with `./people`): security rules, written as the attacker (`person.db`) expecting `permission_denied`; writes whose point is that the rules accept them; and one real round trip per feature.
+
+`npm run test:fast` runs layers 1 and 2; `npm test` runs all three.
+
+- `test/store-contract.ts` holds both stores to the same behaviour. A new Store method needs a case there.
+- In memory, `person.db` throws: it checks no rules.
 - Assert on what another Member observes. Pass `now` instead of using fake timers.
-- Security tests write straight to the database as the attacker and expect `permission_denied`.
 - The emulator database is never wiped, so assert on *this* Room, not on global lists.
