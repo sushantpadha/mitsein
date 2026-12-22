@@ -4,6 +4,19 @@ All notable changes to Mitsein are recorded here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Added
+
+- **Reset look** button in Settings, Appearance: back to the default font, size and panels.
+
+### Changed
+
+- Text sizes of 24 px and up are gone. A device that had one saved gets the nearest smaller size.
+
+### Fixed
+
+- The Football draws behind or in front of Characters and furniture by where it stands, while rolling too.
+- Text no longer spills out of buttons and panels, in any font, on phones and wide screens.
+
 ## [v0.1.0] - 2026-12-16
 
 First release.

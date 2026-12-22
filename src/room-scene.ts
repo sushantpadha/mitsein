@@ -3,12 +3,12 @@
 // the Football and name tags, as absolutely positioned DOM in a 176x144
 // logical area scaled by a whole number. Elements are kept per Member and
 // updated in place, so animations survive the once-a-second refresh.
-// Stacking: everything on the floor gets z-index = its feet's y.
+// Stacking: what stands on the floor gets z-index from its feet's y (floorZ).
 import { accessoryArt, actionArt, bases, blushSprite, deskProps, furniture, gifts, icons, motionArt, profileArt, profiles, sideAccessoryArt, spriteSize, gameBadges, xmasTree, type AccessoryPlace } from "./assets";
 import { machinePlan, motions, nextMotion, TOP_UP_MS, TRIP_STEP, type MachinePlan, type Motion } from "./motion";
 import {
   besideSpot, bodyAt, type Box, COUCH, couchSpot, DESK_H, DESK_W, footballFloor, footballSpot, iso, kickTarget, propPlaces, REFILL_CUP, REFILL_MACHINE, REFILL_SPOT, ROOM_H, ROOM_W, roll, route, standSpot, steps, ARCADE, arcadeSpot,
-  WALL, WATER_CUP, WATER_SPOT, WATER_STATION, lowRoute, machineSpot, solidCounter, sweep, DESK_SIGN, FOCUS_PLANT, RADIO,
+  WALL, WATER_CUP, WATER_SPOT, WATER_STATION, characterZ, floorZ, lowRoute, machineSpot, solidCounter, sweep, DESK_SIGN, FOCUS_PLANT, RADIO,
 } from "./desk-layout";
 import { signText } from "./working-on";
 import { h, svg } from "./dom";
@@ -162,7 +162,7 @@ const sprite = (markup: string, cls = "prop") => {
 /** A floor-standing sprite with its feet (bottom-centre) at x, y. */
 const stand = (markup: string, x: number, y: number, cls?: string) => {
   const s = sprite(markup, cls), { w, h: hh } = spriteSize(markup);
-  place(s, Math.round(x - w / 2), y - hh, y);
+  place(s, Math.round(x - w / 2), y - hh, floorZ(y));
   return s;
 };
 /** Puts a Desk sprite at its (u, v) place inside the Desk box. */
@@ -474,7 +474,7 @@ export function createScene(handlers: SceneHandlers) {
 
   function put(p: Parts, at: Pt) {
     p.pos = at;
-    place(p.character, at.x, at.y, at.y + 24);
+    place(p.character, at.x, at.y, characterZ(at));
     place(p.bubbles, at.x + 8, at.y - 9);
   }
 
@@ -561,7 +561,7 @@ export function createScene(handlers: SceneHandlers) {
       setLevel(cup, l);
       cup.className = `${drink}-sprite at-machine ${cls}`;
       // In front of the machine, behind the Character beside it.
-      place(cup, cupAt.x, cupAt.y, REFILL_MACHINE.y + 1);
+      place(cup, cupAt.x, cupAt.y, floorZ(REFILL_MACHINE.y) + 1);
       el.append(cup);
     };
     /** Pours: the fill's height transitions up to full (see .pouring and .topping). */
@@ -1154,8 +1154,9 @@ export function createScene(handlers: SceneHandlers) {
       if (key !== ballKey) {
         const animate = ballKey && !reducedMotion();
         ballKey = key;
-        const at = (q: Pt) => ({ left: `${Math.round(q.x - 3)}px`, top: `${q.y - 7}px` });
-        place(ball, Math.round(f.x - 3), f.y - 7, f.y);
+        // zIndex too, so a rolling Football passes behind and in front of Characters as it goes.
+        const at = (q: Pt) => ({ left: `${Math.round(q.x - 3)}px`, top: `${q.y - 7}px`, zIndex: Math.round(floorZ(q.y)) });
+        place(ball, Math.round(f.x - 3), f.y - 7, floorZ(f.y));
         if (animate) {
           ball.classList.remove("rolling");
           void ball.offsetWidth;
@@ -1178,7 +1179,7 @@ export function createScene(handlers: SceneHandlers) {
         const art = furniture.focusPlant[stage];
         const { w, h: hh } = spriteSize(art);
         focusPlant.replaceChildren(svg(art));
-        place(focusPlant, Math.round(FOCUS_PLANT.x - w / 2), FOCUS_PLANT.y - hh, FOCUS_PLANT.y);
+        place(focusPlant, Math.round(FOCUS_PLANT.x - w / 2), FOCUS_PLANT.y - hh, floorZ(FOCUS_PLANT.y));
       }
       focusPlant.setAttribute("aria-label", plantLabel(view.focusTotal));
       focusPlant.title = plantLabel(view.focusTotal);
