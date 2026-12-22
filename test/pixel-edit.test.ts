@@ -91,6 +91,11 @@ describe("copy block", () => {
     expect(t.indexOf("SIT_IN")).toBeLessThan(t.indexOf("crown"));
     expect(t.indexOf("crown")).toBeLessThan(t.indexOf("Art notes"));
   });
+  it("warns when one pix() call draws several sprites", () => {
+    const [block] = spriteBlocks({ "furniture.focusPlant.3": s, "furniture.radio": s }, names);
+    expect(block).toContain("furniture.focusPlant.3 (one pix() call also draws furniture.focusPlant.0, ");
+    expect(block).toContain("furniture.radio:\n");
+  });
   it("keeps edits through a save and load, and reads states from before the painter", () => {
     const saved = { values: {}, notes: [], sprites: { "icons.mug": s } };
     expect(migrate(JSON.parse(JSON.stringify(saved)))).toEqual(saved);

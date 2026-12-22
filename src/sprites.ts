@@ -8,7 +8,7 @@ export interface Sprite {
 }
 
 const ids = new Map<string, number>();
-const made = new Map<number, { sprite: Sprite; markup: string }>();
+const made = new Map<number, { sprite: Sprite; markup: string; site: string }>();
 const edits = new Map<number, string>();
 const byCode = new WeakSet<string[]>();
 
@@ -27,7 +27,9 @@ export function record(markup: string, rows: string[], colors: Record<string, st
   let id = ids.get(markup);
   if (!id) {
     ids.set(markup, (id = ids.size + 1));
-    made.set(id, { sprite: { rows: [...rows], colors: { ...colors } }, markup: tag(markup, id) });
+    // Where pix() was called from (past this function and pix): one call in a loop draws several sprites.
+    const site = new Error().stack?.split("\n").filter((l) => /:\d+:\d+/.test(l))[2] ?? String(id);
+    made.set(id, { sprite: { rows: [...rows], colors: { ...colors } }, markup: tag(markup, id), site });
   }
   return made.get(id)!.markup;
 }

@@ -23,10 +23,13 @@ export function spriteBlocks(edits: Record<string, Sprite>, names = manifest()):
   for (const [name, edit] of Object.entries(edits)) {
     const n = names.get(name);
     if (!n || draw(edit) === draw(original(n.id).sprite)) continue;
-    const also = n.also.length ? ` (also ${n.also.join(", ")})` : "";
+    let also = n.also.length ? ` (also ${n.also.join(", ")})` : "";
+    const { site } = original(n.id);
+    const sharing = [...names.values()].filter((o) => o.id !== n.id && original(o.id).site === site);
+    if (sharing.length) also += ` (one pix() call also draws ${sharing.map((o) => o.name).join(", ")}: give this one its own rows, don't replace the call)`;
     files.set(n.file, [...(files.get(n.file) ?? []), `${name}${also}:\n${printSprite(edit)}`]);
   }
-  return [...files].map(([file, out]) => [`Pixel painter changes for ${file} (each replaces that sprite's pix() call):`, ...out].join("\n"));
+  return [...files].map(([file, out]) => [`Pixel painter changes for ${file} (each replaces that sprite's pix() call, unless it says the call is shared):`, ...out].join("\n"));
 }
 
 /** Brings one drawn copy of a sprite up to date, keeping its feet where they were if its size changed. */
@@ -48,6 +51,8 @@ function sync(el: SVGElement) {
 const syncAll = (root: Element | Document) => root.querySelectorAll<SVGElement>("svg[data-sprite]").forEach((el) => !el.closest("[data-editor]") && sync(el));
 
 export interface PainterHost {
+  /** The Room scene: in Paint mode its clicks pick a sprite instead of reaching the Room. */
+  room: Element;
   /** The saved edits, by sprite name; changed in place. */
   sprites: Record<string, Sprite>;
   save(): void;
@@ -58,6 +63,9 @@ export interface PainterHost {
 export function createPainter(host: PainterHost) {
   const names = manifest();
   const histories = new Map<string, History>();
+  /** Takes every listener off the page again (see destroy). */
+  const gone = new AbortController();
+  const { signal } = gone;
   const apply = (n: Named, s: Sprite) => {
     const markup = draw(s);
     setEdit(n.id, markup === draw(original(n.id).sprite) ? undefined : markup);
@@ -68,14 +76,15 @@ export function createPainter(host: PainterHost) {
     if (n) apply(n, s);
   }
   // Copies built earlier and attached later (a tab's panel) catch up as they appear.
-  new MutationObserver((changes) => {
+  const observer = new MutationObserver((changes) => {
     for (const c of changes)
       for (const node of c.addedNodes) {
         if (!(node instanceof Element) || node.closest("[data-editor]")) continue;
         if (node.matches("svg[data-sprite]")) sync(node as SVGElement);
         syncAll(node);
       }
-  }).observe(document.body, { childList: true, subtree: true });
+  });
+  observer.observe(document.body, { childList: true, subtree: true });
 
   let on = false;
   let open: Named | undefined;
@@ -91,15 +100,13 @@ export function createPainter(host: PainterHost) {
   const dock = () =>
     Object.assign(box.style, narrow.matches ? { left: "0", right: "0", bottom: "0", top: "auto", width: "auto", maxHeight: "68vh" } : { left: "auto", right: "8px", top: "8px", bottom: "auto", width: "340px", maxHeight: "calc(100vh - 16px)" });
   dock();
-  narrow.addEventListener("change", dock);
+  narrow.addEventListener("change", dock, { signal });
   document.body.append(box);
 
   const history = () => histories.get(open!.name)!;
   function show(name: string) {
     open = names.get(name)!;
     if (!histories.has(name)) histories.set(name, start(host.sprites[name] ?? original(open.id).sprite));
-    const colors = { ...basePalette, ...history().now.colors };
-    if (!colors[letter]) letter = "o";
     redraw();
   }
   /** Keeps `h`'s sprite as the edit, on screen and in storage. */
@@ -183,6 +190,8 @@ export function createPainter(host: PainterHost) {
     if (!open) return;
     const past = history(), s = past.now;
     const colors: Record<string, string> = { ...basePalette, ...s.colors };
+    // Undo can take away the colour on the brush.
+    if (!colors[letter]) letter = "o";
     const swatch = ([c, v]: [string, string]) => {
       const b = button(v === "currentColor" ? `${c} tint` : c, () => ((letter = c), (tool = "paint"), redraw()), tool === "paint" && letter === c);
       Object.assign(b.style, { background: v === "currentColor" ? tint : v, color: "#fff", textShadow: "0 0 3px #000, 0 0 3px #000" });
@@ -246,9 +255,12 @@ export function createPainter(host: PainterHost) {
       return id ? [...names.values()].find((n) => n.id === id)?.name : undefined;
     };
     under = [...new Set(hits.flatMap((e) => nameOf(e.closest("svg")) ?? []))];
-    // A painted pixel counts before a sprite's empty corner.
-    const pixel = hits.find((e) => e.tagName === "rect");
-    const el = pixel?.closest("svg") ?? hits.find((e) => nameOf(e.closest("svg")))?.closest("svg");
+    // A painted pixel counts before a sprite's empty corner or hollow, unless code drew it: then a sprite
+    // lying above it wins (the Mug's middle, over the Desk).
+    const pixel = hits.findIndex((e) => e.tagName === "rect");
+    const painted = hits[pixel]?.closest("svg");
+    const above = hits.slice(0, pixel < 0 ? hits.length : pixel).find((e) => nameOf(e.closest("svg")))?.closest("svg");
+    const el = nameOf(painted ?? null) ? painted : (above ?? painted);
     const name = nameOf(el ?? null);
     if (!name) return codeDrawn(el ?? hits[0] ?? document.body);
     const owner = el!.parentElement;
@@ -256,25 +268,33 @@ export function createPainter(host: PainterHost) {
     show(name);
   }
 
-  // In Paint mode a click picks a sprite instead of reaching the Room.
+  // In Paint mode a click on the Room, or on a sprite elsewhere (a Send button's icon), picks it. Anything
+  // else on the page works as usual.
   for (const type of ["pointerdown", "click"] as const)
     document.addEventListener(
       type,
       (e) => {
-        if (!on || (e.target as Element).closest("[data-editor]")) return;
+        const target = e.target as Element;
+        if (!on || target.closest("[data-editor]") || !(host.room.contains(target) || target.closest("svg[data-sprite]"))) return;
         e.stopPropagation();
         if (type === "pointerdown") return;
         e.preventDefault();
         pickAt((e as MouseEvent).clientX, (e as MouseEvent).clientY);
       },
-      true,
+      { capture: true, signal },
     );
-  addEventListener("keydown", (e) => {
-    const k = e.key.toLowerCase();
-    if (!open || box.hidden || !(e.ctrlKey || e.metaKey) || (k !== "z" && k !== "y")) return;
-    e.preventDefault();
-    set(k === "y" || e.shiftKey ? redo(history()) : undo(history()));
-  });
+  addEventListener(
+    "keydown",
+    (e) => {
+      const k = e.key.toLowerCase();
+      if (!open || box.hidden || !(e.ctrlKey || e.metaKey) || (k !== "z" && k !== "y")) return;
+      // A text field keeps its own undo.
+      if ((e.target as Element).closest?.("input:not([type=color], [type=range], [type=checkbox]), textarea, [contenteditable]")) return;
+      e.preventDefault();
+      set(k === "y" || e.shiftKey ? redo(history()) : undo(history()));
+    },
+    { signal },
+  );
 
   return {
     get on() {
@@ -287,5 +307,11 @@ export function createPainter(host: PainterHost) {
       open = undefined;
     },
     blocks: () => spriteBlocks(host.sprites, names),
+    destroy() {
+      gone.abort();
+      observer.disconnect();
+      box.remove();
+      on = false;
+    },
   };
 }

@@ -110,7 +110,11 @@ function applyValue(e: Entry, value: unknown, root: HTMLElement) {
 }
 
 /** `extra`: a section shown at the end of the panel (the Effects viewer). */
+/** Takes the last editor's listeners and timer off the page: the Room can be opened again without a reload. */
+let detach: (() => void) | undefined;
+
 export function attachEditor(scene: HTMLElement, extra?: HTMLElement) {
+  detach?.();
   const saved = load();
   const sprites = (saved.sprites ??= {});
   const root = (e: Entry) => ((e.scene ?? "room") === "room" ? scene : document.body);
@@ -218,7 +222,7 @@ export function attachEditor(scene: HTMLElement, extra?: HTMLElement) {
   const panel = h("div", { class: "layout-editor", "data-editor": "", style: { position: "fixed", right: "8px", bottom: "8px", zIndex: "10000", background: "#1d1a2bee", color: "#fbf5ef", font: "11px/1.4 monospace", padding: "8px", borderRadius: "6px", maxWidth: "min(320px, calc(100vw - 32px))", maxHeight: narrow ? "45vh" : "60vh", overflow: "auto" } });
   document.querySelectorAll(".layout-editor, .pixel-painter").forEach((el) => el.remove());
   document.body.append(panel);
-  const painter = createPainter({ sprites, save: () => save(), note: addNote });
+  const painter = createPainter({ room: scene, sprites, save: () => save(), note: addNote });
 
   const placed = (el: HTMLElement | null) => (el?.style.left ? { x: parseFloat(el.style.left), y: parseFloat(el.style.top) } : undefined);
   // Before the Room's first update nothing is placed yet: skip those.
@@ -378,5 +382,6 @@ export function attachEditor(scene: HTMLElement, extra?: HTMLElement) {
     render();
   });
   // Desks and the Football move with the live Room; keep the outlines on them.
-  setInterval(() => !dragging && drawOverlay(), 1000);
+  const tick = setInterval(() => !dragging && drawOverlay(), 1000);
+  detach = () => (clearInterval(tick), painter.destroy());
 }
