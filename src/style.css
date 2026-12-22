@@ -59,7 +59,11 @@ h1, h2 { font-size: var(--fs); margin: 0.6em 0; }
   cursor: pointer;
   text-decoration: none;
   display: inline-block;
+  max-width: 100%;
+  overflow-wrap: break-word;
 }
+/* A Member's name or a Room's can be longer than its button. */
+.follow, .timer-row > .btn, .break-banner > .btn, .chat-tab, .room-list .btn { overflow-wrap: anywhere; }
 .btn:hover { border-image-source: var(--pf-btn-hover); }
 .btn:active, .btn[aria-pressed="true"], .btn.on { border-image-source: var(--pf-btn-down); padding: calc(2px + var(--px)) 6px calc(2px - var(--px)); }
 .btn.primary { color: var(--paper); border-image-source: var(--pf-btn-ink); }
@@ -82,7 +86,9 @@ h1, h2 { font-size: var(--fs); margin: 0.6em 0; }
   border-image: var(--pf-inset) 3 fill / calc(3 * var(--px)) stretch;
   padding: 2px;
   min-width: 0;
+  max-width: 100%;
   flex: 1;
+  text-overflow: ellipsis;
 }
 .input::placeholder { color: var(--ink-soft); }
 /* Virtual Actions are stickers: the icon with a die-cut paper edge and a 1 px drop. --sp is one icon pixel. */
@@ -124,7 +130,7 @@ h1, h2 { font-size: var(--fs); margin: 0.6em 0; }
 @media (min-width: 600px) {
   .room-screen {
     display: grid;
-    grid-template-columns: 1fr minmax(min(50vw, calc(18.75 * var(--fs))), min(50vw, calc(22.5 * var(--fs))));
+    grid-template-columns: minmax(0, 1fr) minmax(min(50vw, calc(18.75 * var(--fs))), min(50vw, calc(22.5 * var(--fs))));
     grid-template-rows: auto 1fr;
     grid-template-areas: "header side" "stage side";
   }
@@ -137,21 +143,28 @@ h1, h2 { font-size: var(--fs); margin: 0.6em 0; }
 }
 
 /* Panels */
-.panel-stack { display: grid; gap: 14px; }
+.panel-stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.panel-section { overflow-wrap: break-word; container-type: inline-size; }
+.panel-section .row > .muted { overflow-wrap: anywhere; }
 .panel-section h2 { font-size: var(--fs); margin: 0 0 8px; color: var(--ink); }
 .panel-section .row { margin-bottom: 8px; gap: 6px; }
-.panel-section .btn { white-space: nowrap; }
 .label { color: var(--ink-soft); min-width: 3.5em; }
 /* Rows of only buttons (a label aside) lay out in equal columns, so wrapped lines line up. */
-.panel-section .row:not(:has(> :not(.btn.small, .label))) { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(8.75 * var(--fs)), 1fr)); }
-.panel-section .row:not(:has(> :not(.btn.small, .label))):has(> .label) { grid-template-columns: repeat(auto-fill, minmax(calc(5.25 * var(--fs)), 1fr)); }
-/* A label too long for its cell (Play minigames) wraps instead of spilling out. */
-.panel-section .row:not(:has(> :not(.btn.small, .label))) > .btn.small { overflow-wrap: anywhere; }
+/* Minimums are also in ch: the wide pixel fonts need more room than their size says, so words don't break. */
+.panel-section .row:not(:has(> :not(.btn.small, .label))) { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, max(8.75 * var(--fs), 10ch + 24px)), 1fr)); }
+.panel-section .row:not(:has(> :not(.btn.small, .label))):has(> .label) { grid-template-columns: repeat(auto-fill, minmax(min(100%, max(5.25 * var(--fs), 9ch + 20px)), 1fr)); }
 .panel-section .row.row.row.row:has(.swatch) { grid-template-columns: repeat(auto-fill, 30px); }
-.panel-section .row.row.row.row:is([aria-label="Room theme"], [aria-label="Physical"]) { grid-template-columns: 1fr 1fr; }
+/* Two columns, or one where a word needs it. Each font button is in its own font, so it takes its width from the text size. */
+.panel-section .row.row.row.row:is([aria-label="Room theme"], [aria-label="Physical"]) { grid-template-columns: repeat(auto-fit, minmax(min(100%, max(40%, 9ch + 24px)), 1fr)); }
+.panel-section .row.row.row.row[aria-label="Font"] { grid-template-columns: repeat(auto-fit, minmax(min(100%, max(40%, 6.5 * var(--fs) + 20px)), 1fr)); }
 /* A labelled row: the label sits in a gutter that grows with the text size, level with the first line. */
-.panel-section .row:has(> .label) { position: relative; padding-left: calc(3.5 * var(--fs) + 4px); }
-.panel-section .row > .label { position: absolute; left: 0; top: 0; width: calc(3.5 * var(--fs)); min-height: 22px; display: flex; align-items: center; line-height: 1.1; }
+.panel-section .row:has(> .label) { position: relative; padding-left: calc(max(3.5 * var(--fs), 7ch) + 4px); }
+.panel-section .row > .label { position: absolute; left: 0; top: 0; width: max(3.5 * var(--fs), 7ch); min-height: 22px; display: flex; align-items: center; line-height: 1.1; }
+/* Too narrow for the gutter and a word beside it: the label takes its own line. */
+@container (max-width: 24ch) {
+  .panel-section .row:has(> .label) { padding-left: 0; }
+  .panel-section .row > .label { position: static; grid-column: 1 / -1; width: auto; min-height: 0; }
+}
 .choice { text-transform: capitalize; }
 .choice:is([data-font], [aria-label="Text size"] *) { text-transform: none; }
 .swatch { display: inline-block; width: 12px; height: 12px; border: 1px solid var(--ink); vertical-align: middle; }
@@ -388,7 +401,7 @@ h1, h2 { font-size: var(--fs); margin: 0.6em 0; }
 .chip-name { color: var(--member, var(--ink)); }
 .portrait { width: 32px; height: 32px; flex: none; }
 .portrait .character { transform: scale(2); transform-origin: 0 0; }
-.chip-body { display: grid; gap: 2px; min-width: 0; flex: 1; }
+.chip-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; min-width: 0; flex: 1; }
 .chip-top { display: flex; gap: 4px; align-items: center; justify-content: space-between; }
 .chip-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chip-device svg { zoom: 2; }
@@ -467,7 +480,8 @@ button.bubble { cursor: pointer; box-shadow: 0 0 0 1px var(--accent); }
 .marshmallow[hidden] { display: none; }
 
 /* Send tab */
-.action-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 12px; }
+/* Three across, fewer where "Marshmallow" needs it. */
+.action-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, max(28%, 11ch + 12px)), 1fr)); gap: 6px; margin-bottom: 12px; }
 /* Send tab stickers: no plank, the sticker lifts on hover and presses flat. */
 .btn.action { display: grid; justify-items: center; gap: 4px; padding: 6px 4px; border: 0; border-image: none; --sp: 2px; }
 .btn.action:active { padding: 6px 4px; }
@@ -486,6 +500,8 @@ button.bubble { cursor: pointer; box-shadow: 0 0 0 1px var(--accent); }
 .character-btn.fading { opacity: 0; }
 .character-btn.on-break .name-tag { color: var(--break); }
 .panel-section label { display: inline-flex; gap: 4px; align-items: center; }
+/* A whole row, so its input shrinks with the panel. */
+.panel-section label.row { display: flex; }
 .input.num { width: 4.5em; flex: none; }
 .timer-status.phase-focus::before, .timer-status.phase-break::before { content: "■ "; }
 .timer-status.phase-focus::before { color: var(--focus); }
@@ -545,7 +561,6 @@ button.bubble { cursor: pointer; box-shadow: 0 0 0 1px var(--accent); }
 /* Touch: bigger tap targets, and choice columns wide enough for the longest label. */
 @media (pointer: coarse) {
   .panel-section .btn.small { min-height: 36px; }
-  .panel-section .row:not(:has(> :not(.btn.small, .label))):has(> .label) { grid-template-columns: repeat(auto-fill, minmax(calc(5.25 * var(--fs)), 1fr)); }
   .panel-section .row > .label { min-height: 36px; }
 }
 
@@ -564,15 +579,16 @@ button.bubble { cursor: pointer; box-shadow: 0 0 0 1px var(--accent); }
 .home-end { display: grid; justify-items: center; gap: 8px; text-align: center; }
 .home-end p { margin: 0; }
 
-.sound-list { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 8px; }
-.sound-row { display: grid; grid-template-columns: 1fr 30px; gap: 4px; }
+.sound-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20ch), 1fr)); gap: 4px 8px; }
+.sound-row { display: grid; grid-template-columns: minmax(0, 1fr) 30px; gap: 4px; }
 
 /* The Drink choice, popped out beside the coffee machine. */
 .scene-box { position: relative; }
-.drink-pop { position: absolute; z-index: 6; display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 6px; border: calc(var(--panel-slice) * var(--px)) solid transparent; border-image: var(--pf-panel) var(--panel-slice) fill / calc(var(--panel-slice) * var(--px)) stretch; }
+/* Two drinks across, one where the popup is too narrow for two words. */
+.drink-pop { position: absolute; z-index: 6; width: calc(24ch + 40px); display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8ch + 8px), 1fr)); gap: 4px; padding: 6px; border: calc(var(--panel-slice) * var(--px)) solid transparent; border-image: var(--pf-panel) var(--panel-slice) fill / calc(var(--panel-slice) * var(--px)) stretch; }
 .drink-pop[hidden] { display: none; }
 .drink-pop .refill-same { grid-column: 1 / -1; }
-.drink-pop.arcade-pop { grid-template-columns: 1fr; }
+.drink-pop.arcade-pop { width: auto; grid-template-columns: 1fr; }
 .arcade-game { display: flex; align-items: center; gap: 6px; }
 .arcade-scores { color: var(--ink-soft); }
 .arcade-scores p { margin: 2px 0; }
@@ -591,7 +607,7 @@ button.bubble { cursor: pointer; box-shadow: 0 0 0 1px var(--accent); }
 .sheet-body { overflow-y: auto; overflow-x: hidden; }
 @media (min-width: 600px) {
   .sheet { justify-content: flex-end; align-items: stretch; }
-  .sheet-card { width: min(100vw, max(380px, 50vw), calc(23.75 * var(--fs))); max-height: none; height: 100%; }
+  .sheet-card { width: min(100vw, max(380px, 50vw), max(380px, 23.75 * var(--fs), 34ch)); max-height: none; height: 100%; }
 }
 .divider { border: 0; border-top: var(--px) solid var(--paper-lo); margin: 10px 0; }
 .advanced > summary { cursor: pointer; color: var(--ink-soft); margin: 4px 0 8px; }
