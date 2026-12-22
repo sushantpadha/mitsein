@@ -38,11 +38,15 @@ A panel appears in the bottom-right corner and outlines appear over the Room. Th
 
 ### What you can change
 
-You can drag the props on the **left-hand** Desk: the plant, Water Bottle, monitor, keyboard, mouse, notebook and Mug. The right-hand Desk mirrors them live. Positions are Desk-local `(u, v)`: `u` runs along the Desk's long edge from its upper-left end, and `v` runs from the back edge toward the viewer. They snap to 0.5 steps, and a prop with a larger `v` draws on top. The panel lists every prop's current `(u, v)`.
+Drag things by mouse or finger. On a phone the panel starts collapsed; tap "Layout Editor" to open it.
 
-The `SIT_IN` field sets how far up the Desk's near edge the Character and chair sit. They move at the Room's next refresh, about a second later.
+- **Desk props** on the **left-hand** Desk: the plant, Water Bottle, monitor, keyboard, mouse, notebook and Mug. The right-hand Desk mirrors them live. Positions are Desk-local `(u, v)`: `u` runs along the Desk's long edge from its upper-left end, and `v` runs from the back edge toward the viewer. They snap to 0.5 steps, and a prop with a larger `v` draws on top. The panel lists every prop's current `(u, v)`.
+- **Furniture** (yellow dashed boxes): the Couch, the "Working on" sign, the Focus Plant, radio, Arcade, both machines, the corner plants, and Cold Christmas's tree and gifts. A tap without a drag still uses the thing.
+- **Standing spots and cups** (off by default): where a Character stands at each machine, where a filling drink stands, the middle Couch seat, the first Stand spot on each side of the Couch and the head of the Arcade queue.
 
-The checkboxes toggle five outlines. Drag a box edge to change it; its label shows the value.
+The `SIT_IN` slider sets how far up the Desk's near edge the Character and chair sit. They move at the Room's next refresh, about a second later.
+
+The checkboxes also toggle five outlines. Drag a box edge to change it; its label shows the value. Untick layers to get at something underneath.
 
 | Outline | Colour | What it is | Draggable |
 | --- | --- | --- | --- |
@@ -51,6 +55,12 @@ The checkboxes toggle five outlines. Drag a box edge to change it; its label sho
 | Kick range | purple | The farthest one kick can send the Football before bounces, `KICK.x` across and `KICK.y` up and down. Each kick picks a random target inside it. | yes, symmetric |
 | WALL | blue | The back wall's line. | no |
 | Walk-up route | yellow, dashed | The line a Character walks along in front of the Desks on the way to a Kiss, Hug or Fill. | no |
+
+The "Scene" picker chooses whose things are shown. Today there is only the Room.
+
+### Registering something new
+
+Call `register` or `registerPoint` from `src/layout-registry.ts` next to the value, inside `if (import.meta.env.DEV)`, so production builds carry none of it. That one call gives it a handle, a saved value and a line in the copy block. A `number` entry is a slider (give it a `section` for a heading), and `registerSection` adds a panel section for other controls.
 
 ### Art notes
 
@@ -62,7 +72,7 @@ The Effects section at the bottom of the panel triggers every sound and visual e
 
 ### Hand it to an agent
 
-"Copy for Claude" copies one plain-text block to the clipboard. It lists every changed value written as the code it replaces (for example `mug: [31, 11],` or `const SIT_IN = 15;`), then every note with its item and position. Paste the block into chat and the agent applies it to `src/desk-layout.ts`.
+"Copy for Claude" copies one plain-text block to the clipboard. It lists every changed value written as the code it replaces (for example `mug: [31, 11],` or `const SIT_IN = 15;`), grouped by file, then every note with its item and position. Paste the block into chat and the agent applies it.
 
 Edits and notes live in this browser's `localStorage` only and survive a reload. Nothing is written to Firebase or to files. "Reset" drops them. Once the agent has applied your changes, press Reset so the editor reads the new values from code.
 
@@ -70,14 +80,7 @@ If you tweaked things and closed the chat, the agent can still read the saved st
 
 ## Where the layout lives in code
 
-Most placement questions end in `src/desk-layout.ts`. These are the values the editor changes:
-
-- `propPlaces`: each Desk prop's `(u, v)` on the left-hand Desk.
-- `SIT_IN`: the seat's position along the Desk.
-- `COUCH_BLOCK`, `FLOOR_EDGE` and `KICK`: the Football's walls and reach.
-- `WALL`: the back wall's height.
-
-The editor can't drag these yet, so change them by value: `DESK_SIGN` (the "Working on" sign), `FOCUS_PLANT` (its shelf) and `RADIO`.
+Most placement questions end in `src/desk-layout.ts`. Its registrations, at the end of the file, are the list of what the editor changes. `WALL`, the back wall's height, is display-only.
 
 The art itself is in `src/assets.ts`, and `src/room-scene.ts` draws the Room and handles stacking (everything on the floor gets `z-index` equal to its feet's `y`). Items the editor can note carry a `data-name` attribute there, and Desk props also carry `data-prop`.
 
