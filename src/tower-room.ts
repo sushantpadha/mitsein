@@ -59,7 +59,7 @@ export function towerRoom(opts: {
   const rebuild = h("button", { class: "btn primary", onclick: () => send({ layers: FRESH_TOWER, best: view!.tower.best }) }, "Rebuild the Tower");
   const meterRow = h("div", { class: "tr-meter" }, bar, pullBtn);
   const selector = h("div", { class: "tr-selector frame" }, status, meterRow, rebuild);
-  const el = h("div", { class: "tower-room", tabindex: -1, onkeydown: key }, stageWrap, selector);
+  const el = h("div", { class: "tower-room", role: "group", "aria-label": "Tower", tabindex: -1, onkeydown: key }, stageWrap, selector);
 
   const fit = () => {
     const k = fitScale(stageWrap.clientWidth, stageWrap.clientHeight);

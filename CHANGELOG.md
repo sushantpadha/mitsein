@@ -4,6 +4,10 @@ All notable changes to Mitsein are recorded here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Fixed
+
+- A Room you've closed no longer keeps taking sips from your Mug and Water Bottle.
+
 ## [v0.1.0] - 2026-12-16
 
 First release.

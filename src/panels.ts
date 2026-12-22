@@ -5,7 +5,7 @@ import { WORKING_ON_MAX } from "./working-on";
 import { hoursText, togetherTime, weekStart } from "./together";
 import { accessories, actionArt, baseNames, tints, type AccessoryPlace } from "./assets";
 import { h } from "./dom";
-import { client } from "./firebase";
+import { client } from "./client";
 import { notifier } from "./notifier";
 import { alertLabels, loadAlertPrefs, saveAlertPrefs, type AlertKind } from "./room-alerts";
 import { drinkInfo, drinkName, type DrinkKind } from "./drinks";

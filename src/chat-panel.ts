@@ -3,7 +3,7 @@
 // and my lastRead come with the Room view.
 import { h } from "./dom";
 import { memberStyle } from "./theme";
-import { client } from "./firebase";
+import { client } from "./client";
 import type { Panel } from "./panels";
 import { CHAT_MAX, type RawChat } from "./room-client";
 import { chatTabs, type RoomView } from "./view-model";

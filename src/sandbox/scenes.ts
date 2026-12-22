@@ -1,0 +1,161 @@
+// The sandbox's scenes: named Rooms built on the in-memory store, for `?sandbox` and for tests.
+// Build them with real Room client calls, so they can't drift from the product. Adding one: add to `scenes`.
+import { createClock, type Clock } from "../clock";
+import { memoryServer } from "../memory-store";
+import { roomClient, type Character, type Presence } from "../room-client";
+import type { BreakActivity } from "../timers";
+
+/** Marks sandbox code, so `scripts/doctor.sh` can check it isn't in a production build. */
+export const SANDBOX_MARKER = "mitsein-sandbox";
+
+/** Every scene starts at this local time (an afternoon) unless it sets `at`. */
+export const SCENE_START = "2026-03-04T14:00:00";
+const MIN = 60_000;
+const HOUR = 60 * MIN;
+
+/** Join order is Desk order. */
+const characters = {
+  alice: { base: "cat", tint: "#f2c48d", head: "bow", face: "", neck: "" },
+  bob: { base: "octopus", tint: "#5fb7e5", head: "", face: "glasses", neck: "scarf" },
+  cara: { base: "dog", tint: "#c98b5a", head: "", face: "", neck: "" },
+  dev: { base: "cat", tint: "#8fd18a", head: "", face: "", neck: "" },
+} satisfies Record<string, Character>;
+export type Name = keyof typeof characters;
+
+export interface Scene {
+  name: string;
+  title: string;
+  /** The first is who you are unless `&as=` says otherwise. */
+  people: Name[];
+  /** Local time the clock starts at. */
+  at?: string;
+  build?(stage: Stage): Promise<void>;
+  /** CSS selectors the page clicks in turn once the Room shows, to open something. */
+  clicks?: string[];
+}
+
+export type Stage = Awaited<ReturnType<typeof openScene>>;
+
+/** Builds `scene` on a fresh in-memory server. Everyone in it is Online until the scene says otherwise. */
+export async function openScene(scene: Scene, clock: Clock = createClock()) {
+  clock.set(Date.parse(scene.at ?? SCENE_START));
+  const server = memoryServer(clock);
+  const presences = new Map<Name, Presence>();
+  const signIn = async (name: Name) => {
+    const uid = `uid-${name}`;
+    const displayName = name[0].toUpperCase() + name.slice(1);
+    const user = { uid, displayName, email: `${name}@sandbox.test` };
+    const store = server.connect();
+    const client = roomClient({ currentUser: user }, store);
+    await client.ensureProfile();
+    await client.setCharacter(characters[name]);
+    return { name, uid, user, client, store };
+  };
+  const people = {} as Record<Name, Awaited<ReturnType<typeof signIn>>>;
+  for (const name of scene.people) people[name] = await signIn(name);
+  const { roomId, joinKey } = await people[scene.people[0]].client.createRoom("Our Room");
+  for (const name of scene.people) {
+    if (name !== scene.people[0]) await people[name].client.joinRoom(joinKey);
+    const presence = people[name].client.connect(roomId, "desktop");
+    await presence.markActive();
+    presences.set(name, presence);
+  }
+  const stage = {
+    roomId,
+    joinKey,
+    clock,
+    people,
+    /** Runs `fn` with the clock `ms` back, for history. */
+    async ago(ms: number, fn: () => Promise<unknown>) {
+      clock.advance(-ms);
+      await fn();
+      clock.advance(ms);
+    },
+    /** `name` goes Offline. */
+    async leave(name: Name) {
+      await presences.get(name)?.disconnect();
+      presences.delete(name);
+    },
+    /** Keeps everyone still here Online. Call it after moving the clock. */
+    async keepOnline() {
+      await Promise.all([...presences.values()].map((p) => p.markActive()));
+    },
+  };
+  await scene.build?.(stage);
+  return stage;
+}
+
+/** `alice` on a Break doing `activity`, `bob` in Focus. */
+async function onBreak({ roomId, people: { alice, bob } }: Stage, activity: BreakActivity) {
+  // The minigames start from the Arcade: the page picks one there, which opens its screen.
+  if (activity === "tower" || activity === "hop") activity = "arcade";
+  await bob.client.startFocus(roomId);
+  await alice.client.startBreak(roomId);
+  await alice.client.setBreakActivity(roomId, activity);
+}
+
+const ARCADE_GAME = ['.tab[data-tab="timer"]', '[data-activity="arcade"]'];
+
+/** One scene per Break Activity. A new Activity doesn't type-check until it has a row here. */
+const breaks: Record<BreakActivity, { title: string; build?: Scene["build"]; clicks?: string[] }> = {
+  couch: { title: "on the Couch" },
+  football: { title: "kicking the Football", build: (s) => s.people.alice.client.kickFootball(s.roomId, 60, 120) },
+  stand: { title: "standing" },
+  radio: { title: "at the Radio", build: (s) => s.people.alice.client.setRadio(s.roomId, 1) },
+  arcade: { title: "at the Arcade", clicks: ARCADE_GAME },
+  tower: { title: "playing the Tower", clicks: [...ARCADE_GAME, ".arcade-game:nth-of-type(1)"] },
+  hop: {
+    title: "playing Desk Hop",
+    build: async (s) => void (await s.people.alice.client.startHop(s.roomId, 1)),
+    clicks: [...ARCADE_GAME, ".arcade-game:nth-of-type(2)"],
+  },
+};
+
+export const scenes: Scene[] = [
+  { name: "new-room", title: "A new Room, just you", people: ["alice"] },
+  {
+    name: "working",
+    title: "Two people working",
+    people: ["alice", "bob"],
+    async build({ roomId, ago, people: { alice, bob } }) {
+      await ago(12 * MIN, () => bob.client.startFocus(roomId));
+      await ago(4 * MIN, () => alice.client.startFocus(roomId));
+      await alice.client.setWorkingOn(roomId, "Thesis, chapter 2");
+      await bob.client.setWorkingOn(roomId, "Invoices");
+    },
+  },
+  ...Object.entries(breaks).map(([activity, b]): Scene => ({
+    name: `break-${activity}`,
+    title: `A Break, ${b.title}`,
+    people: ["alice", "bob"],
+    async build(stage) {
+      await onBreak(stage, activity as BreakActivity);
+      await b.build?.(stage);
+    },
+    clicks: b.clicks,
+  })),
+  {
+    name: "offline",
+    title: "A Member who is Offline",
+    people: ["alice", "bob"],
+    build: ({ ago, leave }) => ago(2 * HOUR, () => leave("bob")),
+  },
+  {
+    name: "full-inbox",
+    title: "A full Inbox",
+    people: ["alice", "bob", "cara"],
+    async build({ roomId, ago, people: { alice, bob, cara } }) {
+      await ago(3 * HOUR, async () => {
+        for (const kind of ["smile", "heart", "hug", "kiss", "drink-water", "marshmallow"] as const) await bob.client.sendAction(roomId, alice.uid, kind);
+        for (let i = 0; i < 12; i++) await cara.client.sendAction(roomId, alice.uid, "heart");
+      });
+      await ago(HOUR, async () => {
+        await bob.client.sendPhysical(roomId, alice.uid, "fill-mug", "coffee");
+        await cara.client.sendPhysical(roomId, alice.uid, "fill-water");
+        await cara.client.sendPhysical(roomId, alice.uid, "hug");
+      });
+    },
+  },
+  { name: "three", title: "Three Members", people: ["alice", "bob", "cara"], build: ({ roomId, people }) => people.cara.client.startFocus(roomId) },
+  { name: "four", title: "Four Members", people: ["alice", "bob", "cara", "dev"], build: ({ roomId, people }) => people.dev.client.startBreak(roomId) },
+];

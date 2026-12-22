@@ -22,10 +22,13 @@ else
   warn "emulator database not reachable on 9000"
 fi
 
-# Dev sign-in must not reach production builds.
+# Dev sign-in and dev tools must not reach production builds.
 if ls dist/assets/*.js >/dev/null 2>&1; then
   n=$(cat dist/assets/*.js | grep -c "example.com\|9099")
   [ "$n" = 0 ] && ok "dist has no dev sign-in" || fail "dist leaks dev sign-in ($n lines): rebuild"
+  # Nor the sandbox, the in-memory store or the Layout Editor.
+  n=$(cat dist/assets/*.js | grep -c "mitsein-sandbox\|in-memory store does not evaluate\|mitsein.layoutEditor")
+  [ "$n" = 0 ] && ok "dist has no sandbox code" || fail "dist leaks sandbox or editor code ($n lines): rebuild"
 fi
 
 # Git
