@@ -8,7 +8,7 @@ import { accessoryArt, actionArt, bases, blushSprite, deskProps, furniture, gift
 import { machinePlan, motions, nextMotion, TOP_UP_MS, TRIP_STEP, type MachinePlan, type Motion } from "./motion";
 import {
   besideSpot, bodyAt, type Box, COUCH, couchSpot, DESK_H, DESK_W, footballFloor, footballSpot, iso, kickTarget, propPlaces, REFILL_CUP, REFILL_MACHINE, REFILL_SPOT, ROOM_H, ROOM_W, roll, route, standSpot, steps, ARCADE, arcadeSpot,
-  WALL, WATER_CUP, WATER_SPOT, WATER_STATION, characterZ, floorZ, lowRoute, machineSpot, solidCounter, sweep, DESK_SIGN, FOCUS_PLANT, RADIO,
+  WALL, WATER_CUP, WATER_SPOT, WATER_STATION, characterZ, floorZ, footballZ, lowRoute, machineSpot, solidCounter, sweep, DESK_SIGN, FOCUS_PLANT, RADIO,
 } from "./desk-layout";
 import { signText } from "./working-on";
 import { h, svg } from "./dom";
@@ -1155,8 +1155,8 @@ export function createScene(handlers: SceneHandlers) {
         const animate = ballKey && !reducedMotion();
         ballKey = key;
         // zIndex too, so a rolling Football passes behind and in front of Characters as it goes.
-        const at = (q: Pt) => ({ left: `${Math.round(q.x - 3)}px`, top: `${q.y - 7}px`, zIndex: Math.round(floorZ(q.y)) });
-        place(ball, Math.round(f.x - 3), f.y - 7, floorZ(f.y));
+        const at = (q: Pt) => ({ left: `${Math.round(q.x - 3)}px`, top: `${q.y - 7}px`, zIndex: Math.round(footballZ(q)) });
+        place(ball, Math.round(f.x - 3), f.y - 7, footballZ(f));
         if (animate) {
           ball.classList.remove("rolling");
           void ball.offsetWidth;

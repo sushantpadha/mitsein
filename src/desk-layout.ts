@@ -193,6 +193,14 @@ export const bodyAt = (p: Pt): Box => ({ x0: p.x + BODY.x0, y0: p.y + BODY.y0, x
 export const floorZ = (feetY: number) => feetY + 8;
 /** A Character's z-index, from its top-left. */
 export const characterZ = (at: Pt) => floorZ(at.y + BODY.y1);
+/**
+ * The Football's z-index, its feet at `ball`. The Couch keeps its own feet's y, so that sitters draw over it; a Football
+ * further back that touches its drawing therefore goes just under that.
+ */
+export const footballZ = (ball: Pt) => {
+  const behindCouch = ball.y < COUCH.feet && ball.x + 4 > COUCH.x && ball.x - 3 < COUCH.x + COUCH.w;
+  return behindCouch ? Math.min(floorZ(ball.y), COUCH.feet - 1) : floorZ(ball.y);
+};
 
 /** The left-hand Desk drawing's solid pixels, Desk-local, as deskRows draws them: the top, its side under it, and the legs. */
 const deskSolid: Pt[] = (() => {
