@@ -3,7 +3,7 @@
 // the strip and panels. CSS does the switch; this file wires the parts.
 import type { User } from "firebase/auth";
 import { h, svg } from "./dom";
-import { client } from "./firebase";
+import { client } from "./client";
 import { inboxCard, physicalSentence, reactionPopover } from "./inbox";
 import { notifier } from "./notifier";
 import { loadAlertPrefs, roomAlerts } from "./room-alerts";
@@ -58,6 +58,7 @@ export const store = {
 
 export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { gone(): void; signOut(): void }) {
   let state: RoomState | null = null;
+  let closed = false;
   let view: RoomView | null = null;
   // Sounds. My own sips and refills from tapping my Mug or Bottle stay silent; the rest is told apart by what changed in the Room.
   const panel_ = { drinks: 0, drinkAt: 0, refillAt: 0 };
@@ -332,8 +333,9 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
       client.refillBottle(roomId).catch((e) => console.warn("Not refilled:", e));
     },
     onChoose: (cancel) => pickDrink(refillWith(cancel), myDrink(), undefined, cancel),
-    onPour: (by, vessel) => hear(vessel === "mug" ? "pour" : "fill", by),
-    onSip: (drink) => client.sip(roomId, drink).catch((e) => console.warn("Sip not saved:", e)),
+    // The scene's motions run on after the screen closes: they mustn't write or be heard then.
+    onPour: (by, vessel) => !closed && hear(vessel === "mug" ? "pour" : "fill", by),
+    onSip: (drink) => !closed && client.sip(roomId, drink).catch((e) => console.warn("Sip not saved:", e)),
     onGame: openArcade,
     onRadio: () => popRadio(),
     onArcadeScores: () => popArcade(true),
@@ -656,7 +658,6 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     requestAnimationFrame(fit);
   }
 
-  let closed = false;
   return () => {
     closed = true;
     pip?.close();

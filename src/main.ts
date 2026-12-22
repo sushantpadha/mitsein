@@ -4,9 +4,10 @@
 //   #/r/<id>    a Room
 import "./style.css";
 import type { User } from "firebase/auth";
+import { client } from "./client";
 import { now } from "./clock";
 import { h } from "./dom";
-import { client, signedInPerson, signIn, signOutNow } from "./firebase";
+import { startFirebase } from "./firebase";
 import { homePage } from "./home-page";
 import { RoomError } from "./room-client";
 import { openRoom, shareLink, store } from "./room-screen";
@@ -22,6 +23,7 @@ if (import.meta.env.DEV) void import("./style-dev").then((m) => m.applyStoredSty
 const root = document.getElementById("app")!;
 const LAST_ROOM = "mitsein:lastRoom";
 let me: User | null = null;
+let firebase: ReturnType<typeof startFirebase>;
 let closeRoom: (() => Promise<void>) | null = null;
 /** Stops the home page's demo Room when something else is shown. */
 let closeHome: (() => void) | null = null;
@@ -43,7 +45,7 @@ async function doSignOut() {
   // Clear presence while still signed in, or the rules reject the cleanup.
   await closeRoom?.();
   closeRoom = null;
-  await signOutNow();
+  await firebase.signOutNow();
   me = null;
   store.remove(LAST_ROOM);
   go("#/");
@@ -55,7 +57,7 @@ function card(...kids: (Node | string)[]) {
 
 async function startSignIn() {
   sounds.unlock(); // still inside the sign-in tap, which is what lets audio start
-  me = await signIn();
+  me = await firebase.signIn();
   await client.ensureProfile();
   route();
 }
@@ -153,7 +155,13 @@ async function route() {
 
 if (import.meta.env.PROD && "serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 
-window.addEventListener("hashchange", route);
-me = await signedInPerson();
-if (me) await client.ensureProfile();
-route();
+if (import.meta.env.DEV && new URLSearchParams(location.search).has("sandbox")) {
+  // The Room screen on the in-memory store: no Firebase, no sign-in (src/sandbox).
+  void import("./sandbox/run").then((m) => m.runSandbox(root));
+} else {
+  firebase = startFirebase();
+  window.addEventListener("hashchange", route);
+  me = await firebase.signedInPerson();
+  if (me) await client.ensureProfile();
+  route();
+}

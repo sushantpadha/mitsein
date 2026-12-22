@@ -1,6 +1,6 @@
 // Starting and joining Desk Hop runs from the Timer panel. One launcher per open Room: it watches
 // the Room's `hop` data, tells the panel what its button should say, and opens the game overlay.
-import { client } from "../firebase";
+import { client } from "../client";
 import type { HopRun, RawHop } from "../room-client";
 import type { SoundId } from "../sound-policy";
 import type { RoomView } from "../view-model";
