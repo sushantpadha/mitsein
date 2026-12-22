@@ -7,6 +7,8 @@ import { DESK_H, propPlaces, ROOM_H, ROOM_W, WALL } from "./desk-layout";
 import { h } from "./dom";
 import { type Box, type Ctx, entries, type Entry, onRegister, type Pt, type SceneId, scenes, sections } from "./layout-registry";
 import { onDesk } from "./room-scene";
+import { createPainter } from "./pixel-painter";
+import type { Sprite } from "./sprites";
 
 type PropName = keyof typeof propPlaces;
 type Note = { name: string; at: string; text: string };
@@ -14,6 +16,8 @@ type Note = { name: string; at: string; text: string };
 export interface Saved {
   values: Record<string, unknown>;
   notes: Note[];
+  /** Repainted sprites, by name. */
+  sprites?: Record<string, Sprite>;
 }
 /** The shape saved before the registry; still read. */
 export interface EditState {
@@ -29,7 +33,7 @@ const KEY = "mitsein.layoutEditor";
 /** Reads a saved state of either shape (or none). */
 export function migrate(s: Partial<EditState & Saved> | null | undefined): Saved {
   const old = { ...s?.props, SIT_IN: s?.sitIn, COUCH_BLOCK: s?.couch, FLOOR_EDGE: s?.floor, KICK: s?.kick };
-  return { values: Object.fromEntries(Object.entries({ ...old, ...s?.values }).filter(([, v]) => v !== undefined)), notes: s?.notes ?? [] };
+  return { values: Object.fromEntries(Object.entries({ ...old, ...s?.values }).filter(([, v]) => v !== undefined)), notes: s?.notes ?? [], ...(s?.sprites && { sprites: s.sprites }) };
 }
 
 const reader = (s: Saved) => <T,>(name: string) => (s.values[name] ?? entries.get(name)!.initial) as T;
@@ -50,8 +54,8 @@ export const dragUV = ([u, v]: readonly [number, number], dx: number, dy: number
   return [half(u + dy + dx / 2), half(v + dy - dx / 2)];
 };
 
-/** The plain-text hand-off: every changed value as the code it replaces, by file, then the notes. Unsaved ones are the code's. */
-export function handoff(state: EditState | Saved, original: EditState | Saved = { values: {}, notes: [] }): string {
+/** The plain-text hand-off: every changed value as the code it replaces, by file, then the repainted sprites, then the notes. Unsaved ones are the code's. */
+export function handoff(state: EditState | Saved, original: EditState | Saved = { values: {}, notes: [] }, sprites: string[] = []): string {
   const s = migrate(state), o = migrate(original);
   const files = new Map<string, { out: string[]; group?: string }>();
   for (const e of entries.values()) {
@@ -64,7 +68,7 @@ export function handoff(state: EditState | Saved, original: EditState | Saved = 
   }
   const code = [...files].map(([file, f]) => [`Layout Editor changes for ${file}:`, ...f.out].join("\n"));
   const notes = s.notes.length ? [["Art notes:", ...s.notes.map((n) => `- ${n.name} (${n.at}): ${n.text}`)].join("\n")] : [];
-  return [...code, ...notes].join("\n\n") || "No layout changes or notes.";
+  return [...code, ...sprites, ...notes].join("\n\n") || "No layout changes or notes.";
 }
 
 function load(): Saved {
@@ -106,8 +110,13 @@ function applyValue(e: Entry, value: unknown, root: HTMLElement) {
 }
 
 /** `extra`: a section shown at the end of the panel (the Effects viewer). */
+/** Takes the last editor's listeners and timer off the page: the Room can be opened again without a reload. */
+let detach: (() => void) | undefined;
+
 export function attachEditor(scene: HTMLElement, extra?: HTMLElement) {
+  detach?.();
   const saved = load();
+  const sprites = (saved.sprites ??= {});
   const root = (e: Entry) => ((e.scene ?? "room") === "room" ? scene : document.body);
   let current: SceneId = "room";
   const save = () => {
@@ -182,33 +191,38 @@ export function attachEditor(scene: HTMLElement, extra?: HTMLElement) {
       if (!el || !(noting || (el.dataset.prop && !el.closest(".desk.mirror")))) return;
       e.preventDefault();
       e.stopPropagation();
-      if (!noting) return;
-      const name = el.dataset.name!, i = saved.notes.findIndex((n) => n.name === name);
-      const text = prompt(`Note on ${name} (empty deletes)`, saved.notes[i]?.text ?? "");
-      if (text === null) return;
-      const r = el.getBoundingClientRect(), p = toRoom({ clientX: r.left + r.width / 2, clientY: r.bottom });
-      const uv = el.dataset.prop ? `u, v ${propPlaces[el.dataset.prop as PropName].join(", ")}; ` : "";
-      const note = { name, at: `${uv}room x ${Math.round(p.x)}, y ${Math.round(p.y)}`, text: text.trim() };
-      if (i >= 0) saved.notes.splice(i, 1);
-      if (note.text) saved.notes.push(note);
-      save();
+      if (noting) addNote(el.dataset.name!, el);
     },
     true,
   );
+  function addNote(name: string, el: Element) {
+    const i = saved.notes.findIndex((n) => n.name === name);
+    const text = prompt(`Note on ${name} (empty deletes)`, saved.notes[i]?.text ?? "");
+    if (text === null) return;
+    const r = el.getBoundingClientRect(), p = toRoom({ clientX: r.left + r.width / 2, clientY: r.bottom });
+    const prop = el.getAttribute("data-prop");
+    const uv = prop ? `u, v ${propPlaces[prop as PropName].join(", ")}; ` : "";
+    const note = { name, at: `${uv}room x ${Math.round(p.x)}, y ${Math.round(p.y)}`, text: text.trim() };
+    if (i >= 0) saved.notes.splice(i, 1);
+    if (note.text) saved.notes.push(note);
+    save();
+  }
 
   // The overlay: outlines drawn in SVG, grab areas as elements (touch-action works on those), in Room px.
   const layer = (z: string) => ({ position: "absolute", left: "0", top: "0", width: `${ROOM_W}px`, height: `${ROOM_H}px`, zIndex: z, pointerEvents: "none" });
   const overlay = document.createElementNS(SVGNS, "svg");
+  overlay.setAttribute("data-editor", "");
   overlay.setAttribute("viewBox", `0 0 ${ROOM_W} ${ROOM_H}`);
   Object.assign(overlay.style, layer("1000"), { overflow: "hidden" });
-  const grabs = h("div", { class: "layout-grabs", style: { ...layer("1001"), overflow: "hidden" } });
+  const grabs = h("div", { class: "layout-grabs", "data-editor": "", style: { ...layer("1001"), overflow: "hidden" } });
   // A finger on a Desk prop drags it instead of scrolling; the "Working on" sign shows so it can be placed.
   const style = h("style", {}, ".scene [data-prop] { touch-action: none; } .scene .desk-sign { visibility: visible; }");
   scene.append(overlay, grabs, style);
 
-  const panel = h("div", { class: "layout-editor", style: { position: "fixed", right: "8px", bottom: "8px", zIndex: "10000", background: "#1d1a2bee", color: "#fbf5ef", font: "11px/1.4 monospace", padding: "8px", borderRadius: "6px", maxWidth: "min(320px, calc(100vw - 32px))", maxHeight: narrow ? "45vh" : "60vh", overflow: "auto" } });
-  document.querySelectorAll(".layout-editor").forEach((el) => el.remove());
+  const panel = h("div", { class: "layout-editor", "data-editor": "", style: { position: "fixed", right: "8px", bottom: "8px", zIndex: "10000", background: "#1d1a2bee", color: "#fbf5ef", font: "11px/1.4 monospace", padding: "8px", borderRadius: "6px", maxWidth: "min(320px, calc(100vw - 32px))", maxHeight: narrow ? "45vh" : "60vh", overflow: "auto" } });
+  document.querySelectorAll(".layout-editor, .pixel-painter").forEach((el) => el.remove());
   document.body.append(panel);
+  const painter = createPainter({ room: scene, sprites, save: () => save(), note: addNote });
 
   const placed = (el: HTMLElement | null) => (el?.style.left ? { x: parseFloat(el.style.left), y: parseFloat(el.style.top) } : undefined);
   // Before the Room's first update nothing is placed yet: skip those.
@@ -233,7 +247,7 @@ export function attachEditor(scene: HTMLElement, extra?: HTMLElement) {
     return el;
   };
   const grab = (name: string, x: number, y: number, w: number, hh: number, cursor: string, onpointerdown: (ev: PointerEvent) => void) => {
-    const g = h("div", { "data-grab": name, style: { position: "absolute", left: `${x}px`, top: `${y}px`, width: `${w}px`, height: `${hh}px`, cursor, touchAction: "none", pointerEvents: noting ? "none" : "auto" } });
+    const g = h("div", { "data-grab": name, style: { position: "absolute", left: `${x}px`, top: `${y}px`, width: `${w}px`, height: `${hh}px`, cursor, touchAction: "none", pointerEvents: noting || painter.on ? "none" : "auto" } });
     g.addEventListener("pointerdown", onpointerdown);
     grabs.append(g);
   };
@@ -337,7 +351,10 @@ export function attachEditor(scene: HTMLElement, extra?: HTMLElement) {
         c.addEventListener("change", () => (c.checked ? show.add(l) : show.delete(l), render()));
         return h("label", { style: { display: "block" } }, c, ` ${LAYERS[l]}`);
       })),
-      h("button", { type: "button", "aria-pressed": String(noting), onclick: () => ((noting = !noting), render()) }, noting ? "Notes: on (click an item)" : "Notes: off"),
+      h("button", { type: "button", "aria-pressed": String(noting), onclick: () => ((noting = !noting), painter.toggle(false), render()) }, noting ? "Notes: on (click an item)" : "Notes: off"),
+      " ",
+      // Collapses the panel on a phone, out of the painter's and the Room's way.
+      h("button", { type: "button", "aria-pressed": String(painter.on), onclick: () => (painter.toggle(), (noting = false), narrow && painter.on && (open = false), render()) }, painter.on ? "Paint: on (click a sprite)" : "Paint: off"),
       h("pre", { style: { margin: "4px 0", whiteSpace: "pre-wrap" } }, saved.notes.map((n) => `✎ ${n.name}: ${n.text}`).join("\n")),
       h("button", { type: "button", onclick: copy }, "Copy for Claude"),
       " ",
@@ -352,7 +369,7 @@ export function attachEditor(scene: HTMLElement, extra?: HTMLElement) {
     panel.replaceChildren(toggle, body);
   }
   async function copy() {
-    const t = handoff({ ...snapshot(), notes: saved.notes });
+    const t = handoff({ ...snapshot(), notes: saved.notes }, undefined, painter.blocks());
     try {
       await navigator.clipboard.writeText(t);
     } catch {
@@ -365,5 +382,6 @@ export function attachEditor(scene: HTMLElement, extra?: HTMLElement) {
     render();
   });
   // Desks and the Football move with the live Room; keep the outlines on them.
-  setInterval(() => !dragging && drawOverlay(), 1000);
+  const tick = setInterval(() => !dragging && drawOverlay(), 1000);
+  detach = () => (clearInterval(tick), painter.destroy());
 }
