@@ -8,7 +8,7 @@ import { accessoryArt, actionArt, bases, blushSprite, deskProps, furniture, gift
 import { machinePlan, motions, nextMotion, TOP_UP_MS, TRIP_STEP, type MachinePlan, type Motion } from "./motion";
 import {
   besideSpot, bodyAt, type Box, COUCH, couchSpot, DESK_H, DESK_W, footballFloor, footballSpot, iso, kickTarget, propPlaces, REFILL_CUP, REFILL_MACHINE, REFILL_SPOT, ROOM_H, ROOM_W, roll, route, standSpot, steps, ARCADE, arcadeSpot,
-  WALL, WATER_CUP, WATER_SPOT, WATER_STATION, lowRoute, machineSpot, solidCounter, sweep, DESK_SIGN, FOCUS_PLANT, RADIO,
+  WALL, WATER_CUP, WATER_SPOT, WATER_STATION, lowRoute, machineSpot, solidCounter, sweep, DESK_SIGN, FOCUS_PLANT, RADIO, GIFTS, TALL_PLANT_LEFT, TALL_PLANT_RIGHT, XMAS_TREE,
 } from "./desk-layout";
 import { signText } from "./working-on";
 import { h, svg } from "./dom";
@@ -190,6 +190,12 @@ const named = (el: HTMLElement, name: string, prop = false) => {
 };
 
 const bg = (style: Record<string, string>) => h("div", { class: "bg", style });
+/** A rug under the Couch; marked so the Layout Editor moves it with the Couch. */
+const rug = (style: Record<string, string>) => {
+  const el = bg(style);
+  el.dataset.rug = "";
+  return el;
+};
 const WIN = { x: 52, y: 4, w: 72, h: 28 };
 /** Theme A, Lofi night: planks, wall, a night window with moon and skyline, string lights, rug. */
 function backdrop() {
@@ -211,7 +217,7 @@ function backdrop() {
     bg({ left: `${WIN.x + WIN.w / 2 - 1}px`, top: `${WIN.y}px`, width: "2px", height: `${WIN.h}px`, background: "#c9a27a" }),
     bg({ left: "4px", top: "1px", width: "168px", height: "2px", background: "repeating-linear-gradient(90deg,#ffd34d 0 1px,transparent 1px 9px,#f58fa8 9px 10px,transparent 10px 18px)" }),
     // The rug centres on the Couch's feet, not its drawing.
-    bg({ left: `${COUCH.x - 10}px`, top: `${COUCH.feet - 13}px`, width: `${COUCH.w + 20}px`, height: "26px", borderRadius: "50%", background: "#7a4b6b", boxShadow: "inset 0 0 0 2px #9b6589" }),
+    rug({ left: `${COUCH.x - 10}px`, top: `${COUCH.feet - 13}px`, width: `${COUCH.w + 20}px`, height: "26px", borderRadius: "50%", background: "#7a4b6b", boxShadow: "inset 0 0 0 2px #9b6589" }),
   ];
 }
 const glow = () =>
@@ -235,7 +241,7 @@ function office() {
     // Wall clock under the sign.
     bg({ left: `${WIN.x + WIN.w / 2 - 4}px`, top: "23px", width: "8px", height: "8px", borderRadius: "50%", background: "#fbfaf5", boxShadow: "inset 0 0 0 1px #333", backgroundImage: "linear-gradient(#333,#333),linear-gradient(#333,#333)", backgroundSize: "1px 3px,3px 1px", backgroundPosition: "3.5px 1px,3.5px 3.5px", backgroundRepeat: "no-repeat" }),
     // Break-area mat under the Couch.
-    bg({ left: `${COUCH.x - 8}px`, top: `${COUCH.feet - 12}px`, width: `${COUCH.w + 16}px`, height: "22px", background: "#6f7f5f", boxShadow: "inset 0 0 0 1px #8a9a78" }),
+    rug({ left: `${COUCH.x - 8}px`, top: `${COUCH.feet - 12}px`, width: `${COUCH.w + 16}px`, height: "22px", background: "#6f7f5f", boxShadow: "inset 0 0 0 1px #8a9a78" }),
     // Flat fluorescent light from above.
     bg({ inset: "0", background: "radial-gradient(ellipse at 50% 0%,rgba(230,245,255,.18),transparent 65%)", mixBlendMode: "screen", zIndex: "999", pointerEvents: "none" }),
   ];
@@ -257,7 +263,7 @@ function christmas() {
     bg({ left: "85px", top: "0px", width: "6px", height: "4px", background: "radial-gradient(circle at 25% 50%,#e5484d 1.4px,transparent 1.6px),radial-gradient(circle at 75% 50%,#e5484d 1.4px,transparent 1.6px)" }),
     bg({ left: "0", top: "0", width: `${ROOM_W}px`, height: "3px", background: "repeating-linear-gradient(90deg,#2f7a46 0 4px,#3d9156 4px 8px)" }),
     bg({ left: "2px", top: "3px", width: "172px", height: "3px", background: "radial-gradient(circle,#e5484d 1px,transparent 1.2px) 0 0/12px 3px,radial-gradient(circle,#ffd34d 1px,transparent 1.2px) 6px 0/12px 3px" }),
-    bg({ left: `${COUCH.x - 10}px`, top: `${COUCH.feet - 13}px`, width: `${COUCH.w + 20}px`, height: "26px", borderRadius: "50%", background: "#9b3a3a", boxShadow: "inset 0 0 0 2px #2f7a46, inset 0 0 0 3px #e8e2d6" }),
+    rug({ left: `${COUCH.x - 10}px`, top: `${COUCH.feet - 13}px`, width: `${COUCH.w + 20}px`, height: "26px", borderRadius: "50%", background: "#9b3a3a", boxShadow: "inset 0 0 0 2px #2f7a46, inset 0 0 0 3px #e8e2d6" }),
     bg({ inset: "0", background: "radial-gradient(circle at 50% 10%,rgba(160,200,255,.16),transparent 55%), radial-gradient(circle at 12% 85%,rgba(255,210,120,.18),transparent 35%)", mixBlendMode: "screen", zIndex: "999", pointerEvents: "none" }),
   ];
 }
@@ -274,13 +280,13 @@ function beach() {
     h("div", { class: "bg wave", style: { left: "0", top: "35px", width: `${ROOM_W}px`, height: "3px" } }),
     h("div", { class: "bg wave", style: { left: "0", top: "35px", width: `${ROOM_W}px`, height: "3px", animationDelay: "3.7s", backgroundPosition: "7px 0" } }),
     bg({ left: "0", top: "39px", width: `${ROOM_W}px`, height: "3px", background: "linear-gradient(#d7bb83,transparent)" }),
-    bg({ left: `${COUCH.x - 10}px`, top: `${COUCH.feet - 13}px`, width: `${COUCH.w + 20}px`, height: "26px", borderRadius: "2px", background: "repeating-linear-gradient(90deg,#e5484d 0 6px,#fbf5ef 6px 12px)" }),
+    rug({ left: `${COUCH.x - 10}px`, top: `${COUCH.feet - 13}px`, width: `${COUCH.w + 20}px`, height: "26px", borderRadius: "2px", background: "repeating-linear-gradient(90deg,#e5484d 0 6px,#fbf5ef 6px 12px)" }),
     bg({ inset: "0", background: "radial-gradient(circle at 50% 0%,rgba(255,200,140,.3),transparent 60%)", mixBlendMode: "screen", zIndex: "999", pointerEvents: "none" }),
   ];
 }
 const plants = () => [
-  named(stand(furniture.tallPlant, 9, ROOM_H - 4), "tall plant (left)"),
-  named(stand(furniture.tallPlant, ROOM_W - 9, ROOM_H - 4, "prop mirror"), "tall plant (right)"),
+  named(stand(furniture.tallPlant, TALL_PLANT_LEFT.x, TALL_PLANT_LEFT.y), "tall plant (left)"),
+  named(stand(furniture.tallPlant, TALL_PLANT_RIGHT.x, TALL_PLANT_RIGHT.y, "prop mirror"), "tall plant (right)"),
 ];
 /** Each theme's backdrop, its corner props included, so a theme change swaps them all. */
 const backdrops: Record<RoomTheme, () => HTMLElement[]> = {
@@ -288,8 +294,8 @@ const backdrops: Record<RoomTheme, () => HTMLElement[]> = {
   office: () => [...office(), ...plants()],
   christmas: () => [
     ...christmas(),
-    named(stand(xmasTree, 17, ROOM_H - 2), "christmas tree"),
-    named(stand(gifts, ROOM_W - 14, ROOM_H - 2), "gifts"),
+    named(stand(xmasTree, XMAS_TREE.x, XMAS_TREE.y), "christmas tree"),
+    named(stand(gifts, GIFTS.x, GIFTS.y), "gifts"),
   ],
   beach: () => [...beach(), ...plants()],
 };
@@ -1018,6 +1024,7 @@ export function createScene(handlers: SceneHandlers) {
           p.deskKey = deskKey;
           place(p.desk, desk.x, desk.y, desk.y + 20);
           p.desk.classList.toggle("mirror", mirror);
+          p.sign.toggleAttribute("data-mirror", mirror);
           place(p.sign, desk.x + (mirror ? DESK_W - DESK_SIGN.x : DESK_SIGN.x), desk.y + DESK_SIGN.y, desk.y + 21);
           place(p.chair, atDesk.x + 4, atDesk.y + 11, atDesk.y + 23);
           p.atDesk = atDesk;

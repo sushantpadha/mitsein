@@ -1,34 +1,48 @@
-// Dev-only Layout Editor (`?edit` on the dev server): drag Desk props, tune the seat, see and drag the
-// invisible walls, pin art notes, then "Copy for Claude". Lazy-imported behind `import.meta.env.DEV`,
-// so production builds drop it. State lives in localStorage only; nothing goes to Firebase or files.
+// Dev-only Layout Editor (`?edit` on the dev server): drag whatever is in the registry (see
+// layout-registry.ts), tune numbers, see and drag the invisible walls, pin art notes, then "Copy for Claude".
+// Lazy-imported behind `import.meta.env.DEV`, so production builds drop it. State lives in localStorage
+// only; nothing goes to Firebase or files.
 import { deskProps, icons } from "./assets";
-import {
-  COUCH, COUCH_BLOCK, DESK_H, FLOOR_EDGE, footballFloor, getSitIn, KICK, propPlaces, ROOM_H, ROOM_W, setSitIn, standSpot, WALL, type Box,
-} from "./desk-layout";
+import { DESK_H, propPlaces, ROOM_H, ROOM_W, WALL } from "./desk-layout";
 import { h } from "./dom";
+import { type Box, type Ctx, entries, type Entry, onRegister, type Pt, type SceneId, scenes, sections } from "./layout-registry";
 import { onDesk } from "./room-scene";
 
 type PropName = keyof typeof propPlaces;
 type Note = { name: string; at: string; text: string };
+/** What the editor remembers: each changed value by its registered name, then the notes. */
+export interface Saved {
+  values: Record<string, unknown>;
+  notes: Note[];
+}
+/** The shape saved before the registry; still read. */
 export interface EditState {
   props: Record<PropName, [number, number]>;
   sitIn: number;
   couch: Box;
-  floor: typeof FLOOR_EDGE;
-  kick: typeof KICK;
+  floor: { side: number; underDesks: number; bottom: number };
+  kick: { x: number; y: number };
   notes: Note[];
 }
 const KEY = "mitsein.layoutEditor";
-const snapshot = (): EditState => ({
-  props: Object.fromEntries(Object.entries(propPlaces).map(([k, v]) => [k, [...v]])) as EditState["props"],
-  sitIn: getSitIn(),
-  couch: { ...COUCH_BLOCK },
-  floor: { ...FLOOR_EDGE },
-  kick: { ...KICK },
-  notes: [],
-});
-/** The code's own values, before any edit. */
-const ORIGINAL = snapshot();
+
+/** Reads a saved state of either shape (or none). */
+export function migrate(s: Partial<EditState & Saved> | null | undefined): Saved {
+  const old = { ...s?.props, SIT_IN: s?.sitIn, COUCH_BLOCK: s?.couch, FLOOR_EDGE: s?.floor, KICK: s?.kick };
+  return { values: Object.fromEntries(Object.entries({ ...old, ...s?.values }).filter(([, v]) => v !== undefined)), notes: s?.notes ?? [] };
+}
+
+const reader = (s: Saved) => <T,>(name: string) => (s.values[name] ?? entries.get(name)!.initial) as T;
+/** Whether `e` differs between the two states. */
+function differs(e: Entry, s: Saved, o: Saved) {
+  const of = (x: Saved) => {
+    const v = reader(x)(e.name);
+    return JSON.stringify(e.rel ? e.rel(v, reader(x)) : v);
+  };
+  return of(s) !== of(o);
+}
+/** The live values of everything registered. */
+const snapshot = (): Saved => ({ values: Object.fromEntries([...entries.values()].map((e) => [e.name, structuredClone(e.get())])), notes: [] });
 
 /** A Desk-local (u, v) moved by a room-px drag (dx, dy), snapped to 0.5. Inverse of `iso`. */
 export const dragUV = ([u, v]: readonly [number, number], dx: number, dy: number): [number, number] => {
@@ -36,90 +50,128 @@ export const dragUV = ([u, v]: readonly [number, number], dx: number, dy: number
   return [half(u + dy + dx / 2), half(v + dy - dx / 2)];
 };
 
-const signed = (base: string, off: number) => (off ? `${base} ${off < 0 ? "-" : "+"} ${Math.abs(off)}` : base);
-/** The plain-text hand-off: every changed value as the code it replaces, then the notes. */
-export function handoff(s: EditState, o: EditState = ORIGINAL): string {
-  const out: string[] = [];
-  const props = (Object.keys(s.props) as PropName[]).filter((k) => String(s.props[k]) !== String(o.props[k]));
-  if (props.length) out.push("propPlaces:", ...props.map((k) => `  ${k}: [${s.props[k].join(", ")}],`));
-  if (s.sitIn !== o.sitIn) out.push(`const SIT_IN = ${s.sitIn};`);
-  if (JSON.stringify(s.couch) !== JSON.stringify(o.couch)) {
-    const c = s.couch;
-    out.push(
-      `export const COUCH_BLOCK: Box = { x0: ${signed("standSpot(0).x", c.x0 - standSpot(0).x)}, y0: ${signed("COUCH.y", c.y0 - COUCH.y)}, ` +
-        `x1: ${signed("standSpot(1).x", c.x1 - standSpot(1).x)}, y1: ${signed("COUCH.feet", c.y1 - COUCH.feet)} };`,
-    );
+/** The plain-text hand-off: every changed value as the code it replaces, by file, then the notes. Unsaved ones are the code's. */
+export function handoff(state: EditState | Saved, original: EditState | Saved = { values: {}, notes: [] }): string {
+  const s = migrate(state), o = migrate(original);
+  const files = new Map<string, { out: string[]; group?: string }>();
+  for (const e of entries.values()) {
+    if (!differs(e, s, o)) continue;
+    const f = files.get(e.file) ?? { out: [] };
+    files.set(e.file, f);
+    if (e.group && e.group !== f.group) f.out.push(`${e.group}:`);
+    f.group = e.group;
+    f.out.push(e.code(reader(s)(e.name)));
   }
-  if (JSON.stringify(s.floor) !== JSON.stringify(o.floor))
-    out.push(`export const FLOOR_EDGE = { side: ${s.floor.side}, underDesks: ${s.floor.underDesks}, bottom: ${s.floor.bottom} };`);
-  if (JSON.stringify(s.kick) !== JSON.stringify(o.kick)) out.push(`export const KICK = { x: ${s.kick.x}, y: ${s.kick.y} };`);
-  const code = out.length ? ["Layout Editor changes for src/desk-layout.ts:", ...out] : [];
-  const notes = s.notes.length ? ["Art notes:", ...s.notes.map((n) => `- ${n.name} (${n.at}): ${n.text}`)] : [];
-  return [...code, ...(code.length && notes.length ? [""] : []), ...notes].join("\n") || "No layout changes or notes.";
+  const code = [...files].map(([file, f]) => [`Layout Editor changes for ${file}:`, ...f.out].join("\n"));
+  const notes = s.notes.length ? [["Art notes:", ...s.notes.map((n) => `- ${n.name} (${n.at}): ${n.text}`)].join("\n")] : [];
+  return [...code, ...notes].join("\n\n") || "No layout changes or notes.";
 }
 
-function load(): EditState {
+function load(): Saved {
   try {
-    const saved = JSON.parse(localStorage.getItem(KEY) ?? "null");
-    if (saved) return { ...snapshot(), ...saved };
+    return migrate(JSON.parse(localStorage.getItem(KEY) ?? "null"));
   } catch {}
-  return snapshot();
-}
-/** Pushes `s` into the live geometry the Room reads. */
-function apply(s: EditState) {
-  for (const k of Object.keys(s.props) as PropName[]) if (k in propPlaces) propPlaces[k] = s.props[k];
-  setSitIn(s.sitIn);
-  Object.assign(COUCH_BLOCK, s.couch);
-  Object.assign(FLOOR_EDGE, s.floor);
-  Object.assign(KICK, s.kick);
+  return migrate(null);
 }
 
 const markupOf = (k: PropName) => (k === "mug" ? icons.mug : k === "bottle" ? icons.bottle : deskProps[k as keyof typeof deskProps]);
 const SVGNS = "http://www.w3.org/2000/svg";
-const LAYERS = { couch: "Couch block", floor: "Football floor", kick: "Kick range", wall: "WALL", walkup: "Walk-up route" } as const;
-type Layer = keyof typeof LAYERS;
+const LAYERS = {
+  furniture: "Furniture", spots: "Standing spots and cups",
+  COUCH_BLOCK: "Couch block", FLOOR_EDGE: "Football floor", KICK: "Kick range", wall: "WALL", walkup: "Walk-up route",
+} as Record<string, string>;
+const LABEL: Record<string, string> = { FLOOR_EDGE: "footballFloor" };
+
+/**
+ * Puts `value` into the live geometry, and moves what the scene has already drawn from it. (A thing drawn
+ * later, or redrawn by the Room's next update, reads the new value itself.)
+ */
+function applyValue(e: Entry, value: unknown, root: HTMLElement) {
+  const before = structuredClone(e.get()) as any;
+  e.set(value as never);
+  if (e.type === "desk") root.querySelectorAll<HTMLElement>(`[data-prop="${e.name}"]`).forEach((el) => onDesk(el, markupOf(e.name as PropName), e.get() as [number, number]));
+  if (e.type !== "point") return;
+  const now = e.get() as Pt, dx = now.x - before.x, dy = now.y - before.y;
+  const selector = [e.el && `[data-name="${e.el}"]`, e.also].filter(Boolean).join();
+  if (!selector || !(dx || dy)) return;
+  for (const el of root.querySelectorAll<HTMLElement>(selector)) {
+    const s = el.style;
+    // Not placed yet.
+    if (!s.left) continue;
+    s.left = `${parseFloat(s.left) + (el.hasAttribute("data-mirror") ? -dx : dx)}px`;
+    s.top = `${parseFloat(s.top) + dy}px`;
+    // Floor things stack by their feet; the Desk sign stacks with its Desk.
+    if (s.zIndex && !e.origin) s.zIndex = String(Number(s.zIndex) + dy);
+  }
+}
 
 /** `extra`: a section shown at the end of the panel (the Effects viewer). */
 export function attachEditor(scene: HTMLElement, extra?: HTMLElement) {
-  const s = load();
-  apply(s);
+  const saved = load();
+  const root = (e: Entry) => ((e.scene ?? "room") === "room" ? scene : document.body);
+  let current: SceneId = "room";
   const save = () => {
-    s.couch = { ...COUCH_BLOCK };
-    s.floor = { ...FLOOR_EDGE };
-    s.kick = { ...KICK };
+    const now = snapshot(), code: Saved = { values: {}, notes: [] };
+    // Only what differs from the code is kept, so the rest follows the code; names not loaded yet stay as they were.
+    for (const e of entries.values()) {
+      if (differs(e, now, code)) saved.values[e.name] = now.values[e.name];
+      else delete saved.values[e.name];
+    }
     try {
-      localStorage.setItem(KEY, JSON.stringify(s));
+      localStorage.setItem(KEY, JSON.stringify(saved));
     } catch {}
     render();
   };
-  const show = new Set<Layer>(Object.keys(LAYERS) as Layer[]);
+  const show = new Set(Object.keys(LAYERS).filter((l) => l !== "spots"));
   let noting = false;
+  let dragging = false;
+  const narrow = matchMedia("(max-width: 600px)").matches, coarse = matchMedia("(pointer: coarse)").matches;
+  let open = !narrow;
 
   /** Client px to Room px. */
   const toRoom = (e: { clientX: number; clientY: number }) => {
     const r = scene.getBoundingClientRect(), k = r.width / ROOM_W;
     return { x: (e.clientX - r.left) / k, y: (e.clientY - r.top) / k };
   };
-  const relayout = (k: PropName) => scene.querySelectorAll<HTMLElement>(`[data-prop="${k}"]`).forEach((el) => onDesk(el, markupOf(k), propPlaces[k]));
+  /** Follows one pointer from `ev` (mouse, pen or finger): `move` gets the room-px distance and position. */
+  const drag = (ev: PointerEvent, move: (dx: number, dy: number, at: Pt) => void, end: (moved: boolean) => void) => {
+    ev.preventDefault();
+    ev.stopPropagation();
+    // The scene outlives the overlay's redraws.
+    try {
+      scene.setPointerCapture(ev.pointerId);
+    } catch {}
+    const start = toRoom(ev);
+    let moved = false;
+    dragging = true;
+    const on = (m: PointerEvent) => {
+      if (m.pointerId !== ev.pointerId) return;
+      const p = toRoom(m);
+      moved ||= Math.hypot(p.x - start.x, p.y - start.y) > 1;
+      if (moved) move(p.x - start.x, p.y - start.y, p);
+    };
+    const up = (m: PointerEvent) => {
+      if (m.pointerId !== ev.pointerId) return;
+      removeEventListener("pointermove", on);
+      removeEventListener("pointerup", up);
+      removeEventListener("pointercancel", up);
+      dragging = false;
+      // A cancelled touch is not a tap.
+      end(moved || m.type === "pointercancel");
+    };
+    addEventListener("pointermove", on);
+    addEventListener("pointerup", up);
+    addEventListener("pointercancel", up);
+  };
 
   // Props: drag on a left-hand Desk. Notes: click anything named. Both swallow the Room's own clicks.
   scene.addEventListener(
     "pointerdown",
-    (e) => {
-      const el = (e.target as Element).closest<HTMLElement>("[data-prop]");
+    (ev) => {
+      const el = (ev.target as Element).closest<HTMLElement>("[data-prop]");
       if (noting || !el || el.closest(".desk.mirror")) return;
-      e.preventDefault();
-      e.stopPropagation();
-      const k = el.dataset.prop as PropName, start = toRoom(e), from = s.props[k];
-      const move = (ev: PointerEvent) => {
-        const p = toRoom(ev);
-        s.props[k] = propPlaces[k] = dragUV(from, p.x - start.x, p.y - start.y);
-        relayout(k);
-        render();
-      };
-      const up = () => (removeEventListener("pointermove", move), save());
-      addEventListener("pointermove", move);
-      addEventListener("pointerup", up, { once: true });
+      const e = entries.get(el.dataset.prop!)!, from = structuredClone(e.get()) as [number, number];
+      drag(ev, (dx, dy) => (applyValue(e, dragUV(from, dx, dy), scene), render()), save);
     },
     true,
   );
@@ -131,44 +183,44 @@ export function attachEditor(scene: HTMLElement, extra?: HTMLElement) {
       e.preventDefault();
       e.stopPropagation();
       if (!noting) return;
-      const name = el.dataset.name!, i = s.notes.findIndex((n) => n.name === name);
-      const text = prompt(`Note on ${name} (empty deletes)`, s.notes[i]?.text ?? "");
+      const name = el.dataset.name!, i = saved.notes.findIndex((n) => n.name === name);
+      const text = prompt(`Note on ${name} (empty deletes)`, saved.notes[i]?.text ?? "");
       if (text === null) return;
       const r = el.getBoundingClientRect(), p = toRoom({ clientX: r.left + r.width / 2, clientY: r.bottom });
       const uv = el.dataset.prop ? `u, v ${propPlaces[el.dataset.prop as PropName].join(", ")}; ` : "";
       const note = { name, at: `${uv}room x ${Math.round(p.x)}, y ${Math.round(p.y)}`, text: text.trim() };
-      if (i >= 0) s.notes.splice(i, 1);
-      if (note.text) s.notes.push(note);
+      if (i >= 0) saved.notes.splice(i, 1);
+      if (note.text) saved.notes.push(note);
       save();
     },
     true,
   );
 
-  // The overlay: wall outlines with draggable edges, note markers. In Room px, scaled with the scene.
+  // The overlay: outlines drawn in SVG, grab areas as elements (touch-action works on those), in Room px.
+  const layer = (z: string) => ({ position: "absolute", left: "0", top: "0", width: `${ROOM_W}px`, height: `${ROOM_H}px`, zIndex: z, pointerEvents: "none" });
   const overlay = document.createElementNS(SVGNS, "svg");
   overlay.setAttribute("viewBox", `0 0 ${ROOM_W} ${ROOM_H}`);
-  Object.assign(overlay.style, { position: "absolute", inset: "0", width: `${ROOM_W}px`, height: `${ROOM_H}px`, zIndex: "1000", pointerEvents: "none", overflow: "hidden" });
-  scene.append(overlay);
+  Object.assign(overlay.style, layer("1000"), { overflow: "hidden" });
+  const grabs = h("div", { class: "layout-grabs", style: { ...layer("1001"), overflow: "hidden" } });
+  // A finger on a Desk prop drags it instead of scrolling; the "Working on" sign shows so it can be placed.
+  const style = h("style", {}, ".scene [data-prop] { touch-action: none; } .scene .desk-sign { visibility: visible; }");
+  scene.append(overlay, grabs, style);
 
-  const panel = h("div", { class: "layout-editor", style: { position: "fixed", right: "8px", bottom: "8px", zIndex: "10000", background: "#1d1a2bee", color: "#fbf5ef", font: "11px/1.4 monospace", padding: "8px", borderRadius: "6px", maxWidth: "min(320px, calc(100vw - 32px))", maxHeight: "60vh", overflow: "auto" } });
+  const panel = h("div", { class: "layout-editor", style: { position: "fixed", right: "8px", bottom: "8px", zIndex: "10000", background: "#1d1a2bee", color: "#fbf5ef", font: "11px/1.4 monospace", padding: "8px", borderRadius: "6px", maxWidth: "min(320px, calc(100vw - 32px))", maxHeight: narrow ? "45vh" : "60vh", overflow: "auto" } });
+  document.querySelectorAll(".layout-editor").forEach((el) => el.remove());
   document.body.append(panel);
 
+  const placed = (el: HTMLElement | null) => (el?.style.left ? { x: parseFloat(el.style.left), y: parseFloat(el.style.top) } : undefined);
   // Before the Room's first update nothing is placed yet: skip those.
-  const desksBottom = () => Math.max(0, ...[...scene.querySelectorAll<HTMLElement>(".desk")].map((d) => parseFloat(d.style.top) + DESK_H).filter(Number.isFinite));
-  const ballFeet = () => {
-    const b = scene.querySelector<HTMLElement>(".football");
-    return b?.style.left ? { x: parseFloat(b.style.left) + 3, y: parseFloat(b.style.top) + 7 } : { x: ROOM_W / 2, y: ROOM_H / 2 };
+  const context = (): Ctx => {
+    const ball = placed(scene.querySelector<HTMLElement>(".football"));
+    return {
+      desksBottom: Math.max(0, ...[...scene.querySelectorAll<HTMLElement>(".desk")].map((d) => parseFloat(d.style.top) + DESK_H).filter(Number.isFinite)),
+      ball: ball ? { x: ball.x + 3, y: ball.y + 7 } : { x: ROOM_W / 2, y: ROOM_H / 2 },
+      desk: placed(scene.querySelector<HTMLElement>(".desk:not(.mirror)")) ?? { x: 0, y: 0 },
+    };
   };
 
-  type Edge = { x0: number; y0: number; x1: number; y1: number; label: string; set(v: number): void };
-  let dragging: Edge | undefined;
-  /** A box's four edges; `set` gets the new edge coordinate in Room px. */
-  const edges = (b: Box, set: Record<keyof Box, (v: number) => void>): Edge[] => [
-    { x0: b.x0, y0: b.y0, x1: b.x0, y1: b.y1, label: `x0 ${b.x0}`, set: set.x0 },
-    { x0: b.x1, y0: b.y0, x1: b.x1, y1: b.y1, label: `x1 ${b.x1}`, set: set.x1 },
-    { x0: b.x0, y0: b.y0, x1: b.x1, y1: b.y0, label: `y0 ${b.y0}`, set: set.y0 },
-    { x0: b.x0, y0: b.y1, x1: b.x1, y1: b.y1, label: `y1 ${b.y1}`, set: set.y1 },
-  ];
   const line = (x0: number, y0: number, x1: number, y1: number, color: string, extra: Record<string, string> = {}) => {
     const l = document.createElementNS(SVGNS, "line");
     for (const [k, v] of Object.entries({ x1: x0, y1: y0, x2: x1, y2: y1, stroke: color, "stroke-width": "0.5", ...extra })) l.setAttribute(k, String(v));
@@ -180,99 +232,138 @@ export function attachEditor(scene: HTMLElement, extra?: HTMLElement) {
     el.textContent = t;
     return el;
   };
-  const box = (es: Edge[], color: string, name: string) => {
-    overlay.append(text(es[0].x0 + 1, es[2].y0 - 1, name, color));
-    for (const e of es) {
-      const thin = line(e.x0, e.y0, e.x1, e.y1, color);
-      const grab = line(e.x0, e.y0, e.x1, e.y1, "transparent", { "stroke-width": "3", style: `pointer-events:stroke;cursor:${e.x0 === e.x1 ? "ew" : "ns"}-resize` });
-      grab.addEventListener("pointerdown", (ev) => {
-        ev.preventDefault();
-        ev.stopPropagation();
-        const vertical = e.x0 === e.x1;
-        dragging = e;
-        const move = (m: PointerEvent) => {
-          const p = toRoom(m);
-          dragging?.set(Math.round(vertical ? p.x : p.y));
-          drawOverlay();
-        };
-        addEventListener("pointermove", move);
-        addEventListener("pointerup", () => (removeEventListener("pointermove", move), (dragging = undefined), save()), { once: true });
+  const grab = (name: string, x: number, y: number, w: number, hh: number, cursor: string, onpointerdown: (ev: PointerEvent) => void) => {
+    const g = h("div", { "data-grab": name, style: { position: "absolute", left: `${x}px`, top: `${y}px`, width: `${w}px`, height: `${hh}px`, cursor, touchAction: "none", pointerEvents: noting ? "none" : "auto" } });
+    g.addEventListener("pointerdown", onpointerdown);
+    grabs.append(g);
+  };
+
+  /** A box's four edges, each draggable. */
+  const drawBox = (e: Extract<Entry, { type: "box" }>, ctx: Ctx) => {
+    const b = e.box(ctx), t = coarse ? 10 : 3;
+    overlay.append(text(b.x0 + 1, b.y0 - 1, LABEL[e.name] ?? e.name, e.color));
+    for (const edge of ["x0", "x1", "y0", "y1"] as const) {
+      const vertical = edge[0] === "x", at = b[edge];
+      const [x0, y0, x1, y1] = vertical ? [at, b.y0, at, b.y1] : [b.x0, at, b.x1, at];
+      overlay.append(line(x0, y0, x1, y1, e.color), text(vertical ? x0 + 1 : (x0 + x1) / 2, vertical ? (y0 + y1) / 2 : y0 - 1, `${edge} ${at}`, e.color));
+      grab(`${e.name}.${edge}`, x0 - (vertical ? t / 2 : 0), y0 - (vertical ? 0 : t / 2), vertical ? t : x1 - x0, vertical ? y1 - y0 : t, vertical ? "ew-resize" : "ns-resize", (ev) =>
+        drag(ev, (_dx, _dy, p) => (e.setEdge(edge, Math.round(vertical ? p.x : p.y), ctx), drawOverlay()), save));
+    }
+  };
+  /** A point's handle: the thing's own box, or one of its size at its value. */
+  const handleBox = (e: Extract<Entry, { type: "point" }>, ctx: Ctx) => {
+    if (e.size) {
+      const v = e.get() as Pt, o = e.origin?.(ctx) ?? { x: 0, y: 0 }, [w, hh] = e.size;
+      return { x: o.x + v.x - (e.anchor === "feet" ? w / 2 : 0), y: o.y + v.y - (e.anchor === "feet" ? hh : 0), w, h: hh };
+    }
+    const el = scene.querySelector<HTMLElement>(`[data-name="${e.el}"]`), at = placed(el);
+    return el && at ? { ...at, w: el.offsetWidth, h: el.offsetHeight } : undefined;
+  };
+  const drawPoints = (ctx: Ctx) => {
+    const found = [...entries.values()].flatMap((e) => {
+      if (e.type !== "point" || !show.has(e.layer) || (e.scene ?? "room") !== current) return [];
+      const b = handleBox(e, ctx);
+      return b ? [{ e, b }] : [];
+    });
+    // Small ones last, on top of what they overlap.
+    for (const { e, b } of found.sort((p, q) => q.b.w * q.b.h - p.b.w * p.b.h)) {
+      const outline = document.createElementNS(SVGNS, "rect");
+      for (const [k, v] of Object.entries({ x: b.x, y: b.y, width: b.w, height: b.h, fill: "none", stroke: "#fd6", "stroke-width": "0.5", "stroke-dasharray": "1 1" })) outline.setAttribute(k, String(v));
+      overlay.append(outline, text(b.x, b.y - 0.5, e.name, "#fd6"));
+      const min = coarse ? 14 : 8, w = Math.max(b.w, min), hh = Math.max(b.h, min);
+      grab(e.name, b.x - (w - b.w) / 2, b.y - (hh - b.h) / 2, w, hh, "move", (ev) => {
+        const from = structuredClone(e.get()) as Pt;
+        drag(
+          ev,
+          (dx, dy) => (applyValue(e, { ...from, x: from.x + Math.round(dx), y: from.y + Math.round(dy) }, scene), render()),
+          // A tap without a drag still reaches the thing under the handle.
+          (moved) => (moved ? save() : e.el && scene.querySelector<HTMLElement>(`[data-name="${e.el}"]`)?.click()),
+        );
       });
-      overlay.append(thin, grab, text(e.x0 === e.x1 ? e.x0 + 1 : (e.x0 + e.x1) / 2, e.x0 === e.x1 ? (e.y0 + e.y1) / 2 : e.y0 - 1, e.label, color));
     }
   };
 
   const render = () => (drawOverlay(), drawPanel());
   function drawOverlay() {
     overlay.replaceChildren();
-    const db = desksBottom();
-    if (show.has("wall")) overlay.append(line(0, WALL, ROOM_W, WALL, "#7cf"), text(2, WALL - 1, `WALL ${WALL}`, "#7cf"));
-    if (show.has("walkup")) overlay.append(line(0, db - 12, ROOM_W, db - 12, "#fd6", { "stroke-dasharray": "2 1" }), text(2, db - 13, `walk-up front ${db - 12} (desksBottom - 12)`, "#fd6"));
-    if (show.has("floor"))
-      box(
-        edges(footballFloor(db), {
-          x0: (v) => (FLOOR_EDGE.side = Math.max(0, v)),
-          x1: (v) => (FLOOR_EDGE.side = Math.max(0, ROOM_W - v)),
-          y0: (v) => (FLOOR_EDGE.underDesks = v - db),
-          y1: (v) => (FLOOR_EDGE.bottom = Math.max(0, ROOM_H - v)),
-        }),
-        "#6f6",
-        "footballFloor",
-      );
-    if (show.has("couch"))
-      box(edges(COUCH_BLOCK, { x0: (v) => (COUCH_BLOCK.x0 = v), x1: (v) => (COUCH_BLOCK.x1 = v), y0: (v) => (COUCH_BLOCK.y0 = v), y1: (v) => (COUCH_BLOCK.y1 = v) }), "#f66", "COUCH_BLOCK");
-    if (show.has("kick")) {
-      const b = ballFeet();
-      box(
-        edges({ x0: b.x - KICK.x, y0: b.y - KICK.y, x1: b.x + KICK.x, y1: b.y + KICK.y }, {
-          x0: (v) => (KICK.x = Math.max(0, Math.round(b.x - v))),
-          x1: (v) => (KICK.x = Math.max(0, Math.round(v - b.x))),
-          y0: (v) => (KICK.y = Math.max(0, Math.round(b.y - v))),
-          y1: (v) => (KICK.y = Math.max(0, Math.round(v - b.y))),
-        }),
-        "#c8f",
-        "KICK",
-      );
+    grabs.replaceChildren();
+    const ctx = context(), db = ctx.desksBottom;
+    if (current === "room") {
+      if (show.has("wall")) overlay.append(line(0, WALL, ROOM_W, WALL, "#7cf"), text(2, WALL - 1, `WALL ${WALL}`, "#7cf"));
+      if (show.has("walkup")) overlay.append(line(0, db - 12, ROOM_W, db - 12, "#fd6", { "stroke-dasharray": "2 1" }), text(2, db - 13, `walk-up front ${db - 12} (desksBottom - 12)`, "#fd6"));
+      for (const n of saved.notes) {
+        const m = n.at.match(/room x (-?\d+), y (-?\d+)/);
+        if (m) overlay.append(text(+m[1] - 2, +m[2], "✎", "#ff0"));
+      }
     }
-    for (const n of s.notes) {
-      const m = n.at.match(/room x (-?\d+), y (-?\d+)/);
-      if (m) overlay.append(text(+m[1] - 2, +m[2], "✎", "#ff0"));
-    }
+    // Points under the box edges, so an edge crossing a handle stays grabbable.
+    drawPoints(ctx);
+    for (const e of entries.values()) if (e.type === "box" && show.has(e.name) && (e.scene ?? "room") === current) drawBox(e, ctx);
   }
+
+  const heading = (t: string) => h("strong", { style: { display: "block", marginTop: "6px" } }, t);
+  const slider = (e: Extract<Entry, { type: "number" }>) => {
+    const range = h("input", { type: "range", min: String(e.min), max: String(e.max), step: String(e.step), "aria-label": `${e.name} slider`, style: { verticalAlign: "middle", maxWidth: "140px" } });
+    const num = h("input", { type: "number", step: String(e.step), "aria-label": e.name, style: { width: "4em" } });
+    range.value = num.value = String(e.get());
+    const set = (from: HTMLInputElement) => {
+      applyValue(e, Number(from.value), root(e));
+      range.value = num.value = String(e.get());
+      drawOverlay();
+    };
+    range.addEventListener("input", () => set(range));
+    range.addEventListener("change", save);
+    num.addEventListener("change", () => (set(num), save()));
+    return h("div", {}, `${e.name} `, range, " ", num);
+  };
+  /** Registered sections are built once, so they keep their state across redraws. */
+  const built = new Map<string, HTMLElement>();
   function drawPanel() {
     const readout = (Object.keys(propPlaces) as PropName[]).map((k) => `${k}: [${propPlaces[k].join(", ")}]`).join("\n");
-    const sit = h("input", { type: "number", value: String(s.sitIn), step: "1", style: { width: "4em" } });
-    sit.addEventListener("change", () => {
-      s.sitIn = Number(sit.value);
-      setSitIn(s.sitIn);
-      save();
-    });
-    panel.replaceChildren(
-      h("strong", {}, "Layout Editor"),
-      h("pre", { style: { margin: "4px 0" } }, readout),
-      h("label", {}, "SIT_IN ", sit),
-      h("div", {}, ...(Object.keys(LAYERS) as Layer[]).map((l) => {
+    const here = [...entries.values()].filter((e) => (e.scene ?? "room") === current);
+    const moved = here.filter((e) => e.type === "point" && differs(e, snapshot(), { values: {}, notes: [] })).map((e) => `${e.name}: ${(e.get() as Pt).x}, ${(e.get() as Pt).y}`);
+    const numbers = here.filter((e): e is Extract<Entry, { type: "number" }> => e.type === "number");
+    const titles = new Set([...numbers.flatMap((e) => e.section ?? []), ...sections.keys()]);
+    const picker = h("select", { "aria-label": "Scene" }, ...[...scenes].map(([id, t]) => h("option", { value: id, selected: id === current }, t)));
+    picker.addEventListener("change", () => ((current = picker.value as SceneId), render()));
+    const toggle = h("button", { type: "button", "aria-expanded": String(open), onclick: () => ((open = !open), drawPanel()) }, `Layout Editor ${open ? "▾" : "▸"}`);
+    // Hidden, not removed, while collapsed: the sections keep themselves up to date only while on the page.
+    const body = h("div", { hidden: !open },
+      h("label", {}, "Scene ", picker),
+      h("pre", { style: { margin: "4px 0" } }, [current === "room" ? readout : "", ...moved].filter(Boolean).join("\n")),
+      ...numbers.filter((e) => !e.section).map(slider),
+      h("div", {}, ...Object.keys(LAYERS).map((l) => {
         const c = h("input", { type: "checkbox", checked: show.has(l) });
         c.addEventListener("change", () => (c.checked ? show.add(l) : show.delete(l), render()));
         return h("label", { style: { display: "block" } }, c, ` ${LAYERS[l]}`);
       })),
       h("button", { type: "button", "aria-pressed": String(noting), onclick: () => ((noting = !noting), render()) }, noting ? "Notes: on (click an item)" : "Notes: off"),
-      h("pre", { style: { margin: "4px 0", whiteSpace: "pre-wrap" } }, s.notes.map((n) => `✎ ${n.name}: ${n.text}`).join("\n")),
+      h("pre", { style: { margin: "4px 0", whiteSpace: "pre-wrap" } }, saved.notes.map((n) => `✎ ${n.name}: ${n.text}`).join("\n")),
       h("button", { type: "button", onclick: copy }, "Copy for Claude"),
       " ",
       h("button", { type: "button", onclick: () => (localStorage.removeItem(KEY), location.reload()) }, "Reset"),
+      ...[...titles].flatMap((t) => {
+        const build = sections.get(t);
+        if (build && !built.has(t)) built.set(t, build());
+        return [heading(t), ...numbers.filter((e) => e.section === t).map(slider), ...(build ? [built.get(t)!] : [])];
+      }),
       ...(extra ? [extra] : []),
     );
+    panel.replaceChildren(toggle, body);
   }
   async function copy() {
-    const t = handoff(s);
+    const t = handoff({ ...snapshot(), notes: saved.notes });
     try {
       await navigator.clipboard.writeText(t);
     } catch {
       prompt("Copy this:", t);
     }
   }
-  render();
+  // Applies the saved edits, in registration order (a value that follows another comes after it).
+  onRegister((e) => {
+    if (e && e.name in saved.values) applyValue(e, saved.values[e.name], root(e));
+    render();
+  });
   // Desks and the Football move with the live Room; keep the outlines on them.
   setInterval(() => !dragging && drawOverlay(), 1000);
 }
