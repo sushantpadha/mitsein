@@ -66,13 +66,23 @@ Call `register` or `registerPoint` from `src/layout-registry.ts` next to the val
 
 Turn on "Notes" in the panel, then click any prop, piece of furniture or Character to pin a short note to it, such as "notebook pages should look open". Clicking an item that already has a note edits it, and saving an empty note deletes it. Notes show as pencil markers on the Room. When items overlap, the click goes to the top one. A note on "desk" applies to every Desk.
 
+### Paint sprites
+
+Turn on "Paint" and click or tap a sprite. The painter opens on the topmost one under the pointer; "Also here" switches to the others, and the list at the top holds every sprite, including ones not on screen (profiles, working motion frames).
+
+Paint, erase, pick a colour off the canvas, change or add a palette colour, add or remove a row or column on any side, undo and redo (Ctrl+Z, Ctrl+Y). Every copy on the page changes as you draw. "b tint" is the Character's own colour. "Revert" goes back to the code's art.
+
+What a function works out pixel by pixel (the Desk, Couch, monitor, keyboard, notebook, the Christmas tree, blush, the Tower) says "drawn by code: not paintable" and takes a note instead. Desk Hop's sprites are not covered.
+
+A new sprite needs no registration if it is made with `pix()` and exported, however deeply, from `src/assets.ts`, a `src/garden/` file or any `*-art.ts` file. Its name is the export and keys, such as `accessories.head.crown` (a final `svg` or `icon` key is left out). Wrap rows that a function computes in `drawn()` from `src/sprites.ts`.
+
 ### Effects
 
 The Effects section at the bottom of the panel triggers every sound and visual effect by hand, on the Character picked in "On". The ♪ buttons play each sound. Drinking, Tilting, Kick, and Kiss or Hug (to the second pick) play once. The Drink and presence menus, Cooled and Blushing hold until changed or "Clear holds"; a held Drink shows its steam or condensation. Held effects change only your own screen, never Firebase. The section uses the real scene and sound code, so what you see is what the Room does.
 
 ### Hand it to an agent
 
-"Copy for Claude" copies one plain-text block to the clipboard. It lists every changed value written as the code it replaces (for example `mug: [31, 11],` or `let SIT_IN = 15;`), grouped by file, then every note with its item and position. Paste the block into chat and the agent applies it.
+"Copy for Claude" copies one plain-text block to the clipboard. It lists every changed value written as the code it replaces (for example `mug: [31, 11],` or `let SIT_IN = 15;`), grouped by file, then every repainted sprite as the `pix()` call that replaces it, then every note with its item and position. Paste the block into chat and the agent applies it.
 
 Edits and notes live in this browser's `localStorage` only and survive a reload. Nothing is written to Firebase or to files. "Reset" drops them. Once the agent has applied your changes, press Reset so the editor reads the new values from code.
 
@@ -90,4 +100,4 @@ For questions about how something should look, as opposed to where it sits, buil
 
 ## Limits
 
-Every Desk follows the left-hand Desk's props, so 3- and 4-Member Rooms pick up your changes, but check them by eye. It cannot edit pixel art; art changes go through notes. The WALL line and walk-up route are display-only.
+Every Desk follows the left-hand Desk's props, so 3- and 4-Member Rooms pick up your changes, but check them by eye. Art drawn by code can only take notes. The WALL line and walk-up route are display-only.

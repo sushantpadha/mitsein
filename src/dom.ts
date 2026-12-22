@@ -1,3 +1,5 @@
+import { current } from "./sprites";
+
 type Child = Node | string | number | null | undefined | false;
 type Attrs = Record<string, unknown>;
 
@@ -19,6 +21,6 @@ const String2 = (c: Node | string | number) => (typeof c === "number" ? String(c
 /** Parses trusted SVG markup (from the asset manifest) into a node. */
 export function svg(markup: string): Element {
   const t = document.createElement("template");
-  t.innerHTML = markup;
+  t.innerHTML = import.meta.env.DEV ? current(markup) : markup;
   return t.content.firstElementChild!;
 }

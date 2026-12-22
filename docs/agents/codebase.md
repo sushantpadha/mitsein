@@ -45,6 +45,7 @@ Anchor things where they touch the floor: centre a rug on the Couch's feet, not 
 | `src/home-page.ts`, `src/demo-room.ts` | The signed-out home page, with a demo Room that feeds made-up state through the real `roomView` and scene. No Firebase. |
 | `src/layout-registry.ts` | What the Layout Editor can move or tune: one registration each, next to the value, behind `import.meta.env.DEV`. |
 | `src/layout-editor.ts`, `src/effects-viewer.ts`, `src/effect-holds.ts` | The dev-only Layout Editor (`?edit`) and its Effects section. See `docs/ui-polish.md`. |
+| `src/sprites.ts`, `src/pixel-edit.ts`, `src/pixel-painter.ts` | Dev-only pixel painter: `pix()` records its rows in dev, under an id on the `<svg>`; the pure edits, undo, names and printing; and the painter itself. |
 | `src/dev.ts` | Emulator config and the `?as=` sign-in. Only reachable behind `import.meta.env.DEV`. |
 | `src/game-frame.ts` | The game screen frame both minigames open in, over the Room stage. In the Room, their players stand at the Arcade (`room-scene.ts`). |
 | `src/tower.ts`, `src/tower-room.ts` | The Tower: pure pull, risk and stacking rules, and the Tower Room (the big Tower, its players, the selector bar). |

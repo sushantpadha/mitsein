@@ -5,10 +5,19 @@
 // Character's tint, via currentColor), w white, k dark, p pink, plus the
 // per-sprite colours passed in.
 import { DESK_H, DESK_L, DESK_SHORT, DESK_W, iso } from "./desk-layout";
+import { current, drawn, record } from "./sprites";
 
 const ink = "#1d1a2b";
+/** The palette letters every sprite has. */
+export const basePalette: Record<string, string> = { o: ink, b: "currentColor", w: "#fbf5ef", k: ink, p: "#f58fa8" };
 export function pix(rows: string[], colors: Record<string, string> = {}): string {
-  const pal: Record<string, string> = { o: ink, b: "currentColor", w: "#fbf5ef", k: ink, p: "#f58fa8", ...colors };
+  const markup = render(rows, colors);
+  // The dev pixel painter keeps the rows, to draw the sprite again from an edit.
+  if (import.meta.env.DEV) return record(markup, rows, colors);
+  return markup;
+}
+export function render(rows: string[], colors: Record<string, string>): string {
+  const pal: Record<string, string> = { ...basePalette, ...colors };
   let rects = "";
   rows.forEach((row, y) =>
     [...row].forEach((c, x) => {
@@ -119,7 +128,7 @@ export const anchors: Record<BaseName, { at: Record<AccessoryPlace, [number, num
 export const blushSprite = (base: BaseName, color: string) => {
   const { y, x } = anchors[base].cheek;
   const line = [...blank].map((_, i) => (x.some((c) => i === c || i === c + 1) ? "r" : ".")).join("");
-  return pix(row(y, line), { r: color });
+  return pix(drawn(row(y, line)), { r: color });
 };
 
 /** An Accessory's art for a Base, with its shift. Undefined for "" or an unknown id. */
@@ -134,7 +143,7 @@ export function accessoryArt(place: AccessoryPlace, id: string, base: BaseName):
  * Accessories seen side-on, for the giver's profile in a Kiss or Hug. Drawn on the cat's profile, facing
  * right like it; `sideAt` shifts them for the other Bases. Every profile shares the eye, so face needs none.
  */
-const sideAccessories: Record<AccessoryPlace, Record<string, string>> = {
+export const sideAccessories: Record<AccessoryPlace, Record<string, string>> = {
   head: {
     "party-hat": pix(row(0, ".........o......", "........oyo.....", ".......oyryo....", "......oyyyyo....", ".....oryyyyro..."), { y: "#ffd34d", r: "#e5484d" }),
     crown: pix(row(1, ".....o.o.o.o....", ".....oyoyoyo....", ".....oyyyyyo....", ".....ooooooo...."), { y: "#ffd34d" }),
@@ -244,7 +253,10 @@ export const profileArt = {
 };
 
 /** Width and height of a sprite, from its markup. */
-export const spriteSize = (markup: string) => ({ w: Number(markup.match(/width="(\d+)"/)![1]), h: Number(markup.match(/height="(\d+)"/)![1]) });
+export const spriteSize = (markup: string) => {
+  if (import.meta.env.DEV) markup = current(markup);
+  return { w: Number(markup.match(/width="(\d+)"/)![1]), h: Number(markup.match(/height="(\d+)"/)![1]) };
+};
 
 /** The Desk top: an iso rectangle, long edge "\" DESK_L and short edge "/" DESK_SHORT, on four legs. */
 function deskRows() {
@@ -271,7 +283,7 @@ function deskRows() {
     const edge = [[-1, 0], [1, 0], [0, -1], [0, 1]].some(([dx, dy]) => !top.has(`${x + dx},${y + dy}`));
     g[y][x] = edge ? "o" : "l";
   }
-  return g.map((r) => r.join(""));
+  return drawn(g.map((r) => r.join("")));
 }
 /** A small flat iso rectangle on the Desk, parallel to its long edge: `l` along it, `w` across. `fill` picks each inside pixel. */
 function isoRect(l: number, w: number, fill: (u: number, v: number, x: number, y: number) => string) {
@@ -287,7 +299,7 @@ function isoRect(l: number, w: number, fill: (u: number, v: number, x: number, y
     }
     rows.push(r);
   }
-  return rows;
+  return drawn(rows);
 }
 /** A monitor standing upright, its screen parallel to the Desk's long edge, on a stand. */
 function isoMonitor() {
@@ -299,7 +311,7 @@ function isoMonitor() {
   const foot = Math.floor(c / 2) + h;
   g[foot][c] = g[foot + 1][c] = "o";
   for (let x = c - 3; x <= c + 3; x++) g[foot + 2 + Math.round((x - c) / 2)][x] = "o";
-  return g.map((r) => r.join("")).filter((r) => r.includes("o") || r.includes("s"));
+  return drawn(g.map((r) => r.join("")).filter((r) => r.includes("o") || r.includes("s")));
 }
 
 /** The Couch: back, seat, arms, two cushions' seams and feet (bottom at row 22). */
@@ -319,7 +331,7 @@ function couchRows() {
   for (let x = 7; x < w - 7; x++) out[11][x] = "o";
   for (const x of [22, 44]) for (let y = 3; y < 11; y++) out[y][x] = "C";
   for (const x of [8, w - 9]) for (let y = 20; y < 23; y++) out[y][x] = "o";
-  return out.map((r) => r.join(""));
+  return drawn(out.map((r) => r.join("")));
 }
 
 // Cold Christmas corners, from the Room themes prototype.
@@ -342,7 +354,7 @@ function xmasTreeRows() {
   }
   for (const r of ["oto", "oto", "oto"]) { const l = line(); [...r].forEach((c, i) => (l[14 + i] = c)); rows.push(l); }
   for (const r of ["oooooooooo", "orrrrrrrro", ".orrrrrro.", ".oooooooo."]) { const l = line(); [...r].forEach((c, i) => (l[10 + i] = c)); rows.push(l); }
-  return rows.map((r) => r.join(""));
+  return drawn(rows.map((r) => r.join("")));
 }
 export const xmasTree = pix(xmasTreeRows(), { G: "#2f7a46", g: "#358a50", y: "#ffd34d", r: "#e5484d", b: "#7fd3f5", t: "#8a5a3b" });
 export const gifts = pix([
