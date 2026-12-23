@@ -209,8 +209,11 @@ describe("Chores others see", () => {
     for (const p of presences) await p.markActive();
     await alice.client.walkTo(roomId, { scene: "garden", ...plotSpot(PLOTS[0]) });
     await seen();
-    await alice.client.harvest(roomId, 0, id(before));
-    expect(await seen()).toMatchObject([{ kind: "harvest", plot: 0 }]);
+    // Bob comes to the same Plot, stands aside and harvests: it's his doing, though Alice is nearer.
+    await bob.client.walkTo(roomId, { scene: "garden", ...plotSpot(PLOTS[0]) });
+    await seen();
+    await bob.client.harvest(roomId, 0, id(before));
+    expect(await seen()).toMatchObject([{ kind: "harvest", plot: 0, uid: bob.uid }]);
     await bob.client.plant(roomId, 1, "carrot");
     await seen();
     await bob.client.clearPlot(roomId, 1, id(before, 1));
