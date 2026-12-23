@@ -377,6 +377,19 @@ export const furniture = {
     "owwwwwwwwwwo",
     "oooooooooooo",
   ], { r: "#e5484d", g: "#6fbf4a", G: "#f68a2b", w: "#c99a68", W: "#a8754a" }),
+  /** The sign by the Pond, with a fish on it. */
+  pondSign: pix([
+    "oooooooooooo",
+    "owwwwwwwwwwo",
+    "owwkkkkwwkwo",
+    "owkwkkkkkkwo",
+    "owwkkkkwwkwo",
+    "owwwwwwwwwwo",
+    "oooooooooooo",
+    ".....oWo....",
+    ".....oWo....",
+    ".....oWo....",
+  ], { w: "#e3bd86", W: "#8a5f42", k: "#4a6d86" }),
   /** The arcade cabinet in the lower-left: where Members off playing a game stand. */
   arcade: pix(
     [

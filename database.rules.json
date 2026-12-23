@@ -312,7 +312,7 @@
               ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 60"
             },
             "activity": {
-              ".validate": "(newData.val() == 'couch' || newData.val() == 'football' || newData.val() == 'stand' || newData.val() == 'arcade' || newData.val() == 'tower' || newData.val() == 'hop' || newData.val() == 'radio' || newData.val() == 'desk') && newData.parent().child('phase').val() == 'break'"
+              ".validate": "(newData.val() == 'couch' || newData.val() == 'football' || newData.val() == 'stand' || newData.val() == 'arcade' || newData.val() == 'tower' || newData.val() == 'hop' || newData.val() == 'radio' || newData.val() == 'desk' || newData.val() == 'fish') && newData.parent().child('phase').val() == 'break'"
             },
             "joinedBreakOf": {
               ".validate": "newData.isString() && newData.parent().parent().parent().child('members').child(newData.val()).exists()"
@@ -390,7 +390,7 @@
         },
         "pantry": {
           "$id": {
-            ".write": "auth != null && root.child('rooms').child($roomId).child('members').child(auth.uid).exists() && ((data.exists() && !newData.exists()) || (!data.exists() && newData.exists() && ((root.child('rooms').child($roomId).child('plots/0/id').val() == $id && !newData.parent().parent().child('plots/0').exists() && newData.child('kind').val() == root.child('rooms').child($roomId).child('plots/0/kind').val() && newData.child('by').val() == root.child('rooms').child($roomId).child('plots/0/by').val()) || (root.child('rooms').child($roomId).child('plots/1/id').val() == $id && !newData.parent().parent().child('plots/1').exists() && newData.child('kind').val() == root.child('rooms').child($roomId).child('plots/1/kind').val() && newData.child('by').val() == root.child('rooms').child($roomId).child('plots/1/by').val()) || (root.child('rooms').child($roomId).child('plots/2/id').val() == $id && !newData.parent().parent().child('plots/2').exists() && newData.child('kind').val() == root.child('rooms').child($roomId).child('plots/2/kind').val() && newData.child('by').val() == root.child('rooms').child($roomId).child('plots/2/by').val()) || (root.child('rooms').child($roomId).child('plots/3/id').val() == $id && !newData.parent().parent().child('plots/3').exists() && newData.child('kind').val() == root.child('rooms').child($roomId).child('plots/3/kind').val() && newData.child('by').val() == root.child('rooms').child($roomId).child('plots/3/by').val()) || (root.child('rooms').child($roomId).child('plots/4/id').val() == $id && !newData.parent().parent().child('plots/4').exists() && newData.child('kind').val() == root.child('rooms').child($roomId).child('plots/4/kind').val() && newData.child('by').val() == root.child('rooms').child($roomId).child('plots/4/by').val()) || (root.child('rooms').child($roomId).child('plots/5/id').val() == $id && !newData.parent().parent().child('plots/5').exists() && newData.child('kind').val() == root.child('rooms').child($roomId).child('plots/5/kind').val() && newData.child('by').val() == root.child('rooms').child($roomId).child('plots/5/by').val()))))",
+            ".write": "auth != null && root.child('rooms').child($roomId).child('members').child(auth.uid).exists() && ((data.exists() && !newData.exists()) || (!data.exists() && newData.exists() && (newData.child('size').exists() ? newData.child('by').val() == auth.uid : ((root.child('rooms').child($roomId).child('plots/0/id').val() == $id && !newData.parent().parent().child('plots/0').exists() && newData.child('kind').val() == root.child('rooms').child($roomId).child('plots/0/kind').val() && newData.child('by').val() == root.child('rooms').child($roomId).child('plots/0/by').val()) || (root.child('rooms').child($roomId).child('plots/1/id').val() == $id && !newData.parent().parent().child('plots/1').exists() && newData.child('kind').val() == root.child('rooms').child($roomId).child('plots/1/kind').val() && newData.child('by').val() == root.child('rooms').child($roomId).child('plots/1/by').val()) || (root.child('rooms').child($roomId).child('plots/2/id').val() == $id && !newData.parent().parent().child('plots/2').exists() && newData.child('kind').val() == root.child('rooms').child($roomId).child('plots/2/kind').val() && newData.child('by').val() == root.child('rooms').child($roomId).child('plots/2/by').val()) || (root.child('rooms').child($roomId).child('plots/3/id').val() == $id && !newData.parent().parent().child('plots/3').exists() && newData.child('kind').val() == root.child('rooms').child($roomId).child('plots/3/kind').val() && newData.child('by').val() == root.child('rooms').child($roomId).child('plots/3/by').val()) || (root.child('rooms').child($roomId).child('plots/4/id').val() == $id && !newData.parent().parent().child('plots/4').exists() && newData.child('kind').val() == root.child('rooms').child($roomId).child('plots/4/kind').val() && newData.child('by').val() == root.child('rooms').child($roomId).child('plots/4/by').val()) || (root.child('rooms').child($roomId).child('plots/5/id').val() == $id && !newData.parent().parent().child('plots/5').exists() && newData.child('kind').val() == root.child('rooms').child($roomId).child('plots/5/kind').val() && newData.child('by').val() == root.child('rooms').child($roomId).child('plots/5/by').val())))))",
             ".validate": "newData.hasChildren(['kind', 'by', 'at'])",
             "kind": {
               ".validate": "newData.isString()"
@@ -400,6 +400,54 @@
             },
             "at": {
               ".validate": "newData.val() == now"
+            },
+            "size": {
+              ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 300 && newData.val() % 1 == 0 && newData.parent().child('kind').val().matches(/^[a-z][a-z-]{0,23}$/)"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
+        "fishing": {
+          "$uid": {
+            ".write": "auth != null && auth.uid == $uid && (root.child('rooms').child($roomId).child('members').child(auth.uid).exists() || newData.parent().parent().child('members').child(auth.uid).exists()) && (!newData.exists() || newData.hasChildren(['spot', 'pose', 'at']))",
+            ".validate": "$uid == auth.uid && newData.hasChildren(['spot', 'pose', 'at'])",
+            "spot": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 3 && newData.val() % 1 == 0"
+            },
+            "pose": {
+              ".validate": "newData.val() == 'idle' || newData.val() == 'wait' || newData.val() == 'bite' || newData.val() == 'catch'"
+            },
+            "at": {
+              ".validate": "newData.val() == now"
+            },
+            "kind": {
+              ".validate": "newData.isString() && newData.val().matches(/^[a-z][a-z-]{0,23}$/)"
+            },
+            "size": {
+              ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 300 && newData.val() % 1 == 0"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
+        "found": {
+          "$kind": {
+            ".write": "auth != null && root.child('rooms').child($roomId).child('members').child(auth.uid).exists() && newData.hasChildren(['by', 'at']) && (!data.child('size').exists() || newData.child('size').exists()) && newData.child('size').exists() == newData.child('sizeBy').exists()",
+            ".validate": "$kind.matches(/^[a-z][a-z-]{0,23}$/) && newData.hasChildren(['by', 'at']) && newData.child('size').exists() == newData.child('sizeBy').exists()",
+            "by": {
+              ".validate": "data.exists() ? newData.val() == data.val() : newData.val() == auth.uid"
+            },
+            "at": {
+              ".validate": "data.exists() ? newData.val() == data.val() : newData.val() == now"
+            },
+            "size": {
+              ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 300 && newData.val() % 1 == 0 && (!data.exists() || (newData.val() > data.val() && newData.parent().child('sizeBy').val() == auth.uid) || (newData.val() == data.val() && newData.parent().child('sizeBy').val() == data.parent().child('sizeBy').val()))"
+            },
+            "sizeBy": {
+              ".validate": "newData.val() == data.val() || (newData.val() == auth.uid && (!data.parent().child('size').exists() || newData.parent().child('size').val() > data.parent().child('size').val()))"
             },
             "$other": {
               ".validate": false

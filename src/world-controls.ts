@@ -1,7 +1,11 @@
 // Dev-only World section of the Layout Editor: hold the date, season, weather and Lighting on this screen only
 // (applyHolds lays them over the view). A later control is one more row in `selects`, and a field of Holds.
 import { crops } from "./content/crops";
+import { fish, type FishKind } from "./content/fish";
 import { seasonNames, weatherNames } from "./content/weather";
+// Its sliders register on import.
+import "./garden/fishing";
+import type { ForcedFish } from "./garden/fishing-ui";
 import { PLOT_COUNT, STAGES } from "./garden/growth";
 import { h } from "./dom";
 import type { Holds } from "./effect-holds";
@@ -45,5 +49,8 @@ export function worldSection(hold: (holds: Holds) => void, members: () => { uid:
     for (const k of Object.keys(holds)) delete holds[k];
     hold({});
   };
-  return h("div", { style: { display: "flex", flexWrap: "wrap", gap: "2px" } }, ...controls, date, birthday, h("button", { type: "button", onclick: clear }, "Clear world"));
+  // While I'm fishing: a bite at once, of the chosen fish, that nobody else sees and nothing keeps.
+  const which = h("select", { "aria-label": "Forced fish" }, ...Object.entries(fish).map(([k, f]) => h("option", { value: k }, f.name)));
+  const bite = h("button", { type: "button", onclick: () => dispatchEvent(new CustomEvent<ForcedFish>("mitsein:fish", { detail: { kind: which.value as FishKind } })) }, "Force a bite");
+  return h("div", { style: { display: "flex", flexWrap: "wrap", gap: "2px" } }, ...controls, date, birthday, which, bite, h("button", { type: "button", onclick: clear }, "Clear world"));
 }

@@ -34,6 +34,11 @@ export const plotSpot = (p: Pt): Pt => ({ x: p.x - 8, y: p.y + PLOT.h / 2 - 2 })
 /** The Pond's water, by its top-left. */
 export const POND = { x: 118, y: 50, w: 52, h: 36 };
 export const FISHING_SPOTS: Pt[] = [{ x: 102, y: 56 }, { x: 102, y: 72 }, { x: 126, y: 86 }, { x: 148, y: 86 }];
+/** Which way an angler at each spot faces, towards the water. */
+export const FISHING_FACES: ("left" | "right")[] = ["right", "right", "right", "left"];
+/** The Pond's sign, by its feet, and a place to stand by it. */
+export const SIGN: Pt = { x: 170, y: 98 };
+export const SIGN_SPOT: Pt = { x: 160, y: 100 };
 export const CAMPFIRE: Pt = { x: 136, y: 122 };
 /** Sitting round the fire: left, right, behind and in front. */
 export const CAMPFIRE_SPOTS: Pt[] = [{ x: 112, y: 106 }, { x: 144, y: 106 }, { x: 128, y: 99 }, { x: 128, y: 122 }];
@@ -67,6 +72,7 @@ export function gardenFloor(): Floor {
       { x0: x, y0: y + 8, x1: x + w, y1: y + h - 7 },
       { x0: x + 7, y0: y, x1: x + w - 7, y1: y + h },
       foot(CAMPFIRE, 14, 7),
+      foot(SIGN, 8, 4),
       foot(MAILBOX, 6, 4),
       foot(PANTRY, 12, 5),
       foot(TREE, 10, 6),
@@ -84,6 +90,7 @@ export const gardenSpots = (): [string, Pt][] => [
   ...FISHING_SPOTS.map((p, i): [string, Pt] => [`Pond ${i + 1}`, p]),
   ...CAMPFIRE_SPOTS.map((p, i): [string, Pt] => [`Campfire ${i + 1}`, p]),
   ["Mailbox", MAILBOX_SPOT],
+  ["Pond sign", SIGN_SPOT],
   ["Pantry", PANTRY_SPOT],
   ["Merchant", MERCHANT_SPOT],
   ...FESTIVAL_SPOTS.map((p, i): [string, Pt] => [`Festival ${i + 1}`, p]),
@@ -112,6 +119,8 @@ if (import.meta.env.DEV) {
     set: (v) => void Object.assign(POND, v),
     code: (v) => `export const POND = { x: ${v.x}, y: ${v.y}, w: ${v.w}, h: ${v.h} };`,
   });
+  prop("SIGN", SIGN, "pond sign");
+  spot("SIGN_SPOT", SIGN_SPOT);
   prop("CAMPFIRE", CAMPFIRE, "campfire");
   prop("MAILBOX", MAILBOX, "mailbox");
   spot("MAILBOX_SPOT", MAILBOX_SPOT);

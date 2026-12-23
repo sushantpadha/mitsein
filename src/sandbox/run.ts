@@ -79,6 +79,7 @@ async function show(root: HTMLElement, scene: Scene, as: string | null) {
   }
   await open();
   for (const selector of scene.clicks ?? []) (await found(selector)).click();
+  if (scene.fire) dispatchEvent(new CustomEvent("mitsein:fish", { detail: scene.fire }));
   await frame();
 }
 

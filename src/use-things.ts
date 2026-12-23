@@ -22,8 +22,10 @@ export function thingUser(o: {
   radio(): void;
   arcade(): void;
   kick(): void;
-  /** A Plot or the Pantry: walk there and open it. */
+  /** A Plot or the Pantry: walk there and open it. The Pond's sign: read it. */
   garden?(thing: Thing): void;
+  /** The Pond, already fishing: to the line. */
+  fish?(): void;
   /** A thing was used: a walk still waiting to be sent is off. */
   onuse(): void;
 }) {
@@ -40,7 +42,7 @@ export function thingUser(o: {
     o.onuse();
     // Each Door goes its own way, however often it is tapped on the way there.
     if (row?.go) return void (me.where.scene !== row.go && client.walkTo(o.roomId, { scene: row.go, ...doorPorch(row.go) }).catch(warn));
-    if (row && (row.plot !== undefined || row.id === "pantry")) return o.garden?.(row);
+    if (row && (row.plot !== undefined || row.id === "pantry" || row.id === "sign")) return o.garden?.(row);
     if (!row) {
       // From outside, or with a Place out there, standing means by the Couch again.
       if (phase === "none" || outside || me.place?.scene === "garden") void client.walkTo(o.roomId, { scene: "room", ...standSpot(0) }).catch(warn);
@@ -56,6 +58,7 @@ export function thingUser(o: {
     if (row.activity === "arcade") return o.arcade();
     if (row.activity !== me.activity) void client.setBreakActivity(o.roomId, row.activity!).catch(warn);
     else if (row.activity === "football") o.kick();
+    else if (row.activity === "fish") o.fish?.();
   }
 
   /** A "Go to" button. Its one Door row means the Door on screen, which stays the same one until the view changes. */

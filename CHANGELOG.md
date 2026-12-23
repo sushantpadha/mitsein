@@ -17,6 +17,7 @@ All notable changes to Mitsein are recorded here. The format follows [Keep a Cha
 - Follow also walks you over to stand beside them when they tap the floor on a Break.
 - The Garden: tap the Door on the Room's back wall (or "Go to: Garden") to walk outside, with no timer or on a Break. Your view follows you, the Room shows who is out, and it has its own season, weather and Lighting. Starting a Focus brings you back. Actions, Kisses, Hugs and Fills work from either side of the Door.
 - Six Plots in the Garden. Plant carrot, tomato or sunflower seeds, free; they grow with the whole Room's Focus time. Water each once a day (it helps more on someone else's), or let the rain do it. A ripe crop waits until someone harvests it into the shared Pantry, a crate by the house, which holds 60 items and shows who grew each.
+- Fishing at the Pond, on a Break: cast, wait for a bite, then hold and let go (thumb, mouse, Space or Enter) to reel it in. Sixteen kinds, which depend on the season, weather and time of day. Keep a catch in the Pantry or let it go; a miss costs nothing, and a catch still in hand when you stop goes to the Pantry if there is room. Others see you waiting, getting a bite and holding up the catch, and the Pond's sign shows the biggest one and who caught it. **Easy catch** (Settings, saved on the device) makes it gentler, for the same fish.
 
 ### Changed
 

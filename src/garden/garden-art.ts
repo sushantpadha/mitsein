@@ -134,3 +134,7 @@ export const houseWindow = pix(
   ],
   { f: "#8a5a3a", c: "#8fc4e0", w: "#e8f6ff", g: "#47813f", p: "#f58fa8", y: "#ffd34d", b: "#9a5b3c" },
 );
+
+/** The float on a fishing line, and the splash round it when something bites. */
+export const bobber = pix([".o.", "orr", "orr", "www"], { r: "#e5484d" });
+export const splash = pix(["..w...w..", "w..w.w..w", ".........", ".www.www."], { w: "#eafaff" });
