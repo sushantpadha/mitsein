@@ -804,3 +804,45 @@ button.bubble { cursor: pointer; box-shadow: 0 0 0 1px var(--accent); }
 .item-list li, .item-list .item { display: flex; align-items: center; gap: 8px; text-align: left; }
 .item-list .item { width: 100%; }
 .item-list .item[aria-pressed="true"] { outline: 2px solid var(--accent); }
+
+/* The Pond and its sign are buttons; an angler's rod, float and catch hang off their Character. */
+.pond-thing, .pond-sign-thing { position: absolute; margin: 0; padding: 0; border: 0; border-radius: 45%; background: none; box-shadow: none; line-height: 0; cursor: pointer; }
+.pond-thing { z-index: 1; }
+.pond-sign-thing { border-radius: 1px; }
+.character-btn .rod, .character-btn .rod * { pointer-events: none !important; }
+.character-btn:not(.pose-fish) .rod { display: none; }
+.rod { position: absolute; left: 0; top: 0; width: 16px; height: 16px; line-height: 0; }
+.rod > span, .rod > b, .rod-lines { position: absolute; }
+.rod-lines { left: 0; top: 0; overflow: visible; }
+.rod-float.wait { animation: float 1.6s steps(2) infinite; }
+.rod-float.bite { animation: float 0.3s steps(2) infinite; }
+.rod-splash { animation: splash 0.6s steps(3) infinite; }
+.rod-alert { width: 6px; height: 8px; border-radius: 2px; background: #fff; color: #c8303a; font: bold 7px/8px sans-serif; text-align: center; }
+.rod-catch { filter: drop-shadow(0 0 1px #fff); }
+@keyframes float { 50% { translate: 0 1px; } }
+@keyframes splash { 0% { opacity: 1; scale: 0.6; } 100% { opacity: 0.2; scale: 1.1; } }
+@media (prefers-reduced-motion: reduce) { .rod-float, .rod-splash { animation: none !important; } }
+
+/* The line's panel: on a phone a strip just above the tabs, so the Pond stays in sight; beside the angler on a wide screen. */
+.fishing-panel { position: fixed; z-index: 5; left: 4px; right: 4px; bottom: calc(50px + env(safe-area-inset-bottom)); display: flex; gap: 10px; align-items: stretch; padding: 6px; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+@media (min-width: 600px) { .fishing-panel { position: absolute; right: auto; bottom: auto; top: 4px; width: min(30ch, calc(100% - 8px)); } }
+.fish-side { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: flex-end; gap: 6px; }
+.fish-status { margin: 0; }
+.fish-hold, .fish-cast { min-height: 48px; width: 100%; touch-action: none; }
+.fish-hold.down { translate: 0 2px; filter: brightness(1.15); }
+.fish-hold[hidden], .fish-cast[hidden], .fish-card[hidden], .fish-gauge[hidden] { display: none; }
+.fish-gauge { display: flex; gap: 4px; height: 132px; flex: none; }
+.fish-bar { position: relative; width: 34px; border: 2px solid var(--frame); background: linear-gradient(#86cfdd, #2f6c94); overflow: hidden; }
+.fish-marker { position: absolute; left: 2px; right: 2px; border: 2px solid #d8f5a0; background: #a8d86a80; border-radius: 3px; }
+.fish-marker.on { background: #d8f5a0c0; }
+.fish-icon { position: absolute; left: 5px; width: 24px; translate: 0 50%; line-height: 0; }
+.fish-icon svg { width: 100%; height: auto; }
+.fish-meter { position: relative; width: 10px; border: 2px solid var(--frame); background: var(--paper-lo); }
+.fish-meter > i { position: absolute; left: 0; right: 0; bottom: 0; background: #ffb03a; }
+.fish-card { display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center; }
+.fish-card p { margin: 0; }
+.fish-card .row { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+.fish-art { width: 72px; height: 48px; }
+.fish-new { color: var(--accent); }
+.stage.reeling, .stage.reeling * { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.pond-sign p { margin: 0; }

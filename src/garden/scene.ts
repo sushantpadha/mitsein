@@ -3,21 +3,24 @@
 // The Door is in room-scene.ts. A new prop is a sprite in garden-art.ts and a line in `draw`.
 // Over them, the six Plots as buttons with their crops, and the little effects of what is done to them.
 import { furniture, spriteSize } from "../assets";
+import { fishArt } from "../content/fish-art";
+import { fishOf, type FishKind } from "../content/fish";
 import { produce, stages, unknownItem } from "../content/crop-art";
 import { floorZ, ROOM_H, ROOM_W } from "../desk-layout";
 import { h, svg } from "../dom";
 import type { Season } from "../content/weather";
-import type { RoomView } from "../view-model";
+import type { MemberView, RoomView } from "../view-model";
 import { weatherSlot } from "../weather-view";
 import { register, type Pt } from "../layout-registry";
-import { bushes, campfire, flowers, houseWindow, lilypad, mailbox, reeds, treeline, trees, tufts } from "./garden-art";
+import { bobber, bushes, campfire, flowers, houseWindow, lilypad, mailbox, reeds, splash, treeline, trees, tufts } from "./garden-art";
 import { choresBetween, type Chore } from "./chores";
 import { plotName, STAGES } from "./growth";
-import { BUSH, CAMPFIRE, DECOR, MAILBOX, PANTRY, plotBox, PLOTS, POND, TREE } from "./layout";
+import { namer, signText } from "./names";
+import { BUSH, CAMPFIRE, DECOR, FISHING_FACES, FISHING_SPOTS, MAILBOX, PANTRY, plotBox, PLOTS, POND, SIGN, TREE } from "./layout";
 
 export interface GardenHandlers {
-  /** A Plot or the Pantry's crate was pressed. */
-  use(id: `plot-${number}` | "pantry"): void;
+  /** A Plot, the Pantry's crate, the Pond or its sign was pressed. */
+  use(id: `plot-${number}` | "pantry" | "pond" | "sign"): void;
   /** Plays `uid`'s working motion at a Plot once their Character has walked there, then calls `then`. */
   chore(uid: string | undefined, plot: number, then: () => void): void;
 }
@@ -26,6 +29,8 @@ export interface Garden {
   /** To go into the scene; each is marked as the Garden's. */
   els: HTMLElement[];
   update(view: RoomView): void;
+  /** Draws `m`'s rod, line and catch into `rod`, a box over their Character. */
+  angler(rod: HTMLElement, m: MemberView): void;
 }
 
 /** Where the lawn starts, under the house wall and fence. */
@@ -199,6 +204,43 @@ function effect(plot: HTMLElement, chore: Chore) {
   setTimeout(() => el.remove(), 1500);
 }
 
+/** A sprite with its top-left at x, y of an angler's Character. */
+const at = (markup: string, x: number, y: number, cls: string) => {
+  const el = h("span", { class: cls, style: { left: `${x}px`, top: `${y}px` } });
+  el.append(svg(markup));
+  return el;
+};
+const line = (from: number[], to: number[], color: string, width: number) => `<line x1="${from[0]}" y1="${from[1]}" x2="${to[0]}" y2="${to[1]}" stroke="${color}" stroke-width="${width}"/>`;
+
+/** The rod and what's on it, in the Character's own px. */
+function angler(rod: HTMLElement, m: MemberView) {
+  const spot = m.where.pose === "fish" ? m.where.at : undefined;
+  const key = spot ? JSON.stringify([spot, POND, m.fishing?.pose, m.fishing?.kind]) : "";
+  if (rod.dataset.key === key) return;
+  rod.dataset.key = key;
+  if (!spot) return rod.replaceChildren();
+  const pose = m.fishing?.pose ?? "idle";
+  const i = FISHING_SPOTS.findIndex((p) => p.x === spot.x && p.y === spot.y);
+  const dir = FISHING_FACES[i] === "left" ? -1 : 1;
+  const beside = spot.x + 16 <= POND.x + 8;
+  if (pose === "catch") {
+    const art = fishOf(m.fishing!.kind ?? "") ? fishArt[m.fishing!.kind as FishKind] : unknownItem;
+    const { w, h: hh } = spriteSize(art);
+    // Overhead, but beside the Pond on the land side: the next angler stands just above.
+    return rod.replaceChildren(beside ? at(art, 4 - w, 14 - hh, "rod-catch") : at(art, 8 - w / 2, -hh, "rod-catch"));
+  }
+  // Beside the Pond the float is out to the side; below it, up past the near bank.
+  const float = beside ? [POND.x + 12 - spot.x, 10] : [8 + dir * 12, POND.y + POND.h - 7 - spot.y];
+  const hand = [8 + dir * 4, 11], tip = float[1] < 6 ? [8 + dir * 8, float[1] - 6] : [8 + dir * 10, 1];
+  const end = pose === "idle" ? [tip[0], tip[1] + 5] : float;
+  const lines = svg(`<svg class="rod-lines" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">${line(hand, tip, "#5a3520", 1)}${line(tip, end, "#f4f8ff", 0.4)}</svg>`);
+  rod.replaceChildren(
+    lines,
+    ...(pose === "idle" ? [] : [at(bobber, float[0] - 1.5, float[1] - (pose === "bite" ? 1 : 3), `rod-float ${pose}`)]),
+    ...(pose === "bite" ? [at(splash, float[0] - 4.5, float[1] - 2, "rod-splash"), h("b", { class: "rod-alert", style: { left: `${float[0] - 3}px`, top: `${float[1] - 11}px` } }, "!")] : []),
+  );
+}
+
 export function gardenScene(on: GardenHandlers): Garden {
   const layer = () => {
     const el = h("div", { class: "garden-layer", "data-in": "garden" });
@@ -211,19 +253,32 @@ export function gardenScene(on: GardenHandlers): Garden {
   const named = (el: HTMLElement, thing: string, label: string) => ((el.dataset.thing = thing), el.setAttribute("aria-label", label), el);
   const chest = named(h("button", { type: "button", class: "prop pantry-crate", "data-name": "pantry", onclick: () => on.use("pantry") }, svg(furniture.pantryCrate)), "pantry", "Pantry");
   const plots = PLOTS.map((_, i) => named(h("button", { type: "button", class: "plot", "data-name": `plot ${i + 1}`, onclick: () => on.use(`plot-${i + 1}`) }, h("span", { class: "plot-crop" })), `plot-${i + 1}`, plotName(i)));
-  things.append(...plots, chest);
+  const pondBtn = named(h("button", { type: "button", class: "pond-thing", "data-name": "pond", onclick: () => on.use("pond") }), "pond", "Pond");
+  const sign = named(h("button", { type: "button", class: "prop pond-sign-thing", "data-name": "pond sign", onclick: () => on.use("sign") }, svg(furniture.pondSign)), "sign", "Pond's sign");
+  things.append(pondBtn, ...plots, chest, sign);
+  const name = namer(() => last, () => last && label(last));
+  const label = (view: RoomView) => sign.setAttribute("aria-label", `Pond's sign. ${signText(view, name)}`);
+  /** A thing standing with its feet at `p`. */
+  const onFeet = (el: HTMLElement, markup: string, p: { x: number; y: number }) => {
+    const { w, h: hh } = spriteSize(markup);
+    Object.assign(el.style, { left: `${Math.round(p.x - w / 2)}px`, top: `${p.y - hh}px`, zIndex: String(floorZ(p.y)) });
+  };
   const keys: string[] = [];
   let season: Season | undefined;
   let last: RoomView | undefined;
   return {
     els: [ground, things, sky],
+    angler,
     update(view) {
       if (view.season !== season) {
         season = view.season;
         ground.replaceChildren(...draw(season));
       }
-      const size = spriteSize(furniture.pantryCrate);
-      Object.assign(chest.style, { left: `${Math.round(PANTRY.x - size.w / 2)}px`, top: `${PANTRY.y - size.h}px`, zIndex: String(floorZ(PANTRY.y)) });
+      onFeet(chest, furniture.pantryCrate, PANTRY);
+      onFeet(sign, furniture.pondSign, SIGN);
+      Object.assign(pondBtn.style, { left: `${POND.x}px`, top: `${POND.y}px`, width: `${POND.w}px`, height: `${POND.h}px` });
+      const anglers = view.members.filter((m) => m.where.pose === "fish").map((m) => (m.isMe ? "you" : m.name));
+      pondBtn.setAttribute("aria-label", `Pond${anglers.length ? `. Fishing: ${anglers.join(" and ")}` : ""}`);
       chest.setAttribute("aria-label", `Pantry, ${view.pantry.length} items`);
       view.plots.forEach((p, i) => {
         const el = plots[i], b = plotBox(PLOTS[i]);
@@ -241,6 +296,7 @@ export function gardenScene(on: GardenHandlers): Garden {
       });
       if (last) for (const chore of choresBetween(last, view)) on.chore(chore.uid, chore.plot, () => effect(plots[chore.plot], chore));
       last = view;
+      label(view);
     },
   };
 }

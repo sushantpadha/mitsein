@@ -9,6 +9,7 @@ import type { Popup, Popups } from "../popup";
 import type { Thing } from "../things";
 import type { RoomView } from "../view-model";
 import { AT_PLOT } from "./chores";
+import { namer, signText } from "./names";
 import { PANTRY_CAP, plotName, STAGES, type PantryItem, type PlotView } from "./growth";
 
 export interface GardenUiOptions {
@@ -39,13 +40,14 @@ export function itemList(
   items: PantryItem[],
   o: { view: RoomView; name(uid: string): string; pick?: { max: number; chosen: Set<string>; onChange(): void } },
 ): HTMLElement {
-  const kinds = [...new Set(items.map((x) => x.kind))].sort((a, b) => itemOf(a).name.localeCompare(itemOf(b).name));
+  const of = (x: PantryItem) => itemOf(x.kind, x.size);
+  const groups = new Map(items.map((x) => [`${x.kind} ${x.size === undefined}`, of(x)]));
   const list = h("div", { class: "item-list" });
-  for (const kind of kinds) {
-    const { name, art } = itemOf(kind), mine = items.filter((x) => x.kind === kind);
+  for (const [key, { name, art }] of [...groups].sort((a, b) => a[1].name.localeCompare(b[1].name))) {
+    const mine = items.filter((x) => `${x.kind} ${x.size === undefined}` === key);
     list.append(h("h3", {}, `${name} ×${mine.length}`));
     const rows = h("ul", {});
-    const row = (item: PantryItem, count = 1) => [pic(art), h("span", {}, h("b", {}, count > 1 ? `${name} ×${count},` : name), ` grown by ${o.name(item.by)}, ${when(item.at, o.view)}`)];
+    const row = (item: PantryItem, count = 1) => [pic(art), h("span", {}, h("b", {}, count > 1 ? `${name} ×${count},` : name), item.size === undefined ? ` grown by ${o.name(item.by)}, ${when(item.at, o.view)}` : `, ${item.size} cm, caught by ${o.name(item.by)}, ${when(item.at, o.view)}`)];
     const pick = o.pick;
     if (!pick) {
       // Alike items, one grower's on one day, share a row.
@@ -74,18 +76,7 @@ export function gardenUi(o: GardenUiOptions) {
   let waiting: number | undefined;
   /** The popup under way, redrawn when what it shows changes. */
   let open: { popup: Popup; draw(): void } | undefined;
-  /** Names of people who have left, which the view doesn't have. */
-  const gone = new Map<string, string>();
-  const name = (uid: string) => {
-    const m = o.view()?.members.find((x) => x.uid === uid);
-    if (m) return m.isMe ? "you" : m.name;
-    const known = gone.get(uid);
-    if (known === undefined) {
-      gone.set(uid, "someone");
-      void client.profileName(uid).then((n) => (gone.set(uid, n), open?.draw()));
-    }
-    return known ?? "someone";
-  };
+  const name = namer(o.view, () => open?.draw());
 
   /** Redraws `body` only when `key` changes, keeping the keyboard in it. */
   function live(body: HTMLElement, key: () => string, make: () => Node[]) {
@@ -186,6 +177,14 @@ export function gardenUi(o: GardenUiOptions) {
     show((onclose) => o.popups.modal({ title: "Pantry", content: body, onclose }), () => draw());
   }
 
+  function sign() {
+    const body = h("div", { class: "popup-list pond-sign", tabindex: -1, role: "group", "aria-label": "Pond's sign" });
+    const text = () => signText(o.view()!, name);
+    const draw = live(body, text, () => [h("p", {}, text())]);
+    draw();
+    show((onclose) => o.popups.bubble({ target: o.target("sign"), label: "Pond's sign", content: body, onclose, focus: body }), () => draw());
+  }
+
   const cancel = () => (clearInterval(waiting), (waiting = undefined));
 
   return {
@@ -193,6 +192,8 @@ export function gardenUi(o: GardenUiOptions) {
     /** Walks me to the Plot or the Pantry, then opens it. */
     use(thing: Thing) {
       cancel();
+      // Read from wherever I am.
+      if (thing.id === "sign") return sign();
       const me = () => o.view()?.members.find((m) => m.isMe);
       // The Garden's spots are fixed: they need no Desk or Football to work out.
       const spot = thing.spots(null!)[0];

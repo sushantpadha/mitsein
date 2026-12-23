@@ -76,6 +76,8 @@ const DEFAULTS = {
   POND: { x: 118, y: 50, w: 52, h: 36 }, CAMPFIRE: { x: 136, y: 122 }, MAILBOX: { x: 42, y: 50 }, MAILBOX_SPOT: { x: 46, y: 36 },
   PANTRY: { x: 6, y: 47 }, PANTRY_SPOT: { x: 0, y: 46 },
   // Crop growth (content/crops.ts and garden/growth.ts).
+  SIGN: { x: 170, y: 98 }, SIGN_SPOT: { x: 160, y: 100 },
+  "bite wait min": 3, "bite wait max": 10, "fishing difficulty": 1,
   "carrot minutes": 100, "tomato minutes": 300, "sunflower minutes": 600, "water my own": 20, "water another's": 30, "rain boost": 20,
   MERCHANT: { x: 17, y: 100 }, MERCHANT_SPOT: { x: 10, y: 100 }, FESTIVAL: { x: 68, y: 132 }, TREE: { x: 163, y: 46 }, BUSH: { x: 167, y: 140 },
   DECOR_LAMP: { x: 31, y: 68 }, DECOR_BENCH: { x: 17, y: 137 }, DECOR_FENCE: { x: 92, y: 37 },

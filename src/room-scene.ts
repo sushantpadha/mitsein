@@ -355,7 +355,7 @@ interface Visit {
   newColor?: string;
 }
 
-type Pose = "desk" | "couch" | "stand" | "play";
+type Pose = "desk" | "couch" | "stand" | "play" | "fish";
 interface Parts {
   desk: HTMLElement;
   /** The "Working on" sign above the Desk; not inside `desk`, which mirrors. */
@@ -430,7 +430,10 @@ interface Parts {
   atDesk?: Pt;
   /** Sips last seen, to play a drink when someone else's level drops. */
   sips?: { mug: number; bottle: number };
+  /** An angler's rod and catch, drawn by the Garden. */
+  rod: HTMLElement;
 }
+const fishingWords = { idle: "fishing", wait: "fishing, waiting for a bite", bite: "fishing, a bite", catch: "holding up a catch" };
 
 export function createScene(handlers: SceneHandlers) {
   const el = h("div", { class: "scene", role: "group" });
@@ -570,7 +573,8 @@ export function createScene(handlers: SceneHandlers) {
     const sign = h("span", { class: "desk-sign", "data-name": "desk sign", hidden: true });
     const carry = h("span", { class: "carry", "aria-hidden": "true" });
     const badge = h("span", { class: "game-badge", "aria-hidden": "true" });
-    const character = h("button", { class: "character-btn", "data-name": `character ${m.name}`, onclick: () => handlers.onSelect(m.uid) }, tag, carry, badge);
+    const rod = h("span", { class: "rod", "aria-hidden": "true" });
+    const character = h("button", { class: "character-btn", "data-name": `character ${m.name}`, onclick: () => handlers.onSelect(m.uid) }, tag, carry, badge, rod);
     // The sign shows only while the pointer is over this Member's Desk or Character; the chip always has the line.
     for (const target of [deskTop, character]) {
       target.addEventListener("pointerenter", () => sign.classList.add("hover"));
@@ -580,7 +584,7 @@ export function createScene(handlers: SceneHandlers) {
     p = {
       desk, sign, party, deskTop, chair, character, sprite: h("span"), tag, badge, badgeKey: "", mug, bottle, bubbles, marshmallow, paws, held, carry,
       deskKey: "", spriteKey: "", bubbleKey: "", pose: "desk", face: "front", state: "", act: "", phys: false, pos: m.spot.atDesk,
-      walking: false, fading: false, seen: false, awayMs: 0, scene: "room",
+      walking: false, fading: false, seen: false, awayMs: 0, scene: "room", rod,
     };
     character.dataset.in = bubbles.dataset.in = "room";
     character.prepend(p.sprite);
@@ -952,7 +956,8 @@ export function createScene(handlers: SceneHandlers) {
    */
   function goTo(p: Parts, w: Where, step?: number | ((path: Leg[]) => number), then?: () => void, tuned?: () => Pt[]) {
     const fromDesk = p.pose === "desk" || w.pose === "desk";
-    const free = w.placed || !!p.free || p.scene !== w.scene;
+    // The tuned routes are the Room's: out in the Garden every walk finds its way.
+    const free = w.placed || !!p.free || p.scene !== w.scene || w.scene === "garden";
     const legs = !free && tuned ? tuned() : !free ? route(p.pos, w.at, fromDesk ? p.atDesk : undefined) : toward(p, w.at, w.scene, w.pose === "couch");
     p.goal = goalKey(w);
     p.pose = w.pose;
@@ -1242,9 +1247,10 @@ export function createScene(handlers: SceneHandlers) {
 
         p.state = `presence-${m.presence}${m.timer.phase === "break" ? " on-break" : ""}${m.isMe ? " me" : ""}${selected === m.uid ? " selected" : ""}`;
         paint(p);
+        garden?.angler(p.rod, m);
         p.character.setAttribute(
           "aria-label",
-          `${m.name}${m.isMe ? " (you)" : ""}, ${presenceLabel(m, now)}${m.isMe ? "" : selected === m.uid ? ", selected" : ", select"}`,
+          `${m.name}${m.isMe ? " (you)" : ""}, ${presenceLabel(m, now)}${m.where.pose === "fish" ? `, ${fishingWords[m.fishing?.pose ?? "idle"]}` : ""}${m.isMe ? "" : selected === m.uid ? ", selected" : ", select"}`,
         );
         if (!m.isMe) p.character.setAttribute("aria-pressed", String(selected === m.uid));
         p.tag.textContent = m.name;

@@ -423,6 +423,23 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
       garden.use(t);
     }, (e) => console.warn("The Garden didn't load:", e));
   }
+  // The line at the Pond is its own chunk too, fetched when I first fish.
+  let angler: import("./garden/fishing-ui").FishingUi | undefined;
+  let anglerAsked = false;
+  function fishingUp() {
+    const mine = view?.members.find((m) => m.isMe);
+    if (angler) return angler.update();
+    if (anglerAsked || mine?.activity !== "fish") return;
+    anglerAsked = true;
+    void import("./garden/fishing-ui").then(
+      (m) => {
+        if (closed) return;
+        angler = m.fishingUi({ roomId, stage, view: () => view, walking: (uid) => scene.walking(uid), shown: () => scene.shown(), hear: (s) => hear(s, me.uid), dropTap: () => taps.drop(), changed: refresh });
+        angler.update();
+      },
+      (e) => (console.warn("Fishing didn't load:", e), (anglerAsked = false)),
+    );
+  }
   const things = thingUser({
     roomId,
     view: () => view,
@@ -433,6 +450,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     arcade: openArcade,
     kick: () => scene.kick(),
     garden: useGarden,
+    fish: () => angler?.focus(),
     onuse: () => (taps.cancel(), gardenAsk++, garden?.cancel()),
   });
   // A tap on the floor uses a thing near it, else walks my Character there. One on a popup's backdrop never reaches the scene.
@@ -560,7 +578,8 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     if (phased && mine?.timer.phase !== phased.phase) (phased.popup.close(), (phased = undefined));
     sounds.focus(mine?.timer.phase === "focus");
     sounds.radio(mine ? radioFor(mine, view.radio) : null);
-    const shown = devHolds ? devHolds(view) : view;
+    let shown = devHolds ? devHolds(view) : view;
+    if (import.meta.env.DEV) shown = angler?.overlay(shown) ?? shown;
     sounds.weather(!document.hidden || pip ? shown.weather : null);
     scene.update(shown, sel, now);
     strip.update(view, sel, now);
@@ -568,6 +587,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     if (following) followUp(view);
     for (const p of [...Object.values(panels), settings]) p.update(view);
     garden?.update();
+    fishingUp();
     // A bubble follows a Character that has moved.
     popups.place();
     const inv = JSON.stringify(view.invitations.map((i) => i.host));
@@ -717,6 +737,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
   return () => {
     closed = true;
     garden?.dispose();
+    angler?.dispose();
     popups.dispose();
     pip?.close();
     stop();

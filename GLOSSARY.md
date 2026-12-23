@@ -117,12 +117,16 @@ _Avoid_: Gate (that is Desk Hop's), portal
 One of the Garden's six patches of soil. It is empty or holds one Crop.
 _Avoid_: Field, bed, tile
 
+**Pond**:
+The water in the Garden, where Members fish on a Break. Cast, wait for a bite, then hold and let go to keep the marker on the fish until it is caught; a miss costs nothing. A catch can be kept in the Pantry or let go. The Pond's sign shows the biggest catch and who made it. Easy catch, a setting on each device, makes it gentler for the same fish.
+_Avoid_: Lake, fishing game (as a name); it is not an Arcade minigame
+
 **Crop**:
 What grows in a Plot, from a free seed through sprout and growing to ripe. It grows with the whole Room's Focus time; a watering a day (worth more on someone else's) and rainy days add to it. Nothing wilts, and a ripe Crop waits until someone harvests it. Harvesting puts it in the Pantry.
 _Avoid_: Plant (that is the Focus Plant), produce
 
 **Pantry**:
-The Room's shared store of what has been gathered, up to 60 items, each showing who grew it and when. Its crate stands by the house wall in the Garden.
+The Room's shared store of what has been gathered, crops and fish, up to 60 items, each showing who grew or caught it and when (and a fish's size). Its crate stands by the house wall in the Garden.
 _Avoid_: Inventory, bag, chest
 
 ## Focus and breaks
@@ -159,7 +163,7 @@ The sofa at the bottom of the Room where Characters sit during a Break.
 _Avoid_: Sofa, lounge, Break spot
 
 **Break Activity**:
-What a Character does during a Break: sit on the Couch (the default), play with the Football, stand (beside the Couch, or at its Place), sit at its own Desk, listen to the Radio, or play minigames at the Arcade (picking one, then the Tower or Desk Hop). Tapping the matching thing, or picking it under "Go to", walks there; a Follower takes it up too.
+What a Character does during a Break: sit on the Couch (the default), play with the Football, stand (beside the Couch, or at its Place), sit at its own Desk, listen to the Radio, play minigames at the Arcade (picking one, then the Tower or Desk Hop), or fish at the Pond. Tapping the matching thing, or picking it under "Go to", walks there; a Follower takes it up too.
 _Avoid_: Action (that is a gesture sent to another Member), break action
 
 **Place**:
