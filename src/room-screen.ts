@@ -739,6 +739,8 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     if (key === inboxKey) return;
     inboxKey = key;
     if (!view || (!view.inbox.length && !view.physical.length && !posted.length && !finds.length)) return inboxPop?.close();
+    // Drawn here, they needn't open the card again.
+    if (finds.length) findsNew = false;
     const held = inboxBody.contains(inboxBody.ownerDocument.activeElement);
     inboxBody.replaceChildren(
       inboxCard(
