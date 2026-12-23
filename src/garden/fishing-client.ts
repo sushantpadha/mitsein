@@ -28,8 +28,7 @@ export interface Found {
 }
 
 /** The first spot from `wanted` not in `taken`. */
-export function spotFrom(wanted: number, taken: number[]) {
-  const n = FISHING_SPOTS.length;
+export function spotFrom(wanted: number, taken: number[], n = FISHING_SPOTS.length) {
   for (let i = 0; i < n; i++) if (!taken.includes((wanted + i) % n)) return (wanted + i) % n;
   return wanted % n;
 }

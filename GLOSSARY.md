@@ -125,8 +125,16 @@ _Avoid_: Lake, fishing game (as a name); it is not an Arcade minigame
 What grows in a Plot, from a free seed through sprout and growing to ripe. It grows with the whole Room's Focus time; a watering a day (worth more on someone else's) and rainy days add to it. Nothing wilts, and a ripe Crop waits until someone harvests it. Harvesting puts it in the Pantry. Carrot, tomato and sunflower can be planted all year, and each Season has two Crops of its own; a season limits what can be planted, never what keeps growing.
 _Avoid_: Plant (that is the Focus Plant), produce
 
+**Campfire**:
+The fire in the Garden, where Members cook on a Break. Two or three things from the Pantry go in, in any order, and come out as a Dish; a mix no recipe knows makes a Mystery Stew. Anyone cooking stands round it, stirring. Recipes anyone in the Room has found are listed there.
+_Avoid_: Stove, kitchen, crafting
+
+**Dish**:
+What cooking at the Campfire makes. It goes in the Pantry in the cook's name, can be enclosed in a Letter, has its own entry in the Collection and is never an ingredient.
+_Avoid_: Meal, food, recipe (that is the mix that makes it)
+
 **Pantry**:
-The Room's shared store of what has been gathered, crops and fish, up to 60 items, each showing who grew or caught it and when (and a fish's size). Its crate stands by the house wall in the Garden.
+The Room's shared store of what has been gathered and cooked, crops, fish and Dishes, up to 60 items, each showing who grew, caught or cooked it and when (and a fish's size). Its crate stands by the house wall in the Garden.
 _Avoid_: Inventory, bag, chest
 
 **Letter**:
@@ -137,7 +145,7 @@ _Avoid_: Message (that is Chat's), mail, note
 The post by the house wall in the Garden, where a Member writes and reads Letters. Its flag is up while one has arrived unread, and a small envelope shows by the Room's Door. An arrived Letter is also in the Inbox.
 
 **Collection**:
-The Room's shared album of every kind of crop and fish ever found, opened from the book in the Room. A found entry shows who found it first and when, and a fish's biggest size and whose it was; the others are shapes with a hint. Whoever grew a crop or caught a fish found it, whoever harvested it. A first find never changes.
+The Room's shared album of every kind of crop, fish and Dish ever found, opened from the book in the Room. A found entry shows who found it first and when, and a fish's biggest size and whose it was; the others are shapes with a hint. Whoever grew a crop, caught a fish or cooked a Dish found it, whoever harvested it. A first find never changes.
 _Avoid_: Album, encyclopedia, achievements
 
 **Decoration**:
@@ -178,7 +186,7 @@ The sofa at the bottom of the Room where Characters sit during a Break.
 _Avoid_: Sofa, lounge, Break spot
 
 **Break Activity**:
-What a Character does during a Break: sit on the Couch (the default), play with the Football, stand (beside the Couch, or at its Place), sit at its own Desk, listen to the Radio, play minigames at the Arcade (picking one, then the Tower or Desk Hop), or fish at the Pond. Tapping the matching thing, or picking it under "Go to", walks there; a Follower takes it up too.
+What a Character does during a Break: sit on the Couch (the default), play with the Football, stand (beside the Couch, or at its Place), sit at its own Desk, listen to the Radio, play minigames at the Arcade (picking one, then the Tower or Desk Hop), fish at the Pond, or cook at the Campfire. Tapping the matching thing, or picking it under "Go to", walks there; a Follower takes it up too.
 _Avoid_: Action (that is a gesture sent to another Member), break action
 
 **Place**:

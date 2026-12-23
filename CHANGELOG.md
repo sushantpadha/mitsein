@@ -22,6 +22,7 @@ All notable changes to Mitsein are recorded here. The format follows [Keep a Cha
 - The Collection: a book in the Room (walk to it, or "Go to: Collection") with every crop and fish anyone in the Room has found, who found it first and when, and the biggest fish. The rest are shapes with a hint. A first find is celebrated for those there, and waits in "While you were away" for the others. What was already in the Pantry is counted.
 - Decorations: nine places in the Room and the Garden, and one on each Desk, for pieces the Room owns (wall pieces, rugs, lamps, Garden and Desk pieces). Use "Go to: Decorate", or tap a wall, lamp or Garden piece, to choose or take down; taking down keeps the piece. A Room gets pieces in a later update.
 - Eight seasonal crops, two each season beside carrot, tomato and sunflower: strawberry and tulip in spring, corn and blueberry in summer, pumpkin and grapes in autumn, snowdrop and leek in winter. What is planted keeps growing when the season turns.
+- Cooking at the Campfire, on a Break: put two or three things from the Pantry in the pot, in any order, and get a Dish. Twelve recipes, and a Mystery Stew for any other mix. Recipes the Room has found are listed, with the ones you can make now marked; Dishes have their own part of the Collection. Others see you stirring.
 
 ### Changed
 

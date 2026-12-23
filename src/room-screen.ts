@@ -461,6 +461,19 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
       (e) => (console.warn("Fishing didn't load:", e), (anglerAsked = false)),
     );
   }
+  // Cooking is a chunk of its own too, fetched when I first go to the Campfire to cook.
+  let cooking: import("./garden/cooking-ui").CookingUi | undefined;
+  /** Bumped when something else is used meanwhile. */
+  let cookAsk = 0;
+  const cancelCook = () => (cookAsk++, cooking?.cancel());
+  function useCampfire() {
+    const ask = ++cookAsk;
+    void import("./garden/cooking-ui").then((m) => {
+      if (closed || ask !== cookAsk) return;
+      cooking ??= m.cookingUi({ roomId, popups, view: () => onScreen, walking: (uid) => scene.walking(uid) });
+      cooking.use();
+    }, (e) => console.warn("Cooking didn't load:", e));
+  }
   // The Collection's book and its celebrations are a chunk of their own too, fetched when first needed.
   let collection: import("./collection-ui").CollectionUi | undefined;
   /** Bumped when something else is used meanwhile. */
@@ -505,11 +518,13 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     const mine = v.members.find((m) => m.isMe);
     const covered = !sheet.hidden || !!tower || hopLauncher.isOpen();
     const present = !covered && (!document.hidden || !!pip) && mine?.presence === "online";
-    const { celebrate, waiting } = sortFinds(v.newFinds.filter((f) => !findsDone?.has(f.kind)), { now, present, first: !findsDone });
+    // One still on its way to the server may yet be refused.
+    const news = v.newFinds.filter((f) => !client.findPending(roomId, f.kind));
+    const { celebrate, waiting } = sortFinds(news.filter((f) => !findsDone?.has(f.kind)), { now, present, first: !findsDone });
     findsDone ??= new Set();
     // The card's own stay until dismissed, as Actions do.
     const carded = new Set(finds.map((f) => f.kind));
-    finds = [...v.newFinds.filter((f) => carded.has(f.kind)), ...waiting];
+    finds = [...news.filter((f) => carded.has(f.kind)), ...waiting];
     for (const f of [...celebrate, ...waiting]) findsDone.add(f.kind);
     if (celebrate.length) {
       for (const f of celebrate) hear("find", f.by);
@@ -534,7 +549,8 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     book: useBook,
     decorate: useDecor,
     fish: () => angler?.focus(),
-    onuse: () => (taps.cancel(), gardenAsk++, garden?.cancel(), cancelBook(), cancelDecor()),
+    cook: useCampfire,
+    onuse: () => (taps.cancel(), gardenAsk++, garden?.cancel(), cancelBook(), cancelCook(), cancelDecor()),
   });
   // A tap on the floor uses a thing near it, else walks my Character there. One on a popup's backdrop never reaches the scene.
   const taps = floorTaps(scene.el, {
@@ -543,6 +559,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
       gardenAsk++;
       garden?.cancel();
       cancelBook();
+      cancelCook();
       cancelDecor();
       return things.tap(at, k);
     },
@@ -673,6 +690,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     if (following) followUp(view);
     for (const p of [...Object.values(panels), settings]) p.update(view);
     garden?.update();
+    cooking?.update();
     if (shown.letters.length || letters) withLetters((l) => l.update());
     const news = view.letters.filter((l) => l.inbox && !mail.has(l.id));
     // In a Focus nothing asks for attention: it waits for the Focus to end. A card already open just takes it in.
@@ -840,6 +858,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
   return () => {
     closed = true;
     garden?.dispose();
+    cooking?.dispose();
     collection?.dispose();
     decorating?.dispose();
     angler?.dispose();
