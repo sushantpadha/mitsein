@@ -115,7 +115,8 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
   // Desk Hop plays over the Room stage (declared below), and asks for it as its game screen opens.
   const hopLauncher = createHopLauncher({ roomId, me: me.uid, host: () => (cover(), stage), hear, onLeave: () => leaveGame() });
   const ctx = {
-    use: (id: GoId) => things.use(id),
+    use: (id: GoId) => things.go(id),
+    scene: () => scene.shown(),
     following: () => following,
     follow: (uid: string | null) => {
       following = uid;
@@ -335,7 +336,8 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     },
     onUse: (id) => things.use(id),
     // A bubble points at something in the scene just left. A tap not yet sent was meant for it too.
-    onView: () => (popups.close(), taps.cancel()),
+    // The "Go to" list names the Door on screen; the view can change between the Room's updates.
+    onView: () => (popups.close(), taps.cancel(), queueMicrotask(() => view && panels.timer.update(view))),
     onChoose: (cancel) => pickDrink(refillWith(cancel), myDrink(), cancel),
     // The scene's motions run on after the screen closes: they mustn't write or be heard then.
     onPour: (by, vessel) => !closed && hear(vessel === "mug" ? "pour" : "fill", by),

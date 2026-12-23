@@ -5,7 +5,7 @@ import { gardenFloor, gardenSpots, GARDEN_DOOR_PORCH, GARDEN_DOOR_SPOT, PLOTS, p
 import { ROOM_W } from "../src/desk-layout";
 import { findPath, nearest, standable } from "../src/paths";
 import { landing, overlaps, roomFloor, spotAt } from "../src/places";
-import { across, chosen, fillLegs, frames, gestureCut, gestureReturn, gestureWalk, type From, type Leg } from "../src/physical-walk";
+import { across, chosen, fillLegs, frames, gestureCut, gestureReturn, gestureWalk, pace, walkUpMs, type From, type Leg } from "../src/physical-walk";
 import { gardenThings, pickThing, REACH, roomThings } from "../src/things";
 import { followStep } from "../src/follow";
 import { FOOTBALL_HOME, roomView, type MemberView, type RoomView } from "../src/view-model";
@@ -110,14 +110,45 @@ describe("Going out and back", () => {
     const things = thingUser({
       roomId, view: () => view, offer: () => {}, refill: { mug: () => {}, bottle: () => {} }, radio: () => {}, arcade: () => {}, kick: () => {}, onuse: () => {},
     });
-    for (const [scene, at] of [["garden", GARDEN_DOOR_PORCH], ["room", ROOM_DOOR_PORCH]] as const) {
-      things.use("door");
+    for (const [id, scene, at] of [["door", "garden", GARDEN_DOOR_PORCH], ["garden-door", "room", ROOM_DOOR_PORCH]] as const) {
+      things.use(id);
       view = await waitFor(bob.client, roomId, (s) => {
         const v = roomView(s, bob.uid, now());
         return of(v, bob).where.scene === scene ? v : undefined;
       });
       expect(of(await look(alice, roomId), bob).where.at).toEqual(at);
     }
+  });
+
+  it("a second tap on the Door I can still see changes nothing", async () => {
+    const { roomId, alice } = await two();
+    useClient(alice.client);
+    // The view lags behind: my Character is still walking to the Door.
+    let onScreen: "room" | "garden" = "room";
+    let view = await look(alice, roomId);
+    const things = thingUser({
+      roomId, view: () => view, scene: () => onScreen, offer: () => {}, refill: { mug: () => {}, bottle: () => {} }, radio: () => {}, arcade: () => {}, kick: () => {}, onuse: () => {},
+    });
+    const after = async (act: () => void) => {
+      act();
+      // The write lands; a moment later I tap again.
+      await new Promise((r) => setTimeout(r, 20));
+      advance(400);
+      return of((view = await look(alice, roomId)), alice);
+    };
+    const first = await after(() => things.use("door"));
+    expect(first.where.scene).toBe("garden");
+    for (const again of [() => things.use("door"), () => things.go("door")]) expect((await after(again)).place).toEqual(first.place);
+    onScreen = "garden";
+    expect((await after(() => things.go("door"))).where.scene).toBe("room");
+  });
+
+  it("Following someone who just stands doesn't send me back to where I stood outside", () => {
+    const timer = { phase: "break" as const, endsAt: 1, joinedBreakOf: "bob" } as never;
+    const place = { scene: "garden" as const, x: 10, y: 88, at: 1 };
+    const them = { uid: "bob", timer: { phase: "break", endsAt: 1 } as never, activity: "stand" as const };
+    expect(followStep({ uid: "alice", timer, activity: "couch", place }, them)).toMatchObject({ walk: { scene: "room" } });
+    expect(followStep({ uid: "alice", timer, activity: "couch" }, them)).toEqual({ activity: "stand" });
   });
 
   it("starting a Focus, or one running out, brings me home; a Break starts on the Couch", async () => {
@@ -179,6 +210,18 @@ describe("Actions across scenes", () => {
     expect(gestureCut(view.members, alice.uid, b)).toBe(false);
     await bob.client.walkTo(roomId, { scene: "room", ...ROOM_DOOR_SPOT });
     expect(gestureCut((await look(alice, roomId)).members, alice.uid, b)).toBe(true);
+  });
+
+  it("the walk-up between scenes, fades and all, is done before the Kiss or Hug starts", () => {
+    for (const count of [1, 4]) {
+      const room = roomFloor(count, "lofi");
+      for (const [a, b] of [[{ x: 160, y: 44 }, { x: 160, y: 117 }], [{ x: 68, y: 55 }, { x: 128, y: 122 }]]) {
+        const path = across({ at: nearest(room, a) }, { at: b, scene: "garden" }, room);
+        const step = pace(path, walkUpMs(true));
+        expect(frames(path, step).length * 60).toBeLessThan(walkUpMs(true));
+        expect(step).toBeLessThanOrEqual(8);
+      }
+    }
   });
 
   it("a Fill from the Garden goes to the Desk, and the giver goes back out", async () => {

@@ -189,7 +189,7 @@ h1, h2 { font-size: var(--fs); margin: 0.6em 0; }
 .scene[data-view="garden"] { background: #6f9e4a; }
 /* Who is outside, by the Door. */
 .door-sign { position: absolute; transform: translate(-50%, -100%); display: grid; justify-items: center; font-size: 4px; line-height: 5px; white-space: nowrap; pointer-events: none; z-index: 2; }
-.door-sign span { padding: 0 1px; background: var(--frame); color: var(--member, var(--on-dark)); }
+.door-sign span { max-width: 44px; overflow: hidden; text-overflow: ellipsis; padding: 0 1px; background: var(--frame); color: var(--member, var(--on-dark)); }
 .bg, .prop, .desk, .chair, .football { position: absolute; }
 /* The weather outside (weather-view.ts). Particles are few, still with reduced motion and gone while the page is hidden. */
 .wx { overflow: hidden; pointer-events: none; }
@@ -536,7 +536,8 @@ button.bubble { cursor: pointer; box-shadow: 0 0 0 1px var(--accent); }
 /* Breaks and Refill trips: Characters walk (or fade, with reduced motion). */
 .character-btn { transition: opacity 0.4s; }
 .character-btn.fading { opacity: 0; }
-.character-btn { transition: opacity 0.2s; }
+/* As quick as the Door's fade frames; reduced motion keeps the slower fade. */
+@media (prefers-reduced-motion: no-preference) { .character-btn { transition-duration: 0.2s; } }
 .character-btn.on-break .name-tag { color: var(--break); }
 .panel-section label { display: inline-flex; gap: 4px; align-items: center; }
 /* A whole row, so its input shrinks with the panel. */

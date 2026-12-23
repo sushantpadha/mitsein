@@ -20,7 +20,7 @@ import { lightPhase } from "./lighting";
 import { applyLighting, memberColor, memberStyle } from "./theme";
 import { paintWeather, weatherSlot } from "./weather-view";
 import { drinkInfo, drinkName, drinkOf, type DrinkKind } from "./drinks";
-import { across, chosen, fillLegs, floorOf, frames, gestureCut, gestureReturn, gestureWalk, type From, type Leg } from "./physical-walk";
+import { across, chosen, fillLegs, floorOf, frames, gestureCut, gestureReturn, gestureWalk, pace, walkUpMs, type From, type Leg } from "./physical-walk";
 import { doorSpot, GARDEN_DOOR, ROOM_DOOR } from "./garden/layout";
 import type { SceneId } from "./layout-registry";
 import { roomFloor, type Where } from "./places";
@@ -935,7 +935,7 @@ export function createScene(handlers: SceneHandlers) {
    * Walks `p` from wherever it now shows to where its Member is, at `step` px a frame. Between the usual spots it keeps
    * the tuned route; to or from a Place it finds its way, `tuned` (if given) being the route used to a Desk otherwise.
    */
-  function goTo(p: Parts, w: Where, step?: number, then?: () => void, tuned?: () => Pt[]) {
+  function goTo(p: Parts, w: Where, step?: number | ((path: Leg[]) => number), then?: () => void, tuned?: () => Pt[]) {
     const fromDesk = p.pose === "desk" || w.pose === "desk";
     const free = w.placed || !!p.free || p.scene !== w.scene;
     const legs = !free && tuned ? tuned() : !free ? route(p.pos, w.at, fromDesk ? p.atDesk : undefined) : toward(p, w.at, w.scene, w.pose === "couch");
@@ -947,11 +947,11 @@ export function createScene(handlers: SceneHandlers) {
       p.face = w.face;
       paint(p);
       then?.();
-    }, step);
+    }, typeof step === "function" ? step(legs) : step);
   }
 
   /** The trip home after a Kiss, Hug or Fill: a new destination waits until they're there. */
-  const goHome = (giver: Parts, w: Where, step: number, tuned: () => Pt[]) =>
+  const goHome = (giver: Parts, w: Where, step: number | ((path: Leg[]) => number), tuned: () => Pt[]) =>
     goTo(giver, w, step, () => ((giver.phys = giver.giving = false), paint(giver)), tuned);
 
   const at = (s: Pt) => ({ left: `${s.x + 8}px`, top: `${s.y + 2}px` });
@@ -1301,7 +1301,7 @@ export function createScene(handlers: SceneHandlers) {
       if (key2 !== outsideKey) {
         outsideKey = key2;
         doorSign.replaceChildren(...outside.map((m) => h("span", { style: memberStyle(view.members, m.uid) }, m.name)));
-        const names = outside.map((m) => (m.isMe ? "you" : m.name)).join(" and ");
+        const names = new Intl.ListFormat("en-GB").format(outside.map((m) => (m.isMe ? "you" : m.name)));
         door.setAttribute("aria-label", `Door to the Garden${names ? `. Outside: ${names}` : ""}`);
       }
       place(doorSign, ROOM_DOOR.x, ROOM_DOOR.y - spriteSize(furniture.door).h);
@@ -1361,7 +1361,7 @@ export function createScene(handlers: SceneHandlers) {
     /** The scene on screen. */
     shown,
     /** For `?edit`: holds `scene` on screen wherever my Character is. */
-    show(scene: SceneId) {
+    show(scene?: SceneId) {
       held = scene;
       follow();
     },
@@ -1392,7 +1392,7 @@ export function createScene(handlers: SceneHandlers) {
     },
     /**
      * Plays a Physical Action from its event's `at`. A fill: see fillWalk. A Kiss or Hug: the giver walks to beside the
-     * receiver, wherever they are (~2 s), turns side-on and acts (~3.5 s, eyes shut for the last 1.5 s), both blush as one
+     * receiver, wherever they are (~2 s; ~4.5 s between scenes), turns side-on and acts (~3.5 s, eyes shut for the last 1.5 s), both blush as one
      * heart floats up (~1 s) and the giver walks back (~2 s). Not played for a receiver who is Away, or once it's over; it
      * ends early if they move, change what they're doing, go Offline or leave.
      */
@@ -1414,6 +1414,9 @@ export function createScene(handlers: SceneHandlers) {
       giver.character.style.setProperty("--lean", `${-side}px`);
       const set = (p: Parts, act: string) => ((p.act = act), paint(p));
       const scene = rm.where.scene;
+      // From the Members' scenes, so every viewer keeps the same times.
+      const cross = gm.where.scene !== scene;
+      const up = walkUpMs(cross), later = up - walkUpMs(false);
       let done = false;
       const check = (v: RoomView) => void (gestureCut(v.members, e.from, rm) && finish());
       const finish = () => {
@@ -1425,14 +1428,12 @@ export function createScene(handlers: SceneHandlers) {
         recv.phys = false;
         const mine = giver.where!;
         const legs = gestureReturn({ seated: trip.seated && goalKey(mine) === goalKey(gm.where), there }, floorNow(), fromOf(giver), mine);
-        goHome(giver, mine, pace(legs), () => legs);
+        goHome(giver, mine, (path) => pace(path.some((l) => l.scene) ? path : legs, walkUpMs(cross)), () => legs);
       };
       gestures.add(check);
       // Each step runs at its time from `at`; a tab woken from the background past the end just goes home.
       const step = (ms: number, f: () => void) =>
-        setTimeout(() => !done && (now() - e.at > WALKUP_MS ? finish() : f()), Math.max(0, e.at + ms - now()));
-      // A walk-up leg takes ~2 s (33 frames) however far apart they are.
-      const pace = (path: Leg[]) => Math.max(3, frames(path, 1).length / 33);
+        setTimeout(() => !done && (now() - e.at > WALKUP_MS + later ? finish() : f()), Math.max(0, e.at + ms - now()));
       const arrive = () => {
         clearInterval(giver.walk);
         giver.walk = undefined;
@@ -1442,20 +1443,21 @@ export function createScene(handlers: SceneHandlers) {
         giver.face = side > 0 ? "left" : "right";
         paint(giver);
       };
-      step(0, () => walk(giver, there, undefined, pace(there)));
-      step(2000, () => {
+      // A walk-up leg takes `up` however far apart they are.
+      step(0, () => walk(giver, there, undefined, pace(there, up)));
+      step(up, () => {
         arrive();
         set(giver, `giver act-${kind}`);
         if (kind === "hug") set(recv, "act-hug");
       });
-      step(4000, () => set(giver, `giver act-${kind} shut`));
-      step(5500, () => {
+      step(later + 4000, () => set(giver, `giver act-${kind} shut`));
+      step(later + 5500, () => {
         set(giver, "giver blushing");
         set(recv, "blushing");
         // From where they touch: the giver's front edge, at mouth height.
         pop("heart", { x: spot.x - side * (kind === "hug" ? 6 : 7), y: spot.y + 7 }, "action", scene);
       });
-      step(6500, finish);
+      step(later + 6500, finish);
     },
     /**
      * Plays an Action or Reaction flying from sender to receiver, then popping. Uses where the Characters are now; to

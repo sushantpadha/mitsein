@@ -32,12 +32,12 @@ export function thingUser(o: {
     if (!me) return;
     const { phase } = me.timer;
     const outside = me.where.scene === "garden";
-    // "Go to" has one row for the Door, whichever side of it I am.
-    const row = allThings().find((t) => t.id === (id === "door" && outside ? "garden-door" : id));
+    const row = allThings().find((t) => t.id === id);
     const can = canUse((row ?? goTo.find((g) => g.id === id)!).when, phase);
     if (can === "no") return;
     o.onuse();
-    if (row?.go) return void client.walkTo(o.roomId, { scene: row.go, ...doorPorch(row.go) }).catch(warn);
+    // Each Door goes its own way, however often it is tapped on the way there.
+    if (row?.go) return void (me.where.scene !== row.go && client.walkTo(o.roomId, { scene: row.go, ...doorPorch(row.go) }).catch(warn));
     if (!row) {
       // From outside, or with a Place out there, standing means by the Couch again.
       if (phase === "none" || outside || me.place?.scene === "garden") void client.walkTo(o.roomId, { scene: "room", ...standSpot(0) }).catch(warn);
@@ -54,6 +54,9 @@ export function thingUser(o: {
     if (row.activity !== me.activity) void client.setBreakActivity(o.roomId, row.activity!).catch(warn);
     else if (row.activity === "football") o.kick();
   }
+
+  /** A "Go to" button. Its one Door row means the Door on screen, which stays the same one until the view changes. */
+  const go = (id: GoId) => use(id === "door" && o.scene?.() === "garden" ? "garden-door" : id);
 
   function offer(row: Thing) {
     o.offer(row, () => {
@@ -74,5 +77,5 @@ export function thingUser(o: {
     return to && { mark: to, run: () => void client.walkTo(o.roomId, to).catch(warn) };
   }
 
-  return { use, tap };
+  return { use, go, tap };
 }
