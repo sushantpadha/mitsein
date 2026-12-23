@@ -63,7 +63,7 @@ What the receiving Member does in response to an Action, either live or later wh
 _Avoid_: Reply, acknowledgement
 
 **Inbox**:
-The Actions a Member received but has not yet reacted to or dismissed, shown when they next open the Room.
+The Actions a Member received but has not yet reacted to or dismissed, and the Letters that have arrived unread, shown when they next open the Room.
 _Avoid_: Notifications, missed messages
 
 **Desk props**:
@@ -124,6 +124,13 @@ _Avoid_: Plant (that is the Focus Plant), produce
 **Pantry**:
 The Room's shared store of what has been gathered, up to 60 items, each showing who grew it and when. Its crate stands by the house wall in the Garden.
 _Avoid_: Inventory, bag, chest
+
+**Letter**:
+Up to 500 characters from one Member to another, with one thing from the Pantry if they like. It opens at the next 06:00 on the reader's clock that is at least four hours away; until then the reader sees only that it is coming, from whom. Only the reader can ever open it, and they keep or delete it. What is enclosed is a keepsake that stays with the Letter.
+_Avoid_: Message (that is Chat's), mail, note
+
+**Mailbox**:
+The post by the house wall in the Garden, where a Member writes and reads Letters. Its flag is up while one has arrived unread, and a small envelope shows by the Room's Door. An arrived Letter is also in the Inbox.
 
 ## Focus and breaks
 

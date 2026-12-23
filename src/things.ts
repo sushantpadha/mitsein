@@ -2,7 +2,7 @@
 // this one table. Pure; boxes come from the live layout values. A new thing is a new row.
 import { furniture, spriteSize } from "./assets";
 import { ARCADE, arcadeSpot, COUCH, couchSpot, DESK_H, deskLayout, DESK_W, footballSpot, RADIO, REFILL_MACHINE, REFILL_SPOT, WATER_SPOT, WATER_STATION, type Box, type DeskSpot } from "./desk-layout";
-import { GARDEN_DOOR, GARDEN_DOOR_SPOT, PANTRY, PANTRY_SPOT, plotBox, plotSpot, PLOTS, ROOM_DOOR, ROOM_DOOR_SPOT } from "./garden/layout";
+import { GARDEN_DOOR, GARDEN_DOOR_SPOT, MAILBOX, MAILBOX_SPOT, PANTRY, PANTRY_SPOT, plotBox, plotSpot, PLOTS, ROOM_DOOR, ROOM_DOOR_SPOT } from "./garden/layout";
 import { register, type SceneId } from "./layout-registry";
 import type { Vessel } from "./room-client";
 import type { BreakActivity, Timer } from "./timers";
@@ -25,7 +25,7 @@ export interface ThingCtx {
   desk: DeskSpot;
   ball: Pt;
 }
-export type ThingId = "couch" | "football" | "radio" | "arcade" | "refill" | "water" | "desk" | "door" | "garden-door" | "pantry" | `plot-${number}`;
+export type ThingId = "couch" | "football" | "radio" | "arcade" | "refill" | "water" | "desk" | "door" | "garden-door" | "pantry" | "mailbox" | `plot-${number}`;
 export interface Thing {
   id: ThingId;
   scene: SceneId;
@@ -77,6 +77,8 @@ export const roomThings: Thing[] = [
 export const gardenThings: Thing[] = [
   { id: "garden-door", scene: "garden", label: "Door to the Room", when: "walk", go: "room", box: () => onFeet(furniture.door, GARDEN_DOOR), spots: () => [GARDEN_DOOR_SPOT] },
   { id: "pantry", scene: "garden", label: "Pantry", when: "walk", box: () => onFeet(furniture.pantryCrate, PANTRY), spots: () => [PANTRY_SPOT] },
+  // The sprite is 10x12, drawn in the Garden's own chunk.
+  { id: "mailbox", scene: "garden", label: "Mailbox", when: "walk", box: () => ({ x0: MAILBOX.x - 5, y0: MAILBOX.y - 12, x1: MAILBOX.x + 5, y1: MAILBOX.y }), spots: () => [MAILBOX_SPOT] },
   ...PLOTS.map((p, i): Thing => ({ id: `plot-${i + 1}`, scene: "garden", label: `Plot ${i + 1}`, when: "walk", plot: i, box: () => plotBox(p), spots: () => [plotSpot(p)] })),
 ];
 export const sceneThings: Record<SceneId, Thing[]> = { room: roomThings, garden: gardenThings };

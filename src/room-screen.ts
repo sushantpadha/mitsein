@@ -423,10 +423,22 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     const ask = ++gardenAsk;
     void import("./garden/ui").then((m) => {
       if (closed || ask !== gardenAsk) return;
-      garden ??= m.gardenUi({ roomId, popups, view: () => onScreen, walking: (uid) => scene.walking(uid), target: thing });
+      garden ??= m.gardenUi({ roomId, popups, view: () => onScreen, walking: (uid) => scene.walking(uid), target: thing, mailbox: () => withLetters((l) => l.mailbox()) });
       garden.use(t);
     }, (e) => console.warn("The Garden didn't load:", e));
   }
+  // Letters are their own chunk too, fetched when I have one or first use the Mailbox.
+  let letters: import("./garden/letters-ui").LettersUi | undefined;
+  function withLetters(f: (l: import("./garden/letters-ui").LettersUi) => void) {
+    if (letters) return f(letters);
+    void import("./garden/letters-ui").then((m) => {
+      if (closed) return;
+      letters ??= m.lettersUi({ roomId, popups, view: () => onScreen, scene: scene.el });
+      f(letters);
+    }, (e) => console.warn("Letters didn't load:", e));
+  }
+  /** The Letters in my Inbox when it last looked: one arriving opens the card again. */
+  let mail = "";
   const things = thingUser({
     roomId,
     view: () => view,
@@ -572,6 +584,9 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     if (following) followUp(view);
     for (const p of [...Object.values(panels), settings]) p.update(view);
     garden?.update();
+    if (shown.letters.length || letters) withLetters((l) => l.update());
+    const arrived = view.letters.filter((l) => l.inbox).map((l) => l.id).join();
+    if (arrived !== mail) ((mail = arrived), showInbox());
     // A bubble follows a Character that has moved.
     popups.place();
     const inv = JSON.stringify(view.invitations.map((i) => i.host));
@@ -642,10 +657,11 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
   let inboxPop: Popup | undefined;
   const inboxBody = h("div", { tabindex: -1, role: "group", "aria-label": "Actions for you" });
   function showInbox() {
-    const key = JSON.stringify([view?.inbox.map((g) => g.ids), view?.physical]);
+    const posted = view?.letters.filter((l) => l.inbox) ?? [];
+    const key = JSON.stringify([view?.inbox.map((g) => g.ids), view?.physical, posted.map((l) => [l.id, l.fromName])]);
     if (key === inboxKey) return;
     inboxKey = key;
-    if (!view?.inbox.length && !view?.physical.length) return inboxPop?.close();
+    if (!view || (!view.inbox.length && !view.physical.length && !posted.length)) return inboxPop?.close();
     const held = inboxBody.contains(inboxBody.ownerDocument.activeElement);
     inboxBody.replaceChildren(
       inboxCard(
@@ -658,6 +674,8 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
           inboxPop?.close();
           await client.dismissInbox(roomId);
         },
+        posted,
+        (id) => withLetters((l) => l.read(id)),
       ),
     );
     // The button just used went with the old content.

@@ -10,14 +10,14 @@ import type { Season } from "../content/weather";
 import type { RoomView } from "../view-model";
 import { weatherSlot } from "../weather-view";
 import { register, type Pt } from "../layout-registry";
-import { bushes, campfire, flowers, houseWindow, lilypad, mailbox, reeds, treeline, trees, tufts } from "./garden-art";
+import { bushes, campfire, flowers, houseWindow, lilypad, mailbox, mailFlag, reeds, treeline, trees, tufts } from "./garden-art";
 import { choresBetween, type Chore } from "./chores";
 import { plotName, STAGES } from "./growth";
 import { BUSH, CAMPFIRE, DECOR, MAILBOX, PANTRY, plotBox, PLOTS, POND, TREE } from "./layout";
 
 export interface GardenHandlers {
-  /** A Plot or the Pantry's crate was pressed. */
-  use(id: `plot-${number}` | "pantry"): void;
+  /** A Plot, the Pantry's crate or the Mailbox was pressed. */
+  use(id: `plot-${number}` | "pantry" | "mailbox"): void;
   /** Plays `uid`'s working motion at a Plot once their Character has walked there, then calls `then`. */
   chore(uid: string | undefined, plot: number, then: () => void): void;
 }
@@ -169,7 +169,6 @@ function draw(season: Season): HTMLElement[] {
     }),
     named(stand(campfire, CAMPFIRE.x, CAMPFIRE.y), "campfire"),
     ...(snow ? [named(box(CAMPFIRE.x - 5, CAMPFIRE.y - 9, 10, 1, { background: "#fff" }), "campfire")] : []),
-    named(stand(mailbox, MAILBOX.x, MAILBOX.y), "mailbox"),
     ...cap("mailbox", MAILBOX.x - 4, MAILBOX.y - 13, 8),
     named(stand(trees[season], TREE.x, TREE.y), "tree"),
     named(stand(bushes[season], BUSH.x, BUSH.y), "bush"),
@@ -211,7 +210,8 @@ export function gardenScene(on: GardenHandlers): Garden {
   const named = (el: HTMLElement, thing: string, label: string) => ((el.dataset.thing = thing), el.setAttribute("aria-label", label), el);
   const chest = named(h("button", { type: "button", class: "prop pantry-crate", "data-name": "pantry", onclick: () => on.use("pantry") }, svg(furniture.pantryCrate)), "pantry", "Pantry");
   const plots = PLOTS.map((_, i) => named(h("button", { type: "button", class: "plot", "data-name": `plot ${i + 1}`, onclick: () => on.use(`plot-${i + 1}`) }, h("span", { class: "plot-crop" })), `plot-${i + 1}`, plotName(i)));
-  things.append(...plots, chest);
+  const post = named(h("button", { type: "button", class: "prop mailbox", "data-name": "mailbox", onclick: () => on.use("mailbox") }, svg(mailbox), h("span", { class: "mail-flag" }, svg(mailFlag))), "mailbox", "Mailbox");
+  things.append(...plots, chest, post);
   const keys: string[] = [];
   let season: Season | undefined;
   let last: RoomView | undefined;
@@ -225,6 +225,11 @@ export function gardenScene(on: GardenHandlers): Garden {
       const size = spriteSize(furniture.pantryCrate);
       Object.assign(chest.style, { left: `${Math.round(PANTRY.x - size.w / 2)}px`, top: `${PANTRY.y - size.h}px`, zIndex: String(floorZ(PANTRY.y)) });
       chest.setAttribute("aria-label", `Pantry, ${view.pantry.length} ${view.pantry.length === 1 ? "item" : "items"}`);
+      const at = spriteSize(mailbox);
+      Object.assign(post.style, { left: `${Math.round(MAILBOX.x - at.w / 2)}px`, top: `${MAILBOX.y - at.h}px`, zIndex: String(floorZ(MAILBOX.y)) });
+      const fresh = view.letters.filter((l) => l.arrived && !l.read).length;
+      post.classList.toggle("flag", fresh > 0);
+      post.setAttribute("aria-label", `Mailbox${fresh ? `, ${fresh} new ${fresh === 1 ? "Letter" : "Letters"}` : view.letters.some((l) => !l.arrived) ? ", a Letter on its way" : ""}`);
       view.plots.forEach((p, i) => {
         const el = plots[i], b = plotBox(PLOTS[i]);
         // Where it is follows the layout, which `?edit` can move.

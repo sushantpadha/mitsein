@@ -365,6 +365,8 @@ export const gifts = pix([
 
 /** Lofi-night Room furniture. */
 export const furniture = {
+  /** A small envelope, by the Door while a Letter waits unread. */
+  envelope: pix(["ooooooooo", "ookkkkkoo", "okokkkoko", "okkororko", "okkkkkkko", "ooooooooo"], { k: "#fbf5ef", r: "#e5484d" }),
   /** The Pantry's crate, by the house wall in the Garden. */
   pantryCrate: pix([
     "..oroo.gg...",

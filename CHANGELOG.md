@@ -17,6 +17,7 @@ All notable changes to Mitsein are recorded here. The format follows [Keep a Cha
 - Follow also walks you over to stand beside them when they tap the floor on a Break.
 - The Garden: tap the Door on the Room's back wall (or "Go to: Garden") to walk outside, with no timer or on a Break. Your view follows you, the Room shows who is out, and it has its own season, weather and Lighting. Starting a Focus brings you back. Actions, Kisses, Hugs and Fills work from either side of the Door.
 - Six Plots in the Garden. Plant carrot, tomato or sunflower seeds, free; they grow with the whole Room's Focus time. Water each once a day (it helps more on someone else's), or let the rain do it. A ripe crop waits until someone harvests it into the shared Pantry, a crate by the house, which holds 60 items and shows who grew each.
+- Letters: write up to 500 characters to another Member at the Garden's Mailbox, and tuck in one thing from the Pantry. It opens at their next 06:00 that is at least four hours away; they see it coming and from whom, and nobody can read it early or in their place. Arrival raises the Mailbox flag, shows by the Door and in the Inbox, and can alert you (Settings). Letters can be kept or deleted.
 
 ### Changed
 

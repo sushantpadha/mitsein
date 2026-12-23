@@ -26,6 +26,8 @@ export interface Holds {
   /** Each Plot's crop: "empty", or a kind and a stage as "tomato:growing". */
   [plot: `plot${number}`]: string | undefined;
   pantry?: "empty" | "full";
+  /** One held Letter from me to me: on its way, or arrived. Its words stay unwritten. */
+  mail?: "coming" | "arrived";
 }
 
 /** The held Plots and Pantry. */
@@ -47,6 +49,12 @@ function grown(view: RoomView, holds: Holds): RoomView {
   return { ...view, plots, pantry };
 }
 
+function posted(view: RoomView, mail: Holds["mail"]): RoomView {
+  if (!mail) return view;
+  const me = view.members.find((m) => m.isMe), at = Date.parse(`${view.day}T06:00:00Z`), arrived = mail === "arrived";
+  return { ...view, letters: [{ id: "held", from: me?.uid ?? "", fromName: me?.name ?? "Someone", sentAt: at, opensAt: at, arrived, read: false, inbox: arrived }] };
+}
+
 /** The held date, season, weather and Lighting. A held day or season brings its own weather. */
 function world(view: RoomView, { day, season, weather, light }: Holds): RoomView {
   if (!day && !season && !weather && !light) return view;
@@ -56,7 +64,7 @@ function world(view: RoomView, { day, season, weather, light }: Holds): RoomView
 }
 
 export function applyHolds(real: RoomView, holds: Holds): RoomView {
-  const view = grown(world(real, holds), holds);
+  const view = posted(grown(world(real, holds), holds), holds.mail);
   const members = view.members.map((real) => {
     // A held date brings its own birthdays.
     const held = holds.birthday === "all" || holds.birthday === real.uid;
