@@ -420,7 +420,28 @@
             }
           }
         },
-        "plots": {
+        "decorations": {
+        "$kind": {
+          ".write": "auth != null && root.child('rooms').child($roomId).child('members').child(auth.uid).exists() && !data.exists() && newData.exists()",
+          ".validate": "$kind.matches(/^(wall|rug|lamp|garden|desk)-[a-z][a-z-]{0,18}$/) && newData.hasChildren(['at', 'by'])",
+          "at": { ".validate": "newData.val() == now" },
+          "by": { ".validate": "newData.val() == auth.uid" },
+          "$other": { ".validate": false }
+        }
+      },
+      "decor": {
+        "$place": {
+          ".write": "auth != null && root.child('rooms').child($roomId).child('members').child(auth.uid).exists()",
+          ".validate": "$place.matches(/^(wall-left|wall-right|rug-left|rug-right|lamp-left|lamp-right|garden-path|garden-lawn|garden-fence)$/) && newData.isString() && newData.val().matches(/^(wall|rug|lamp|garden)-[a-z][a-z-]{0,18}$/) && ((newData.val().beginsWith('wall-') && $place.beginsWith('wall-')) || (newData.val().beginsWith('rug-') && $place.beginsWith('rug-')) || (newData.val().beginsWith('lamp-') && $place.beginsWith('lamp-')) || (newData.val().beginsWith('garden-') && $place.beginsWith('garden-'))) && newData.parent().parent().child('decorations').child(newData.val()).exists() && ($place == 'wall-left' || newData.parent().child('wall-left').val() != newData.val()) && ($place == 'wall-right' || newData.parent().child('wall-right').val() != newData.val()) && ($place == 'rug-left' || newData.parent().child('rug-left').val() != newData.val()) && ($place == 'rug-right' || newData.parent().child('rug-right').val() != newData.val()) && ($place == 'lamp-left' || newData.parent().child('lamp-left').val() != newData.val()) && ($place == 'lamp-right' || newData.parent().child('lamp-right').val() != newData.val()) && ($place == 'garden-path' || newData.parent().child('garden-path').val() != newData.val()) && ($place == 'garden-lawn' || newData.parent().child('garden-lawn').val() != newData.val()) && ($place == 'garden-fence' || newData.parent().child('garden-fence').val() != newData.val())"
+        }
+      },
+      "deskDecor": {
+        "$uid": {
+          ".write": "auth != null && auth.uid == $uid && (root.child('rooms').child($roomId).child('members').child(auth.uid).exists() || newData.parent().parent().child('members').child(auth.uid).exists())",
+          ".validate": "newData.parent().parent().child('members').child($uid).exists() && newData.isString() && newData.val().matches(/^desk-[a-z][a-z-]{0,18}$/) && newData.parent().parent().child('decorations').child(newData.val()).exists()"
+        }
+      },
+      "plots": {
           "$i": {
             ".write": "auth != null && root.child('rooms').child($roomId).child('members').child(auth.uid).exists() && ((data.exists() && !newData.exists()) || (!data.exists() && newData.child('by').val() == auth.uid && newData.child('at').val() == now && newData.child('focus').val() == (root.child('rooms').child($roomId).child('focusTotal').exists() ? root.child('rooms').child($roomId).child('focusTotal').val() : 0) && !newData.child('boost').exists() && !newData.child('wateredOn').exists()))",
             ".validate": "$i.matches(/^[0-5]$/) && newData.hasChildren(['id', 'kind', 'by', 'at', 'focus'])",

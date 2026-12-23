@@ -1,0 +1,36 @@
+// The Decorations: pieces a Room can own and stand in its places. A kind starts with its slot ("rug-stripes" is a rug),
+// which is what a place takes and what the rules check. A new piece is a row here and its sprite in decor-art.ts.
+export const slots = ["wall", "rug", "lamp", "garden", "desk"] as const;
+export type Slot = (typeof slots)[number];
+
+export interface Decoration {
+  name: string;
+  /** Only a festival gives it: the Merchant never offers it. */
+  from?: "festival";
+}
+
+export const decorations: Record<string, Decoration> = {
+  "wall-painting": { name: "Little landscape" },
+  "wall-pennant": { name: "Pennant" },
+  "wall-wreath": { name: "Flower wreath" },
+  "wall-shelf": { name: "Shelf of jars" },
+  "rug-stripes": { name: "Striped rug" },
+  "rug-daisy": { name: "Daisy rug" },
+  "rug-patch": { name: "Patchwork rug" },
+  "lamp-lantern": { name: "Paper lantern" },
+  "lamp-mushroom": { name: "Mushroom lamp" },
+  "lamp-reading": { name: "Reading lamp" },
+  "garden-gnome": { name: "Garden gnome" },
+  "garden-birdbath": { name: "Birdbath" },
+  "garden-pinwheel": { name: "Pinwheel" },
+  "desk-cactus": { name: "Little cactus" },
+  "desk-globe": { name: "Snow globe" },
+  "desk-duck": { name: "Rubber duck" },
+};
+
+/** The row for `kind`; undefined for one from a newer version, which is kept but not drawn. */
+export const decorationOf = (kind: string): Decoration | undefined => (Object.hasOwn(decorations, kind) ? decorations[kind] : undefined);
+/** What kind of place takes `kind`. */
+export const slotOf = (kind: string) => kind.slice(0, kind.indexOf("-")) as Slot;
+/** What the Merchant may offer: everything but the festivals' keepsakes. */
+export const merchantKinds = () => Object.keys(decorations).filter((k) => !decorations[k].from);

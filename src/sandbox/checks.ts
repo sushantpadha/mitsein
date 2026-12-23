@@ -1,6 +1,7 @@
 // What `npm run check:sandbox` asks each scene's page, besides watching its console and requests.
 // A new page-side check is a function here returning its problems.
 
+import { decorPlaces } from "../decor";
 import { ROOM_W } from "../desk-layout";
 import { gardenFloor, gardenSpots } from "../garden/layout";
 import type { SceneId } from "../layout-registry";
@@ -81,4 +82,23 @@ function things() {
 /** How far from the open floor a standing spot may be. Seats are a step off it; the top Desk of 3 is the furthest, against the wall. */
 const STEP_OFF = 25;
 
-export const pageChecks: (() => string[])[] = [unlabelled, popupsOffScreen, things];
+/** Each Decoration shown takes its own tap (a Character standing on it aside), and its spot can be walked to. */
+function decorations() {
+  const scene = document.querySelector<HTMLElement>(".room-screen .scene");
+  const c = scene && thingsOnScreen(scene);
+  if (!scene || !c) return [];
+  const view = (scene.dataset.view ?? "room") as SceneId;
+  const floor = sceneFloor(view, c.desks, (scene.dataset.theme ?? "lofi") as RoomTheme);
+  return decorPlaces.flatMap((p) => {
+    const el = scene.querySelector<HTMLElement>(`[data-decor="${p.id}"]`);
+    if (p.scene !== view || !el?.getClientRects().length) return [];
+    const q = nearest(floor, p.spot);
+    const out = Math.hypot(q.x - p.spot.x, q.y - p.spot.y) > 2 ? [`can't be reached on foot: ${p.label}`] : [];
+    const r = el.getBoundingClientRect();
+    const hit = document.elementsFromPoint(r.x + r.width / 2, r.y + r.height / 2).find((e) => scene.contains(e));
+    if (!hit?.closest(".character-btn") && hit?.closest("[data-decor]") !== el) out.push(`a tap on the Decoration at ${p.label} misses it`);
+    return out;
+  });
+}
+
+export const pageChecks: (() => string[])[] = [unlabelled, popupsOffScreen, things, decorations];

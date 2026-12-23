@@ -1,5 +1,6 @@
 // Using a thing (a tap on or near it, or the "Go to" list): walk over and use it, or offer to start a Break there first.
 import { client } from "./client";
+import { placeAt } from "./decor";
 import { standSpot } from "./desk-layout";
 import { doorPorch } from "./garden/layout";
 import { landing } from "./places";
@@ -26,6 +27,8 @@ export function thingUser(o: {
   garden?(thing: Thing): void;
   /** The Collection's book: walk there and open it. */
   book?(thing: Thing): void;
+  /** The Decorations: the list of every place, or the picker of one (walking there first). */
+  decorate?(place?: string): void;
   /** The Pond, already fishing: to the line. */
   fish?(): void;
   /** A thing was used: a walk still waiting to be sent is off. */
@@ -42,6 +45,7 @@ export function thingUser(o: {
     const can = canUse((row ?? goTo.find((g) => g.id === id)!).when, phase);
     if (can === "no") return;
     o.onuse();
+    if (id === "decorate") return o.decorate?.();
     // Each Door goes its own way, however often it is tapped on the way there.
     if (row?.go) return void (me.where.scene !== row.go && client.walkTo(o.roomId, { scene: row.go, ...doorPorch(row.go) }).catch(warn));
     if (row && (row.plot !== undefined || row.id === "pantry" || row.id === "mailbox" || row.id === "sign")) return o.garden?.(row);
@@ -64,6 +68,14 @@ export function thingUser(o: {
     else if (row.activity === "fish") o.fish?.();
   }
 
+  /** A Decoration place: tapped, or picked from the list. Allowed wherever walking is. */
+  function place(id?: string) {
+    const me = o.view()?.members.find((m) => m.isMe);
+    if (!me || canUse("walk", me.timer.phase) === "no") return;
+    o.onuse();
+    o.decorate?.(id);
+  }
+
   /** A "Go to" button. Its one Door row means the Door on screen, which stays the same one until the view changes. */
   const go = (id: GoId) => use(id === "door" && o.scene?.() === "garden" ? "garden-door" : id);
 
@@ -81,10 +93,14 @@ export function thingUser(o: {
     if (!view || !me) return null;
     const scene = o.scene?.() ?? me.where.scene;
     const thing = pickThing(sceneThings[scene], { desk: me.spot, ball: view.football }, me.timer.phase, at, REACH / k);
+    const on = (t: Thing) => ((b) => at.x >= b.x0 && at.x <= b.x1 && at.y >= b.y0 && at.y <= b.y1)(t.box({ desk: me.spot, ball: view.football }));
+    // Inside a Decoration place beats a thing merely near, never one the tap is on.
+    const decor = canUse("walk", me.timer.phase) === "yes" && !(thing && on(thing)) ? placeAt(view, scene, at) : undefined;
+    if (decor) return { run: () => place(decor.id) };
     if (thing) return { run: () => use(thing.id) };
     const to = landing(view, at, scene);
     return to && { mark: to, run: () => void client.walkTo(o.roomId, to).catch(warn) };
   }
 
-  return { use, go, tap };
+  return { use, go, tap, place };
 }

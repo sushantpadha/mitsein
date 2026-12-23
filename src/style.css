@@ -895,3 +895,18 @@ button.bubble { cursor: pointer; box-shadow: 0 0 0 1px var(--accent); }
 @media (prefers-reduced-motion: reduce) {
   .stage > .find-toast, .find-toast::before, .find-toast::after { animation: none; }
 }
+
+/* Decorations: a button for each shared place that holds one, and the picker. */
+.decor-piece { margin: 0; padding: 0; border: 0; background: none; box-shadow: none; line-height: 0; cursor: pointer; }
+.decor-piece[hidden] { display: none; }
+.decor-piece[aria-disabled="true"] { cursor: default; }
+.decor-desk { line-height: 0; }
+/* The Beach has no back wall: what hangs stands on a post in the sea. */
+.scene[data-theme="beach"] .decor-wall::before { content: ""; position: absolute; left: 50%; top: 100%; width: 2px; height: 13px; margin-left: -1px; background: #8a5a3b; }
+.decor-list { width: min(32ch, 100%); }
+.decor-list p { margin: 0 0 6px; color: var(--ink-soft); }
+.decor-list h3 { margin: 8px 0 2px; font-size: inherit; }
+.decor-list .popup-list button { display: flex; align-items: center; gap: 8px; text-align: left; }
+.decor-list button > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+.decor-list button[aria-pressed="true"] { outline: 2px solid var(--accent); }
+.decor-list .take-down { margin-top: 8px; }

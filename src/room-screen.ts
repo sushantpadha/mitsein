@@ -239,6 +239,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     gardenAsk++;
     garden?.cancel();
     cancelBook();
+    cancelDecor();
     popups.close();
   }
   function openSheet() {
@@ -342,6 +343,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
       if (m && !scene.busy(me.uid) && (v === "mug" ? m.mug.sips : m.bottle.sips)) ctx.drink(v);
     },
     onUse: (id) => things.use(id),
+    onDecor: (place) => things.place(place),
     // A bubble points at something in the scene just left. A tap not yet sent was meant for it too.
     // The "Go to" list names the Door on screen; the view can change between the Room's updates.
     onView: () => (popups.close(), taps.cancel(), queueMicrotask(() => view && panels.timer.update(view))),
@@ -474,6 +476,19 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     const ask = ++bookAsk;
     withCollection((c) => ask === bookAsk && c.use());
   }
+  // Decorating is a chunk of its own as well, fetched when first used.
+  let decorating: import("./decor-ui").DecorUi | undefined;
+  /** Bumped when something else is used meanwhile. */
+  let decorAsk = 0;
+  const cancelDecor = () => (decorAsk++, decorating?.cancel());
+  function useDecor(place?: string) {
+    const ask = ++decorAsk;
+    void import("./decor-ui").then((m) => {
+      if (closed || ask !== decorAsk) return;
+      decorating ??= m.decorUi({ roomId, popups, view: () => onScreen, walking: (uid) => scene.walking(uid), shown: () => scene.shown(), desk: () => thing("desk") });
+      decorating.use(place);
+    }, (e) => console.warn("Decorating didn't load:", e));
+  }
   /** First finds waiting for the card, and every kind already celebrated or put there since the Room opened. */
   let finds: NewFind[] = [];
   let findsDone: Set<string> | undefined;
@@ -517,8 +532,9 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     kick: () => scene.kick(),
     garden: useGarden,
     book: useBook,
+    decorate: useDecor,
     fish: () => angler?.focus(),
-    onuse: () => (taps.cancel(), gardenAsk++, garden?.cancel(), cancelBook()),
+    onuse: () => (taps.cancel(), gardenAsk++, garden?.cancel(), cancelBook(), cancelDecor()),
   });
   // A tap on the floor uses a thing near it, else walks my Character there. One on a popup's backdrop never reaches the scene.
   const taps = floorTaps(scene.el, {
@@ -527,6 +543,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
       gardenAsk++;
       garden?.cancel();
       cancelBook();
+      cancelDecor();
       return things.tap(at, k);
     },
   });
@@ -661,6 +678,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     // In a Focus nothing asks for attention: it waits for the Focus to end. A card already open just takes it in.
     if (news.length && (mine?.timer.phase !== "focus" || inboxKey !== null)) (news.forEach((l) => mail.add(l.id)), showInbox());
     collection?.update();
+    decorating?.update();
     fishingUp();
     newInCollection(view, now);
     void client.backfillFinds(roomId, view.pantry, view.found);
@@ -821,6 +839,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     closed = true;
     garden?.dispose();
     collection?.dispose();
+    decorating?.dispose();
     angler?.dispose();
     popups.dispose();
     pip?.close();
