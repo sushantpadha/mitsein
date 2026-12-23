@@ -5,6 +5,8 @@ import { seasonOf, weatherOn, type Season, type Weather } from "./calendar";
 import type { DrinkKind } from "./drinks";
 import type { LightPhase } from "./lighting";
 import { whereAll } from "./places";
+import { cropOf, crops } from "./content/crops";
+import { growCrop, PANTRY_CAP, STAGES, type PlotView } from "./garden/growth";
 import type { Presence, RoomView } from "./view-model";
 
 export interface Holds {
@@ -21,6 +23,28 @@ export interface Holds {
   light?: LightPhase;
   /** Whose birthday it is today: a uid, or "all". */
   birthday?: string;
+  /** Each Plot's crop: "empty", or a kind and a stage as "tomato:growing". */
+  [plot: `plot${number}`]: string | undefined;
+  pantry?: "empty" | "full";
+}
+
+/** The held Plots and Pantry. */
+function grown(view: RoomView, holds: Holds): RoomView {
+  if (!holds.pantry && !Object.keys(holds).some((k) => k.startsWith("plot"))) return view;
+  const me = view.members.find((m) => m.isMe)?.uid ?? "";
+  const plots = view.plots.map((real, i): PlotView | undefined => {
+    const held = holds[`plot${i}`];
+    if (!held) return real;
+    const [kind, stage] = held.split(":") as [string, PlotView["stage"]];
+    const crop = cropOf(kind);
+    if (!crop) return undefined;
+    const at = Date.parse(`${view.day}T12:00:00Z`);
+    const left = Math.round((crop.minutes * (3 - STAGES.indexOf(stage))) / 3);
+    return { ...growCrop({ id: `held-${i}`, kind, by: me, at, focus: 0 }, { ...view, focusTotal: 0 }), stage, left };
+  });
+  const pantry =
+    holds.pantry === "empty" ? [] : holds.pantry === "full" ? Array.from({ length: PANTRY_CAP }, (_, i) => ({ id: `held-${i}`, kind: Object.keys(crops)[i % Object.keys(crops).length], by: me, at: Date.parse(`${view.day}T12:00:00Z`) - i * 3_600_000 })) : view.pantry;
+  return { ...view, plots, pantry };
 }
 
 /** The held date, season, weather and Lighting. A held day or season brings its own weather. */
@@ -32,7 +56,7 @@ function world(view: RoomView, { day, season, weather, light }: Holds): RoomView
 }
 
 export function applyHolds(real: RoomView, holds: Holds): RoomView {
-  const view = world(real, holds);
+  const view = grown(world(real, holds), holds);
   const members = view.members.map((real) => {
     // A held date brings its own birthdays.
     const held = holds.birthday === "all" || holds.birthday === real.uid;

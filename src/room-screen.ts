@@ -409,6 +409,18 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     const popup: Popup = popups.bubble({ target: thing(t.id), label: t.label, content });
     phased = { popup, phase: "none" };
   }
+  // The Garden's popups are their own chunk, fetched when a Plot or the Pantry is first used.
+  let garden: import("./garden/ui").GardenUi | undefined;
+  /** Bumped when something else is used meanwhile. */
+  let gardenAsk = 0;
+  function useGarden(t: Thing) {
+    const ask = ++gardenAsk;
+    void import("./garden/ui").then((m) => {
+      if (closed || ask !== gardenAsk) return;
+      garden ??= m.gardenUi({ roomId, popups, view: () => view, walking: (uid) => scene.walking(uid), target: thing });
+      garden.use(t);
+    }, (e) => console.warn("The Garden didn't load:", e));
+  }
   const things = thingUser({
     roomId,
     view: () => view,
@@ -418,10 +430,18 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     radio: popRadio,
     arcade: openArcade,
     kick: () => scene.kick(),
-    onuse: () => taps.cancel(),
+    garden: useGarden,
+    onuse: () => (taps.cancel(), gardenAsk++, garden?.cancel()),
   });
   // A tap on the floor uses a thing near it, else walks my Character there. One on a popup's backdrop never reaches the scene.
-  const taps = floorTaps(scene.el, { tap: things.tap });
+  const taps = floorTaps(scene.el, {
+    // A tap on the floor also calls off a Plot I was still walking to.
+    tap: (at, k) => {
+      gardenAsk++;
+      garden?.cancel();
+      return things.tap(at, k);
+    },
+  });
   const sceneBox = h("div", { class: "scene-box" }, scene.el);
   /** Dev Effects viewer: held effects laid over the view the scene draws. */
   let devHolds: ((v: RoomView) => RoomView) | undefined;
@@ -545,6 +565,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     hopLauncher.update(view);
     if (following) followUp(view);
     for (const p of [...Object.values(panels), settings]) p.update(view);
+    garden?.update();
     // A bubble follows a Character that has moved.
     popups.place();
     const inv = JSON.stringify(view.invitations.map((i) => i.host));
@@ -693,6 +714,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
 
   return () => {
     closed = true;
+    garden?.dispose();
     popups.dispose();
     pip?.close();
     stop();

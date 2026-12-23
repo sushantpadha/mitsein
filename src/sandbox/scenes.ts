@@ -2,6 +2,7 @@
 // Build them with real Room client calls, so they can't drift from the product. Adding one: add to `scenes`.
 import { addDays, seasonOf, weatherOn, type Season, type Weather } from "../calendar";
 import { createClock, type Clock } from "../clock";
+import { PANTRY_CAP, PLOT_COUNT } from "../garden/growth";
 import { GARDEN_DOOR_SPOT, plotSpot, PLOTS } from "../garden/layout";
 import { memoryServer } from "../memory-store";
 import { roomClient, type Character, type Presence, type RoomTheme } from "../room-client";
@@ -126,6 +127,72 @@ function garden(season: Season, weather: Weather, title: string): Scene {
       await bob.client.walkTo(roomId, { scene: "garden", x: 72, y: 118 });
     },
   };
+}
+
+/**
+ * `bob` logs `minutes` of Focus, which grows every crop. The clock ends where it was; call inside `ago` to leave time
+ * for it.
+ */
+async function logFocus({ roomId, clock, people }: Stage, minutes: number) {
+  const { bob } = people;
+  for (let left = minutes; left > 0; left -= 180) {
+    const run = Math.min(180, left);
+    await bob.client.setTimerLengths(roomId, run, 5);
+    await bob.client.startFocus(roomId);
+    clock.advance(run * MIN);
+    await bob.client.stopTimer(roomId);
+    clock.advance(-run * MIN);
+  }
+  await bob.client.setTimerLengths(roomId, 25, 5);
+}
+
+/** `alice` and `bob` out by the Plots, after `build`. */
+function plots(name: string, title: string, build: (s: Stage) => Promise<void>, clicks?: string[]): Scene {
+  return {
+    name,
+    title,
+    people: ["alice", "bob"],
+    clicks,
+    async build(s) {
+      const { roomId, keepOnline, people: { alice, bob } } = s;
+      await build(s);
+      await keepOnline();
+      await alice.client.walkTo(roomId, { scene: "garden", ...plotSpot(PLOTS[1]) });
+      await bob.client.walkTo(roomId, { scene: "garden", x: 72, y: 118 });
+    },
+  };
+}
+
+/** A crop at each stage and one empty Plot: the Focus logged after each planting decides its stage. */
+async function everyStage(s: Stage) {
+  const { roomId, people: { alice, bob } } = s;
+  // Planted first, grown longest.
+  await alice.client.plant(roomId, 0, "carrot");
+  await alice.client.plant(roomId, 2, "sunflower");
+  await logFocus(s, 200);
+  await bob.client.plant(roomId, 1, "tomato");
+  await bob.client.plant(roomId, 3, "sunflower");
+  await logFocus(s, 210);
+  await alice.client.plant(roomId, 4, "carrot");
+}
+
+/** Every Plot ripe. */
+async function ripe(s: Stage) {
+  const { roomId, people: { alice, bob } } = s;
+  for (let i = 0; i < PLOT_COUNT; i++) await (i % 2 ? bob : alice).client.plant(roomId, i, ["carrot", "tomato", "sunflower"][i % 3]);
+  await logFocus(s, 600);
+}
+
+/** A full Pantry, with every Plot ripe again. */
+async function fullPantry(s: Stage) {
+  const { roomId, people: { alice, bob } } = s;
+  for (let n = 0; n < PANTRY_CAP; n += PLOT_COUNT) {
+    for (let i = 0; i < PLOT_COUNT; i++) await (i % 2 ? bob : alice).client.plant(roomId, i, "carrot");
+    await logFocus(s, 100);
+    const made = await alice.store.get(`rooms/${roomId}/plots`);
+    for (let i = 0; i < PLOT_COUNT; i++) await alice.client.harvest(roomId, i, made[i].id);
+  }
+  await ripe(s);
 }
 
 /** `alice` on a Break doing `activity`, `bob` in Focus. */
@@ -284,6 +351,25 @@ export const scenes: Scene[] = [
   garden("summer", "cloudy", "The Garden, a cloudy summer day"),
   garden("autumn", "rain", "The Garden in autumn rain"),
   garden("winter", "snow", "The Garden under snow"),
+  plots("garden-empty", "Six empty Plots, and the seeds (attached bubble)", async () => {}, ['[data-thing="plot-2"]', ".popup-bubble"]),
+  plots("garden-stages", "A crop at every stage, and a growing one's bubble", everyStage, ['[data-thing="plot-2"]', ".popup-bubble"]),
+  plots("garden-ripe", "Ripe crops, and the Harvest bubble", ripe, ['[data-thing="plot-2"]', ".popup-bubble"]),
+  plots(
+    "garden-watered",
+    "Watered and rained-on crops",
+    async (s) => {
+      const { roomId, clock, keepOnline, people: { alice, bob } } = s;
+      // Planted the day before a rainy one.
+      clock.set(Date.parse(`${addDays(dayWith(roomId, "spring", "rain"), -1)}T14:00:00`));
+      await everyStage(s);
+      clock.advance(24 * HOUR);
+      await keepOnline();
+      const made = await bob.store.get(`rooms/${roomId}/plots`);
+      await alice.client.water(roomId, 1, made[1].id);
+    },
+    ['[data-thing="plot-2"]', ".popup-bubble"],
+  ),
+  plots("pantry-full", "A full Pantry, with ripe crops waiting (detached modal)", fullPantry, ['[data-thing="pantry"]', ".popup-modal"]),
   {
     name: "apart",
     title: "Bob in the Garden, you in the Room (try &as=bob)",

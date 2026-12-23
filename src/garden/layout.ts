@@ -39,6 +39,9 @@ export const CAMPFIRE: Pt = { x: 136, y: 122 };
 export const CAMPFIRE_SPOTS: Pt[] = [{ x: 112, y: 106 }, { x: 144, y: 106 }, { x: 128, y: 99 }, { x: 128, y: 122 }];
 export const MAILBOX: Pt = { x: 42, y: 50 };
 export const MAILBOX_SPOT: Pt = { x: 46, y: 36 };
+/** The Pantry's crate, against the house wall left of the Door, and where a Character stands to open it. */
+export const PANTRY: Pt = { x: 6, y: 47 };
+export const PANTRY_SPOT: Pt = { x: 0, y: 46 };
 /** The Merchant's snail, and where its customer stands. */
 export const MERCHANT: Pt = { x: 17, y: 100 };
 export const MERCHANT_SPOT: Pt = { x: 10, y: 100 };
@@ -65,6 +68,7 @@ export function gardenFloor(): Floor {
       { x0: x + 7, y0: y, x1: x + w - 7, y1: y + h },
       foot(CAMPFIRE, 14, 7),
       foot(MAILBOX, 6, 4),
+      foot(PANTRY, 12, 5),
       foot(TREE, 10, 6),
       foot(BUSH, 14, 7),
     ],
@@ -80,6 +84,7 @@ export const gardenSpots = (): [string, Pt][] => [
   ...FISHING_SPOTS.map((p, i): [string, Pt] => [`Pond ${i + 1}`, p]),
   ...CAMPFIRE_SPOTS.map((p, i): [string, Pt] => [`Campfire ${i + 1}`, p]),
   ["Mailbox", MAILBOX_SPOT],
+  ["Pantry", PANTRY_SPOT],
   ["Merchant", MERCHANT_SPOT],
   ...FESTIVAL_SPOTS.map((p, i): [string, Pt] => [`Festival ${i + 1}`, p]),
 ];
@@ -110,6 +115,8 @@ if (import.meta.env.DEV) {
   prop("CAMPFIRE", CAMPFIRE, "campfire");
   prop("MAILBOX", MAILBOX, "mailbox");
   spot("MAILBOX_SPOT", MAILBOX_SPOT);
+  prop("PANTRY", PANTRY, "pantry");
+  spot("PANTRY_SPOT", PANTRY_SPOT);
   prop("MERCHANT", MERCHANT);
   spot("MERCHANT_SPOT", MERCHANT_SPOT);
   prop("FESTIVAL", FESTIVAL);

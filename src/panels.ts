@@ -1,5 +1,6 @@
 // The Send, Timer and Me panels. Each is built once and updated with the
 // latest view, so inputs keep focus while the Room streams changes.
+import { plotName } from "./garden/growth";
 import { currentLook, DEFAULT_LOOK, fontSizes, fonts, panelThemes, setLook, type FontId, type PanelTheme } from "./theme";
 import { WORKING_ON_MAX } from "./working-on";
 import { hoursText, togetherTime, weekStart } from "./together";
@@ -494,11 +495,14 @@ export function timerPanel(ctx: RoomContext): Panel {
       const main = t.phase === "focus" ? startBreak : host && t.phase === "none" ? joinFocus : startFocus;
       for (const b of [joinFocus, startFocus, startBreak, stop]) b.className = b === main ? "btn primary big" : "btn small quiet";
       const here = t.phase !== "break" ? "" : atArcade(me.activity) ? "arcade" : me.activity;
-      goTo.forEach(({ id, label: named, when }, i) => {
+      goTo.forEach(({ id, label: named, when, outside }, i) => {
         const b = goBtns[i], can = canUse(when, t.phase);
         const label = id === "door" && me.where.scene === "garden" ? "Room" : named;
+        const plot = id.startsWith("plot-") ? Number(id.slice(5)) - 1 : undefined;
+        b.hidden = !!outside && me.where.scene !== "garden";
         b.textContent = label;
-        const why = can === "offer" ? `${label}: start a Break` : can === "no" ? `${label}, not during a Focus` : label;
+        const said = plot === undefined ? label : plotName(plot, view.plots[plot]);
+        const why = can === "offer" ? `${label}: start a Break` : can === "no" ? `${label}, not during a Focus` : said;
         b.disabled = can === "no";
         b.setAttribute("aria-label", why);
         b.title = why;

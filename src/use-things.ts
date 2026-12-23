@@ -22,6 +22,8 @@ export function thingUser(o: {
   radio(): void;
   arcade(): void;
   kick(): void;
+  /** A Plot or the Pantry: walk there and open it. */
+  garden?(thing: Thing): void;
   /** A thing was used: a walk still waiting to be sent is off. */
   onuse(): void;
 }) {
@@ -38,6 +40,7 @@ export function thingUser(o: {
     if (can === "no") return;
     o.onuse();
     if (row?.go) return void client.walkTo(o.roomId, { scene: row.go, ...doorPorch(row.go) }).catch(warn);
+    if (row && (row.plot !== undefined || row.id === "pantry")) return o.garden?.(row);
     if (!row) {
       // From outside, or with a Place out there, standing means by the Couch again.
       if (phase === "none" || outside || me.place?.scene === "garden") void client.walkTo(o.roomId, { scene: "room", ...standSpot(0) }).catch(warn);
