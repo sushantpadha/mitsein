@@ -28,7 +28,7 @@ const freePort = () =>
 /** The browser Playwright installed, else a preinstalled Chromium, else Chrome. */
 async function launch() {
   // Nothing outside this machine resolves, so a stray request can't leave it.
-  const args = ["--no-proxy-server", "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1"];
+  const args = ["--no-proxy-server", "--autoplay-policy=no-user-gesture-required", "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1"];
   const preinstalled = "/opt/pw-browsers/chromium";
   const tries = [{}, ...(existsSync(preinstalled) ? [{ executablePath: preinstalled }] : []), { channel: "chrome" }];
   let failure;
