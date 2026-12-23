@@ -24,4 +24,18 @@ function unlabelled() {
     .map((el) => `unlabelled control: ${el.outerHTML.slice(0, 120)}`);
 }
 
-export const pageChecks: (() => string[])[] = [unlabelled];
+/** A popup stays on the screen, with nothing in it cut off sideways. */
+function popupsOffScreen() {
+  const { clientWidth: w, clientHeight: h } = document.documentElement;
+  return [...document.querySelectorAll(".popup")].flatMap((el) => {
+    const r = el.getBoundingClientRect();
+    const scroll = el.querySelector(".popup-scroll")!;
+    const out = r.left < 0 || r.top < 0 || r.right > w || r.bottom > h;
+    return [
+      ...(out ? [`popup off screen: ${el.getAttribute("aria-label")}`] : []),
+      ...(scroll.scrollWidth > scroll.clientWidth ? [`popup content cut off: ${el.getAttribute("aria-label")}`] : []),
+    ];
+  });
+}
+
+export const pageChecks: (() => string[])[] = [unlabelled, popupsOffScreen];

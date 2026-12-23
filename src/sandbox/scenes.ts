@@ -156,6 +156,25 @@ export const scenes: Scene[] = [
       });
     },
   },
+  // Popups. The last click lands on the popup's own box: it waits until the popup is there.
+  { name: "popup-drink", title: "The Drink choice (attached bubble)", people: ["alice", "bob"], clicks: ['[data-name="refill machine"]', ".popup-bubble"] },
+  {
+    name: "popup-radio",
+    title: "The radio's tracks (attached bubble)",
+    people: ["alice", "bob"],
+    build: (s) => onBreak(s, "radio"),
+    clicks: ['[data-name="radio"]', ".popup-bubble"],
+  },
+  { name: "popup-arcade", title: "Choosing a minigame (detached modal)", people: ["alice", "bob"], build: (s) => onBreak(s, "couch"), clicks: [...ARCADE_GAME, ".popup-modal"] },
+  { name: "popup-scores", title: "Arcade high scores (detached modal)", people: ["alice"], clicks: ['[data-name="arcade"]', ".popup-modal"] },
+  {
+    name: "popup-reaction",
+    title: "Reacting to an Action (attached bubble)",
+    people: ["alice", "bob"],
+    build: ({ roomId, people: { alice, bob } }) => bob.client.sendAction(roomId, alice.uid, "hug"),
+    // The Inbox card opens first.
+    clicks: [".popup-close", '.bubbles button.bubble', ".popup-bubble"],
+  },
   { name: "three", title: "Three Members", people: ["alice", "bob", "cara"], build: ({ roomId, people }) => people.cara.client.startFocus(roomId) },
   { name: "four", title: "Four Members", people: ["alice", "bob", "cara", "dev"], build: ({ roomId, people }) => people.dev.client.startBreak(roomId) },
 ];

@@ -3,6 +3,7 @@
 // the strip and panels. CSS does the switch; this file wires the parts.
 import type { User } from "firebase/auth";
 import { h, svg } from "./dom";
+import { createPopups, type Popup } from "./popup";
 import { client } from "./client";
 import { inboxCard, physicalSentence, reactionPopover } from "./inbox";
 import { notifier } from "./notifier";
@@ -140,7 +141,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
       const send = (d: DrinkKind, failed?: () => void) =>
         void client.sendPhysical(roomId, to, "fill-mug", d).catch((e) => (console.warn("Not sent:", e), failed?.()));
       const asked = (d: DrinkKind) => (scene.endAsk(me.uid), send(d, () => scene.cancelAsk(me.uid)));
-      if (scene.startAsk(me.uid, to, (cancel) => pickDrink(asked, same, undefined, cancel))) refresh();
+      if (scene.startAsk(me.uid, to, (cancel) => pickDrink(asked, same, cancel))) refresh();
       else pickDrink((d) => send(d), same);
     },
   };
@@ -209,7 +210,6 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     h("button", { class: "tab", role: "tab", id: `tab-${t}`, "aria-controls": "room-panel", "data-tab": t, onclick: () => selectTab(t) }, t === "actions" ? "Send" : t[0].toUpperCase() + t.slice(1), h("span", { class: "dot", "aria-hidden": "true" })),
   );
   const tabbar = h("nav", { class: "tabbar", role: "tablist", "aria-label": "Panels" }, ...tabButtons);
-  const overlay = h("div", { class: "overlay" });
   // The ⚙ sheet: everything set once (You, Sounds, Character, Room), out of the way of the panels.
   const gear = h("button", { class: "btn small", "aria-label": "Settings", "aria-haspopup": "dialog", onclick: () => openSheet() }, "⚙");
   const sheetBody = h("div", { class: "sheet-body" }, settings.el);
@@ -225,6 +225,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     ),
   );
   function openSheet() {
+    popups.close();
     sheet.hidden = false;
     (sheet.querySelector(".sheet-head button") as HTMLElement).focus();
   }
@@ -233,7 +234,6 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     sheet.hidden = true;
     gear.focus();
   }
-  const closeOverlay = () => overlay.replaceChildren();
   // The Tower's game screen, while open.
   let tower: { card: TowerRoom; frame: GameFrame } | null = null;
   function closeTower() {
@@ -266,13 +266,12 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     if (!atArcade(mine.activity)) client.setBreakActivity(roomId, "arcade").catch((e) => ((arcadeAsked = false), console.warn("Activity not set:", e)));
     else refresh();
   }
-  /** Pops every minigame, each with its icon, beside the Arcade cabinet, with the high scores; or only the scores. */
+  /** Pops every minigame, each with its icon, with the high scores; or only the scores. */
   function popArcade(scoresOnly = false) {
     if (!view) return;
-    closeDrinkPop();
     const scores = h("div", { class: "arcade-scores", tabindex: -1, "aria-label": "High scores" }, ...arcadeLines(view.members, view.tower.best, hopLauncher.best()).map((l) => h("p", {}, l)));
     const play = (game: "tower" | "hop") => () => {
-      closeDrinkPop();
+      popup.close();
       client
         .setBreakActivity(roomId, game)
         .then(() => (game === "tower" ? openTower() : hopLauncher.play()))
@@ -280,46 +279,35 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     };
     const hop = hopLauncher.label();
     const games: ["tower" | "hop", string][] = [["tower", "Tower"], ["hop", hop.join ? hop.text : "Desk Hop"]];
-    drinkPop.setAttribute("aria-label", scoresOnly ? "Arcade high scores" : "Choose a minigame");
-    drinkPop.replaceChildren(
+    const content = h(
+      "div",
+      { class: "popup-list" },
       ...(scoresOnly ? [] : games).map(([g, label]) => h("button", { class: `btn small arcade-game${g === "hop" && hop.join ? " hop-join" : ""}`, onclick: play(g) }, h("span", { class: "arcade-icon", "aria-hidden": "true" }, svg(gameBadges[g])), label)),
       scores,
     );
-    drinkPop.classList.add("arcade-pop");
-    drinkPop.style.left = `${4 * sceneK}px`;
-    drinkPop.style.top = `${(ARCADE.y - 70) * sceneK}px`;
-    drinkPop.style.maxWidth = `${(ROOM_W - 8) * sceneK}px`;
-    drinkPop.hidden = false;
-    (drinkPop.firstElementChild as HTMLElement).focus();
+    const popup = popups.modal({ title: scoresOnly ? "Arcade high scores" : "Choose a minigame", content, focus: scoresOnly ? scores : null });
   }
   /** Pops the Lofi tracks beside the radio, the one I hear marked; picking one tunes me in and plays it for the Room. */
   function popRadio() {
     const mine = view?.members.find((m) => m.isMe);
     if (!mine || mine.timer.phase !== "break") return;
-    closeDrinkPop();
     const hearing = radioFor(mine, view!.radio);
     if (!hearing) client.setBreakActivity(roomId, "radio").catch((e) => console.warn("Radio:", e));
     const now = hearing?.track ?? 0;
     const play = (t: number) => () => {
-      closeDrinkPop();
+      popup.close();
       if (t === now) return;
       (hearing ? Promise.resolve() : client.setBreakActivity(roomId, "radio")).then(() => client.setRadio(roomId, t)).catch((e) => console.warn("Radio:", e));
     };
-    drinkPop.setAttribute("aria-label", "Choose a track");
-    drinkPop.classList.add("arcade-pop");
-    drinkPop.replaceChildren(
+    const content = h(
+      "div",
+      { class: "popup-list" },
       ...tracks.map((_, t) => h("button", { class: `btn small radio-track${t === now ? " now" : ""}`, "aria-pressed": String(t === now), onclick: play(t) }, `${t === now ? "▶ " : ""}${trackLabel(t)}`)),
     );
-    drinkPop.style.left = `${Math.max(4, RADIO.x - 60) * sceneK}px`;
-    drinkPop.style.top = `${(RADIO.y - 90) * sceneK}px`;
-    drinkPop.style.maxWidth = `${(ROOM_W - 8) * sceneK}px`;
-    drinkPop.hidden = false;
-    ((drinkPop.querySelector(".now") ?? drinkPop.firstElementChild) as HTMLElement).focus();
+    const popup = popups.bubble({ target: thing("radio"), label: "Choose a track", content, focus: content.querySelector<HTMLElement>(".now") });
   }
-  const react = (ids: string[], kind: ReactionKind) => {
-    closeInbox();
-    client.react(roomId, ids, kind).catch((e) => console.warn("Reaction not sent:", e));
-  };
+  /** A thing in the Room, by its name, for a popup to point at. */
+  const thing = (name: string) => [...scene.el.querySelectorAll<HTMLElement>("[data-name]")].find((el) => el.dataset.name === name)!;
   const scene = createScene({
     onSelect: select,
     onRefill: () => refillMug(),
@@ -332,7 +320,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
       ctx.refill();
       client.refillBottle(roomId).catch((e) => console.warn("Not refilled:", e));
     },
-    onChoose: (cancel) => pickDrink(refillWith(cancel), myDrink(), undefined, cancel),
+    onChoose: (cancel) => pickDrink(refillWith(cancel), myDrink(), cancel),
     // The scene's motions run on after the screen closes: they mustn't write or be heard then.
     onPour: (by, vessel) => !closed && hear(vessel === "mug" ? "pour" : "fill", by),
     onSip: (drink) => !closed && client.sip(roomId, drink).catch((e) => console.warn("Sip not saved:", e)),
@@ -341,15 +329,17 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     onArcadeScores: () => popArcade(true),
     onKick: (path) => client.kickFootball(roomId, path[path.length - 1].x, path[path.length - 1].y, path.slice(0, -1)).catch((e) => console.warn("Kick not sent:", e)),
     onBubble: (g) => {
-      inboxKey = null;
-      overlay.replaceChildren(reactionPopover(g.kind, g.count, (k) => react(g.ids, k), closeOverlay));
-      overlay.querySelector("button")?.focus();
+      const mine = thing(`character ${view?.members.find((m) => m.isMe)?.name}`);
+      const react = (kind: ReactionKind) => {
+        popup.close();
+        mine.focus();
+        client.react(roomId, g.ids, kind).catch((e) => console.warn("Reaction not sent:", e));
+      };
+      const { label, content } = reactionPopover(g.kind, g.count, react);
+      const popup = popups.bubble({ target: mine, label, content });
     },
   });
   // The Drink choice pops out beside the coffee machine (a Refill Mug or Fill Mug asks for it).
-  let sceneK = 1;
-  let popFrom: HTMLElement | undefined;
-  const drinkPop = h("div", { class: "drink-pop", role: "group", "aria-label": "Choose drink", hidden: true, onkeydown: (e: KeyboardEvent) => e.key === "Escape" && closeDrinkPop() });
   /** With no activity in the Drink choice for this long, it refills the same Drink. */
   const AUTO_REFILL_MS = 60_000;
   let autoRefill: { timer: number; pick: () => void } | undefined;
@@ -358,16 +348,6 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     stopAutoRefill();
     autoRefill = { pick, timer: window.setTimeout(pick, AUTO_REFILL_MS) };
   };
-  for (const ev of ["pointerdown", "pointermove", "keydown", "wheel"]) drinkPop.addEventListener(ev, () => autoRefill && armAutoRefill(autoRefill.pick));
-  function closeDrinkPop() {
-    stopAutoRefill();
-    if (drinkPop.hidden) return;
-    drinkPop.hidden = true;
-    popFrom?.focus();
-    popFrom = undefined;
-    popCancel?.();
-    popCancel = undefined;
-  }
   /** Writes my refill; if that fails, cancels the trip. */
   function refillWith(cancel?: () => void) {
     return (d: DrinkKind) => void client.refill(roomId, d).catch((e) => (console.warn("Not refilled:", e), cancel?.()));
@@ -378,32 +358,26 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     if (scene.startRefill(me.uid)) refresh();
     else pickDrink(refillWith(), myDrink());
   }
-  let popCancel: (() => void) | undefined;
   const myDrink = () => view?.members.find((m) => m.isMe)?.mug.drink ?? "coffee";
-  /** Pops the Drink choice out at the coffee machine; `pick` gets the choice, `same` is what the Mug holds now (a big button refills it). `from` takes focus back on close. */
-  function pickDrink(pick: (d: DrinkKind) => void, same: DrinkKind, from?: HTMLElement, cancel?: () => void) {
-    // A popup already open is cancelled first, so its trip doesn't stay stuck at the machine.
-    closeDrinkPop();
-    popFrom = from;
-    popCancel = cancel;
-    const choose = (d: DrinkKind) => () => ((popCancel = undefined), closeDrinkPop(), pick(d));
-    drinkPop.setAttribute("aria-label", "Choose drink");
-    drinkPop.classList.remove("arcade-pop");
-    drinkPop.replaceChildren(
+  /** Pops the Drink choice out at the coffee machine; `pick` gets the choice, `same` is what the Mug holds now (a big button refills it). Closing it without a pick runs `cancel`. */
+  function pickDrink(pick: (d: DrinkKind) => void, same: DrinkKind, cancel?: () => void) {
+    // Opening closes any popup already there, which cancels its trip so it doesn't stay stuck at the machine.
+    let popCancel = cancel;
+    const choose = (d: DrinkKind) => () => ((popCancel = undefined), popup.close(), pick(d));
+    const content = h(
+      "div",
+      { class: "drink-choice" },
       h("button", { class: "btn refill-same", onclick: choose(same) }, `Refill ${drinkInfo[same].label}`),
       ...drinkGroups.flatMap(([group, ds]) => [
         h("span", { class: "drink-group", "aria-hidden": "true" }, group),
         ...ds.map((d) => h("button", { class: "btn small", "aria-label": `${drinkName(d)}, ${group.toLowerCase()}`, onclick: choose(d) }, drinkName(d))),
       ]),
     );
-    drinkPop.style.left = `${22 * sceneK}px`;
-    drinkPop.style.top = `${4 * sceneK}px`;
-    drinkPop.style.maxWidth = `${(ROOM_W - 22) * sceneK}px`;
-    drinkPop.hidden = false;
-    (drinkPop.firstElementChild as HTMLElement).focus();
+    const popup: Popup = popups.bubble({ target: thing("refill machine"), side: "right", label: "Choose drink", content, onclose: () => (stopAutoRefill(), popCancel?.()) });
+    for (const ev of ["pointerdown", "pointermove", "keydown", "wheel"]) popup.el.addEventListener(ev, () => autoRefill && armAutoRefill(autoRefill.pick));
     armAutoRefill(choose(same));
   }
-  const sceneBox = h("div", { class: "scene-box" }, scene.el, drinkPop);
+  const sceneBox = h("div", { class: "scene-box" }, scene.el);
   /** Dev Effects viewer: held effects laid over the view the scene draws. */
   let devHolds: ((v: RoomView) => RoomView) | undefined;
   if (import.meta.env.DEV && new URLSearchParams(location.search).has("edit"))
@@ -424,7 +398,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
       ),
     );
   const strip = createStrip(stripEl, select, (m) => timerText(m.timer), (away) => void client.setManualAway(roomId, away).catch((e) => console.warn("Away not saved:", e)));
-  // Zoom steps away from the fitted scale; zoomed in, the Room scrolls inside its own box so the overlay stays put.
+  // Zoom steps away from the fitted scale; zoomed in, the Room scrolls inside its own box.
   let zoom = Math.min(ZOOM_MAX, Number(store.get(ZOOM_KEY)) || 0);
   // Pinch or Ctrl+wheel zooms; a plain wheel zooms too while the Room isn't scrolling. Reset shows only when zoomed.
   const zoomReset = h("button", { class: "btn small", "aria-label": "Reset zoom", hidden: true, onclick: () => setZoom(0) }, "⤢");
@@ -437,7 +411,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
   // "Join X's Break" offers float over the top of the stage.
   const banner = h("div", { class: "break-banner", role: "group", "aria-label": "Break invitations" });
   let bannerKey = "";
-  stage.append(h("div", { class: "scene-scroll" }, sceneBox), banner, overlay);
+  stage.append(h("div", { class: "scene-scroll" }, sceneBox), banner);
   const screen = h(
     "div",
     { class: "room-screen" },
@@ -447,7 +421,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     sheet,
   );
   root.append(screen);
-  screen.addEventListener("pointerdown", (e) => !drinkPop.hidden && !drinkPop.contains(e.target as Node) && ((popFrom = undefined), closeDrinkPop()));
+  const popups = createPopups(screen, { scene: scene.el, home: () => tabButtons.find((b) => b.dataset.tab === tab) ?? gear });
 
   function selectTab(t: Tab) {
     tab = t;
@@ -493,7 +467,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     sceneBox.style.setProperty("--scene-w", `${ROOM_W * k}px`);
     sceneBox.style.setProperty("--scene-h", `${ROOM_H * k}px`);
     scene.el.style.transform = `scale(${k})`;
-    sceneK = k;
+    popups.place();
   };
   const ro = new ResizeObserver(fit);
   ro.observe(stage);
@@ -579,14 +553,16 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     () => opts.gone(),
   );
 
-  // The Inbox card shows on open and follows the Inbox until it empties or is dismissed.
+  // The Inbox card shows on open and follows the Inbox until it empties or is closed.
   let inboxKey: string | null = null;
+  let inboxPop: Popup | undefined;
+  const inboxBody = h("div", { tabindex: -1, role: "group", "aria-label": "Actions for you" });
   function showInbox() {
     const key = JSON.stringify([view?.inbox.map((g) => g.ids), view?.physical]);
     if (key === inboxKey) return;
     inboxKey = key;
-    if (!view?.inbox.length && !view?.physical.length) return closeInbox();
-    overlay.replaceChildren(
+    if (!view?.inbox.length && !view?.physical.length) return inboxPop?.close();
+    inboxBody.replaceChildren(
       inboxCard(
         view.inbox,
         view.physical,
@@ -594,15 +570,12 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
         client.now(),
         (ids, k) => client.react(roomId, ids, k).catch((e) => console.warn("Reaction not sent:", e)),
         async () => {
-          closeInbox();
+          inboxPop?.close();
           await client.dismissInbox(roomId);
         },
       ),
     );
-  }
-  function closeInbox() {
-    inboxKey = null;
-    closeOverlay();
+    inboxPop ??= popups.modal({ title: "While you were away", content: inboxBody, focus: inboxBody, onclose: () => ((inboxPop = undefined), (inboxKey = null)) });
   }
   client.trimEvents(roomId).catch(() => {});
 
@@ -660,6 +633,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
 
   return () => {
     closed = true;
+    popups.close();
     pip?.close();
     stop();
     hopLauncher.dispose();

@@ -10,6 +10,7 @@ All notable changes to Mitsein are recorded here. The format follows [Keep a Cha
 
 ### Changed
 
+- Popups share two looks: a bubble pointing at the coffee machine, the radio or your Character, and a titled box for the Arcade and "While you were away". A ✕ button, Escape or a tap outside closes them, and that tap does nothing else.
 - Text sizes of 24 px and up are gone. A device that had one saved gets the nearest smaller size.
 
 ### Fixed
