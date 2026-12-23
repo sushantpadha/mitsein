@@ -19,9 +19,11 @@ export const STEP = 1000 / 60;
 export const MODES = { normal: { marker: 0.28, window: 2000, speed: 1 }, easy: { marker: 0.42, window: 3000, speed: 0.6 } };
 const PHYSICS = { lift: 2.2, fall: 1.7, max: 0.9, bounce: 0.3 };
 /** The catch meter: where it starts, and what a second on or off the fish adds or takes. */
-const METER = { start: 0.35, gain: 0.3, drain: 0.25 };
+const METER = { start: 0.35, gain: 0.3, drain: 0.28 };
 /** Where a fish swims to, and how long before it picks again (ms). */
 const ROAM = { low: 0.1, high: 0.95, min: 500, max: 1600 };
+/** A marker left this long (ms) against an end is no longer being worked, and the fish keeps clear of it. */
+const SHY = 400;
 
 export type Phase = "wait" | "bite" | "reel" | "caught" | "missed";
 export interface Game {
@@ -41,6 +43,8 @@ export interface Game {
   meter: number;
   /** Time not yet stepped. */
   spare: number;
+  /** How long the marker has lain against an end (ms). */
+  rest: number;
   /** Whether it was held at the last step: a bite takes a fresh press. */
   held: boolean;
 }
@@ -56,7 +60,7 @@ function roll(g: { seed: number }) {
 
 /** Casts into `water`; `kind` forces what bites (`?edit`). */
 export function cast(seed: number, water: Water, easy: boolean, kind?: FishKind): Game {
-  const g: Game = { phase: "wait", kind: "minnow", size: 0, easy, seed: seed >>> 0, left: 0, fish: 0.2, target: 0.5, bar: 0, v: 0, meter: METER.start, spare: 0, held: false };
+  const g: Game = { phase: "wait", kind: "minnow", size: 0, easy, seed: seed >>> 0, left: 0, fish: 0.7, target: 0.75, bar: 0.1, v: 0, meter: METER.start, rest: 0, spare: 0, held: false };
   const can = biting(water);
   let n = roll(g) * can.reduce((sum, k) => sum + fish[k].weight, 0);
   g.kind = fishOf(kind ?? "") ? kind! : (can.find((k) => (n -= fish[k].weight) < 0) ?? "minnow");
@@ -77,8 +81,11 @@ function tick(g: Game, held: boolean) {
     if (pressed) ((g.phase = "reel"), (g.left = 0));
     else if ((g.left -= STEP) <= 0) g.phase = "missed";
   } else if (g.phase === "reel") {
-    if ((g.left -= STEP) <= 0) {
-      g.target = ROAM.low + (ROAM.high - ROAM.low) * roll(g);
+    const low = g.rest >= SHY && g.bar === 0 ? mode.marker + 0.1 : ROAM.low;
+    const high = g.rest >= SHY && g.bar > 0 ? 1 - mode.marker - 0.1 : ROAM.high;
+    // The moment it notices, it bolts.
+    if ((g.left -= STEP) <= 0 || (g.rest >= SHY && g.rest < SHY + STEP)) {
+      g.target = low + (high - low) * roll(g);
       g.left = ROAM.min + (ROAM.max - ROAM.min) * roll(g);
     }
     const speed = (0.15 + 0.4 * fish[g.kind].difficulty) * tuning.difficulty * mode.speed * s;
@@ -88,6 +95,7 @@ function tick(g: Game, held: boolean) {
     const top = 1 - mode.marker;
     if (g.bar < 0) ((g.bar = 0), (g.v = -g.v * PHYSICS.bounce));
     if (g.bar > top) ((g.bar = top), (g.v = 0));
+    g.rest = g.bar === top || (g.bar === 0 && !held) ? g.rest + STEP : 0;
     const on = g.fish >= g.bar && g.fish <= g.bar + mode.marker;
     g.meter = Math.max(0, Math.min(1, g.meter + (on ? METER.gain : -METER.drain) * s));
     if (g.meter >= 1) g.phase = "caught";
