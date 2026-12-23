@@ -31,8 +31,9 @@ function when(at: number, view: RoomView) {
 }
 
 /**
- * Pantry items grouped by kind, each with its picture, name, who grew it and when. With `pick`, the rows are toggle
- * buttons, and up to `pick.max` can be chosen: for anything that uses items up (see `client.consume`).
+ * Pantry items grouped by kind, with picture, name, who grew them and when; alike ones are folded into a row with a
+ * count. With `pick`, every item is its own toggle button and up to `pick.max` can be chosen: for anything that uses
+ * items up (see `client.consume`).
  */
 export function itemList(
   items: PantryItem[],
@@ -44,21 +45,26 @@ export function itemList(
     const { name, art } = itemOf(kind), mine = items.filter((x) => x.kind === kind);
     list.append(h("h3", {}, `${name} ×${mine.length}`));
     const rows = h("ul", {});
-    for (const item of mine) {
-      const inside = [pic(art), h("span", {}, h("b", {}, name), ` grown by ${o.name(item.by)}, ${when(item.at, o.view)}`)];
-      const pick = o.pick;
-      if (!pick) {
-        rows.append(h("li", {}, ...inside));
-        continue;
+    const row = (item: PantryItem, count = 1) => [pic(art), h("span", {}, h("b", {}, count > 1 ? `${name} ×${count},` : name), ` grown by ${o.name(item.by)}, ${when(item.at, o.view)}`)];
+    const pick = o.pick;
+    if (!pick) {
+      // Alike items, one grower's on one day, share a row.
+      const alike = new Map<string, PantryItem[]>();
+      for (const item of mine) {
+        const key = `${item.by} ${dayOf(item.at, o.view.tz)}`;
+        alike.set(key, [...(alike.get(key) ?? []), item]);
       }
-      const b = h("button", { type: "button", class: "btn small item", "aria-pressed": String(pick.chosen.has(item.id)) }, ...inside);
-      b.addEventListener("click", () => {
-        if (!pick.chosen.delete(item.id) && pick.chosen.size < pick.max) pick.chosen.add(item.id);
-        b.setAttribute("aria-pressed", String(pick.chosen.has(item.id)));
-        pick.onChange();
-      });
-      rows.append(h("li", {}, b));
-    }
+      for (const same of alike.values()) rows.append(h("li", {}, ...row(same[0], same.length)));
+    } else
+      for (const item of mine) {
+        const b = h("button", { type: "button", class: "btn small item", "aria-pressed": String(pick.chosen.has(item.id)) }, ...row(item));
+        b.addEventListener("click", () => {
+          if (!pick.chosen.delete(item.id) && pick.chosen.size < pick.max) pick.chosen.add(item.id);
+          b.setAttribute("aria-pressed", String(pick.chosen.has(item.id)));
+          pick.onChange();
+        });
+        rows.append(h("li", {}, b));
+      }
     list.append(rows);
   }
   return list;

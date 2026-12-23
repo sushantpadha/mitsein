@@ -1,4 +1,5 @@
 // Follow: I copy the Member I follow: their Focus, their Break, what they do on it and where they stand. Pure, so it can be tested.
+import { standSpot } from "./desk-layout";
 import type { Place } from "./places";
 import type { BreakActivity, Timer } from "./timers";
 
@@ -42,7 +43,10 @@ export function followStep(me: Doing, them: Doing, joinable = true, fresh = fals
   if (spot && !me.manualAway && !(me.activity === "stand" && me.place?.scene === spot.scene && me.place.x === spot.x && me.place.y === spot.y)) {
     if (fresh || me.activity !== "stand" || !me.place || me.place.at < spot.at) return { walk: { scene: spot.scene, x: spot.x, y: spot.y } };
   }
-  return me.activity === them.activity ? null : { activity: them.activity };
+  if (me.activity === them.activity) return null;
+  // "Stand" alone would bring back a Place I left in the Garden: walk to the Couch side instead.
+  if (them.activity === "stand" && !spot && me.place?.scene === "garden") return { walk: { scene: "room", ...standSpot(0) } };
+  return { activity: them.activity };
 }
 
 /**

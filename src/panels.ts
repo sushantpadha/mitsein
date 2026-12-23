@@ -16,6 +16,7 @@ import { groups, soundIds, soundLabels, type SoundGroup } from "./sound-policy";
 import { easyCatch, setEasyCatch } from "./garden/easy";
 import { loopLabels, loops, sounds } from "./sounds";
 import { atArcade } from "./timers";
+import type { SceneId } from "./layout-registry";
 import { canUse, goTo, type GoId } from "./things";
 import { actionIcon, characterSprite } from "./room-scene";
 import type { RoomView } from "./view-model";
@@ -45,6 +46,8 @@ export interface RoomContext {
   refillMug(): void;
   /** Walks my Character to a thing and uses it (see use-things.ts). */
   use?(id: GoId): void;
+  /** The scene on screen. */
+  scene?(): SceneId;
   /** Who I follow, if anyone: I copy their Break and Break Activity. */
   following?(): string | null;
   follow?(uid: string | null): void;
@@ -507,9 +510,11 @@ export function timerPanel(ctx: RoomContext): Panel {
       const here = t.phase !== "break" ? "" : atArcade(me.activity) ? "arcade" : me.activity === "fish" ? "pond" : me.activity;
       goTo.forEach(({ id, label: named, when, outside }, i) => {
         const b = goBtns[i], can = canUse(when, t.phase);
-        const label = id === "door" && me.where.scene === "garden" ? "Room" : named;
+        // The list names the Door, and shows the Garden's things, by the scene on screen.
+        const seen = ctx.scene?.() ?? me.where.scene;
+        const label = id === "door" && seen === "garden" ? "Room" : named;
         const plot = id.startsWith("plot-") ? Number(id.slice(5)) - 1 : undefined;
-        b.hidden = !!outside && me.where.scene !== "garden";
+        b.hidden = !!outside && seen !== "garden";
         b.textContent = label;
         const said = plot === undefined ? label : plotName(plot, view.plots[plot]);
         const why = can === "offer" ? `${label}: start a Break` : can === "no" ? `${label}, not during a Focus` : said;

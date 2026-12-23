@@ -132,7 +132,7 @@ if (import.meta.env.DEV) {
   prop("TREE", TREE, "tree");
   prop("BUSH", BUSH, "bush");
   for (const [k, v] of Object.entries(DECOR))
-    registerPoint(`DECOR_${k.toUpperCase()}`, v, { anchor: "feet", file, scene: "garden", size: [10, 8], group: "DECOR", code: (p) => `  ${k}: { x: ${p.x}, y: ${p.y} },` });
+    registerPoint(`DECOR_${k.toUpperCase()}`, v, { anchor: "feet", file, scene: "garden", size: [10, 8], group: "DECOR", also: `[data-name="${k} stone"]`, code: (p) => `  ${k}: { x: ${p.x}, y: ${p.y} },` });
   for (const [name, list] of [["FISHING_SPOTS", FISHING_SPOTS], ["CAMPFIRE_SPOTS", CAMPFIRE_SPOTS], ["FESTIVAL_SPOTS", FESTIVAL_SPOTS]] as const)
     list.forEach((p, i) =>
       registerPoint(`${name}_${i + 1}`, p, { anchor: "topleft", layer: "spots", size: [16, 16], file, scene: "garden", group: name, code: (v) => `  { x: ${v.x}, y: ${v.y} }, // ${i + 1}` }),
