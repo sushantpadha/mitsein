@@ -13,6 +13,7 @@ import { alertLabels, loadAlertPrefs, saveAlertPrefs, type AlertKind } from "./r
 import { drinkInfo, drinkName, type DrinkKind } from "./drinks";
 import { actionKinds, BOTTLE_FULL, physicalKinds, type Character, type Vessel } from "./room-client";
 import { groups, soundIds, soundLabels, type SoundGroup } from "./sound-policy";
+import { easyCatch, setEasyCatch } from "./garden/easy";
 import { loopLabels, loops, sounds } from "./sounds";
 import { atArcade } from "./timers";
 import { canUse, goTo, type GoId } from "./things";
@@ -184,6 +185,15 @@ function roomSettings(ctx: RoomContext): Panel {
         jamHost.textContent = (() => { try { return new URL(v.jamLink).host; } catch { return ""; } })();
       }
     },
+  };
+}
+
+/** Easy catch, saved on this device. */
+function fishingSection(): Panel {
+  const box = h("input", { type: "checkbox", checked: easyCatch(), onchange: () => setEasyCatch(box.checked) });
+  return {
+    el: section("Fishing", h("label", { class: "check" }, box, " Easy catch"), h("p", { class: "muted" }, "A bigger marker and slower fish, for the same fish. Saved on this device.")),
+    update: () => void (box.checked = easyCatch()),
   };
 }
 
@@ -411,7 +421,7 @@ export function actionsPanel(ctx: RoomContext): Panel {
 }
 
 export function mePanel(ctx: RoomContext): Panel {
-  return stack(characterEditor(), soundsSection(), appearanceSection(), roomSettings(ctx), birthdayPanel(ctx), account(ctx));
+  return stack(characterEditor(), soundsSection(), fishingSection(), appearanceSection(), roomSettings(ctx), birthdayPanel(ctx), account(ctx));
 }
 
 
@@ -494,7 +504,7 @@ export function timerPanel(ctx: RoomContext): Panel {
       // One big button for the likeliest next step; the rest stay small.
       const main = t.phase === "focus" ? startBreak : host && t.phase === "none" ? joinFocus : startFocus;
       for (const b of [joinFocus, startFocus, startBreak, stop]) b.className = b === main ? "btn primary big" : "btn small quiet";
-      const here = t.phase !== "break" ? "" : atArcade(me.activity) ? "arcade" : me.activity;
+      const here = t.phase !== "break" ? "" : atArcade(me.activity) ? "arcade" : me.activity === "fish" ? "pond" : me.activity;
       goTo.forEach(({ id, label: named, when, outside }, i) => {
         const b = goBtns[i], can = canUse(when, t.phase);
         const label = id === "door" && me.where.scene === "garden" ? "Room" : named;
@@ -510,7 +520,7 @@ export function timerPanel(ctx: RoomContext): Panel {
         if (t.phase === "break" && id !== "refill" && id !== "water") b.setAttribute("aria-pressed", String(b.dataset.go === here));
         else b.removeAttribute("aria-pressed");
       });
-      goNote.textContent = t.phase === "focus" ? "In a Focus you can only refill." : "Couch, Football, Radio and Arcade start a Break.";
+      goNote.textContent = t.phase === "focus" ? "In a Focus you can only refill." : "Couch, Football, Radio, Arcade and Pond start a Break.";
       goNote.hidden = t.phase === "break";
       if (workingOn.ownerDocument.activeElement !== workingOn) workingOn.value = me.workingOn ?? "";
       // Together time: my Focus overlapping the others', since Monday.

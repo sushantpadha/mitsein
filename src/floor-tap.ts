@@ -85,6 +85,8 @@ export function floorTaps(
 
   return {
     cancel,
+    /** Forgets the press under way, so lifting it does nothing. */
+    drop: () => drop?.(),
     dispose() {
       drop?.();
       clearTimeout(timer);

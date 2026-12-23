@@ -5,7 +5,8 @@ import {
   arcadeSpot, ARCADE, bodyAt, COUCH_BLOCK, couchSpot, deskLayout, footballSpot, GIFTS, RADIO, REFILL_MACHINE, ROOM_H, ROOM_W,
   standSpot, TALL_PLANT_LEFT, TALL_PLANT_RIGHT, WATER_STATION, XMAS_TREE, type Box,
 } from "./desk-layout";
-import { gardenFloor } from "./garden/layout";
+import { spotFrom } from "./garden/fishing-client";
+import { FISHING_FACES, FISHING_SPOTS, gardenFloor } from "./garden/layout";
 import type { SceneId } from "./layout-registry";
 import { floor, nearest, type Floor } from "./paths";
 import type { RoomTheme } from "./room-client";
@@ -30,7 +31,7 @@ export const AWAY_AFTER = 5 * 60_000;
 export interface Where {
   scene: SceneId;
   at: Pt;
-  pose: "desk" | "couch" | "stand" | "play";
+  pose: "desk" | "couch" | "stand" | "play" | "fish";
   face: "left" | "right" | "front";
   /** Standing at its own Place rather than one of the usual spots. */
   placed: boolean;
@@ -77,6 +78,16 @@ function usual(m: MemberView, members: MemberView[], football: Pt, placed: Set<M
   const at = (at: Pt, pose: Where["pose"], face: Where["face"]): Where => ({ scene: "room", at, pose, face, placed: false });
   if (m.timer.phase !== "break" || m.activity === "desk") return at(atDesk, "desk", facing);
   // Radio listeners sit on the Couch with the couch sitters. An Activity this build doesn't know stands.
+  // Anglers stand round the Pond, out in the Garden: at the spot they chose, or the next if two chose one at once.
+  if (m.activity === "fish") {
+    const taken: number[] = [];
+    for (const o of members) {
+      if (o.timer.phase !== "break" || o.activity !== "fish" || placed.has(o)) continue;
+      const i = spotFrom(o.fishing?.spot ?? 0, taken);
+      if (o === m) return { scene: "garden", at: FISHING_SPOTS[i], pose: "fish", face: FISHING_FACES[i], placed: false };
+      taken.push(i);
+    }
+  }
   const seat = (a: string) => (a === "couch" || a === "radio" ? "couch" : a === "football" || a === "desk" || atArcade(a as never) ? a : "stand");
   const same = members.filter((o) => o.timer.phase === "break" && !placed.has(o) && seat(o.activity) === seat(m.activity));
   const k = same.indexOf(m);
