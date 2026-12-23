@@ -400,8 +400,12 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
   /** Dev Effects viewer: held effects laid over the view the scene draws. */
   let devHolds: ((v: RoomView) => RoomView) | undefined;
   if (import.meta.env.DEV && new URLSearchParams(location.search).has("edit"))
-    void Promise.all([import("./layout-editor"), import("./effects-viewer"), import("./effect-holds"), import("./style-dev")]).then(([ed, fx, holds, style]) =>
-      ed.attachEditor(
+    void Promise.all([import("./layout-editor"), import("./effects-viewer"), import("./effect-holds"), import("./style-dev"), import("./world-controls"), import("./layout-registry")]).then(([ed, fx, holds, style, world, registry]) => {
+      // Each dev section holds its own values; both lie over the view here.
+      let effects = {}, held = {};
+      const lay = () => ((devHolds = (v) => holds.applyHolds(v, { ...effects, ...held })), refresh());
+      registry.registerSection("World", () => world.worldSection((hs) => ((held = hs), lay())));
+      return ed.attachEditor(
         scene.el,
         h(
           "div",
@@ -411,11 +415,11 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
             scene,
             view: () => view ?? undefined,
             now: client.now,
-            hold: (hs) => ((devHolds = (v) => holds.applyHolds(v, hs)), refresh()),
+            hold: (hs) => ((effects = hs), lay()),
           }),
         ),
-      ),
-    );
+      );
+    });
   const strip = createStrip(stripEl, select, (m) => timerText(m.timer), (away) => void client.setManualAway(roomId, away).catch((e) => console.warn("Away not saved:", e)));
   // Zoom steps away from the fitted scale; zoomed in, the Room scrolls inside its own box.
   let zoom = Math.min(ZOOM_MAX, Number(store.get(ZOOM_KEY)) || 0);
@@ -506,7 +510,9 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     const mine = view.members.find((m) => m.isMe);
     sounds.focus(mine?.timer.phase === "focus");
     sounds.radio(mine ? radioFor(mine, view.radio) : null);
-    scene.update(devHolds ? devHolds(view) : view, sel, now);
+    const shown = devHolds ? devHolds(view) : view;
+    sounds.weather(!document.hidden || pip ? shown.weather : null);
+    scene.update(shown, sel, now);
     strip.update(view, sel, now);
     hopLauncher.update(view);
     if (following) followUp(view);
@@ -612,7 +618,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     presence.markActive();
   };
   const onVisible = () => {
-    if (document.hidden) return;
+    if (document.hidden) return void (pip || sounds.weather(null));
     lastActive = Date.now();
     presence.markActive();
   };
@@ -663,7 +669,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     hopLauncher.dispose();
     closeTower();
     chat.dispose();
-    (clearInterval(tick), sounds.focus(false), sounds.radio(null));
+    (clearInterval(tick), sounds.weather(null), sounds.focus(false), sounds.radio(null));
     ro.disconnect();
     taps.dispose();
     for (const e of activity) removeEventListener(e, active);

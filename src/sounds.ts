@@ -1,7 +1,8 @@
 // WebAudio synth for every Room sound, plus the per-device settings.
 // Nothing here decides *whether* a sound plays: that is sound-policy.ts.
 import { now } from "./clock";
-import { bedPlays, defaultSettings, groups, soundIds, soundPolicy, type SoundEvent, type SoundId, type SoundSettings } from "./sound-policy";
+import type { Weather } from "./content/weather";
+import { bedPlays, defaultSettings, groups, soundIds, soundPolicy, weatherSound, type SoundEvent, type SoundId, type SoundSettings } from "./sound-policy";
 
 const KEY = "mitsein:sounds";
 
@@ -52,6 +53,8 @@ const recipes: Record<SoundId, Recipe> = {
   hop: { tones: [{ f: [320, 560], at: 0, dur: 0.07, type: "square", gain: 0.18 }] },
   bonk: { tones: [{ f: [220, 70], at: 0, dur: 0.18, type: "triangle", gain: 0.6 }], noise: [{ at: 0, dur: 0.06, f: [700], gain: 0.3 }] },
   pickup: { tones: [note(988, 0, 0.06, "square", 0.18), note(1319, 0.06, 0.12, "square", 0.18)] },
+  // Only the preview button: the weather itself is a recorded loop (see bed).
+  weather: { noise: [{ at: 0, dur: 0.9, f: [1600, 700], gain: 0.35 }] },
   revive: { tones: [note(392, 0, 0.1, "triangle"), note(523, 0.09, 0.1, "triangle"), note(659, 0.18, 0.1, "triangle"), note(784, 0.27, 0.25, "triangle")] },
 };
 
@@ -177,8 +180,26 @@ let focusing = false;
 let radio: { track: number; at?: number } | null = null;
 let musicEl: HTMLAudioElement | null = null;
 let ambientEl: HTMLAudioElement | null = null;
+/** The weather outside, while its Room is on screen. */
+let outside: Weather | null = null;
+let weatherEl: HTMLAudioElement | null = null;
+
+function weatherBed() {
+  const now = weatherSound(outside, settings, focusing, true);
+  if (!now) return weatherEl?.pause();
+  if (!weatherEl) {
+    weatherEl = new Audio();
+    weatherEl.preload = "none";
+    weatherEl.loop = true;
+  }
+  const src = new URL(file(`ambient-${now.loop}`), location.href).href;
+  if (weatherEl.src !== src) weatherEl.src = src;
+  weatherEl.volume = now.volume;
+  if (weatherEl.paused) void weatherEl.play().catch(() => {}); // refused before a gesture: the next tick retries
+}
 
 function bed() {
+  weatherBed();
   const music = bedPlays("music", settings, focusing, !!radio);
   const ambient = bedPlays("ambient", settings, focusing);
   if (music) {
@@ -221,6 +242,11 @@ export const sounds = {
   /** Tell the audio what my Radio plays (see radioFor); called every tick. */
   radio(next: { track: number; at?: number } | null) {
     radio = next;
+    bed();
+  },
+  /** The weather outside the Room I'm looking at, or null when its screen is hidden or closed; called every tick. */
+  weather(next: Weather | null) {
+    outside = next;
     bed();
   },
   nextTrack() {

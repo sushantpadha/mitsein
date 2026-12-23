@@ -1,4 +1,6 @@
 // Pure functions: raw Room state + who I am + `now` -> what the UI shows.
+import { dayOf, seasonOf, weatherOn, zoneOr, type Season, type Weather } from "./calendar";
+import type { LightPhase } from "./lighting";
 import { deskLayout, type DeskSpot } from "./desk-layout";
 import { deriveTimer, timerChangedAt, type BreakActivity, type Timer } from "./timers";
 import { AWAY_AFTER, whereAll, type Place, type Where } from "./places";
@@ -69,7 +71,16 @@ export interface PhysicalLine {
 }
 
 export interface RoomView {
+  roomId: string;
   name: string;
+  /** The zone the Room's dates are in (UTC until it has one). */
+  tz: string;
+  /** Today there ("YYYY-MM-DD"), and its season and weather: the same for every Member. */
+  day: string;
+  season: Season;
+  weather: Weather;
+  /** A held Lighting phase (`?edit`); unset, each viewer's own clock decides. */
+  light?: LightPhase;
   theme: RoomTheme;
   /** The Room's shared Jam link, if a Member set one. */
   jamLink?: string;
@@ -119,8 +130,10 @@ function presenceOf(room: RawRoom, uid: string, now: number) {
 }
 
 export function roomView(state: RoomState, me: string, now: number): RoomView {
-  const room = state.room;
-  if (!room) return { name: "", theme: "lofi", joinKey: "", members: [], events: [], inbox: [], physical: [], invitations: [], football: FOOTBALL_HOME, tower: towerOf(undefined), lastRead: {}, focusSpans: {}, focusTotal: 0 };
+  const room = state.room, roomId = state.roomId ?? "";
+  const tz = zoneOr(room?.meta.tz), day = dayOf(now, tz), season = seasonOf(day);
+  const date = { roomId, tz, day, season, weather: weatherOn(roomId, day) };
+  if (!room) return { ...date, name: "", theme: "lofi", joinKey: "", members: [], events: [], inbox: [], physical: [], invitations: [], football: FOOTBALL_HOME, tower: towerOf(undefined), lastRead: {}, focusSpans: {}, focusTotal: 0 };
   const events: EventView[] = Object.entries(room.events ?? {})
     .map(([id, e]) => ({ ...e, id }))
     .sort((a, b) => a.at - b.at || (a.id < b.id ? -1 : 1));
@@ -209,7 +222,7 @@ export function roomView(state: RoomState, me: string, now: number): RoomView {
     const focusHost = members.find((o) => o.uid === m.timer.joinedFocusOf);
     if (m.timer.joinedFocusOf && (focusHost?.timer.phase !== "focus" || focusHost.timer.endsAt !== m.timer.endsAt)) delete m.timer.joinedFocusOf;
   }
-  return { name: room.meta.name, theme: room.meta.theme ?? "lofi", jamLink: room.meta.jamLink, joinKey: room.meta.joinKey, members, events, inbox, physical, invitations, football: room.football ?? FOOTBALL_HOME, tower: towerOf(room.tower), groupChat: room.chat?.group, lastRead: room.members[me]?.lastRead ?? {}, focusSpans: Object.fromEntries(members.map((m) => [m.uid, focusSpans(room.focusLog?.[m.uid], room.timers?.[m.uid], now)])), focusTotal: room.focusTotal ?? 0, radio: room.radio };
+  return { ...date, name: room.meta.name, theme: room.meta.theme ?? "lofi", jamLink: room.meta.jamLink, joinKey: room.meta.joinKey, members, events, inbox, physical, invitations, football: room.football ?? FOOTBALL_HOME, tower: towerOf(room.tower), groupChat: room.chat?.group, lastRead: room.members[me]?.lastRead ?? {}, focusSpans: Object.fromEntries(members.map((m) => [m.uid, focusSpans(room.focusLog?.[m.uid], room.timers?.[m.uid], now)])), focusTotal: room.focusTotal ?? 0, radio: room.radio };
 }
 
 /** A chat's messages, oldest first. */
