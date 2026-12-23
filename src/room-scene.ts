@@ -524,8 +524,8 @@ export function createScene(handlers: SceneHandlers) {
     decor?.update(view);
     for (const m of view.members) {
       const p = parts.get(m.uid);
-      if (!p || !decor) continue;
-      const name = decor.desk(p.deskTop, view.deskDecor[m.uid]);
+      if (!p) continue;
+      const name = decor?.desk(p.deskTop, view.deskDecor[m.uid]);
       p.deskTop.setAttribute("aria-label", `${m.isMe ? "Your Desk" : `${m.name}'s Desk, select ${m.name}`}${name ? `, with: ${name}` : ""}`);
     }
   }
@@ -1345,8 +1345,6 @@ export function createScene(handlers: SceneHandlers) {
         p.trip?.();
         parts.delete(uid);
       }
-      // With no Decorations the Desks keep their plain names.
-      for (const m of view.members) parts.get(m.uid)!.deskTop.setAttribute("aria-label", m.isMe ? "Your Desk" : `${m.name}'s Desk, select ${m.name}`);
       if (Object.keys(view.decor).length || Object.keys(view.deskDecor).length) loadDecor();
       drawDecor(view);
       for (const check of gestures) check(view);

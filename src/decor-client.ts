@@ -24,7 +24,8 @@ export function decorClient(store: Store, uid: () => string) {
       if (!(await owns(roomId, kind))) return "not-owned";
       const decor = `${room(roomId)}/decor`;
       const siblings = decorPlaces.filter((p) => p.id !== place && p.slot === slotOf(kind)).map((p) => p.id);
-      // Again if the piece moved meanwhile, which the rules refuse: it may not stand in two places.
+      // Again if a place changed meanwhile, which the rules refuse: the piece may not stand in two places, and clearing
+      // its old place may not take down what someone has put there since.
       for (let tries = 1; ; tries++) {
         const held: (string | null)[] = await Promise.all(siblings.map((id) => store.get(`${decor}/${id}`)));
         const changes: Record<string, unknown> = { [`${decor}/${place}`]: kind };

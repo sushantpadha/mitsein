@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { decorArt } from "../src/content/decor-art";
 import { decorations, merchantKinds, slotOf, slots } from "../src/content/decorations";
-import { decorPlaces, fitting, placeAt, placeBox, shownDecor, SLOT_SIZE } from "../src/decor";
+import { decorPlaces, fitting, inSight, placeAt, placeBox, shownDecor, SLOT_SIZE } from "../src/decor";
 import { deskLayout, standSpot, arcadeSpot, REFILL_SPOT, WATER_SPOT, BOOK_SPOT } from "../src/desk-layout";
 import { gardenSpots } from "../src/garden/layout";
 import { findPath, nearest } from "../src/paths";
@@ -50,17 +50,24 @@ describe("Decorations", () => {
         }
   });
 
-  it("a tap opens a place only when it shows a piece or one could go there", () => {
+  it("a tap opens only a filled wall, lamp or Garden place", () => {
     const at = (id: string) => {
       const b = placeBox(decorPlaces.find((p) => p.id === id)!);
       return { x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2 };
     };
-    const nothing = { decorations: {}, decor: {} };
-    for (const p of decorPlaces) expect(placeAt(nothing, p.scene, at(p.id))).toBeUndefined();
-    const oneRug = { decorations: { "rug-daisy": {} }, decor: {} };
-    expect(placeAt(oneRug, "room", at("rug-left"))?.id).toBe("rug-left");
-    expect(placeAt(oneRug, "room", at("wall-left"))).toBeUndefined();
-    expect(placeAt(oneRug, "garden", at("rug-left"))).toBeUndefined();
+    for (const p of decorPlaces) expect(placeAt({ decor: {} }, p.scene, at(p.id)), p.id).toBeUndefined();
+    const decor = Object.fromEntries(decorPlaces.map((p) => [p.id, fitting(decorations, p.slot)[0]]));
+    for (const p of decorPlaces) expect(placeAt({ decor }, p.scene, at(p.id))?.id, p.id).toBe(p.slot === "rug" ? undefined : p.id);
+    expect(placeAt({ decor }, "garden", at("wall-left"))).toBeUndefined();
+    expect(placeAt({ decor: { "wall-left": "wall-hologram" } }, "room", at("wall-left"))).toBeUndefined();
+  });
+
+  it("points a bubble only at what is in sight", () => {
+    const place = (id: string) => decorPlaces.find((p) => p.id === id);
+    expect(inSight(undefined, "room")).toBe(true);
+    expect(inSight(undefined, "garden")).toBe(false);
+    expect(inSight(place("garden-fence"), "room")).toBe(false);
+    expect(inSight(place("wall-left"), "room")).toBe(true);
   });
 
   it("shows a piece stored twice once, and keeps out places it doesn't know", () => {

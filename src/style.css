@@ -899,6 +899,8 @@ button.bubble { cursor: pointer; box-shadow: 0 0 0 1px var(--accent); }
 /* Decorations: a button for each shared place that holds one, and the picker. */
 .decor-piece { margin: 0; padding: 0; border: 0; background: none; box-shadow: none; line-height: 0; cursor: pointer; }
 .decor-piece[hidden] { display: none; }
+/* People walk on rugs: a tap goes through to the floor. The keyboard still reaches them. */
+.decor-rug { pointer-events: none; }
 .decor-piece[aria-disabled="true"] { cursor: default; }
 .decor-desk { line-height: 0; }
 /* The Beach has no back wall: what hangs stands on a post in the sea. */

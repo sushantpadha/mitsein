@@ -1,4 +1,4 @@
-import { ref, remove, serverTimestamp, set, update } from "firebase/database";
+import { get, ref, remove, serverTimestamp, set, update } from "firebase/database";
 import { describe, expect, it } from "vitest";
 import { roomWith, signInAs, type Person } from "./people";
 
@@ -77,5 +77,33 @@ describe("Decoration rules", () => {
     await set(at(alice, roomId, `deskDecor/${alice.uid}`), "desk-duck");
     await refused(bob, roomId, `deskDecor/${alice.uid}`, ["desk-duck", null]);
     await refused(alice, roomId, `deskDecor/${alice.uid}`, ["desk-globe", "wall-shelf", true]);
+  });
+
+  it("refuse a move made on stale reads, which would take down what was put there since", async () => {
+    const { roomId, alice, bob } = await two();
+    for (const kind of ["wall-shelf", "wall-pennant"]) await set(at(alice, roomId, `decorations/${kind}`), owned(alice));
+    await set(at(alice, roomId, "decor/wall-left"), "wall-shelf");
+    // Bob has read the shelf at wall-left; Alice then stands the pennant there.
+    await set(at(alice, roomId, "decor/wall-left"), "wall-pennant");
+    await expect(update(at(bob, roomId, "decor"), { "wall-right": "wall-shelf", "wall-left": null })).rejects.toThrow(denied);
+    expect((await get(at(alice, roomId, "decor"))).val()).toEqual({ "wall-left": "wall-pennant" });
+  });
+
+  it("allow a take-down, a move, and a move onto a filled place", async () => {
+    const { roomId, alice, bob } = await two();
+    for (const kind of ["wall-shelf", "wall-pennant", "garden-gnome"]) await set(at(alice, roomId, `decorations/${kind}`), owned(alice));
+    const stored = async () => (await get(at(alice, roomId, "decor"))).val();
+    await set(at(alice, roomId, "decor/wall-left"), "wall-shelf");
+    await set(at(bob, roomId, "decor/wall-left"), null);
+    expect(await stored()).toBeNull();
+    await set(at(alice, roomId, "decor/wall-left"), "wall-shelf");
+    await update(at(bob, roomId, "decor"), { "wall-right": "wall-shelf", "wall-left": null });
+    expect(await stored()).toEqual({ "wall-right": "wall-shelf" });
+    await set(at(alice, roomId, "decor/wall-left"), "wall-pennant");
+    await set(at(alice, roomId, "decor/garden-path"), "garden-gnome");
+    await update(at(bob, roomId, "decor"), { "wall-right": "wall-pennant", "wall-left": null });
+    expect(await stored()).toEqual({ "wall-right": "wall-pennant", "garden-path": "garden-gnome" });
+    await update(at(bob, roomId, "decor"), { "garden-lawn": "garden-gnome", "garden-path": null });
+    expect(await stored()).toEqual({ "wall-right": "wall-pennant", "garden-lawn": "garden-gnome" });
   });
 });

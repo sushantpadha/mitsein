@@ -4,6 +4,7 @@ import { decorationOf, slotOf, type Slot } from "./content/decorations";
 import type { Box } from "./desk-layout";
 import { DECOR } from "./garden/layout";
 import { registerPoint, type SceneId } from "./layout-registry";
+import type { MemberView } from "./view-model";
 
 type Pt = { x: number; y: number };
 
@@ -54,16 +55,27 @@ export function shownDecor(stored: Record<string, string> = {}): Record<string, 
 export const fitting = (owned: Record<string, unknown>, slot: Slot) => Object.keys(owned).filter((k) => slotOf(k) === slot && decorationOf(k));
 
 /**
- * The place a floor tap at `p` in `scene` opens: one it is inside, that shows a piece or has one to take. With nothing
- * owned there is none, so the tap just walks.
+ * The place a floor tap at `p` in `scene` opens: one it is inside that shows a piece. An empty place takes no tap, nor
+ * does a rug, which people walk on: those are changed from "Go to: Decorate".
  */
-export function placeAt(view: { decorations: Record<string, unknown>; decor: Record<string, string> }, scene: SceneId, p: Pt) {
+export function placeAt(view: { decor: Record<string, string> }, scene: SceneId, p: Pt) {
   return decorPlaces.find((d) => {
-    if (d.scene !== scene || !(view.decor[d.id] || fitting(view.decorations, d.slot).length)) return false;
+    const kind = view.decor[d.id];
+    if (d.scene !== scene || d.slot === "rug" || !kind || !decorationOf(kind)) return false;
     const b = placeBox(d);
     return p.x >= b.x0 && p.x <= b.x1 && p.y >= b.y0 && p.y <= b.y1;
   });
 }
+
+/** Whether what belongs to `scene` is in sight, to point a bubble at; a Desk's (no place) is in the Room. */
+export const inSight = (place: DecorPlace | undefined, shown: SceneId) => (place?.scene ?? "room") === shown;
+
+/**
+ * Whether my Character stands at `d`'s spot, or on the way there: it really is there, or my Place is the spot and in
+ * effect (beside it, when the spot is taken). A stored Place a Break Activity has since overridden doesn't count.
+ */
+export const standsAtPlace = ({ where, place }: Pick<MemberView, "where" | "place">, d: DecorPlace) =>
+  where.scene === d.scene && ((where.placed && place?.x === d.spot.x && place.y === d.spot.y) || Math.hypot(where.at.x - d.spot.x, where.at.y - d.spot.y) <= 2);
 
 if (import.meta.env.DEV) {
   const file = "src/decor.ts";

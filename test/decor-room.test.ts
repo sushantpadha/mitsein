@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { decorPlaces, standsAtPlace } from "../src/decor";
+import type { RoomView } from "../src/view-model";
 import { now, roomWith, signInAs } from "./memory-people";
 
 async function two() {
@@ -65,5 +67,20 @@ describe("Decorations in a Room", () => {
     await alice.client.placeDecoration(roomId, "wall-right", "wall-shelf");
     const v = await alice.see(roomId, (v) => !!v.decor["wall-right"], now);
     expect(v.decor["wall-left"]).toBe("wall-hologram");
+  });
+
+  it("a Place a Break Activity has overridden is not standing there", async () => {
+    const { roomId, alice } = await two();
+    const wall = decorPlaces.find((p) => p.id === "wall-left")!;
+    const me = (v: RoomView) => v.members.find((m) => m.isMe)!;
+    const presence = alice.client.connect(roomId, "desktop");
+    await alice.client.startBreak(roomId, "stand");
+    await alice.client.walkTo(roomId, { scene: "room", ...wall.spot });
+    await alice.see(roomId, (v) => standsAtPlace(me(v), wall), now);
+    await alice.client.setBreakActivity(roomId, "couch");
+    const v = await alice.see(roomId, (v) => me(v).activity === "couch", now);
+    expect(me(v).place).toMatchObject(wall.spot);
+    expect(standsAtPlace(me(v), wall)).toBe(false);
+    await presence.disconnect();
   });
 });

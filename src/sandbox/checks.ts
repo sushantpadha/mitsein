@@ -82,7 +82,7 @@ function things() {
 /** How far from the open floor a standing spot may be. Seats are a step off it; the top Desk of 3 is the furthest, against the wall. */
 const STEP_OFF = 25;
 
-/** Each Decoration shown takes its own tap (a Character standing on it aside), and its spot can be walked to. */
+/** Each Decoration shown takes its own tap (a Character standing on it aside) except a rug, and its spot can be walked to. */
 function decorations() {
   const scene = document.querySelector<HTMLElement>(".room-screen .scene");
   const c = scene && thingsOnScreen(scene);
@@ -96,7 +96,9 @@ function decorations() {
     const out = Math.hypot(q.x - p.spot.x, q.y - p.spot.y) > 2 ? [`can't be reached on foot: ${p.label}`] : [];
     const r = el.getBoundingClientRect();
     const hit = document.elementsFromPoint(r.x + r.width / 2, r.y + r.height / 2).find((e) => scene.contains(e));
-    if (!hit?.closest(".character-btn") && hit?.closest("[data-decor]") !== el) out.push(`a tap on the Decoration at ${p.label} misses it`);
+    if (p.slot === "rug") {
+      if (hit?.closest("[data-decor]") === el) out.push(`the rug at ${p.label} takes a tap meant for the floor`);
+    } else if (!hit?.closest(".character-btn") && hit?.closest("[data-decor]") !== el) out.push(`a tap on the Decoration at ${p.label} misses it`);
     return out;
   });
 }
