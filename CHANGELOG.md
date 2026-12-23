@@ -21,6 +21,7 @@ All notable changes to Mitsein are recorded here. The format follows [Keep a Cha
 - Letters: write up to 500 characters to another Member at the Garden's Mailbox, and tuck in one thing from the Pantry. It opens at their next 06:00 that is at least four hours away; they see it coming and from whom, and nobody can read it early or in their place. Arrival raises the Mailbox flag, shows by the Door and in the Inbox, and can alert you (Settings). Letters can be kept or deleted.
 - The Collection: a book in the Room (walk to it, or "Go to: Collection") with every crop and fish anyone in the Room has found, who found it first and when, and the biggest fish. The rest are shapes with a hint. A first find is celebrated for those there, and waits in "While you were away" for the others. What was already in the Pantry is counted.
 - Eight seasonal crops, two each season beside carrot, tomato and sunflower: strawberry and tulip in spring, corn and blueberry in summer, pumpkin and grapes in autumn, snowdrop and leek in winter. What is planted keeps growing when the season turns.
+- Cooking at the Campfire, on a Break: put two or three things from the Pantry in the pot, in any order, and get a Dish. Twelve recipes, and a Mystery Stew for any other mix. Recipes the Room has found are listed, with the ones you can make now marked; Dishes have their own part of the Collection. Others see you stirring.
 
 ### Changed
 

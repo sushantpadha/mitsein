@@ -73,20 +73,22 @@ export const treeline = bySeason((season) =>
 /** The Mailbox's raised flag. */
 export const mailFlag = pix(["orrro", "orrro", "ooooo", "o....", "o....", "o...."], { r: "#e5484d" });
 
-/** Unlit: a ring of stones round stacked logs. */
-export const campfire = pix(
+/** Over the Campfire while someone cooks: the flames, and the pot on its crossbar. */
+export const flames = pix(
+  [".....r....r.....", "...r.ry..yr.r...", "...yryyrryyry...", "....yyyyyyyy...."],
+  { r: "#f68a2b", y: "#ffd34d" },
+);
+export const pot = pix(
   [
-    ".....oo..oo.....",
-    "....olLooLlo....",
-    "..oo.olLLlo.oo..",
-    ".osSo.oLLo.osSo.",
-    ".oSSoolLLloosSo.",
-    "osSolLloolLloSSo",
-    "osSoooossooooSSo",
-    ".oosSoosSoosSoo.",
-    "...oooooooooo...",
+    "..oooooooooo..",
+    ".oaccccccccao.",
+    "ooaaaaaaaaaaoo",
+    "o.oawaaaaaAo.o",
+    "..oaaaaaaaAo..",
+    "...oAAAAAAo...",
+    "....oooooo....",
   ],
-  { l: "#b07b4f", L: "#7c5236", s: "#c3bdb4", S: "#8b8690" },
+  { a: "#5d6273", A: "#3f4354", c: "#d9743a" },
 );
 
 export const flowers = {

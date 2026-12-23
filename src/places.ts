@@ -6,7 +6,7 @@ import {
   standSpot, TALL_PLANT_LEFT, TALL_PLANT_RIGHT, WATER_STATION, XMAS_TREE, type Box,
 } from "./desk-layout";
 import { spotFrom } from "./garden/fishing-client";
-import { FISHING_FACES, FISHING_SPOTS, gardenFloor } from "./garden/layout";
+import { CAMPFIRE_FACES, CAMPFIRE_SPOTS, FISHING_FACES, FISHING_SPOTS, gardenFloor } from "./garden/layout";
 import type { SceneId } from "./layout-registry";
 import { floor, nearest, type Floor } from "./paths";
 import type { RoomTheme } from "./room-client";
@@ -31,7 +31,7 @@ export const AWAY_AFTER = 5 * 60_000;
 export interface Where {
   scene: SceneId;
   at: Pt;
-  pose: "desk" | "couch" | "stand" | "play" | "fish";
+  pose: "desk" | "couch" | "stand" | "play" | "fish" | "cook";
   face: "left" | "right" | "front";
   /** Standing at its own Place rather than one of the usual spots. */
   placed: boolean;
@@ -90,6 +90,11 @@ function usual(m: MemberView, members: MemberView[], football: Pt, placed: Set<M
       if (o === m) return { scene: "garden", at: FISHING_SPOTS[i], pose: "fish", face: FISHING_FACES[i], placed: false };
       taken.push(i);
     }
+  }
+  // Cooks stand round the Campfire, out in the Garden, each at a spot of their own.
+  if (m.activity === "cook") {
+    const k = members.filter((o) => o.timer.phase === "break" && o.activity === "cook").indexOf(m);
+    return { scene: "garden", at: CAMPFIRE_SPOTS[k], pose: "cook", face: CAMPFIRE_FACES[k], placed: false };
   }
   // Radio listeners sit on the Couch with the couch sitters. An Activity this build doesn't know stands.
   const seat = (a: string) => (a === "couch" || a === "radio" ? "couch" : a === "football" || a === "desk" || atArcade(a as never) ? a : "stand");

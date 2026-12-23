@@ -1,7 +1,7 @@
 // The things in a scene that can be used: tap picking, the "Go to" list, the `?edit` overlay and check:sandbox all read
 // this one table. Pure; boxes come from the live layout values. A new thing is a new row.
 import { furniture, spriteSize } from "./assets";
-import { FISHING_SPOTS, GARDEN_DOOR, GARDEN_DOOR_SPOT, MAILBOX, MAILBOX_SPOT, PANTRY, PANTRY_SPOT, plotBox, plotSpot, PLOTS, POND, SIGN, SIGN_SPOT, ROOM_DOOR, ROOM_DOOR_SPOT } from "./garden/layout";
+import { CAMPFIRE, CAMPFIRE_SPOTS, FISHING_SPOTS, GARDEN_DOOR, GARDEN_DOOR_SPOT, MAILBOX, MAILBOX_SPOT, PANTRY, PANTRY_SPOT, plotBox, plotSpot, PLOTS, POND, SIGN, SIGN_SPOT, ROOM_DOOR, ROOM_DOOR_SPOT } from "./garden/layout";
 import { ARCADE, arcadeSpot, BOOK, BOOK_SPOT, COUCH, couchSpot, DESK_H, deskLayout, DESK_W, footballSpot, RADIO, REFILL_MACHINE, REFILL_SPOT, WATER_SPOT, WATER_STATION, type Box, type DeskSpot } from "./desk-layout";
 import { register, type SceneId } from "./layout-registry";
 import type { Vessel } from "./room-client";
@@ -25,7 +25,7 @@ export interface ThingCtx {
   desk: DeskSpot;
   ball: Pt;
 }
-export type ThingId = "couch" | "football" | "radio" | "arcade" | "refill" | "water" | "desk" | "book" | "door" | "garden-door" | "pantry" | "mailbox" | "pond" | "sign" | `plot-${number}`;
+export type ThingId = "campfire" | "couch" | "football" | "radio" | "arcade" | "refill" | "water" | "desk" | "book" | "door" | "garden-door" | "pantry" | "mailbox" | "pond" | "sign" | `plot-${number}`;
 export interface Thing {
   id: ThingId;
   scene: SceneId;
@@ -79,6 +79,7 @@ export const roomThings: Thing[] = [
 export const gardenThings: Thing[] = [
   { id: "garden-door", scene: "garden", label: "Door to the Room", when: "walk", go: "room", box: () => onFeet(furniture.door, GARDEN_DOOR), spots: () => [GARDEN_DOOR_SPOT] },
   { id: "pond", scene: "garden", label: "Pond", when: "break", activity: "fish", box: () => ({ x0: POND.x, y0: POND.y, x1: POND.x + POND.w, y1: POND.y + POND.h }), spots: () => FISHING_SPOTS },
+  { id: "campfire", scene: "garden", label: "Campfire", when: "break", activity: "cook", box: () => onFeet(furniture.campfire, CAMPFIRE), spots: () => CAMPFIRE_SPOTS },
   // Read from wherever you are.
   { id: "sign", scene: "garden", label: "Pond's sign", when: "always", box: () => onFeet(furniture.pondSign, SIGN), spots: () => [SIGN_SPOT] },
   { id: "pantry", scene: "garden", label: "Pantry", when: "walk", box: () => onFeet(furniture.pantryCrate, PANTRY), spots: () => [PANTRY_SPOT] },
@@ -90,7 +91,7 @@ export const allThings = () => [...roomThings, ...gardenThings];
 
 /**
  * The "Go to" list, in order: the things, standing about, and the Door (named for where it leads from where I am),
- * then the Garden's things, listed only when I'm out there (the Pond always: it can be gone to from inside).
+ * then the Garden's things, listed only when I'm out there (the Pond and Campfire always: they can be gone to from inside).
  */
 export type GoId = ThingId | "stand";
 export const goTo: { id: GoId; label: string; when: When; outside?: boolean }[] = [
@@ -98,7 +99,7 @@ export const goTo: { id: GoId; label: string; when: When; outside?: boolean }[] 
     id === "door" ? { id, label: "Garden", when: "walk" as const } : (roomThings.find((t) => t.id === id) ?? { id: "stand" as const, label: "Stand", when: "walk" as const }),
   ),
   // The sign is only read, so it isn't somewhere to go.
-  ...gardenThings.filter((t) => !t.go && t.id !== "sign").map(({ id, label, when }) => ({ id, label, when, outside: id !== "pond" })),
+  ...gardenThings.filter((t) => !t.go && t.id !== "sign").map(({ id, label, when }) => ({ id, label, when, outside: id !== "pond" && id !== "campfire" })),
 ];
 
 /**

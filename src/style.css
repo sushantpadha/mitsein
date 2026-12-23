@@ -827,7 +827,7 @@ button.bubble { cursor: pointer; box-shadow: 0 0 0 1px var(--accent); }
 .pond-thing { z-index: 1; }
 .pond-sign-thing { border-radius: 1px; }
 .character-btn .rod, .character-btn .rod * { pointer-events: none !important; }
-.character-btn:not(.pose-fish) .rod { display: none; }
+.character-btn:not(.pose-fish):not(.pose-cook) .rod { display: none; }
 .rod { position: absolute; left: 0; top: 0; width: 16px; height: 16px; line-height: 0; }
 .rod > span, .rod > b, .rod-lines { position: absolute; }
 .rod-lines { left: 0; top: 0; overflow: visible; }
@@ -839,6 +839,38 @@ button.bubble { cursor: pointer; box-shadow: 0 0 0 1px var(--accent); }
 @keyframes float { 50% { translate: 0 1px; } }
 @keyframes splash { 0% { opacity: 1; scale: 0.6; } 100% { opacity: 0.2; scale: 1.1; } }
 @media (prefers-reduced-motion: reduce) { .rod-float, .rod-splash { animation: none !important; } }
+
+/* The Campfire: the pot over it while anyone cooks, and each cook's spoon going round. */
+.campfire-thing { position: absolute; margin: 0; padding: 0; border: 0; border-radius: 2px; background: none; box-shadow: none; line-height: 0; cursor: pointer; }
+.fire-snow { display: none; position: absolute; left: 3px; top: 0; width: 10px; height: 1px; background: #fff; }
+.campfire-thing.snowy .fire-snow { display: block; }
+.cooking-pot { position: absolute; width: 14px; height: 12px; line-height: 0; pointer-events: none; }
+.cooking-pot[hidden] { display: none; }
+.cooking-pot > span { position: absolute; }
+.fire-flames { left: -1px; top: 8px; animation: flicker 0.6s steps(2) infinite; transform-origin: bottom; }
+.fire-pot { left: 0; top: 0; }
+.steam { position: absolute; top: -3px; width: 2px; height: 2px; background: #ffffffd0; box-shadow: 0 0 0 0.5px #8b869080; border-radius: 50%; animation: steam 2.1s linear infinite; }
+.spoon { animation: stir 1s steps(4) infinite; }
+@keyframes flicker { 50% { scale: 1 0.75; } }
+@keyframes steam { 0% { translate: 0 0; opacity: 1; } 100% { translate: 1px -9px; opacity: 0; } }
+@keyframes stir { 25% { translate: 1px 0; } 50% { translate: 0 1px; } 75% { translate: -1px 0; } }
+@media (prefers-reduced-motion: reduce) { .fire-flames, .steam, .spoon { animation: none !important; } .steam:nth-of-type(2) { translate: 0 -3px; } .steam:nth-of-type(3) { translate: 0 -1px; } }
+
+.cooking { width: 100vw; max-width: 100%; }
+.cooking p { margin: 6px 0; }
+.cooking h3 { margin: 10px 0 4px; font-size: inherit; }
+.cook-pick { max-height: max(120px, 42dvh); overflow-y: auto; padding: 2px; }
+.cook-pick h3 { margin: 2px 0; }
+.cook-go { width: 100%; min-height: 44px; }
+.recipes { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.recipe { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; }
+.recipe > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+.recipe em { font-style: normal; font-weight: bold; }
+.cook-result { display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; margin-bottom: 8px; }
+.cook-result .item-art { width: auto; height: auto; }
+.cook-result .item-art svg { width: 84px; height: auto; max-width: none; max-height: none; }
+.cook-new { color: var(--accent); }
+.cooking > .btn + .btn:not(.cook-go) { margin-left: 8px; }
 
 /* The line's panel: on a phone a strip of its own under the scene, at one height so nothing jumps under a thumb; on a
    wide screen it is in the scene, beside the angler. */

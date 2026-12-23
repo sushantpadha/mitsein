@@ -12,15 +12,15 @@ import type { Season } from "../content/weather";
 import type { MemberView, RoomView } from "../view-model";
 import { weatherSlot } from "../weather-view";
 import { register, type Pt } from "../layout-registry";
-import { bobber, bushes, campfire, flowers, houseWindow, lilypad, mailFlag, reeds, splash, treeline, trees, tufts } from "./garden-art";
+import { bobber, bushes, flames, flowers, houseWindow, lilypad, mailFlag, reeds, pot, splash, treeline, trees, tufts } from "./garden-art";
 import { choresBetween, type Chore } from "./chores";
 import { plotName, STAGES } from "./growth";
 import { namer, signText } from "./names";
-import { BUSH, CAMPFIRE, DECOR, FISHING_FACES, FISHING_SPOTS, MAILBOX, PANTRY, plotBox, PLOTS, POND, SIGN, TREE } from "./layout";
+import { BUSH, CAMPFIRE, CAMPFIRE_SPOTS, DECOR, FISHING_FACES, FISHING_SPOTS, MAILBOX, PANTRY, plotBox, PLOTS, POND, SIGN, TREE } from "./layout";
 
 export interface GardenHandlers {
-  /** A Plot, the Pantry's crate, the Mailbox, the Pond or its sign was pressed. */
-  use(id: `plot-${number}` | "pantry" | "mailbox" | "pond" | "sign"): void;
+  /** A Plot, the Pantry's crate, the Mailbox, the Pond or its sign, or the Campfire was pressed. */
+  use(id: `plot-${number}` | "pantry" | "mailbox" | "pond" | "sign" | "campfire"): void;
   /** Plays `uid`'s working motion at a Plot once their Character has walked there, then calls `then`. */
   chore(uid: string | undefined, plot: number, then: () => void): void;
 }
@@ -29,7 +29,7 @@ export interface Garden {
   /** To go into the scene; each is marked as the Garden's. */
   els: HTMLElement[];
   update(view: RoomView): void;
-  /** Draws `m`'s rod, line and catch into `rod`, a box over their Character. */
+  /** Draws `m`'s rod, line and catch, or a cook's spoon, into `rod`, a box over their Character. */
   angler(rod: HTMLElement, m: MemberView): void;
 }
 
@@ -172,8 +172,6 @@ function draw(season: Season): HTMLElement[] {
       el.dataset.reeds = "";
       return el;
     }),
-    named(stand(campfire, CAMPFIRE.x, CAMPFIRE.y), "campfire"),
-    ...(snow ? [named(box(CAMPFIRE.x - 5, CAMPFIRE.y - 9, 10, 1, { background: "#fff" }), "campfire")] : []),
     ...cap("mailbox", MAILBOX.x - 4, MAILBOX.y - 13, 8),
     named(stand(trees[season], TREE.x, TREE.y), "tree"),
     named(stand(bushes[season], BUSH.x, BUSH.y), "bush"),
@@ -211,8 +209,25 @@ const at = (markup: string, x: number, y: number, cls: string) => {
 };
 const line = (from: number[], to: number[], color: string, width: number) => `<line x1="${from[0]}" y1="${from[1]}" x2="${to[0]}" y2="${to[1]}" stroke="${color}" stroke-width="${width}"/>`;
 
-/** The rod and what's on it, in the Character's own px. */
+/** The pot's rim over the fire, from the Campfire's feet. */
+const RIM = { x: 0, y: -12 };
+
+/** A cook's long spoon, from their hand to the side of the pot nearest them, in the Character's own px. */
+function spoon(spot: Pt) {
+  const rim = [CAMPFIRE.x + RIM.x - spot.x, CAMPFIRE.y + RIM.y - spot.y];
+  const hand = [rim[0] > 12 ? 12 : rim[0] < 4 ? 4 : 11, 11];
+  // Into the pot by the near side.
+  const end = [rim[0] - Math.sign(rim[0] - hand[0]) * 4, rim[1] + 1];
+  return svg(`<svg class="rod-lines spoon" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">${line(hand, end, "#2a1c12", 1.6)}${line(hand, end, "#e3bd86", 0.8)}</svg>`);
+}
+
+/** The rod and what's on it, or the spoon, in the Character's own px. */
 function angler(rod: HTMLElement, m: MemberView) {
+  if (m.where.pose === "cook") {
+    const key = JSON.stringify(["cook", m.where.at, CAMPFIRE]);
+    if (rod.dataset.key !== key) ((rod.dataset.key = key), rod.replaceChildren(spoon(m.where.at)));
+    return;
+  }
   const spot = m.where.pose === "fish" ? m.where.at : undefined;
   const key = spot ? JSON.stringify([spot, POND, m.fishing?.pose, m.fishing?.kind]) : "";
   if (rod.dataset.key === key) return;
@@ -255,7 +270,10 @@ export function gardenScene(on: GardenHandlers): Garden {
   const post = named(h("button", { type: "button", class: "prop mailbox", "data-name": "mailbox", onclick: () => on.use("mailbox") }, svg(furniture.mailbox), h("span", { class: "mail-flag" }, svg(mailFlag))), "mailbox", "Mailbox");
   const pondBtn = named(h("button", { type: "button", class: "pond-thing", "data-name": "pond", onclick: () => on.use("pond") }), "pond", "Pond");
   const sign = named(h("button", { type: "button", class: "prop pond-sign-thing", "data-name": "pond sign", onclick: () => on.use("sign") }, svg(furniture.pondSign)), "sign", "Pond's sign");
-  things.append(pondBtn, ...plots, chest, sign, post);
+  const fire = named(h("button", { type: "button", class: "prop campfire-thing", "data-name": "campfire", onclick: () => on.use("campfire") }, svg(furniture.campfire), h("i", { class: "fire-snow" })), "campfire", "Campfire");
+  // Lit, with the pot on, while anyone cooks.
+  const cooking = h("span", { class: "cooking-pot", "aria-hidden": "true", hidden: true }, h("span", { class: "fire-flames" }, svg(flames)), h("span", { class: "fire-pot" }, svg(pot)), ...[0, 1, 2].map((i) => h("i", { class: "steam", style: { left: `${4 + i * 3}px`, animationDelay: `${-i * 0.7}s` } })));
+  things.append(pondBtn, ...plots, chest, sign, post, fire, cooking);
   const name = namer(() => last, () => last && label(last));
   const label = (view: RoomView) => sign.setAttribute("aria-label", `Pond's sign. ${signText(view, name)}`);
   /** A thing standing with its feet at `p`. */
@@ -275,6 +293,13 @@ export function gardenScene(on: GardenHandlers): Garden {
         ground.replaceChildren(...draw(season));
       }
       onFeet(chest, furniture.pantryCrate, PANTRY);
+      onFeet(fire, furniture.campfire, CAMPFIRE);
+      const cooks = view.members.filter((m) => m.where.pose === "cook").map((m) => (m.isMe ? "you" : m.name));
+      fire.setAttribute("aria-label", `Campfire${cooks.length ? `. Cooking: ${cooks.join(" and ")}` : ""}`);
+      fire.classList.toggle("snowy", view.season === "winter");
+      cooking.hidden = !cooks.length;
+      // Just under the cooks beside it, so their spoons go over the rim.
+      Object.assign(cooking.style, { left: `${CAMPFIRE.x - 7}px`, top: `${CAMPFIRE.y + RIM.y}px`, zIndex: String(floorZ(CAMPFIRE.y)) });
       onFeet(sign, furniture.pondSign, SIGN);
       Object.assign(pondBtn.style, { left: `${POND.x}px`, top: `${POND.y}px`, width: `${POND.w}px`, height: `${POND.h}px` });
       const anglers = view.members.filter((m) => m.where.pose === "fish").map((m) => (m.isMe ? "you" : m.name));

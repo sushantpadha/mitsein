@@ -513,7 +513,7 @@ export function timerPanel(ctx: RoomContext): Panel {
       // One big button for the likeliest next step; the rest stay small.
       const main = t.phase === "focus" ? startBreak : host && t.phase === "none" ? joinFocus : startFocus;
       for (const b of [joinFocus, startFocus, startBreak, stop]) b.className = b === main ? "btn primary big" : "btn small quiet";
-      const here = t.phase !== "break" ? "" : atArcade(me.activity) ? "arcade" : me.activity === "fish" ? "pond" : me.activity;
+      const here = t.phase !== "break" ? "" : atArcade(me.activity) ? "arcade" : me.activity === "fish" ? "pond" : me.activity === "cook" ? "campfire" : me.activity;
       goTo.forEach(({ id, label: named, when, outside }, i) => {
         const b = goBtns[i], can = canUse(when, t.phase);
         // The list names the Door, and shows the Garden's things, by the scene on screen.
@@ -531,7 +531,7 @@ export function timerPanel(ctx: RoomContext): Panel {
         if (t.phase === "break" && id !== "refill" && id !== "water") b.setAttribute("aria-pressed", String(b.dataset.go === here));
         else b.removeAttribute("aria-pressed");
       });
-      goNote.textContent = t.phase === "focus" ? "In a Focus you can only refill." : "Couch, Football, Radio, Arcade and Pond start a Break.";
+      goNote.textContent = t.phase === "focus" ? "In a Focus you can only refill." : "Couch, Football, Radio, Arcade, Pond and Campfire start a Break.";
       goNote.hidden = t.phase === "break";
       if (workingOn.ownerDocument.activeElement !== workingOn) workingOn.value = me.workingOn ?? "";
       // Together time: my Focus overlapping the others', since Monday.

@@ -3,15 +3,16 @@ import { collectionGroups, findName } from "../src/content/collection";
 import { itemOf } from "../src/content/items";
 import { crops } from "../src/content/crops";
 import { fish } from "../src/content/fish";
+import { dishes } from "../src/content/recipes";
 import { CELEBRATE_FOR, newFinds, sortFinds } from "../src/finds";
 import { BOOK } from "../src/desk-layout";
 import { standable } from "../src/paths";
 import { roomFloor } from "../src/places";
 
 describe("The Collection's table", () => {
-  it("has an entry, with a hint and art, for every crop and fish", () => {
+  it("has an entry, with a hint and art, for every crop, fish and Dish", () => {
     const entries = collectionGroups().flatMap((g) => g.entries.map((e) => ({ ...e, sized: g.sized })));
-    expect(entries.map((e) => e.kind).sort()).toEqual([...Object.keys(crops), ...Object.keys(fish)].sort());
+    expect(entries.map((e) => e.kind).sort()).toEqual([...Object.keys(crops), ...Object.keys(fish), ...Object.keys(dishes)].sort());
     const unknown = itemOf("nothing-like-it").art;
     for (const e of entries) {
       expect(e.hint.length, e.kind).toBeGreaterThan(0);

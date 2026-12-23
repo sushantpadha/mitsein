@@ -459,6 +459,19 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
       (e) => (console.warn("Fishing didn't load:", e), (anglerAsked = false)),
     );
   }
+  // Cooking is a chunk of its own too, fetched when I first go to the Campfire to cook.
+  let cooking: import("./garden/cooking-ui").CookingUi | undefined;
+  /** Bumped when something else is used meanwhile. */
+  let cookAsk = 0;
+  const cancelCook = () => (cookAsk++, cooking?.cancel());
+  function useCampfire() {
+    const ask = ++cookAsk;
+    void import("./garden/cooking-ui").then((m) => {
+      if (closed || ask !== cookAsk) return;
+      cooking ??= m.cookingUi({ roomId, popups, view: () => onScreen, walking: (uid) => scene.walking(uid) });
+      cooking.use();
+    }, (e) => console.warn("Cooking didn't load:", e));
+  }
   // The Collection's book and its celebrations are a chunk of their own too, fetched when first needed.
   let collection: import("./collection-ui").CollectionUi | undefined;
   /** Bumped when something else is used meanwhile. */
@@ -518,7 +531,8 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     garden: useGarden,
     book: useBook,
     fish: () => angler?.focus(),
-    onuse: () => (taps.cancel(), gardenAsk++, garden?.cancel(), cancelBook()),
+    cook: useCampfire,
+    onuse: () => (taps.cancel(), gardenAsk++, garden?.cancel(), cancelBook(), cancelCook()),
   });
   // A tap on the floor uses a thing near it, else walks my Character there. One on a popup's backdrop never reaches the scene.
   const taps = floorTaps(scene.el, {
@@ -527,6 +541,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
       gardenAsk++;
       garden?.cancel();
       cancelBook();
+      cancelCook();
       return things.tap(at, k);
     },
   });
@@ -656,6 +671,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     if (following) followUp(view);
     for (const p of [...Object.values(panels), settings]) p.update(view);
     garden?.update();
+    cooking?.update();
     if (shown.letters.length || letters) withLetters((l) => l.update());
     const news = view.letters.filter((l) => l.inbox && !mail.has(l.id));
     // In a Focus nothing asks for attention: it waits for the Focus to end. A card already open just takes it in.
@@ -822,6 +838,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
   return () => {
     closed = true;
     garden?.dispose();
+    cooking?.dispose();
     collection?.dispose();
     angler?.dispose();
     popups.dispose();

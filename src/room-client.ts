@@ -12,6 +12,7 @@ import { gardenClient } from "./garden/client";
 import type { Envelope } from "./letters";
 import { lettersClient, watchLetters } from "./letters-client";
 import { fishingClient, type Found, type RawFishing } from "./garden/fishing-client";
+import { cookingClient } from "./garden/cooking-client";
 import type { PantryItem, RawCrop } from "./garden/growth";
 import { collectionClient } from "./collection-client";
 
@@ -276,6 +277,7 @@ export function roomClient(auth: SignedIn, store: Store, zone: () => string | un
     ...gardenClient(store, uid),
     ...lettersClient(store, uid),
     ...fishing,
+    ...cookingClient(store, uid),
     ...collectionClient(store, uid),
 
     /** Creates the profile on first sign-in. */
