@@ -5,8 +5,8 @@
 import { deskProps, icons, partyArt } from "./assets";
 import { deskLayout, DESK_H, propPlaces, ROOM_H, ROOM_W, WALL } from "./desk-layout";
 import { findPath, TOP } from "./paths";
-import { REACH, roomThings, thingsOnScreen } from "./things";
-import { roomFloor, spotAt } from "./places";
+import { REACH, sceneThings, thingsOnScreen } from "./things";
+import { sceneFloor, spotAt } from "./places";
 import type { RoomTheme } from "./room-client";
 import { h } from "./dom";
 import { type Box, type Ctx, entries, type Entry, onRegister, type Pt, type SceneId, scenes, sections } from "./layout-registry";
@@ -118,11 +118,10 @@ function applyValue(e: Entry, value: unknown, root: HTMLElement) {
 /** Takes the last editor's listeners and timer off the page: the Room can be opened again without a reload. */
 let detach: (() => void) | undefined;
 
-export function attachEditor(scene: HTMLElement, extra?: HTMLElement) {
+export function attachEditor(scene: HTMLElement, extra?: HTMLElement, showScene?: (id: SceneId) => void) {
   detach?.();
   const saved = load();
   const sprites = (saved.sprites ??= {});
-  const root = (e: Entry) => ((e.scene ?? "room") === "room" ? scene : document.body);
   let current: SceneId = "room";
   const save = () => {
     const now = snapshot(), code: Saved = { values: {}, notes: [] };
@@ -217,9 +216,11 @@ export function attachEditor(scene: HTMLElement, extra?: HTMLElement) {
   const layer = (z: string) => ({ position: "absolute", left: "0", top: "0", width: `${ROOM_W}px`, height: `${ROOM_H}px`, zIndex: z, pointerEvents: "none" });
   const overlay = document.createElementNS(SVGNS, "svg");
   overlay.setAttribute("data-editor", "");
+  // Shown whichever scene is.
+  overlay.setAttribute("data-in", "both");
   overlay.setAttribute("viewBox", `0 0 ${ROOM_W} ${ROOM_H}`);
   Object.assign(overlay.style, layer("1000"), { overflow: "hidden" });
-  const grabs = h("div", { class: "layout-grabs", "data-editor": "", style: { ...layer("1001"), overflow: "hidden" } });
+  const grabs = h("div", { class: "layout-grabs", "data-editor": "", "data-in": "both", style: { ...layer("1001"), overflow: "hidden" } });
   // A finger on a Desk prop drags it instead of scrolling; the "Working on" sign shows so it can be placed.
   const style = h("style", {}, ".scene [data-prop] { touch-action: none; pointer-events: auto !important; } .scene .desk-sign { visibility: visible; }");
   scene.append(overlay, grabs, style);
@@ -305,7 +306,7 @@ export function attachEditor(scene: HTMLElement, extra?: HTMLElement) {
   /** The floor as walks see it, for the Desks and theme on screen. */
   const walkFloor = () => {
     const desks = scene.querySelectorAll(".desk").length || 1;
-    return roomFloor(desks, (scene.dataset.theme ?? "lofi") as RoomTheme);
+    return sceneFloor(current, desks, (scene.dataset.theme ?? "lofi") as RoomTheme);
   };
   /** Red where a Character can't stand, around where its feet would be. */
   const drawBlocked = () => {
@@ -329,11 +330,11 @@ export function attachEditor(scene: HTMLElement, extra?: HTMLElement) {
   const walkLine = document.createElementNS(SVGNS, "polyline");
   for (const [k, v] of Object.entries({ fill: "none", stroke: "#4f8", "stroke-width": "0.8" })) walkLine.setAttribute(k, v);
   scene.addEventListener("pointermove", (ev) => {
-    const me = scene.querySelector<HTMLElement>(".character-btn.me");
-    if (!show.has("path") || current !== "room" || dragging || !me?.style.left) return walkLine.setAttribute("points", "");
+    const me = scene.querySelector<HTMLElement>(`.character-btn.me[data-in="${current}"]`);
+    if (!show.has("path") || dragging || !me?.style.left) return walkLine.setAttribute("points", "");
     const floor = walkFloor(), from = placed(me)!;
     // Where a tap here would end up.
-    const to = spotAt(floor, toRoom(ev), [...scene.querySelectorAll<HTMLElement>(".character-btn:not(.me)")].flatMap((el) => placed(el) ?? []));
+    const to = spotAt(floor, toRoom(ev), [...scene.querySelectorAll<HTMLElement>(`.character-btn:not(.me)[data-in="${current}"]`)].flatMap((el) => placed(el) ?? []));
     walkLine.setAttribute("points", findPath(floor, from, to).map((p) => `${p.x + 8},${p.y + 15}`).join(" "));
   });
 
@@ -347,7 +348,7 @@ export function attachEditor(scene: HTMLElement, extra?: HTMLElement) {
       for (const [k, v] of Object.entries({ x, y, width: w, height: hh, fill: "none", stroke: "#f6f", "stroke-width": "0.5", ...extra })) el.setAttribute(k, String(v));
       overlay.append(el);
     };
-    for (const t of roomThings) {
+    for (const t of sceneThings[current]) {
       const b = t.box(c);
       rect(b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0, {});
       rect(b.x0 - r, b.y0 - r, b.x1 - b.x0 + 2 * r, b.y1 - b.y0 + 2 * r, { rx: String(r), "stroke-width": "0.3", "stroke-dasharray": "1 1" });
@@ -363,10 +364,10 @@ export function attachEditor(scene: HTMLElement, extra?: HTMLElement) {
     overlay.replaceChildren();
     grabs.replaceChildren();
     const ctx = context(), db = ctx.desksBottom;
+    if (show.has("blocked")) drawBlocked();
+    if (show.has("path")) overlay.append(walkLine);
+    if (show.has("taps")) drawThings();
     if (current === "room") {
-      if (show.has("blocked")) drawBlocked();
-      if (show.has("path")) overlay.append(walkLine);
-      if (show.has("taps")) drawThings();
       if (show.has("wall")) overlay.append(line(0, WALL, ROOM_W, WALL, "#7cf"), text(2, WALL - 1, `WALL ${WALL}`, "#7cf"));
       if (show.has("walkup")) overlay.append(line(0, db - 12, ROOM_W, db - 12, "#fd6", { "stroke-dasharray": "2 1" }), text(2, db - 13, `walk-up front ${db - 12} (desksBottom - 12)`, "#fd6"));
       for (const n of saved.notes) {
@@ -385,7 +386,7 @@ export function attachEditor(scene: HTMLElement, extra?: HTMLElement) {
     const num = h("input", { type: "number", step: String(e.step), "aria-label": e.name, style: { width: "4em" } });
     range.value = num.value = String(e.get());
     const set = (from: HTMLInputElement) => {
-      applyValue(e, Number(from.value), root(e));
+      applyValue(e, Number(from.value), scene);
       range.value = num.value = String(e.get());
       drawOverlay();
     };
@@ -403,7 +404,7 @@ export function attachEditor(scene: HTMLElement, extra?: HTMLElement) {
     const numbers = here.filter((e): e is Extract<Entry, { type: "number" }> => e.type === "number");
     const titles = new Set([...numbers.flatMap((e) => e.section ?? []), ...sections.keys()]);
     const picker = h("select", { "aria-label": "Scene" }, ...[...scenes].map(([id, t]) => h("option", { value: id, selected: id === current }, t)));
-    picker.addEventListener("change", () => ((current = picker.value as SceneId), render()));
+    picker.addEventListener("change", () => ((current = picker.value as SceneId), showScene?.(current), render()));
     const toggle = h("button", { type: "button", "aria-expanded": String(open), onclick: () => ((open = !open), drawPanel()) }, `Layout Editor ${open ? "▾" : "▸"}`);
     // Hidden, not removed, while collapsed: the sections keep themselves up to date only while on the page.
     const body = h("div", { hidden: !open },
@@ -442,7 +443,7 @@ export function attachEditor(scene: HTMLElement, extra?: HTMLElement) {
   }
   // Applies the saved edits, in registration order (a value that follows another comes after it).
   onRegister((e) => {
-    if (e && e.name in saved.values) applyValue(e, saved.values[e.name], root(e));
+    if (e && e.name in saved.values) applyValue(e, saved.values[e.name], scene);
     render();
   });
   // Desks and the Football move with the live Room; keep the outlines on them.

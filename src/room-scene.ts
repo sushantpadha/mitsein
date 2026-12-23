@@ -20,9 +20,11 @@ import { lightPhase } from "./lighting";
 import { applyLighting, memberColor, memberStyle } from "./theme";
 import { paintWeather, weatherSlot } from "./weather-view";
 import { drinkInfo, drinkName, drinkOf, type DrinkKind } from "./drinks";
-import { fillLegs, floorOf, gestureCut, gestureReturn, gestureWalk, wayRound, type From } from "./physical-walk";
+import { across, fillLegs, floorOf, frames, gestureCut, gestureReturn, gestureWalk, type From, type Leg } from "./physical-walk";
+import { doorSpot, GARDEN_DOOR, ROOM_DOOR } from "./garden/layout";
+import type { SceneId } from "./layout-registry";
 import { roomFloor, type Where } from "./places";
-import { canUse, roomThings, type ThingId } from "./things";
+import { allThings, canUse, type ThingId } from "./things";
 import { BOTTLE_FULL, MUG_FULL, type Character, type RoomTheme, type Vessel } from "./room-client";
 import type { EventView, MemberView, RoomView } from "./view-model";
 
@@ -118,6 +120,8 @@ export interface SceneHandlers {
   onSip?(drink: Vessel): void;
   /** Someone's drink starts to fill at the machine. */
   onPour?(by: string, drink: Vessel): void;
+  /** Another scene came on screen. */
+  onView?(scene: SceneId): void;
   /** My Character stopped at the coffee machine and needs the Drink choice; `cancel` sends it home. */
   onChoose?(cancel: () => void): void;
 }
@@ -199,7 +203,7 @@ const rug = (style: Record<string, string>) => {
   return el;
 };
 const WIN = { x: 52, y: 4, w: 72, h: 28 };
-const OFFICE_WIN = { x: 28, y: 7, w: 20, h: 22 };
+const OFFICE_WIN = { x: 38, y: 7, w: 12, h: 22 };
 /** The ledge along the foot of a window, over its frame. */
 const sillOf = (w: typeof WIN) => ({ x: w.x, y: w.y + w.h - 2, w: w.w, h: 4 });
 /** Theme A, Lofi night: planks, wall, a night window with moon and skyline, string lights, rug. */
@@ -285,6 +289,18 @@ function christmas() {
     bg({ inset: "0", background: "radial-gradient(circle at 50% 10%,rgba(160,200,255,.16),transparent 55%), radial-gradient(circle at 12% 85%,rgba(255,210,120,.18),transparent 35%)", mixBlendMode: "screen", zIndex: "999", pointerEvents: "none" }),
   ];
 }
+/** A plank hut round the Door, so that it doesn't stand in the Beach's sea. Moves with the Door in the Layout Editor. */
+function hut() {
+  const part = (x: number, y: number, w: number, hh: number, style: Record<string, string>) => {
+    const el = bg({ left: `${ROOM_DOOR.x + x}px`, top: `${ROOM_DOOR.y + y}px`, width: `${w}px`, height: `${hh}px`, ...style });
+    el.dataset.hut = "";
+    return el;
+  };
+  return [
+    part(-10, -25, 20, 26, { background: "repeating-linear-gradient(90deg,#c99a68 0 3px,#b4855a 3px 4px)" }),
+    part(-12, -31, 24, 7, { background: "repeating-linear-gradient(90deg,#d9b45c 0 2px,#b8913f 2px 3px)", clipPath: "polygon(25% 0,75% 0,100% 100%,0 100%)" }),
+  ];
+}
 /** Theme D, Beach: sand, sunset sky, sea with rolling waves, striped towel under the Couch. */
 function beach() {
   return [
@@ -303,6 +319,7 @@ function beach() {
     weatherSlot("air", { x: 0, y: 0, w: ROOM_W, h: 38 }, "beach"),
     weatherSlot("sill", { x: 0, y: 38, w: ROOM_W, h: 5 }, "beach"),
     weatherSlot("label", { x: 0, y: 0, w: ROOM_W, h: 38 }, "beach"),
+    ...hut(),
     rug({ left: `${COUCH.x - 10}px`, top: `${COUCH.feet - 13}px`, width: `${COUCH.w + 20}px`, height: "26px", borderRadius: "2px", background: "repeating-linear-gradient(90deg,#e5484d 0 6px,#fbf5ef 6px 12px)" }),
     bg({ inset: "0", background: "radial-gradient(circle at 50% 0%,rgba(255,200,140,.3),transparent 60%)", mixBlendMode: "screen", zIndex: "999", pointerEvents: "none" }),
   ];
@@ -405,6 +422,8 @@ interface Parts {
   awayMs: number;
   /** A motion to play next, if it can (a received "drink water"). */
   queued?: Motion;
+  /** The scene it shows in; while crossing by the Door, not yet where its Member is. */
+  scene: SceneId;
   /** Its place at its Desk; a walk from there stands up and a walk back sits down. */
   atDesk?: Pt;
   /** Sips last seen, to play a drink when someone else's level drops. */
@@ -429,7 +448,15 @@ export function createScene(handlers: SceneHandlers) {
   const radio = named(usable(stand(furniture.radio, RADIO.x, RADIO.y), "radio", "Radio", use("radio")), "radio");
   const arcade = named(usable(stand(furniture.arcade, ARCADE.x, ARCADE.y), "arcade", "Arcade", use("arcade")), "arcade");
   // Day and night: one tint over the whole stage from my own clock, swapped only when the phase changes.
-  const light = h("div", { class: "light", "aria-hidden": "true" });
+  const light = h("div", { class: "light", "data-in": "both", "aria-hidden": "true" });
+  // The Door: on the Room's back wall, with who is outside over it, and in the Garden's house wall.
+  const door = named(usable(stand(furniture.door, ROOM_DOOR.x, ROOM_DOOR.y), "door", "Door to the Garden", use("door")), "door");
+  const doorOut = named(usable(stand(furniture.door, GARDEN_DOOR.x, GARDEN_DOOR.y), "garden-door", "Door to the Room", use("garden-door")), "garden door");
+  door.style.zIndex = doorOut.style.zIndex = "1";
+  doorOut.dataset.in = "garden";
+  const doorSign = h("div", { class: "door-sign", "aria-hidden": "true" });
+  let outsideKey = "";
+  el.dataset.view = "room";
   const couch = named(usable(sprite(furniture.couch), "couch", "Couch", use("couch")), "couch");
   place(couch, COUCH.x, COUCH.y, COUCH.feet);
   // The Focus Plant: its sprite changes with the Room's total Focus (see update).
@@ -446,8 +473,46 @@ export function createScene(handlers: SceneHandlers) {
     arcade,
     focusPlant,
     radio,
+    door,
+    doorSign,
+    doorOut,
     light,
   );
+  // The Garden's drawing is its own chunk, fetched when first needed. Until it arrives (or if it can't), the lawn is plain.
+  let garden: import("./garden/scene").Garden | undefined;
+  let fetching = false;
+  function loadGarden() {
+    if (garden || fetching) return;
+    fetching = true;
+    import("./garden/scene").then(
+      (m) => {
+        garden = m.gardenScene();
+        el.prepend(...garden.els);
+        if (last) (garden.update(last), paintWeather(el, last));
+      },
+      (e) => (console.warn("The Garden didn't load:", e), setTimeout(() => (fetching = false), 10_000)),
+    );
+  }
+  /** My uid, and the scene `?edit` holds on screen instead of my Character's. */
+  let mine = "";
+  let held: SceneId | undefined;
+  const shown = (): SceneId => held ?? parts.get(mine)?.scene ?? "room";
+  /** Shows the scene my Character is in. A focus left behind goes to the Door on this side. */
+  function follow() {
+    const scene = shown();
+    if (scene === "garden") loadGarden();
+    if (el.dataset.view === scene) return;
+    const focus = el.ownerDocument.activeElement as HTMLElement | null;
+    el.dataset.view = scene;
+    el.querySelector(".floor-mark")?.remove();
+    handlers.onView?.(scene);
+    if (focus && el.contains(focus) && !focus.getClientRects().length) (scene === "garden" ? doorOut : door).focus({ preventScroll: true });
+    if (last) el.setAttribute("aria-label", `${last.name} ${scene === "garden" ? "Garden" : "Room"}`);
+  }
+  function setScene(p: Parts, scene: SceneId) {
+    p.scene = p.character.dataset.in = p.bubbles.dataset.in = scene;
+    follow();
+  }
   const myGamer = () => {
     const me = last?.members.find((m) => m.isMe);
     return !!me && me.timer.phase === "break" && atArcade(me.activity);
@@ -498,8 +563,9 @@ export function createScene(handlers: SceneHandlers) {
     p = {
       desk, sign, party, deskTop, chair, character, sprite: h("span"), tag, badge, badgeKey: "", mug, bottle, bubbles, marshmallow, paws, held, carry,
       deskKey: "", spriteKey: "", bubbleKey: "", pose: "desk", face: "front", state: "", act: "", phys: false, pos: m.spot.atDesk,
-      walking: false, fading: false, seen: false, awayMs: 0,
+      walking: false, fading: false, seen: false, awayMs: 0, scene: "room",
     };
+    character.dataset.in = bubbles.dataset.in = "room";
     character.prepend(p.sprite);
     for (const e of [chair, character]) e.style.setProperty("--member", memberColor(m.desk));
     el.append(desk, sign, chair, character, held, paws, bubbles);
@@ -515,28 +581,31 @@ export function createScene(handlers: SceneHandlers) {
   function put(p: Parts, at: Pt) {
     p.pos = at;
     // Finding its way past the back of the Couch, it goes behind it, as the Couch draws in front of whoever is there.
-    const behind = p.free && p.pose !== "couch" && p.where?.pose !== "couch" && at.y + 16 < COUCH.feet && at.x + 15 > COUCH.x && at.x + 1 < COUCH.x + COUCH.w;
+    const behind = p.scene === "room" && p.free && p.pose !== "couch" && p.where?.pose !== "couch" && at.y + 16 < COUCH.feet && at.x + 15 > COUCH.x && at.x + 1 < COUCH.x + COUCH.w;
     place(p.character, at.x, at.y, behind ? Math.min(characterZ(at), COUCH.feet - 1) : characterZ(at));
     place(p.bubbles, at.x + 8, at.y - 9);
   }
 
-  /** Walks along `waypoints` a few px per frame (or fades there), then calls `then`. */
-  function walk(p: Parts, waypoints: Pt[], then?: () => void, step = 3) {
+  /** Walks along `waypoints` a few px per frame (or fades there), by the Door where one says, then calls `then`. */
+  function walk(p: Parts, waypoints: Leg[], then?: () => void, step = 3) {
     clearInterval(p.walk);
     p.walk = undefined;
     const end = waypoints[waypoints.length - 1];
-    const frames = steps(waypoints, step);
+    const trail = frames(waypoints, step);
+    const goal = [...waypoints].reverse().find((q) => q.scene)?.scene;
+    if (goal === "garden") loadGarden();
     const isAtDesk = (at: Pt) => !!p.atDesk && at.x === p.atDesk.x && at.y === p.atDesk.y;
     const arrive = () => {
       p.walk = undefined;
       p.walking = p.fading = false;
+      if (goal) setScene(p, goal);
       put(p, end);
       paint(p);
-      if (frames.length && isAtDesk(end)) replay(p.sprite, "tilting");
+      if (trail.length && isAtDesk(end)) replay(p.sprite, "tilting");
       then?.();
     };
-    if (frames.length && isAtDesk(p.pos)) replay(p.sprite, "tilting");
-    if (!frames.length) return arrive();
+    if (trail.length && isAtDesk(p.pos)) replay(p.sprite, "tilting");
+    if (!trail.length) return arrive();
     if (reducedMotion()) {
       p.fading = true;
       paint(p);
@@ -546,12 +615,14 @@ export function createScene(handlers: SceneHandlers) {
     p.walking = true;
     let i = 0;
     p.walk = window.setInterval(() => {
-      const f = frames[i++];
-      if (f.x !== p.pos.x) p.face = f.x < p.pos.x ? "left" : "right";
-      if (i >= frames.length) {
+      const f = trail[i++];
+      if (f.x !== p.pos.x && !f.scene) p.face = f.x < p.pos.x ? "left" : "right";
+      if (i >= trail.length) {
         clearInterval(p.walk);
         return arrive();
       }
+      p.fading = !!f.fade;
+      if (f.scene && f.scene !== p.scene) setScene(p, f.scene);
       put(p, f);
       paint(p);
     }, 60);
@@ -770,7 +841,7 @@ export function createScene(handlers: SceneHandlers) {
     if (!ask) giver.trip?.();
     const legs = fillLegs(drink, gm, rm, view.members, view.theme, fromOf(giver));
     const { spot, machine } = legs;
-    const ms = (path: Pt[]) => steps(path, TRIP_STEP).length * 60;
+    const ms = (path: Leg[]) => frames(path, TRIP_STEP).length * 60;
     const plan = machinePlan(e.at);
     // After an ask the Mug is already in paw at the machine.
     const pick = ask ? 0 : ms(legs.there), atMachine = ask ? 0 : pick + 400 + ms(legs.toMachine), back = atMachine + plan.end;
@@ -797,7 +868,9 @@ export function createScene(handlers: SceneHandlers) {
     const snap = (at: Pt, face: Parts["face"]) => {
       clearInterval(giver.walk);
       giver.walk = undefined;
-      giver.walking = false;
+      giver.walking = giver.fading = false;
+      // Every stop of a fill is in the Room.
+      setScene(giver, "room");
       put(giver, at);
       giver.face = face;
       paint(giver);
@@ -812,8 +885,9 @@ export function createScene(handlers: SceneHandlers) {
       recv.phys = false;
       // From wherever the giver is to wherever they belong now: on time that's from the receiver's side, late it may be anywhere.
       const mine = giver.where!;
-      const onTime = giver.pos.x === spot.x && giver.pos.y === spot.y && goalKey(mine) === goalKey(gm.where);
-      const tuned = () => (onTime ? legs.home : mine.pose === "desk" ? lowRoute(giver.pos, mine.at, floor.all, floor.all, floor.without(e.from)) : path(giver.pos, mine.at));
+      const inside = giver.scene === "room" && mine.scene === "room";
+      const onTime = giver.scene === "room" && giver.pos.x === spot.x && giver.pos.y === spot.y && goalKey(mine) === goalKey(gm.where);
+      const tuned = () => (onTime ? legs.home : inside && mine.pose === "desk" ? lowRoute(giver.pos, mine.at, floor.all, floor.all, floor.without(e.from)) : toward(giver, mine.at, mine.scene));
       goHome(giver, mine, TRIP_STEP, tuned);
     };
     gestures.add(check);
@@ -847,12 +921,13 @@ export function createScene(handlers: SceneHandlers) {
     step(homeAt, finish);
   }
 
-  const goalKey = (w: Where) => `${w.pose} ${w.at.x},${w.at.y} ${w.placed}`;
+  const goalKey = (w: Where) => `${w.scene} ${w.pose} ${w.at.x},${w.at.y} ${w.placed}`;
   const floorNow = () => roomFloor(last!.members.length, last!.theme);
-  /** A walk between two points round the furniture. */
-  const path = (from: Pt, to: Pt) => wayRound(floorNow(), from, false, to, false);
   /** `p` as a walk starts: mid walk, it isn't on the Couch. */
-  const fromOf = (p: Parts): From => ({ pos: p.pos, pose: p.walk === undefined ? p.pose : "stand", free: !!p.free });
+  const fromOf = (p: Parts): From => ({ pos: p.pos, pose: p.walk === undefined ? p.pose : "stand", free: !!p.free, scene: p.scene });
+  /** A walk from wherever `p` shows to `at` in `scene`, round the furniture. */
+  const toward = (p: Parts, at: Pt, scene: SceneId = "room", couch = false, offCouch = fromOf(p).pose === "couch") =>
+    across({ at: p.pos, scene: p.scene, couch: offCouch }, { at, scene, couch }, floorNow());
 
   /**
    * Walks `p` from wherever it now shows to where its Member is, at `step` px a frame. Between the usual spots it keeps
@@ -860,9 +935,8 @@ export function createScene(handlers: SceneHandlers) {
    */
   function goTo(p: Parts, w: Where, step?: number, then?: () => void, tuned?: () => Pt[]) {
     const fromDesk = p.pose === "desk" || w.pose === "desk";
-    const free = w.placed || !!p.free;
-    const round = () => wayRound(floorNow(), p.pos, fromOf(p).pose === "couch", w.at, w.pose === "couch");
-    const legs = !free && tuned ? tuned() : !free ? route(p.pos, w.at, fromDesk ? p.atDesk : undefined) : round();
+    const free = w.placed || !!p.free || p.scene !== w.scene;
+    const legs = !free && tuned ? tuned() : !free ? route(p.pos, w.at, fromDesk ? p.atDesk : undefined) : toward(p, w.at, w.scene, w.pose === "couch");
     p.goal = goalKey(w);
     p.pose = w.pose;
     p.free = free;
@@ -891,7 +965,9 @@ export function createScene(handlers: SceneHandlers) {
   function walkHome(p: Parts, m: MemberView, floor: ReturnType<typeof floorOf>, mid: (b: Box) => number, arrived: () => void, then?: () => void) {
     const { placed, at, face } = m.where;
     const pose = m.where.pose;
-    const legs = placed ? path(p.pos, at) : pose === "desk" ? lowRoute(p.pos, at, floor.all, mid, floor.without(m.uid)) : wayRound(floorNow(), p.pos, false, at, pose === "couch");
+    const inside = p.scene === "room" && m.where.scene === "room";
+    const legs =
+      inside && !placed && pose === "desk" ? lowRoute(p.pos, at, floor.all, mid, floor.without(m.uid)) : toward(p, at, m.where.scene, pose === "couch", false);
     walk(p, legs, () => {
       arrived();
       p.face = face;
@@ -925,8 +1001,8 @@ export function createScene(handlers: SceneHandlers) {
     const trip = () => (end(), carry(p, kind, null), (p.act = ""), paint(p));
     p.trip = trip;
     // From the Desk by the tuned route, else (a Place, a Break spot, a walk under way) round the furniture.
-    const seated = p.pose === "desk" && !p.free && p.walk === undefined && !m.where.placed;
-    const legs = seated ? lowRoute(m.spot.atDesk, spot, floor.all, floor.without(m.uid)) : wayRound(floorNow(), p.pos, fromOf(p).pose === "couch", spot, false);
+    const seated = p.pose === "desk" && !p.free && p.walk === undefined && !m.where.placed && p.scene === "room";
+    const legs = seated ? lowRoute(m.spot.atDesk, spot, floor.all, floor.without(m.uid)) : toward(p, spot);
     if (!seated) p.free = true;
     if (p.pose !== "desk") p.pose = "stand";
     const home = (then?: () => void) => walkHome(p, m, floor, floor.all, () => (end(), (p.pose = m.where.pose), (p.free = m.where.placed)), then);
@@ -960,8 +1036,8 @@ export function createScene(handlers: SceneHandlers) {
   }
 
   /** An icon popping up and fading over a Character at `to`. */
-  function pop(kind: string, to: Pt, type = "action") {
-    const p = h("span", { class: `pop ${type}`, style: at(to), "aria-hidden": "true" }, actionIcon(kind));
+  function pop(kind: string, to: Pt, type = "action", scene: SceneId = "room") {
+    const p = h("span", { class: `pop ${type}`, style: at(to), "data-in": scene, "aria-hidden": "true" }, actionIcon(kind));
     el.append(p);
     setTimeout(() => p.remove(), 1200);
   }
@@ -1028,8 +1104,8 @@ export function createScene(handlers: SceneHandlers) {
       // A goal change (a Break) cuts it short: the Mug goes back at once.
       p.trip = () => ((live = false), free(), drop(), (p.trip = undefined), paint(p));
       p.ask = { to, level: 0, home };
-      const seated = p.pose === "desk" && !p.free && !m.where.placed;
-      const there = seated ? lowRoute(m.spot.atDesk, beside, floor.all, floor.without(uid), floor.without(to)) : wayRound(floorNow(), p.pos, p.pose === "couch", beside, false);
+      const seated = p.pose === "desk" && !p.free && !m.where.placed && p.scene === "room";
+      const there = seated ? lowRoute(m.spot.atDesk, beside, floor.all, floor.without(uid), floor.without(to)) : toward(p, beside, "room", false, p.pose === "couch");
       if (!seated) (p.free = true), (p.pose = "stand");
       walk(p, there, () => {
         if (!p.ask) return;
@@ -1063,7 +1139,8 @@ export function createScene(handlers: SceneHandlers) {
     },
     update(view: RoomView, selected: string | null, now: number) {
       last = view;
-      el.setAttribute("aria-label", `${view.name} Room`);
+      mine = view.members.find((m) => m.isMe)?.uid ?? "";
+      el.setAttribute("aria-label", `${view.name} ${shown() === "garden" ? "Garden" : "Room"}`);
       if (view.theme !== theme) {
         theme = view.theme;
         bgEls.forEach((b) => b.remove());
@@ -1071,6 +1148,7 @@ export function createScene(handlers: SceneHandlers) {
         el.prepend(...bgEls);
         el.dataset.theme = theme;
       }
+      garden?.update(view);
       paintWeather(el, view);
       const seen = new Set<string>();
       for (const m of view.members) {
@@ -1105,6 +1183,7 @@ export function createScene(handlers: SceneHandlers) {
             p.goal = goalKey(w);
             p.pose = w.pose;
             p.free = w.placed;
+            setScene(p, w.scene);
             put(p, w.at);
             p.face = w.face;
             paint(p);
@@ -1209,6 +1288,17 @@ export function createScene(handlers: SceneHandlers) {
         parts.delete(uid);
       }
       for (const check of gestures) check(view);
+      follow();
+      // Who is outside, by the Door and in its name.
+      const outside = view.members.filter((m) => m.where.scene === "garden");
+      const key2 = JSON.stringify(outside.map((m) => [m.name, m.desk, m.isMe]));
+      if (key2 !== outsideKey) {
+        outsideKey = key2;
+        doorSign.replaceChildren(...outside.map((m) => h("span", { style: memberStyle(view.members, m.uid) }, m.name)));
+        const names = outside.map((m) => (m.isMe ? "you" : m.name)).join(" and ");
+        door.setAttribute("aria-label", `Door to the Garden${names ? `. Outside: ${names}` : ""}`);
+      }
+      place(doorSign, ROOM_DOOR.x, ROOM_DOOR.y - spriteSize(furniture.door).h);
 
       // The Football: rolls from its old spot through its bounces to its new one when kicked.
       const f = view.football;
@@ -1254,7 +1344,7 @@ export function createScene(handlers: SceneHandlers) {
       // What can't be used now says so.
       const phaseNow = me?.timer.phase ?? "none";
       for (const thing of el.querySelectorAll<HTMLElement>("[data-thing]")) {
-        const row = roomThings.find((t) => t.id === thing.dataset.thing)!;
+        const row = allThings().find((t) => t.id === thing.dataset.thing)!;
         thing.setAttribute("aria-disabled", String(canUse(row.when, phaseNow) === "no"));
       }
       const lit = (view.light ?? lightPhase(new Date(now)));
@@ -1262,6 +1352,15 @@ export function createScene(handlers: SceneHandlers) {
       if (light.className !== phase) light.className = phase;
       applyLighting(lit);
     },
+    /** The scene on screen. */
+    shown,
+    /** For `?edit`: holds `scene` on screen wherever my Character is. */
+    show(scene: SceneId) {
+      held = scene;
+      follow();
+    },
+    /** Fetches the Garden's drawing ahead of going there. */
+    preload: loadGarden,
     /** Makes `motion` the next working motion of `uid`'s Character, if it is seated and can play it. */
     queueMotion(uid: string, motion: Motion) {
       const p = parts.get(uid);
@@ -1308,6 +1407,7 @@ export function createScene(handlers: SceneHandlers) {
       rest(recv, rm);
       giver.character.style.setProperty("--lean", `${-side}px`);
       const set = (p: Parts, act: string) => ((p.act = act), paint(p));
+      const scene = rm.where.scene;
       let done = false;
       const check = (v: RoomView) => void (gestureCut(v.members, e.from, rm) && finish());
       const finish = () => {
@@ -1326,11 +1426,12 @@ export function createScene(handlers: SceneHandlers) {
       const step = (ms: number, f: () => void) =>
         setTimeout(() => !done && (now() - e.at > WALKUP_MS ? finish() : f()), Math.max(0, e.at + ms - now()));
       // A walk-up leg takes ~2 s (33 frames) however far apart they are.
-      const pace = (path: Pt[]) => Math.max(3, steps(path, 1).length / 33);
+      const pace = (path: Leg[]) => Math.max(3, frames(path, 1).length / 33);
       const arrive = () => {
         clearInterval(giver.walk);
         giver.walk = undefined;
-        giver.walking = false;
+        giver.walking = giver.fading = false;
+        setScene(giver, scene);
         put(giver, spot);
         giver.face = side > 0 ? "left" : "right";
         paint(giver);
@@ -1346,31 +1447,39 @@ export function createScene(handlers: SceneHandlers) {
         set(giver, "giver blushing");
         set(recv, "blushing");
         // From where they touch: the giver's front edge, at mouth height.
-        pop("heart", { x: spot.x - side * (kind === "hug" ? 6 : 7), y: spot.y + 7 });
+        pop("heart", { x: spot.x - side * (kind === "hug" ? 6 : 7), y: spot.y + 7 }, "action", scene);
       });
       step(6500, finish);
     },
-    /** Plays an Action or Reaction flying from sender to receiver, then popping. Uses where the Characters are now. */
+    /**
+     * Plays an Action or Reaction flying from sender to receiver, then popping. Uses where the Characters are now; to
+     * someone in the other scene it leaves and arrives by the Door.
+     */
     fly(e: EventView, _view?: RoomView) {
       const posOf = (uid: string) => {
-        const c = parts.get(uid)?.character;
-        return c && { x: parseFloat(c.style.left), y: parseFloat(c.style.top) };
+        const p = parts.get(uid);
+        return p && { x: parseFloat(p.character.style.left), y: parseFloat(p.character.style.top), scene: p.scene };
       };
       const from = posOf(e.from);
       const to = posOf(e.to);
       if (!from || !to) return;
-      if (reducedMotion()) return pop(e.kind, to, e.type);
-      const shot = h("span", { class: `projectile ${e.type}`, style: at(from), "aria-hidden": "true" }, actionIcon(e.kind));
+      const landed = () => pop(e.kind, to, e.type, to.scene);
+      if (reducedMotion()) return landed();
       const sender = e.type === "action" && last && memberStyle(last.members, e.from);
-      if (sender) shot.style.cssText += sender;
-      el.append(shot);
-      const win = el.ownerDocument.defaultView ?? window;
-      win.requestAnimationFrame(() =>
-        win.requestAnimationFrame(() => {
-          Object.assign(shot.style, at(to));
-          setTimeout(() => (shot.remove(), pop(e.kind, to, e.type)), 700);
-        }),
-      );
+      const shoot = (a: Pt, b: Pt, scene: SceneId, then: () => void) => {
+        const shot = h("span", { class: `projectile ${e.type}`, style: at(a), "data-in": scene, "aria-hidden": "true" }, actionIcon(e.kind));
+        if (sender) shot.style.cssText += sender;
+        el.append(shot);
+        const win = el.ownerDocument.defaultView ?? window;
+        win.requestAnimationFrame(() =>
+          win.requestAnimationFrame(() => {
+            Object.assign(shot.style, at(b));
+            setTimeout(() => (shot.remove(), then()), 700);
+          }),
+        );
+      };
+      if (from.scene === to.scene) return shoot(from, to, to.scene, landed);
+      shoot(from, doorSpot(from.scene), from.scene, () => shoot(doorSpot(to.scene), to, to.scene, landed));
     },
   };
 }

@@ -5,6 +5,7 @@ import {
   arcadeSpot, ARCADE, bodyAt, COUCH_BLOCK, couchSpot, deskLayout, footballSpot, GIFTS, RADIO, REFILL_MACHINE, ROOM_H, ROOM_W,
   standSpot, TALL_PLANT_LEFT, TALL_PLANT_RIGHT, WATER_STATION, XMAS_TREE, type Box,
 } from "./desk-layout";
+import { gardenFloor } from "./garden/layout";
 import type { SceneId } from "./layout-registry";
 import { floor, nearest, type Floor } from "./paths";
 import type { RoomTheme } from "./room-client";
@@ -59,6 +60,9 @@ export function roomFloor(count: number, theme: RoomTheme): Floor {
   return floor(desks, boxes, [{ ...COUCH_BLOCK }]);
 }
 
+/** The solid map of either scene; `count` Desks and `theme` are the Room's. */
+export const sceneFloor = (scene: SceneId, count: number, theme: RoomTheme) => (scene === "garden" ? gardenFloor() : roomFloor(count, theme));
+
 /** Two Characters this close hide each other. */
 export const overlaps = (a: Pt, b: Pt) => Math.abs(a.x - b.x) < 14 && Math.abs(a.y - b.y) < 10;
 /** The nearest walkable point to `p` clear of `held`, rather beside them than above or below. */
@@ -96,16 +100,18 @@ function usual(m: MemberView, members: MemberView[], football: Pt, placed: Set<M
  */
 export function whereAll(members: MemberView[], football: Pt, theme: RoomTheme): Where[] {
   const counts = (m: MemberView) =>
-    !!m.place && m.place.scene === "room" && m.presence === "online" && (m.timer.phase === "none" || (m.timer.phase === "break" && m.activity === "stand"));
+    !!m.place && m.presence === "online" && (m.timer.phase === "none" || (m.timer.phase === "break" && m.activity === "stand"));
   const placed = new Set(members.filter(counts));
   const out = new Map<MemberView, Where>(members.filter((m) => !placed.has(m)).map((m) => [m, usual(m, members, football, placed)]));
-  if (placed.size) {
-    const f = roomFloor(members.length, theme);
-    const held = [...out.values()].filter((w) => w.pose !== "play").map((w) => w.at);
-    for (const m of [...placed].sort((a, b) => a.place!.at - b.place!.at || (a.uid < b.uid ? -1 : 1))) {
+  for (const scene of ["room", "garden"] as const) {
+    const here = [...placed].filter((m) => m.place!.scene === scene);
+    if (!here.length) continue;
+    const f = sceneFloor(scene, members.length, theme);
+    const held = [...out.values()].filter((w) => w.scene === scene && w.pose !== "play").map((w) => w.at);
+    for (const m of here.sort((a, b) => a.place!.at - b.place!.at || (a.uid < b.uid ? -1 : 1))) {
       const at = freeSpot(f, m.place!, held);
       held.push(at);
-      out.set(m, { scene: "room", at, pose: "stand", face: "front", placed: true });
+      out.set(m, { scene, at, pose: "stand", face: "front", placed: true });
     }
   }
   return members.map((m) => out.get(m)!);
@@ -114,10 +120,14 @@ export function whereAll(members: MemberView[], football: Pt, theme: RoomTheme):
 /** The nearest reachable spot clear of `held` for a Character with its feet at `tap` (Room px). */
 export const spotAt = (f: Floor, tap: Pt, held: Pt[]): Pt => freeSpot(f, { x: tap.x - 8, y: tap.y - 15 }, held);
 
-/** Where a tap on the floor would send my Character (see `spotAt`). Null when I can't walk: on a Focus, or appearing Away. */
-export function landing(view: RoomView, tap: Pt): (Pt & { scene: SceneId }) | null {
+/**
+ * Where a tap on the floor of `shown` (the scene on screen) would send my Character (see `spotAt`). Null when I can't
+ * walk: on a Focus, or appearing Away.
+ */
+export function landing(view: RoomView, tap: Pt, shown?: SceneId): (Pt & { scene: SceneId }) | null {
   const me = view.members.find((m) => m.isMe);
   if (!me || me.timer.phase === "focus" || me.manualAway) return null;
-  const held = view.members.filter((m) => !m.isMe && m.where.pose !== "play").map((m) => m.where.at);
-  return { scene: "room", ...spotAt(roomFloor(view.members.length, view.theme), tap, held) };
+  const scene = shown ?? me.where.scene;
+  const held = view.members.filter((m) => !m.isMe && m.where.scene === scene && m.where.pose !== "play").map((m) => m.where.at);
+  return { scene, ...spotAt(sceneFloor(scene, view.members.length, view.theme), tap, held) };
 }

@@ -2,6 +2,7 @@
 // Build them with real Room client calls, so they can't drift from the product. Adding one: add to `scenes`.
 import { addDays, seasonOf, weatherOn, type Season, type Weather } from "../calendar";
 import { createClock, type Clock } from "../clock";
+import { GARDEN_DOOR_SPOT, plotSpot, PLOTS } from "../garden/layout";
 import { memoryServer } from "../memory-store";
 import { roomClient, type Character, type Presence, type RoomTheme } from "../room-client";
 import type { BreakActivity } from "../timers";
@@ -108,6 +109,21 @@ function outside(theme: RoomTheme, season: Season, weather: Weather, title: stri
       clock.set(Date.parse(`${dayWith(roomId, season, weather)}T14:00:00`));
       await keepOnline();
       await alice.client.startFocus(roomId);
+    },
+  };
+}
+
+/** `alice` and `bob` out in the Garden on such an afternoon. */
+function garden(season: Season, weather: Weather, title: string): Scene {
+  return {
+    name: `garden-${season}`,
+    title,
+    people: ["alice", "bob"],
+    async build({ roomId, clock, keepOnline, people: { alice, bob } }) {
+      clock.set(Date.parse(`${dayWith(roomId, season, weather)}T14:00:00`));
+      await keepOnline();
+      await alice.client.walkTo(roomId, { scene: "garden", ...plotSpot(PLOTS[1]) });
+      await bob.client.walkTo(roomId, { scene: "garden", x: 72, y: 118 });
     },
   };
 }
@@ -263,6 +279,27 @@ export const scenes: Scene[] = [
       await bob.client.setBirthday(roomId, today);
       await cara.client.setBirthday(roomId, "07-21");
     },
+  },
+  garden("spring", "clear", "The Garden on a spring day"),
+  garden("summer", "cloudy", "The Garden, a cloudy summer day"),
+  garden("autumn", "rain", "The Garden in autumn rain"),
+  garden("winter", "snow", "The Garden under snow"),
+  {
+    name: "apart",
+    title: "Bob in the Garden, you in the Room (try &as=bob)",
+    people: ["alice", "bob"],
+    build: ({ roomId, people: { bob } }) => bob.client.walkTo(roomId, { scene: "garden", ...GARDEN_DOOR_SPOT }),
+  },
+  {
+    name: "hug-garden",
+    title: "A Hug to someone out in the Garden",
+    people: ["alice", "bob"],
+    async build({ roomId, people: { alice, bob } }) {
+      await alice.client.startBreak(roomId);
+      await bob.client.startBreak(roomId);
+      await bob.client.walkTo(roomId, { scene: "garden", x: 66, y: 112 });
+    },
+    clicks: HUG,
   },
   { name: "three", title: "Three Members", people: ["alice", "bob", "cara"], build: ({ roomId, people }) => people.cara.client.startFocus(roomId) },
   { name: "four", title: "Four Members", people: ["alice", "bob", "cara", "dev"], build: ({ roomId, people }) => people.dev.client.startBreak(roomId) },

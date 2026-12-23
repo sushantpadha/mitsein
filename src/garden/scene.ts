@@ -1,0 +1,168 @@
+// Draws the Garden under the Characters: sky, house wall and fence, lawn and path by season, the empty Plots, the
+// Pond, the Campfire and the Mailbox, with the weather over it all. Its own chunk: import it with `import()`.
+// The Door is in room-scene.ts. A new prop is a sprite in garden-art.ts and a line in `draw`.
+import { spriteSize } from "../assets";
+import { floorZ, ROOM_H, ROOM_W } from "../desk-layout";
+import { h, svg } from "../dom";
+import type { Season } from "../content/weather";
+import type { RoomView } from "../view-model";
+import { weatherSlot } from "../weather-view";
+import { bushes, campfire, flowers, houseWindow, lilypad, mailbox, reeds, treeline, trees, tufts } from "./garden-art";
+import { BUSH, CAMPFIRE, DECOR, MAILBOX, plotBox, PLOTS, POND, TREE } from "./layout";
+
+export interface Garden {
+  /** To go into the scene; each is marked as the Garden's. */
+  els: HTMLElement[];
+  update(view: RoomView): void;
+}
+
+/** Where the lawn starts, under the house wall and fence. */
+const LINE = 38;
+
+const looks: Record<Season, { sky: string; grass: string; speck: [string, string]; path: string; stone: string; soil: [string, string] }> = {
+  spring: { sky: "linear-gradient(#8ecdf0,#d9f1f7)", grass: "#86bb55", speck: ["#79ad4b", "#98ca63"], path: "#d8bd8c", stone: "#c4a576", soil: ["#8a5c3c", "#6d452d"] },
+  summer: { sky: "linear-gradient(#6fbdee,#c4e8f8)", grass: "#72a843", speck: ["#66993b", "#83b84e"], path: "#dcc08a", stone: "#c7a872", soil: ["#875738", "#68402a"] },
+  autumn: { sky: "linear-gradient(#f2c28e,#f8e2bd)", grass: "#b39a4a", speck: ["#a48a3f", "#c4ab57"], path: "#d3b184", stone: "#ba976b", soil: ["#7d5036", "#613b28"] },
+  winter: { sky: "linear-gradient(#aebfdc,#e3eaf5)", grass: "#e8eef7", speck: ["#d5dfee", "#ffffff"], path: "#c9c4c6", stone: "#aaa7b0", soil: ["#80624f", "#654b3e"] },
+};
+
+const box = (x: number, y: number, w: number, hh: number, style: Partial<CSSStyleDeclaration> = {}) =>
+  h("div", { class: "bg", style: { left: `${x}px`, top: `${y}px`, width: `${w}px`, height: `${hh}px`, ...style } });
+const sprite = (markup: string, x: number, y: number, z?: number) => {
+  const el = h("span", { class: "prop", style: { left: `${x}px`, top: `${y}px`, ...(z !== undefined && { zIndex: String(z) }) } });
+  el.append(svg(markup));
+  return el;
+};
+/** A sprite standing with its feet (bottom-centre) at x, y. */
+const stand = (markup: string, x: number, y: number) => {
+  const { w, h: hh } = spriteSize(markup);
+  return sprite(markup, Math.round(x - w / 2), y - hh, floorZ(y));
+};
+const named = (el: HTMLElement, name: string) => ((el.dataset.name = name), el);
+
+function draw(season: Season): HTMLElement[] {
+  const look = looks[season], snow = season === "winter";
+  const cap = (x: number, y: number, w: number) => (snow ? [box(x, y, w, 2, { background: "#fff", borderRadius: "2px" })] : []);
+
+  // Ground: two offset speckles over the grass, then the worn path from the Door down and across to the Pond and lawn.
+  const ground = box(0, LINE, ROOM_W, ROOM_H - LINE, {
+    background: `radial-gradient(circle,${look.speck[0]} 1px,transparent 1.3px) 0 0/11px 9px, radial-gradient(circle,${look.speck[1]} .8px,transparent 1.1px) 5px 4px/13px 11px, ${look.grass}`,
+  });
+  const paths = [[14, 39, 14, 15], [16, 46, 92, 10], [96, 50, 12, 62], [40, 112, 66, 7]].map(([x, y, w, hh]) =>
+    box(x, y, w, hh, { background: look.path, borderRadius: "4px", boxShadow: `0 0 0 1px ${look.stone}` }),
+  );
+  const stones = [[20, 42], [19, 49], [30, 50], [44, 49], [58, 51], [73, 50], [88, 49], [101, 56], [100, 68], [103, 80], [99, 92], [101, 104], [88, 114], [72, 115], [55, 114], [44, 115]].map(
+    ([x, y]) => box(x, y, 5, 3, { background: look.stone, borderRadius: "50%" }),
+  );
+
+  // Behind the lawn: the sky, far trees, the house on the left and a picket fence to the right of it.
+  const sky = box(0, 0, ROOM_W, LINE, { background: look.sky });
+  const far = [46, 56, 68, 77, 90, 99, 112, 122, 135, 144, 157, 167].map((x, i) => sprite(treeline[season], x - 2, 17 + ((i * 5) % 7)));
+  const hedge = box(44, 29, ROOM_W - 44, LINE - 29, { background: snow ? "#56766a" : season === "autumn" ? "#8a4a2a" : "#3d7038" });
+  const rail = (y: number) => box(44, y, ROOM_W - 44, 2, { background: "#8a5f42" });
+  const posts = Array.from({ length: 17 }, (_, i) => 47 + i * 8).flatMap((x) => [
+    box(x, 27, 3, 13, { background: "#c99a68", borderRadius: "1px 1px 0 0", boxShadow: "1px 0 0 #7c5236" }),
+    ...cap(x - 1, 26, 5),
+  ]);
+  const house = [
+    box(0, 13, 45, LINE - 11, { background: "repeating-linear-gradient(#ecd6ae 0 4px,#dfc498 4px 5px)", borderRight: "2px solid #8a5a3a" }),
+    box(0, 2, 49, 13, {
+      background: snow ? "repeating-linear-gradient(#f4f8ff 0 3px,#d3dfee 3px 4px)" : "repeating-linear-gradient(90deg,transparent 0 5px,#0002 5px 6px), repeating-linear-gradient(#b8524a 0 3px,#8f3a39 3px 4px)",
+      clipPath: "polygon(0 0,88% 0,100% 100%,0 100%)",
+    }),
+    box(0, 14, 49, 2, { background: snow ? "#fff" : "#6f2f33" }),
+    named(sprite(houseWindow, 30, 20), "house window"),
+    box(12, 40, 17, 3, { background: "#a98f6d", borderRadius: "1px" }),
+  ];
+
+  // The Plots: turned soil with furrows, empty until something is planted.
+  const plots = PLOTS.map((p, i) => {
+    const b = plotBox(p);
+    const el = box(b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0, {
+      background: `repeating-linear-gradient(${look.soil[0]} 0 2px,${look.soil[1]} 2px 3px)`,
+      border: `1px solid ${look.soil[1]}`,
+      borderRadius: "2px",
+      boxShadow: `0 0 0 1px ${snow ? "#fff" : "#b48a5a"}, 0 2px 0 0 #0002`,
+    });
+    return named(el, `plot ${i + 1}`);
+  });
+
+  // The Pond: a stony bank, water, and a lighter shallow; iced at the edges in winter.
+  const pond = box(POND.x, POND.y, POND.w, POND.h, {
+    borderRadius: "46% 50% 48% 44%",
+    background: snow
+      ? "radial-gradient(ellipse at 40% 40%,#dff1fb 0 20%,#a9d0ea 55%,#7fb0d6)"
+      : "radial-gradient(ellipse at 40% 40%,#86cfdd 0 18%,#57a8c8 55%,#3d86b0)",
+    boxShadow: `0 0 0 2px ${snow ? "#f4f8ff" : "#c3bdb4"}, 0 0 0 3px ${snow ? "#c4d4e8" : "#8b8690"}`,
+  });
+  pond.dataset.name = "pond";
+  for (const [x, y, w] of [[9, 10, 8], [28, 24, 10], [34, 8, 5]]) pond.append(box(x, y, w, 1, { background: "#ffffffb0" }));
+  if (!snow) pond.append(sprite(lilypad, 33, 18), sprite(lilypad, 12, 22));
+  if (season === "spring" || season === "summer") pond.append(box(36, 19, 2, 2, { background: "#f9b6cd", borderRadius: "50%" }));
+
+  const bloom = { spring: [flowers.pink, flowers.white], summer: [flowers.gold, flowers.pink], autumn: [flowers.mushroom, flowers.gold], winter: [] }[season];
+  const patches = [[4, 56], [9, 62], [3, 74], [110, 41], [116, 44], [164, 90], [157, 98], [30, 130], [112, 134], [106, 138], [52, 140], [60, 41], [4, 114]].flatMap(([x, y], i) =>
+    bloom.length ? [sprite(bloom[i % 2], x, y)] : [],
+  );
+  const grass = [[34, 60], [6, 88], [108, 96], [160, 74], [86, 122], [36, 108], [120, 140], [150, 134], [70, 136], [10, 68]].map(([x, y]) => sprite(tufts[season], x, y));
+
+  return [
+    sky,
+    ...far,
+    hedge,
+    rail(30),
+    rail(35),
+    ...posts,
+    ground,
+    ...paths,
+    ...stones,
+    ...house,
+    ...grass,
+    ...patches,
+    ...plots,
+    pond,
+    ...[[-5, -3, 4], [-1, 9, 16]].map(([dx, dy, feet]) => {
+      const el = sprite(reeds, POND.x + POND.w + dx, POND.y + dy, floorZ(POND.y + feet));
+      el.dataset.reeds = "";
+      return el;
+    }),
+    named(stand(campfire, CAMPFIRE.x, CAMPFIRE.y), "campfire"),
+    ...(snow ? [box(CAMPFIRE.x - 5, CAMPFIRE.y - 9, 10, 1, { background: "#fff" })] : []),
+    named(stand(mailbox, MAILBOX.x, MAILBOX.y), "mailbox"),
+    ...cap(MAILBOX.x - 4, MAILBOX.y - 13, 8),
+    named(stand(trees[season], TREE.x, TREE.y), "tree"),
+    named(stand(bushes[season], BUSH.x, BUSH.y), "bush"),
+    // A stone by where the path lamp will go, so the Decoration places don't look like holes.
+    box(DECOR.lamp.x - 3, DECOR.lamp.y - 2, 5, 3, { background: look.stone, borderRadius: "50%" }),
+  ];
+}
+
+/** The weather, over the whole scene: veil and clouds, what falls (in two halves, so enough of it), what has gathered. */
+function weather(): HTMLElement[] {
+  const veil = weatherSlot("veil", { x: 0, y: LINE, w: ROOM_W, h: ROOM_H - LINE }, "garden");
+  const sky = weatherSlot("sky", { x: 0, y: 0, w: ROOM_W, h: 22 }, "garden");
+  const air = [0, 1].map((i) => weatherSlot("air", { x: (i * ROOM_W) / 2, y: 0, w: ROOM_W / 2, h: ROOM_H }, "garden"));
+  // Falls in front of everyone, under the Lighting.
+  for (const a of air) a.style.zIndex = "940";
+  return [sky, veil, ...air, weatherSlot("sill", { x: 0, y: ROOM_H - 5, w: ROOM_W, h: 5 }, "garden"), weatherSlot("label", { x: 0, y: 0, w: ROOM_W, h: LINE }, "garden")];
+}
+
+export function gardenScene(): Garden {
+  const layer = () => {
+    const el = h("div", { class: "garden-layer", "data-in": "garden" });
+    // No box of its own, so what stands in it stacks among the Characters by z-index.
+    el.style.display = "contents";
+    return el;
+  };
+  const ground = layer(), sky = layer();
+  sky.append(...weather());
+  let season: Season | undefined;
+  return {
+    els: [ground, sky],
+    update(view) {
+      if (view.season === season) return;
+      season = view.season;
+      ground.replaceChildren(...draw(season));
+    },
+  };
+}
