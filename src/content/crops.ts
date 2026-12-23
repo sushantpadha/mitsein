@@ -17,6 +17,14 @@ export const crops = {
   carrot: { name: "Carrot", minutes: 100, hint: "The quickest thing a Plot can grow." },
   tomato: { name: "Tomato", minutes: 300, hint: "A seed that wants a good afternoon of Focus." },
   sunflower: { name: "Sunflower", minutes: 600, flower: true, hint: "The slowest seed, and worth the wait." },
+  strawberry: { name: "Strawberry", minutes: 200, seasons: ["spring"], hint: "Sweet, low and red, sown when things warm up." },
+  tulip: { name: "Tulip", minutes: 150, seasons: ["spring"], flower: true, hint: "A spring flower that closes like a cup." },
+  corn: { name: "Corn", minutes: 400, seasons: ["summer"], hint: "Grows taller than you, from a summer seed." },
+  blueberry: { name: "Blueberry", minutes: 240, seasons: ["summer"], hint: "A summer bush with a handful of small round fruit." },
+  pumpkin: { name: "Pumpkin", minutes: 500, seasons: ["autumn"], hint: "Big, round and orange, sown as the leaves turn." },
+  grape: { name: "Grapes", minutes: 360, seasons: ["autumn"], hint: "Climbs a stake in autumn and hangs in bunches." },
+  snowdrop: { name: "Snowdrop", minutes: 80, seasons: ["winter"], flower: true, hint: "A small white flower that doesn't mind the cold." },
+  leek: { name: "Leek", minutes: 180, seasons: ["winter"], hint: "Tall, green and white, sown in the cold." },
 } satisfies Record<string, Crop>;
 export type CropKind = keyof typeof crops;
 

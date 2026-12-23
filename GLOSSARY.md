@@ -122,7 +122,7 @@ The water in the Garden, where Members fish on a Break. Cast, wait for a bite, t
 _Avoid_: Lake, fishing game (as a name); it is not an Arcade minigame
 
 **Crop**:
-What grows in a Plot, from a free seed through sprout and growing to ripe. It grows with the whole Room's Focus time; a watering a day (worth more on someone else's) and rainy days add to it. Nothing wilts, and a ripe Crop waits until someone harvests it. Harvesting puts it in the Pantry.
+What grows in a Plot, from a free seed through sprout and growing to ripe. It grows with the whole Room's Focus time; a watering a day (worth more on someone else's) and rainy days add to it. Nothing wilts, and a ripe Crop waits until someone harvests it. Harvesting puts it in the Pantry. Carrot, tomato and sunflower can be planted all year, and each Season has two Crops of its own; a season limits what can be planted, never what keeps growing.
 _Avoid_: Plant (that is the Focus Plant), produce
 
 **Pantry**:
