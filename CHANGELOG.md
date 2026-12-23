@@ -15,6 +15,7 @@ All notable changes to Mitsein are recorded here. The format follows [Keep a Cha
 - Sit at your own Desk on a Break.
 - A Kiss or Hug walks to wherever the other person is: their Desk, the Couch or the open floor. You then go back to where you were.
 - Follow also walks you over to stand beside them when they tap the floor on a Break.
+- The Garden: tap the Door on the Room's back wall (or "Go to: Garden") to walk outside, with no timer or on a Break. Your view follows you, the Room shows who is out, and it has its own season, weather and Lighting. Starting a Focus brings you back. Actions, Kisses, Hugs and Fills work from either side of the Door.
 
 ### Changed
 

@@ -322,7 +322,11 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
   /** The last popup that only makes sense in one timer phase: it closes when mine leaves it. */
   let phased: { popup: Popup; phase: Timer["phase"] } | undefined;
   /** A thing in the Room, for a popup to point at. */
-  const thing = (id: ThingId) => scene.el.querySelector<HTMLElement>(`[data-thing="${id}"]`)!;
+  const thing = (id: ThingId) => {
+    const el = scene.el.querySelector<HTMLElement>(`[data-thing="${id}"]`)!;
+    // Out of sight in the other scene: point at the Door I can see.
+    return el.getClientRects().length ? el : scene.el.querySelector<HTMLElement>(`[data-thing="${scene.shown() === "garden" ? "garden-door" : "door"}"]`)!;
+  };
   const scene = createScene({
     onSelect: select,
     onDrink: (v) => {
@@ -330,6 +334,8 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
       if (m && !scene.busy(me.uid) && (v === "mug" ? m.mug.sips : m.bottle.sips)) ctx.drink(v);
     },
     onUse: (id) => things.use(id),
+    // A bubble points at something in the scene just left. A tap not yet sent was meant for it too.
+    onView: () => (popups.close(), taps.cancel()),
     onChoose: (cancel) => pickDrink(refillWith(cancel), myDrink(), cancel),
     // The scene's motions run on after the screen closes: they mustn't write or be heard then.
     onPour: (by, vessel) => !closed && hear(vessel === "mug" ? "pour" : "fill", by),
@@ -406,6 +412,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
   const things = thingUser({
     roomId,
     view: () => view,
+    scene: () => scene.shown(),
     offer: offerBreak,
     refill: { mug: refillMug, bottle: refillBottle },
     radio: popRadio,
@@ -437,6 +444,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
             hold: (hs) => ((effects = hs), lay()),
           }),
         ),
+        scene.show,
       );
     });
   const strip = createStrip(stripEl, select, (m) => timerText(m.timer), (away) => void client.setManualAway(roomId, away).catch((e) => console.warn("Away not saved:", e)));
@@ -564,6 +572,8 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     } else if (arcadeAsked && (arcadeReached || atArcade(playing))) arcadeAsked = false;
   }
   const tick = setInterval(refresh, 1000);
+  // The Garden's drawing, fetched once nothing else is going on, so that going out doesn't wait for it.
+  (window.requestIdleCallback ?? ((f: () => void) => setTimeout(f, 2000)))(() => !closed && scene.preload());
 
   // Events already here when the Room opens are history; later ones animate.
   let seen: Set<string> | null = null;

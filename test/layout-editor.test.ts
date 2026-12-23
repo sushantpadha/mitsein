@@ -69,6 +69,16 @@ const DEFAULTS = {
   STAND_LEFT: { x: -21, y: -2 },
   STAND_RIGHT: { x: 2, y: -2 },
   ARCADE_QUEUE: { x: 8, y: -17 },
+  // The Door and the Garden (src/garden/layout.ts).
+  ROOM_DOOR: { x: 29, y: 39 }, ROOM_DOOR_SPOT: { x: 18, y: 28 }, GARDEN_DOOR: { x: 20, y: 41 }, GARDEN_DOOR_SPOT: { x: 12, y: 30 },
+  ROOM_DOOR_PORCH: { x: 16, y: 56 }, GARDEN_DOOR_PORCH: { x: 12, y: 40 },
+  PLOT_1: { x: 46, y: 68 }, PLOT_2: { x: 68, y: 68 }, PLOT_3: { x: 90, y: 68 }, PLOT_4: { x: 46, y: 96 }, PLOT_5: { x: 68, y: 96 }, PLOT_6: { x: 90, y: 96 },
+  POND: { x: 118, y: 50, w: 52, h: 36 }, CAMPFIRE: { x: 136, y: 122 }, MAILBOX: { x: 42, y: 50 }, MAILBOX_SPOT: { x: 46, y: 36 },
+  MERCHANT: { x: 17, y: 100 }, MERCHANT_SPOT: { x: 10, y: 100 }, FESTIVAL: { x: 68, y: 132 }, TREE: { x: 163, y: 46 }, BUSH: { x: 167, y: 140 },
+  DECOR_LAMP: { x: 31, y: 68 }, DECOR_BENCH: { x: 17, y: 137 }, DECOR_FENCE: { x: 92, y: 37 },
+  FISHING_SPOTS_1: { x: 102, y: 56 }, FISHING_SPOTS_2: { x: 102, y: 72 }, FISHING_SPOTS_3: { x: 126, y: 86 }, FISHING_SPOTS_4: { x: 148, y: 86 },
+  CAMPFIRE_SPOTS_1: { x: 112, y: 106 }, CAMPFIRE_SPOTS_2: { x: 144, y: 106 }, CAMPFIRE_SPOTS_3: { x: 128, y: 99 }, CAMPFIRE_SPOTS_4: { x: 128, y: 122 },
+  FESTIVAL_SPOTS_1: { x: 38, y: 116 }, FESTIVAL_SPOTS_2: { x: 54, y: 126 }, FESTIVAL_SPOTS_3: { x: 72, y: 126 }, FESTIVAL_SPOTS_4: { x: 88, y: 116 },
 };
 const nothing: Saved = { values: {}, notes: [] };
 const changed = (values: Saved["values"]) => handoff({ values, notes: [] }, nothing);

@@ -69,7 +69,8 @@ export function createStrip(el: HTMLElement, onSelect: (uid: string) => void, ti
         }
         c.name.textContent = m.isMe ? `${m.name} (you)` : m.name;
         const presence = presenceLabel(m, now);
-        c.presence.textContent = presence.replace("Offline, last here", "Offline ·");
+        const outside = m.where.scene === "garden" ? ", in the Garden" : "";
+        c.presence.textContent = presence.replace("Offline, last here", "Offline ·") + outside;
         c.el.className = `chip presence-${m.presence} phase-${m.timer.phase}${selected === m.uid ? " selected" : ""}${m.isMe ? " me" : ""}`;
         c.device.replaceChildren(m.device && m.presence !== "offline" ? svg(icons[m.device]) : "");
         c.device.title = m.device && m.presence !== "offline" ? `On ${m.device}` : "";
@@ -78,7 +79,7 @@ export function createStrip(el: HTMLElement, onSelect: (uid: string) => void, ti
         c.work.textContent = m.workingOn ?? "";
         const mug = m.mug.cooled ? "Mug cooled" : `Mug of ${drinkInfo[m.mug.drink].label} ${Math.round(m.mug.level * 100)}% full`;
         const device = m.device && m.presence !== "offline" ? `, on ${m.device}` : "";
-        c.select.setAttribute("aria-label", `${m.name}${m.isMe ? " (you)" : ""}: ${presence}${device}${timer ? `, ${timer}` : ""}${m.workingOn ? `, working on ${m.workingOn}` : ""}, ${mug}, Water Bottle ${Math.round(m.bottle.level * 100)}% full`);
+        c.select.setAttribute("aria-label", `${m.name}${m.isMe ? " (you)" : ""}: ${presence}${outside}${device}${timer ? `, ${timer}` : ""}${m.workingOn ? `, working on ${m.workingOn}` : ""}, ${mug}, Water Bottle ${Math.round(m.bottle.level * 100)}% full`);
         if (!m.isMe) c.select.setAttribute("aria-pressed", String(selected === m.uid));
       }
       for (const [uid, c] of chips) if (!view.members.some((m) => m.uid === uid)) (c.el.remove(), chips.delete(uid));
