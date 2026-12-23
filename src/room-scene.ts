@@ -838,7 +838,11 @@ export function createScene(handlers: SceneHandlers) {
   function goTo(p: Parts, w: Where, step?: number, then?: () => void, tuned?: () => Pt[]) {
     const fromDesk = p.pose === "desk" || w.pose === "desk";
     const free = w.placed || !!p.free;
-    const legs = !free && tuned ? tuned() : !free ? route(p.pos, w.at, fromDesk ? p.atDesk : undefined) : path(p.pos, w.at);
+    // On and off the Couch by its front, not through its back.
+    const front = (q: Pt) => ({ x: q.x, y: COUCH.feet - 1 });
+    const off = p.pose === "couch" && p.walk === undefined ? [p.pos] : [], on = w.pose === "couch" ? [w.at] : [];
+    const round = () => [...off, ...path(off.length ? front(p.pos) : p.pos, on.length ? front(w.at) : w.at), ...on];
+    const legs = !free && tuned ? tuned() : !free ? route(p.pos, w.at, fromDesk ? p.atDesk : undefined) : round();
     p.goal = goalKey(w);
     p.pose = w.pose;
     p.free = free;

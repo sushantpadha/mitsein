@@ -1,5 +1,5 @@
 // Taps on the floor: a press and release of one pointer that stays put (not a drag, pinch or scroll), off every
-// button and Character, shows a marker where the Character will stand and asks to walk there, a few times a second.
+// button and other Character, shows a marker where the Character will stand and asks to walk there, a few times a second.
 import { ROOM_W } from "./desk-layout";
 import { h } from "./dom";
 import type { SceneId } from "./layout-registry";
@@ -9,7 +9,7 @@ type Pt = { x: number; y: number };
 const SLOP = 8;
 /** At most one walk write in this long; a later tap replaces one still waiting. */
 const EVERY = 250;
-const THINGS = 'button, a, input, [role="button"], .tappable';
+const THINGS = 'button:not(.character-btn.me), a, input, [role="button"], .tappable';
 
 export function floorTaps<To extends Pt & { scene: SceneId }>(
   scene: HTMLElement,

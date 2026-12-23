@@ -154,6 +154,18 @@ describe("Walking", () => {
     expect(await where(bob, roomId, alice)).toMatchObject(atSpot);
   });
 
+  it("a second device connecting, or coming back online, doesn't send home a Member who is Online", async () => {
+    const { roomId, alice, bob } = await two();
+    await alice.client.walkTo(roomId, SPOT);
+    const phone = await signInAs("alice");
+    await phone.client.connect(roomId, "phone").markActive();
+    expect(await where(bob, roomId, alice)).toMatchObject(atSpot);
+    phone.store.goOffline();
+    phone.store.goOnline();
+    await expect.poll(async () => Object.keys((await bob.store.get(`rooms/${roomId}/connections/${alice.uid}`)) ?? {}).length).toBe(2);
+    expect(await where(bob, roomId, alice)).toMatchObject(atSpot);
+  });
+
   it("going Offline sends them home, and reconnecting starts at the Desk", async () => {
     const { roomId, alice, bob } = await two();
     await alice.client.walkTo(roomId, SPOT);

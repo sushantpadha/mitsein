@@ -492,12 +492,12 @@ export function roomClient(auth: SignedIn, store: Store) {
       const member = { [`rooms/${roomId}/members/${me}/desk`]: EXISTS };
       const place = `rooms/${roomId}/places/${me}`;
       const announce = (forgetPlace: boolean) => store.update({ [conn]: { device, lastActive: serverTimestamp() }, ...(forgetPlace ? { [place]: null } : {}) }, member);
-      /** No connection of mine was used lately, or I chose to appear Away. */
+      /** No connection of mine was used lately (so none at all, coming online), or I chose to appear Away. */
       const wasAway = async () => {
         const [conns, manual] = await Promise.all([store.get(connections), store.get(`rooms/${roomId}/members/${me}/manualAway`)]);
         return !!manual || !Object.values((conns ?? {}) as Record<string, RawConnection>).some((c) => now() - c.lastActive <= AWAY_AFTER);
       };
-      // Until the first announce, which forgets my Place, `walkTo` waits.
+      // Until the first announce, which forgets my Place unless another device kept me Online, `walkTo` waits.
       let announced = () => {};
       settled.set(roomId, new Promise<void>((resolve) => (announced = resolve)));
       let stopped = false;
@@ -507,7 +507,7 @@ export function roomClient(auth: SignedIn, store: Store) {
           await store.onDisconnect(conn).remove();
           await store.onDisconnect(lastSeen, member).set(serverTimestamp());
           // disconnect() may have run while we awaited; don't re-announce.
-          if (!stopped) await announce(true);
+          if (!stopped) await announce(await wasAway().catch(() => true));
         } catch {
           // Not a Member any more; nothing to announce.
         }
