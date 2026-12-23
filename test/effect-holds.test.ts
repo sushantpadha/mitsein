@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { weatherOn } from "../src/calendar";
 import { applyHolds } from "../src/effect-holds";
 import type { MemberView, RoomView } from "../src/view-model";
 
@@ -19,6 +20,13 @@ describe("applyHolds", () => {
     const v = applyHolds(view(), { uid: "kai", presence: "offline" });
     expect(v.members[1].presence).toBe("offline");
     expect(v.members[1].mug.cooled).toBe(true);
+  });
+  it("holds the date, and with it that day's season and weather", () => {
+    const real = { ...view(), roomId: "r", day: "2026-03-04", season: "summer", weather: "clear" } as RoomView;
+    const v = applyHolds(real, { day: "2026-12-23" });
+    expect(v).toMatchObject({ day: "2026-12-23", season: "winter", weather: weatherOn("r", "2026-12-23") });
+    expect(applyHolds(real, { season: "winter", weather: "snow", light: "night" })).toMatchObject({ day: "2026-03-04", season: "winter", weather: "snow", light: "night" });
+    expect(real.season).toBe("summer");
   });
   it("holds the Football where it was kicked", () => {
     const v = applyHolds(view(), { football: { x: 40, y: 110, via: [{ x: 20, y: 115 }] } });

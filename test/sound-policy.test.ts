@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bedPlays, defaultSettings, OTHERS_GAIN, soundPolicy, timerSound, type SoundEvent } from "../src/sound-policy";
+import { bedPlays, defaultSettings, OTHERS_GAIN, soundPolicy, timerSound, WEATHER_GAIN, weatherSound, type SoundEvent } from "../src/sound-policy";
 import type { Timer } from "../src/timers";
 
 const ev = (o: Partial<SoundEvent> = {}): SoundEvent => ({ sound: "sip", by: "me", me: "me", myFocus: false, visible: true, ...o });
@@ -65,5 +65,20 @@ describe("music and ambient", () => {
     expect(bedPlays("music", s, false)).toBe(false);
     expect(bedPlays("ambient", { ...s, groups: { ...s.groups, ambient: false } }, true)).toBe(false);
     expect(bedPlays("music", { ...s, volume: 0 }, true)).toBe(false);
+  });
+});
+
+describe("weather sound", () => {
+  it("is heard for rain and wind, quietly, and not for the rest", () => {
+    expect(weatherSound("rain", settings(), false, true)).toEqual({ loop: "rain", volume: 0.3 * WEATHER_GAIN });
+    expect(weatherSound("wind", settings(), false, true)?.loop).toBe("wind");
+    for (const w of ["clear", "cloudy", "snow"] as const) expect(weatherSound(w, settings(), false, true)).toBeNull();
+  });
+  it("stops in my Focus, while hidden, and when switched off", () => {
+    expect(weatherSound("rain", settings(), true, true)).toBeNull();
+    expect(weatherSound("rain", settings(), false, false)).toBeNull();
+    expect(weatherSound("rain", { ...settings(), off: ["weather"] }, false, true)).toBeNull();
+    expect(weatherSound("rain", { ...settings(), groups: { ...settings().groups, effects: false } }, false, true)).toBeNull();
+    expect(weatherSound("rain", { ...settings(), volume: 0 }, false, true)).toBeNull();
   });
 });

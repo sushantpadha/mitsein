@@ -44,6 +44,15 @@ describe("sandbox scenes", () => {
     expect((await see(stage, "cara")).members[2].where.placed).toBe(true);
   });
 
+  it("shows the weather each weather scene is named for", async () => {
+    const want = { rain: ["lofi", "spring", "rain"], snow: ["christmas", "winter", "snow"], wind: ["office", "autumn", "wind"], cloudy: ["beach", "summer", "cloudy"], frost: ["beach", "winter", "snow"] };
+    for (const [name, [theme, season, weather]] of Object.entries(want)) {
+      const view = await see(await openScene(scene(`weather-${name}`)), "alice");
+      expect([view.theme, view.season, view.weather], name).toEqual([theme, season, weather]);
+      expect(view.members.map((m) => m.presence), name).toEqual(["online", "online"]);
+    }
+  });
+
   it("fills the Inbox", async () => {
     const view = await see(await openScene(scene("full-inbox")), "alice");
     expect(view.inbox.length).toBeGreaterThan(5);

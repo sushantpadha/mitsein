@@ -1,6 +1,8 @@
 // The dev Effects viewer's held effects, laid over the real RoomView before the scene draws it,
 // so the scene's own code shows them. Dev-only: imported by the Room behind `import.meta.env.DEV`.
+import { seasonOf, weatherOn, type Season, type Weather } from "./calendar";
 import type { DrinkKind } from "./drinks";
+import type { LightPhase } from "./lighting";
 import { whereAll } from "./places";
 import type { Presence, RoomView } from "./view-model";
 
@@ -11,9 +13,23 @@ export interface Holds {
   cooled?: boolean;
   presence?: Presence;
   football?: RoomView["football"];
+  /** World controls (world-controls.ts). */
+  day?: string;
+  season?: Season;
+  weather?: Weather;
+  light?: LightPhase;
 }
 
-export function applyHolds(view: RoomView, holds: Holds): RoomView {
+/** The held date, season, weather and Lighting. A held day or season brings its own weather. */
+function world(view: RoomView, { day, season, weather, light }: Holds): RoomView {
+  if (!day && !season && !weather && !light) return view;
+  const d = day ?? view.day, s = season ?? (day ? seasonOf(d) : view.season);
+  const w = weather ?? (day || season ? weatherOn(view.roomId, d, s) : view.weather);
+  return { ...view, day: d, season: s, weather: w, ...(light && { light }) };
+}
+
+export function applyHolds(real: RoomView, holds: Holds): RoomView {
+  const view = world(real, holds);
   const members = view.members.map((m) => {
     if (m.uid !== holds.uid) return m;
     const presence = holds.presence ?? m.presence;

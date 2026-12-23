@@ -1,8 +1,9 @@
 // The sandbox's scenes: named Rooms built on the in-memory store, for `?sandbox` and for tests.
 // Build them with real Room client calls, so they can't drift from the product. Adding one: add to `scenes`.
+import { addDays, seasonOf, weatherOn, type Season, type Weather } from "../calendar";
 import { createClock, type Clock } from "../clock";
 import { memoryServer } from "../memory-store";
-import { roomClient, type Character, type Presence } from "../room-client";
+import { roomClient, type Character, type Presence, type RoomTheme } from "../room-client";
 import type { BreakActivity } from "../timers";
 
 /** Marks sandbox code, so `scripts/doctor.sh` can check it isn't in a production build. */
@@ -89,6 +90,28 @@ export async function openScene(scene: Scene, clock: Clock = createClock()) {
   return stage;
 }
 
+/** The first day from the scenes' start on which this Room has that season and weather. */
+export function dayWith(roomId: string, season: Season, weather: Weather) {
+  let day = SCENE_START.slice(0, 10);
+  for (let i = 0; i < 1000; i++, day = addDays(day, 1)) if (seasonOf(day) === season && weatherOn(roomId, day) === weather) return day;
+  throw new Error(`no ${season} day with ${weather}`);
+}
+
+/** `theme`'s Room on such an afternoon, `alice` in Focus and `bob` not. */
+function outside(theme: RoomTheme, season: Season, weather: Weather, title: string, name: string): Scene {
+  return {
+    name,
+    title,
+    people: ["alice", "bob"],
+    async build({ roomId, clock, keepOnline, people: { alice } }) {
+      await alice.client.setTheme(roomId, theme);
+      clock.set(Date.parse(`${dayWith(roomId, season, weather)}T14:00:00`));
+      await keepOnline();
+      await alice.client.startFocus(roomId);
+    },
+  };
+}
+
 /** `alice` on a Break doing `activity`, `bob` in Focus. */
 async function onBreak({ roomId, people: { alice, bob } }: Stage, activity: BreakActivity) {
   // The minigames start from the Arcade: the page picks one there, which opens its screen.
@@ -116,6 +139,11 @@ const breaks: Record<BreakActivity, { title: string; build?: Scene["build"]; cli
 };
 
 export const scenes: Scene[] = [
+  outside("lofi", "spring", "rain", "Spring rain, Lofi night", "weather-rain"),
+  outside("christmas", "winter", "snow", "Snow, Cold Christmas", "weather-snow"),
+  outside("office", "autumn", "wind", "Autumn wind, the office", "weather-wind"),
+  outside("beach", "summer", "cloudy", "A cloudy summer day on the Beach", "weather-cloudy"),
+  outside("beach", "winter", "snow", "A snowy day on the Beach", "weather-frost"),
   { name: "new-room", title: "A new Room, just you", people: ["alice"] },
   {
     name: "working",
