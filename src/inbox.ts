@@ -38,13 +38,11 @@ export const physicalText = (l: PhysicalLine, now: number) =>
   `${physicalSentence(l.fromName, l.kind, l.drink)}${l.count > 1 ? ` (x${l.count})` : ""} · ${ago(now - l.latestAt).replace(" ago", "")}`;
 
 /** "New in the Collection: Carrot, first found by Alice · 2h" */
-export const findText = (f: NewFind, members: readonly MemberView[], now: number) => {
-  const m = members.find((x) => x.uid === f.by);
-  return `New in the Collection: ${findName(f.kind)}, first found by ${m?.isMe ? "you" : (m?.name ?? "someone who has left")} · ${ago(now - f.at).replace(" ago", "")}`;
-};
+export const findText = (f: NewFind, name: (uid: string) => string, now: number) =>
+  `New in the Collection: ${findName(f.kind)}, first found by ${name(f.by)} · ${ago(now - f.at).replace(" ago", "")}`;
 
 /** `members` gives each sender's Member colour. */
-export function inboxCard(groups: Bundle[], physical: PhysicalLine[], members: readonly MemberView[], now: number, onReact: (ids: string[], k: ReactionKind) => void, onDismiss: () => void, finds: NewFind[] = []) {
+export function inboxCard(groups: Bundle[], physical: PhysicalLine[], members: readonly MemberView[], now: number, onReact: (ids: string[], k: ReactionKind) => void, onDismiss: () => void, finds: NewFind[] = [], name: (uid: string) => string = () => "someone") {
   return h(
     "div",
     { class: "card inbox" },
@@ -56,7 +54,7 @@ export function inboxCard(groups: Bundle[], physical: PhysicalLine[], members: r
         return h("li", { style: memberStyle(members, g.from) }, h("p", {}, h("span", { class: "sticker" }, actionIcon(g.kind)), ` ${what}`), reactionButtons((k) => onReact(g.ids, k), what));
       }),
       ...physical.map((l) => h("li", {}, h("p", {}, physicalText(l, now)))),
-      ...finds.map((f) => h("li", {}, h("p", {}, findText(f, members, now)))),
+      ...finds.map((f) => h("li", {}, h("p", {}, findText(f, name, now)))),
     ),
     groups.length > 1 ? h("div", {}, h("p", { class: "muted" }, "React to all:"), reactionButtons((k) => onReact(groups.flatMap((g) => g.ids), k), "everything")) : null,
     h("button", { class: "btn small", onclick: onDismiss }, "Dismiss"),

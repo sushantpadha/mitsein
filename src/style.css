@@ -876,5 +876,5 @@ button.bubble { cursor: pointer; box-shadow: 0 0 0 1px var(--accent); }
 @keyframes find-twinkle { 50% { opacity: 0.2; } }
 .find-toast.quiet, .find-toast.quiet::before, .find-toast.quiet::after { animation: none; }
 @media (prefers-reduced-motion: reduce) {
-  .find-toast, .find-toast::before, .find-toast::after { animation: none; }
+  .stage > .find-toast, .find-toast::before, .find-toast::after { animation: none; }
 }

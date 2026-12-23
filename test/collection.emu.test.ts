@@ -76,6 +76,7 @@ describe("Collection rules", () => {
     await refused(mallory, roomId, mine, [true]);
     await refused(alice, roomId, mine, [false, 1, "yes"]);
     await refused(alice, roomId, `members/${alice.uid}/foundSeen/Pike!`, [true]);
+    await refused(alice, roomId, `members/${alice.uid}/foundSeen`, [true, "pike"]);
     await set(at(alice, roomId, mine), true);
   });
 });

@@ -4,6 +4,9 @@ import { itemOf } from "../src/content/items";
 import { crops } from "../src/content/crops";
 import { fish } from "../src/content/fish";
 import { CELEBRATE_FOR, newFinds, sortFinds } from "../src/finds";
+import { BOOK } from "../src/desk-layout";
+import { standable } from "../src/paths";
+import { roomFloor } from "../src/places";
 
 describe("The Collection's table", () => {
   it("has an entry, with a hint and art, for every crop and fish", () => {
@@ -43,5 +46,12 @@ describe("A first find", () => {
     for (const o of [{ first: true }, { now: 5000 + CELEBRATE_FOR }, { now: 5000 + CELEBRATE_FOR, present: false }]) expect(sorted(o)).toEqual({ celebrate: [], waiting: finds });
     // Just made, while I'm looking elsewhere: not settled yet.
     expect(sorted({ present: false })).toEqual({ celebrate: [], waiting: [] });
+  });
+});
+
+describe("The book's place in the Room", () => {
+  it("is not solid, so it moves no walk", () => {
+    for (const theme of ["lofi", "office", "christmas", "beach"] as const)
+      for (let n = 1; n <= 4; n++) expect(standable(roomFloor(n, theme), { x: BOOK.x - 8, y: BOOK.y - 16 }), `${theme}, ${n} desks`).toBe(true);
   });
 });

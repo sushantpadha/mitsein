@@ -2,7 +2,7 @@
 // Member's Character is right now, so every client draws the same thing.
 import { furniture, gifts, spriteSize, xmasTree } from "./assets";
 import {
-  arcadeSpot, ARCADE, BOOK, bodyAt, COUCH_BLOCK, couchSpot, deskLayout, footballSpot, GIFTS, RADIO, REFILL_MACHINE, ROOM_H, ROOM_W,
+  arcadeSpot, ARCADE, bodyAt, COUCH_BLOCK, couchSpot, deskLayout, footballSpot, GIFTS, RADIO, REFILL_MACHINE, ROOM_H, ROOM_W,
   standSpot, TALL_PLANT_LEFT, TALL_PLANT_RIGHT, WATER_STATION, XMAS_TREE, type Box,
 } from "./desk-layout";
 import { spotFrom } from "./garden/fishing-client";
@@ -43,7 +43,10 @@ const footing = (markup: string, feet: Pt): Box => {
   return { x0: Math.ceil(feet.x - w / 2) + 1, y0: feet.y - Math.ceil(h / 2), x1: Math.floor(feet.x + w / 2) - 1, y1: feet.y };
 };
 
-/** The Room's solid map for `count` Desks: the Desks and their seats, the floor props of `theme`, and the Couch, which can be passed behind. */
+/**
+ * The Room's solid map for `count` Desks: the Desks and their seats, the floor props of `theme`, and the Couch, which can
+ * be passed behind. The Collection's book is left out, so it moves no walk: a Character passes in front of it or behind.
+ */
 export function roomFloor(count: number, theme: RoomTheme): Floor {
   const desks = deskLayout(count);
   const corners =
@@ -56,7 +59,6 @@ export function roomFloor(count: number, theme: RoomTheme): Floor {
     footing(furniture.waterStation, WATER_STATION),
     footing(furniture.arcade, ARCADE),
     footing(furniture.radio, RADIO),
-    footing(furniture.book, BOOK),
     ...corners,
   ];
   return floor(desks, boxes, [{ ...COUCH_BLOCK }]);

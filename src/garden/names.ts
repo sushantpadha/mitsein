@@ -1,5 +1,5 @@
 // Who a uid is, for the Garden's lists and the Pond's sign: Members by the view, and those who have left by their
-// profile, asked for once. Lazy chunks only.
+// profile, asked for once.
 import { client } from "../client";
 import { fishOf } from "../content/fish";
 import type { RoomView } from "../view-model";

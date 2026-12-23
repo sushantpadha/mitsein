@@ -107,6 +107,7 @@
               ".validate": "newData.isNumber() && newData.val() <= now"
             },
             "foundSeen": {
+              ".validate": "newData.hasChildren()",
               "$kind": {
                 ".validate": "$kind.matches(/^[a-z][a-z-]{0,23}$/) && newData.val() == true"
               }

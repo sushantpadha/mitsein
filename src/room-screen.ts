@@ -7,6 +7,7 @@ import { createPopups, type Popup } from "./popup";
 import { client } from "./client";
 import { inboxCard, physicalSentence, reactionPopover } from "./inbox";
 import { sortFinds, type NewFind } from "./finds";
+import { namer } from "./garden/names";
 import { notifier } from "./notifier";
 import { loadAlertPrefs, roomAlerts } from "./room-alerts";
 import { radioFor, trackLabel, tracks } from "./radio";
@@ -464,9 +465,19 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
   /** First finds waiting for the card, and every kind already celebrated or put there since the Room opened. */
   let finds: NewFind[] = [];
   let findsDone: Set<string> | undefined;
+  /** Something has joined the card that it hasn't been opened for yet. */
+  let findsNew = false;
+  /** Who found each, the card's way: redrawn once a departed finder's name is in. */
+  const finder = namer(() => view, () => {
+    if (inboxKey === null) return;
+    inboxKey = "";
+    showInbox();
+  });
   /** Celebrates what is found before my eyes, and keeps the rest for the card. */
   function newInCollection(v: RoomView, now: number) {
-    const present = (!document.hidden || !!pip) && v.members.find((m) => m.isMe)?.presence === "online";
+    const mine = v.members.find((m) => m.isMe);
+    const covered = !sheet.hidden || !!tower || hopLauncher.isOpen();
+    const present = !covered && (!document.hidden || !!pip) && mine?.presence === "online";
     const { celebrate, waiting } = sortFinds(v.newFinds.filter((f) => !findsDone?.has(f.kind)), { now, present, first: !findsDone });
     findsDone ??= new Set();
     // The card's own stay until dismissed, as Actions do.
@@ -478,7 +489,10 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
       withCollection((c) => c.celebrate(celebrate));
       client.seenFinds(roomId, celebrate.map((f) => f.kind)).catch((e) => console.warn("Find not marked seen:", e));
     }
-    if (waiting.length || inboxKey !== null) showInbox();
+    findsNew ||= waiting.length > 0;
+    // The card doesn't open for a find during my Focus, or over a game or the sheet: it opens after.
+    if (findsNew && finds.length && !covered && mine?.timer.phase !== "focus") ((findsNew = false), showInbox());
+    else if (inboxKey !== null) showInbox();
   }
   const things = thingUser({
     roomId,
@@ -723,6 +737,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
           await Promise.all([client.dismissInbox(roomId), client.seenFinds(roomId, kinds)]);
         },
         finds,
+        finder,
       ),
     );
     // The button just used went with the old content.
