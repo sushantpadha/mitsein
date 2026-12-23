@@ -21,6 +21,7 @@ import { paintWeather, weatherSlot } from "./weather-view";
 import { drinkInfo, drinkName, drinkOf, type DrinkKind } from "./drinks";
 import { findPath } from "./paths";
 import { roomFloor, type Where } from "./places";
+import { canUse, roomThings, type ThingId } from "./things";
 import { BOTTLE_FULL, MUG_FULL, type Character, type RoomTheme, type Vessel } from "./room-client";
 import type { EventView, MemberView, RoomView } from "./view-model";
 
@@ -104,22 +105,14 @@ export const WALKUP_MS = 8500;
 
 export interface SceneHandlers {
   onSelect(uid: string): void;
-  /** Tapped the coffee machine: refill my Mug. */
-  onRefill(): void;
   /** Tapped my own Mug or Water Bottle: take a sip. */
   onDrink(vessel: Vessel): void;
-  /** Tapped the Water Station: refill my Water Bottle. */
-  onRefillBottle(): void;
+  /** Tapped a thing itself (a tap near one comes through the floor, see floor-tap.ts), or activated it from the keyboard. */
+  onUse?(id: ThingId): void;
   /** Tapped an Action bubble over my own Character. */
   onBubble(pending: MemberView["pending"][number]): void;
-  /** Tapped the Football while my Break Activity is Football: its roll, bounce points then resting spot (Room px, its feet). */
+  /** A kick of the Football while my Break Activity is Football (see `kick`): its roll, bounce points then resting spot (Room px, its feet). */
   onKick?(path: Pt[]): void;
-  /** Tapped the arcade cabinet while my Break Activity is minigames. */
-  onGame?(): void;
-  /** The radio was tapped: listen on my Break, or pick the next track if I already am. */
-  onRadio?(): void;
-  /** The Arcade was tapped by someone not at it: show its high scores. */
-  onArcadeScores?(): void;
   /** My Character's working motion took a sip from my Mug or Water Bottle. */
   onSip?(drink: Vessel): void;
   /** Someone's drink starts to fill at the machine. */
@@ -185,6 +178,11 @@ const tappable = (el: HTMLElement, label: string, fn: () => void) => {
   el.onclick = fn;
   el.onkeydown = (e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), fn());
   return el;
+};
+/** A thing that can be used (see things.ts). */
+const usable = (el: HTMLElement, id: ThingId, label: string, use: (() => void) | undefined) => {
+  el.dataset.thing = id;
+  return tappable(el, label, () => use?.());
 };
 const named = (el: HTMLElement, name: string, prop = false) => {
   el.dataset.name = name;
@@ -418,16 +416,17 @@ export function createScene(handlers: SceneHandlers) {
   /** Fills whose drink shows full: put down, or never walked (Away receiver, too late, someone busy). */
   const shownFull = new Set<string>();
 
-  const ball = h("button", { class: "football", "data-name": "football", "aria-label": "Football", onclick: kick });
+  const use = (id: ThingId) => () => handlers.onUse?.(id);
+  const ball = h("button", { class: "football", "data-name": "football", "data-thing": "football", "aria-label": "Football", onclick: use("football") });
   ball.append(svg(furniture.football));
   let ballKey = "";
   let ballAt: Pt = { x: 0, y: 0 };
   // The arcade cabinet: where Members off playing a game stand. Tapping it opens my game.
-  const radio = named(tappable(stand(furniture.radio, RADIO.x, RADIO.y), "Radio", () => handlers.onRadio?.()), "radio");
-  const arcade = named(tappable(stand(furniture.arcade, ARCADE.x, ARCADE.y), "Pick a minigame", () => (myGamer() ? handlers.onGame?.() : handlers.onArcadeScores?.())), "arcade");
+  const radio = named(usable(stand(furniture.radio, RADIO.x, RADIO.y), "radio", "Radio", use("radio")), "radio");
+  const arcade = named(usable(stand(furniture.arcade, ARCADE.x, ARCADE.y), "arcade", "Arcade", use("arcade")), "arcade");
   // Day and night: one tint over the whole stage from my own clock, swapped only when the phase changes.
   const light = h("div", { class: "light", "aria-hidden": "true" });
-  const couch = named(sprite(furniture.couch), "couch");
+  const couch = named(usable(sprite(furniture.couch), "couch", "Couch", use("couch")), "couch");
   place(couch, COUCH.x, COUCH.y, COUCH.feet);
   // The Focus Plant: its sprite changes with the Room's total Focus (see update).
   let plantKey = -1;
@@ -436,8 +435,8 @@ export function createScene(handlers: SceneHandlers) {
   let bgEls = backdrops[theme]();
   el.append(
     ...bgEls,
-    named(tappable(stand(furniture.refillMachine, REFILL_MACHINE.x, REFILL_MACHINE.y), "Refill my Mug", () => handlers.onRefill()), "refill machine"),
-    named(tappable(stand(furniture.waterStation, WATER_STATION.x, WATER_STATION.y), "Refill my Water Bottle", () => handlers.onRefillBottle()), "water station"),
+    named(usable(stand(furniture.refillMachine, REFILL_MACHINE.x, REFILL_MACHINE.y), "refill", "Refill my Mug", use("refill")), "refill machine"),
+    named(usable(stand(furniture.waterStation, WATER_STATION.x, WATER_STATION.y), "water", "Refill my Water Bottle", use("water")), "water station"),
     couch,
     ball,
     arcade,
@@ -463,7 +462,7 @@ export function createScene(handlers: SceneHandlers) {
   function partsFor(m: MemberView): Parts {
     let p = parts.get(m.uid);
     if (p) return p;
-    const deskTop = h("button", { class: "desk-top", "data-name": "desk", onclick: () => handlers.onSelect(m.uid) }, sprite(furniture.desk, "desk-art"));
+    const deskTop = h("button", { class: "desk-top", "data-name": "desk", "data-thing": m.isMe ? "desk" : undefined, onclick: () => (m.isMe ? handlers.onUse?.("desk") : handlers.onSelect(m.uid)) }, sprite(furniture.desk, "desk-art"));
     for (const [name, markup] of Object.entries(deskProps)) deskTop.append(onDesk(named(sprite(markup), name, true), markup, propPlaces[name as keyof typeof deskProps]));
     const marshmallow = h("span", { class: "marshmallow", "aria-hidden": "true" });
     const mug = h("button", { class: "mug", onclick: () => (m.isMe ? handlers.onDrink("mug") : handlers.onSelect(m.uid)) }, mugSprite(), marshmallow, h("span", { class: "steam", "aria-hidden": "true" }, h("i"), h("i"), h("i")), h("span", { class: "drips", "aria-hidden": "true" }, h("i"), h("i")));
@@ -569,6 +568,8 @@ export function createScene(handlers: SceneHandlers) {
 
   /** Walking, on a refill trip or in a Physical Action: no working motion, and no new Physical Action. */
   const busy = (p: Parts) => p.walking || p.walk !== undefined || p.phys || !!p.trip;
+
+  const occupied = (p: Parts) => p.phys || !!p.trip || !!p.ask;
 
   const full = { mug: MUG_FULL, bottle: BOTTLE_FULL };
   const setLevel = (s: HTMLElement, level: number) => s.style.setProperty("--level", String(level));
@@ -885,10 +886,14 @@ export function createScene(handlers: SceneHandlers) {
   }
   /** At the coffee machine, side-on, asking which Drink. */
   const askHere = (p: Parts) => ((p.face = "left"), (p.act = "giver"), paint(p));
+  /** Where a Character at the Couch's `p` steps on or off it: by its front. */
+  const couchFront = (p: Pt) => ({ x: p.x, y: COUCH.feet - 1 });
   /** From wherever `p` is back to where its Member is: their Desk, past `mid` (see lowRoute), or their Place. `arrived` runs before they face it, `then` after. */
   function walkHome(p: Parts, m: MemberView, floor: ReturnType<typeof floorOf>, mid: (b: Box) => number, arrived: () => void, then?: () => void) {
     const { placed, at, face } = m.where;
-    walk(p, placed ? path(p.pos, at) : lowRoute(p.pos, m.spot.atDesk, floor.all, mid, floor.without(m.uid)), () => {
+    const pose = m.where.pose;
+    const legs = placed ? path(p.pos, at) : pose === "desk" ? lowRoute(p.pos, at, floor.all, mid, floor.without(m.uid)) : pose === "couch" ? [...path(p.pos, couchFront(at)), at] : path(p.pos, at);
+    walk(p, legs, () => {
       arrived();
       p.face = face;
       paint(p);
@@ -920,7 +925,12 @@ export function createScene(handlers: SceneHandlers) {
     // Cut short (a Break, or a walk elsewhere): the drink goes back.
     const trip = () => (end(), carry(p, kind, null), (p.act = ""), paint(p));
     p.trip = trip;
-    const home = (then?: () => void) => walkHome(p, m, floor, floor.all, end, then);
+    // From the Desk by the tuned route, else (a Place, a Break spot, a walk under way) round the furniture.
+    const seated = p.pose === "desk" && !p.free && p.walk === undefined && !m.where.placed;
+    const legs = seated ? lowRoute(m.spot.atDesk, spot, floor.all, floor.without(m.uid)) : p.pose === "couch" && p.walk === undefined ? [p.pos, ...path(couchFront(p.pos), spot)] : path(p.pos, spot);
+    if (!seated) p.free = true;
+    if (p.pose !== "desk") p.pose = "stand";
+    const home = (then?: () => void) => walkHome(p, m, floor, floor.all, () => (end(), (p.pose = m.where.pose), (p.free = m.where.placed)), then);
     const go = (seed: number, color?: string) => {
       const plan = machinePlan(seed);
       undo = visit(p, { uid: m.uid, drink: kind, spot, level: old, plan, at, hits: floor.all, newColor: color });
@@ -928,7 +938,7 @@ export function createScene(handlers: SceneHandlers) {
     };
     onDesk.classList.add("carried");
     carry(p, kind, old);
-    walk(p, m.where.placed ? path(p.pos, spot) : lowRoute(m.spot.atDesk, spot, floor.all, floor.without(m.uid)), () => {
+    walk(p, legs, () => {
       if (refilledAt !== null) return go(refilledAt, kind === "mug" ? drinkInfo[m.mug.drink].color : undefined);
       askHere(p);
       // Before the choice, or after a refill write that failed once its local copy had started the pour: stop the
@@ -964,12 +974,20 @@ export function createScene(handlers: SceneHandlers) {
 
   return {
     el,
-    /** Starts my Mug refill trip: true if my Character can go now (else the caller asks for the Drink without a walk). */
+    /** Starts my Mug refill trip, from wherever I am: false if I'm not in the scene, or mid trip or Physical Action. */
     startRefill(uid: string) {
-      const go = setOff(uid);
-      if (go) refillTrip(go.p, go.m, go.view, "mug", null);
-      return !!go;
+      const p = parts.get(uid), m = last?.members.find((x) => x.uid === uid);
+      if (!p || !m || !last || occupied(p)) return false;
+      refillTrip(p, m, last, "mug", null);
+      return true;
     },
+    /** On a refill trip or in a Physical Action: a plain walk can be cut short, these can't. */
+    occupied(uid: string) {
+      const p = parts.get(uid);
+      return !!p && occupied(p);
+    },
+    /** Kicks the Football, if my Break Activity is Football. */
+    kick,
     /**
      * My Fill Mug for `to`: my Character walks to their Desk, picks up their Mug, carries it to the coffee machine and asks
      * there which Drink; `ask` gets a cancel that carries the Mug back and sends them home. Once chosen, call endAsk and send
@@ -1107,8 +1125,7 @@ export function createScene(handlers: SceneHandlers) {
           if (p.choose && mugNew) p.choose(mugAt!, m.mug.drink);
           else if (p.trip) {
             // Already on the trip: this is the server's own timestamp for the same refill.
-          } else if ((p.pose === "desk" || w.placed) && p.walk === undefined) refillTrip(p, m, view, mugNew ? "mug" : "bottle", (mugNew ? mugAt : bottleAt)!);
-          else if (mugNew) drink(p);
+          } else refillTrip(p, m, view, mugNew ? "mug" : "bottle", (mugNew ? mugAt : bottleAt)!);
         }
 
         // Working motions while seated and awake. Walking (or any busy state) stops them at once; they restart at Typing.
@@ -1212,9 +1229,7 @@ export function createScene(handlers: SceneHandlers) {
         }
         ballAt = { x: f.x, y: f.y };
       }
-      const kickable = myKickable();
-      ball.disabled = !kickable;
-      ball.setAttribute("aria-label", kickable ? "Football. Kick it" : "Football");
+      ball.setAttribute("aria-label", myKickable() ? "Football. Kick it" : "Football");
       const stage = plantStage(view.focusTotal);
       if (stage !== plantKey) {
         plantKey = stage;
@@ -1231,7 +1246,13 @@ export function createScene(handlers: SceneHandlers) {
       radio.classList.toggle("playing", view.members.some((m) => m.timer.phase === "break" && m.activity === "radio"));
       radio.setAttribute("aria-label", hearing ? `Radio: ${trackLabel(hearing.track)}. Choose track` : me?.timer.phase === "break" ? "Radio. Choose track" : "Radio");
       radio.title = hearing ? `Radio: ${trackLabel(hearing.track)}` : "Radio";
-      arcade.setAttribute("aria-label", myGamer() ? "Pick a minigame" : "Arcade: high scores");
+      arcade.setAttribute("aria-label", myGamer() ? "Pick a minigame" : "Arcade");
+      // What can't be used now says so.
+      const phaseNow = me?.timer.phase ?? "none";
+      for (const thing of el.querySelectorAll<HTMLElement>("[data-thing]")) {
+        const row = roomThings.find((t) => t.id === thing.dataset.thing)!;
+        thing.setAttribute("aria-disabled", String(canUse(row.when, phaseNow) === "no"));
+      }
       const lit = (view.light ?? lightPhase(new Date(now)));
       const phase = `light light-${lit}`;
       if (light.className !== phase) light.className = phase;

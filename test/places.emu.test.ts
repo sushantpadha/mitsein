@@ -56,3 +56,19 @@ describe("Place rules", () => {
     await expect(set(timer, { ...none, changedAt: "now" })).rejects.toThrow(denied);
   });
 });
+
+describe("Break Activity rules", () => {
+  it("accept sitting at my Desk on a Break, not without one", async () => {
+    const { roomId, people } = await roomWith("alice", "bob");
+    const [alice, bob] = people;
+    await alice.client.startBreak(roomId);
+    await alice.client.setBreakActivity(roomId, "desk");
+    await bob.see(roomId, (v) => v.members[0].activity === "desk");
+    await alice.client.startBreak(roomId, "football");
+    await bob.see(roomId, (v) => v.members[0].activity === "football");
+    await alice.client.stopTimer(roomId);
+    await expect(set(ref(alice.db, `rooms/${roomId}/timers/${alice.uid}/activity`), "desk")).rejects.toThrow(denied);
+    await alice.client.walkTo(roomId, { scene: "room", x: 40, y: 80 });
+    await alice.client.sitDown(roomId);
+  });
+});

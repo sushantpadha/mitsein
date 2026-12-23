@@ -10,9 +10,14 @@ All notable changes to Mitsein are recorded here. The format follows [Keep a Cha
 - A Room now has a time zone for its dates: its creator's, or for an older Room that of the first Member to open it.
 - **Reset look** button in Settings, Appearance: back to the default font, size and panels.
 - Walking: with no timer or on a Break, tap the floor and your Character walks there, around the furniture. Everyone in the Room sees it. Starting or ending a timer, or going Away, sends it back.
+- Tap a thing to walk over and use it: the Couch, Football, Radio, Arcade, Refill Machine, Water Station or your own Desk. A tap close to one counts. With no timer, the Couch, Football, Radio and Arcade offer to start a Break there.
+- Sit at your own Desk on a Break.
 
 ### Changed
 
+- The Break Activity buttons are now a "Go to" list, there with or without a timer, and it works from the keyboard. During a Focus only the Refill Machine and Water Station can be used.
+- A Refill walks to the machine from wherever you are, the Couch included.
+- With no timer, tapping the Arcade shows the high scores together with the offer to start a Break.
 - Popups share two looks: a bubble pointing at the coffee machine, the radio or your Character, and a titled box for the Arcade. A ✕ button, Escape or a tap outside closes them, and that tap does nothing else. "While you were away" is a titled box at the top of the Room that blocks nothing; ✕ or Escape closes it.
 - Text sizes of 24 px and up are gone. A device that had one saved gets the nearest smaller size.
 

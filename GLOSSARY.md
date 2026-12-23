@@ -137,7 +137,7 @@ The sofa at the bottom of the Room where Characters sit during a Break.
 _Avoid_: Sofa, lounge, Break spot
 
 **Break Activity**:
-What a Character does during a Break: sit on the Couch (the default), play with the Football, stand (beside the Couch, or at its Place), listen to the Radio, or play minigames at the Arcade (picking one, then the Tower or Desk Hop).
+What a Character does during a Break: sit on the Couch (the default), play with the Football, stand (beside the Couch, or at its Place), sit at its own Desk, listen to the Radio, or play minigames at the Arcade (picking one, then the Tower or Desk Hop). Tapping the matching thing, or picking it under "Go to", walks there.
 _Avoid_: Action (that is a gesture sent to another Member), break action
 
 **Place**:

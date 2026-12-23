@@ -12,7 +12,8 @@ import { drinkInfo, drinkName, type DrinkKind } from "./drinks";
 import { actionKinds, BOTTLE_FULL, physicalKinds, type Character, type Vessel } from "./room-client";
 import { groups, soundIds, soundLabels, type SoundGroup } from "./sound-policy";
 import { loopLabels, loops, sounds } from "./sounds";
-import { atArcade, type BreakActivity } from "./timers";
+import { atArcade } from "./timers";
+import { canUse, goTo, type GoId } from "./things";
 import { actionIcon, characterSprite } from "./room-scene";
 import type { RoomView } from "./view-model";
 
@@ -39,10 +40,8 @@ export interface RoomContext {
   fillMug(to: string, same: DrinkKind): void;
   /** Refills my Mug: walk to the machine, ask which Drink there. */
   refillMug(): void;
-  /** Walks my Character to the Arcade (if not there) and pops the list of minigames. */
-  openArcade?(): void;
-  /** Tunes me in to the radio and pops its track list. */
-  openRadio?(): void;
+  /** Walks my Character to a thing and uses it (see use-things.ts). */
+  use?(id: GoId): void;
   /** Who I follow, if anyone: I copy their Break and Break Activity. */
   following?(): string | null;
   follow?(uid: string | null): void;
@@ -437,19 +436,9 @@ export function timerPanel(ctx: RoomContext): Panel {
     onchange: () => client.setWorkingOn(ctx.roomId, workingOn.value).catch((e) => console.warn("Not saved:", e)),
     onkeydown: (e: KeyboardEvent) => e.key === "Enter" && workingOn.blur(),
   });
-  const activities: [BreakActivity, string][] = [["couch", "Couch"], ["football", "Football"], ["stand", "Stand"], ["radio", "Radio"], ["arcade", "Play minigames"]];
-  const activityBtns = activities.map(([a, label]) =>
-    h(
-      "button",
-      {
-        class: "btn small",
-        "data-activity": a,
-        onclick: () => (a === "arcade" && ctx.openArcade ? ctx.openArcade() : a === "radio" && ctx.openRadio ? ctx.openRadio() : client.setBreakActivity(ctx.roomId, a).catch((e) => console.warn("Activity not set:", e))),
-      },
-      label,
-    ),
-  );
-  const activityRow = h("div", { class: "row", role: "group", "aria-label": "Break Activity" }, h("span", { class: "label" }, "On my Break"), ...activityBtns);
+  const goBtns = goTo.map(({ id, label }) => h("button", { class: "btn small", "data-go": id, onclick: () => ctx.use?.(id) }, label));
+  const goRow = h("div", { class: "row", role: "group", "aria-label": "Go to" }, h("span", { class: "label" }, "Go to"), ...goBtns);
+  const goNote = h("p", { class: "muted" });
   const focusLen = h("input", { class: "input num", type: "number", min: 1, max: 180, "aria-label": "Focus minutes" });
   const breakLen = h("input", { class: "input num", type: "number", min: 1, max: 60, "aria-label": "Break minutes" });
   const weekTotal = h("p", { class: "week-total" });
@@ -458,7 +447,7 @@ export function timerPanel(ctx: RoomContext): Panel {
   const el = h(
     "div",
     { class: "panel-stack" },
-    section("Timer", status, h("label", { class: "row working-on" }, h("span", { class: "label" }, "Working on"), workingOn), h("div", { class: "row timer-row" }, joinFocus, startFocus, startBreak, stop), activityRow),
+    section("Timer", status, h("label", { class: "row working-on" }, h("span", { class: "label" }, "Working on"), workingOn), h("div", { class: "row timer-row" }, joinFocus, startFocus, startBreak, stop), goRow, goNote),
     h(
       "details",
       { class: "advanced" },
@@ -503,9 +492,18 @@ export function timerPanel(ctx: RoomContext): Panel {
       // One big button for the likeliest next step; the rest stay small.
       const main = t.phase === "focus" ? startBreak : host && t.phase === "none" ? joinFocus : startFocus;
       for (const b of [joinFocus, startFocus, startBreak, stop]) b.className = b === main ? "btn primary big" : "btn small quiet";
-      activityRow.hidden = t.phase !== "break";
-      const pressed = atArcade(me.activity) ? "arcade" : me.activity;
-      for (const b of activityBtns) b.setAttribute("aria-pressed", String(b.dataset.activity === pressed));
+      const here = t.phase !== "break" ? "" : atArcade(me.activity) ? "arcade" : me.activity;
+      goTo.forEach(({ label, when }, i) => {
+        const b = goBtns[i], can = canUse(when, t.phase);
+        const why = can === "offer" ? `${label}: start a Break` : can === "no" ? `${label}, not during a Focus` : label;
+        b.disabled = can === "no";
+        b.setAttribute("aria-label", why);
+        b.title = why;
+        if (t.phase === "break") b.setAttribute("aria-pressed", String(b.dataset.go === here));
+        else b.removeAttribute("aria-pressed");
+      });
+      goNote.textContent = t.phase === "focus" ? "In a Focus you can only refill." : "Couch, Football, Radio and Arcade start a Break.";
+      goNote.hidden = t.phase === "break";
       if (workingOn.ownerDocument.activeElement !== workingOn) workingOn.value = me.workingOn ?? "";
       // Together time: my Focus overlapping the others', since Monday.
       const others = view.members.filter((m) => !m.isMe);
