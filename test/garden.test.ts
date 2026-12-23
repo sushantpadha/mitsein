@@ -5,7 +5,7 @@ import { gardenFloor, gardenSpots, GARDEN_DOOR_PORCH, GARDEN_DOOR_SPOT, PLOTS, p
 import { ROOM_W } from "../src/desk-layout";
 import { findPath, nearest, standable } from "../src/paths";
 import { landing, overlaps, roomFloor, spotAt } from "../src/places";
-import { across, fillLegs, frames, gestureCut, gestureReturn, gestureWalk, type From, type Leg } from "../src/physical-walk";
+import { across, chosen, fillLegs, frames, gestureCut, gestureReturn, gestureWalk, type From, type Leg } from "../src/physical-walk";
 import { gardenThings, pickThing, REACH, roomThings } from "../src/things";
 import { followStep } from "../src/follow";
 import { FOOTBALL_HOME, roomView, type MemberView, type RoomView } from "../src/view-model";
@@ -95,9 +95,12 @@ describe("Going out and back", () => {
     // A tap in my scene ignores who stands at that point of the other.
     expect(landing(view, { x: 18, y: 103 })).toEqual({ scene: "room", x: 10, y: 88 });
     expect(landing(view, { x: 18, y: 103 }, "garden")).not.toMatchObject({ x: 10, y: 88 });
+    // Moving to the other scene is Bob's own choice, so it cuts a trip of his short.
+    const before = chosen(of(view, bob));
     await bob.client.walkTo(roomId, { scene: "room", ...ROOM_DOOR_SPOT });
     view = await look(alice, roomId);
     expect(of(view, bob).where.scene).toBe("room");
+    expect(chosen(of(view, bob))).not.toBe(before);
   });
 
   it("by the Door, leaves me a step inside or out", async () => {

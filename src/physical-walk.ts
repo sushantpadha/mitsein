@@ -92,7 +92,8 @@ export function gestureSpot(kind: Gesture, to: Where, others: Pt[], f: Floor): P
   const behind = pose === "couch" || !standable(f, at);
   const free = (p: Pt) => !others.some((o) => overlaps(o, p));
   // Beside someone on the Couch: on it too, or clear of its end, not half off it.
-  const level = (p: Pt) => (pose !== "couch" || onCouch(p) || p.x + 15 <= COUCH.x || p.x + 1 >= COUCH.x + COUCH.w) && standable(f, p, behind || p.y + 16 >= COUCH.feet);
+  const level = (p: Pt) =>
+    (pose !== "couch" || onCouch(p) || p.x + 15 <= COUCH.x || p.x + 1 >= COUCH.x + COUCH.w) && standable(f, p, behind || (to.scene === "room" && p.y + 16 >= COUCH.feet));
   for (let d = APART[kind]; d <= APART_MAX; d++)
     for (const side of [middle, -middle]) {
       const p = { x: at.x + side * d, y: at.y };
@@ -140,10 +141,10 @@ export function gestureReturn(walk: { seated: boolean; there: Pt[] }, f: Floor, 
 }
 
 /**
- * Where a Member chose to be: their pose, their Place and their Break Activity. The same across a move of a shared spot
+ * Where a Member chose to be: their scene, pose, Place and Break Activity. The same across a move of a shared spot
  * (others joining the Couch or a queue, the Football rolling), which mustn't cut a trip of theirs short.
  */
-export const chosen = ({ where, place, activity }: MemberView) => `${where.pose} ${where.placed ? place?.at : ""} ${activity}`;
+export const chosen = ({ where, place, activity }: MemberView) => `${where.scene} ${where.pose} ${where.placed ? place?.at : ""} ${activity}`;
 
 /** What a Kiss or Hug needs its receiver to keep: where they are, what they're doing, not focusing, not Offline. */
 const stance = ({ where: w, activity, timer, presence }: MemberView) =>
