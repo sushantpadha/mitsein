@@ -33,10 +33,10 @@ export interface PantryItem {
 /** Minutes of growth added by a watering (own crop, someone else's) and by a day of rain. The rules hold waterings to 20 and 30. */
 export const boosts = { own: 20, other: 30, rain: 20 };
 if (import.meta.env.DEV)
-  // The waterings can't be tuned past what database.rules.json accepts.
-  for (const [key, name, max] of [["own", "water my own", 20], ["other", "water another's", 30], ["rain", "rain boost", 120]] as const)
+  // The waterings can't be tuned past what database.rules.json accepts, nor to nothing.
+  for (const [key, name, min, max] of [["own", "water my own", 5, 20], ["other", "water another's", 5, 30], ["rain", "rain boost", 0, 120]] as const)
     register<number>({
-      type: "number", name, section: "Growing", scene: "garden", file: "src/garden/growth.ts", min: 0, max, step: 5,
+      type: "number", name, section: "Growing", scene: "garden", file: "src/garden/growth.ts", min, max, step: 5,
       get: () => boosts[key],
       set: (v) => void (boosts[key] = v),
       code: (v) => `  ${key}: ${v},`,

@@ -181,7 +181,10 @@ const tappable = (el: HTMLElement, label: string, fn: () => void) => {
   el.tabIndex = 0;
   el.setAttribute("aria-label", label);
   el.onclick = fn;
-  el.onkeydown = (e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), fn());
+  // In braces: an `on…` handler that returns false would cancel every other key, Tab included.
+  el.onkeydown = (e) => {
+    if (e.key === "Enter" || e.key === " ") (e.preventDefault(), fn());
+  };
   return el;
 };
 /** A thing that can be used (see things.ts). */

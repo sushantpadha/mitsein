@@ -26,14 +26,14 @@ export function standsAt({ where, place }: Pick<MemberView, "where" | "place">, 
   return where.scene === "garden" && ((place?.x === spot.x && place.y === spot.y) || Math.hypot(where.at.x - spot.x, where.at.y - spot.y) <= ON_SPOT);
 }
 
-/** Of those standing by Plot `i` whom `who` allows: the nearest, then the latest to come. */
+/** Of those standing by Plot `i` whom `who` allows: the latest sent to its very spot (they may stand aside), else the nearest. */
 function by(view: RoomView, i: number, who: (uid: string) => boolean = () => true) {
   const spot = plotSpot(PLOTS[i]);
   return view.members
     .filter((m) => m.where.scene === "garden" && m.presence !== "offline" && who(m.uid))
-    .map((m) => ({ m, far: Math.hypot(m.where.at.x - spot.x, m.where.at.y - spot.y) }))
+    .map((m) => ({ m, sent: m.place?.x === spot.x && m.place.y === spot.y ? m.place.at : 0, far: Math.hypot(m.where.at.x - spot.x, m.where.at.y - spot.y) }))
     .filter(({ far }) => far <= AT_PLOT)
-    .sort((a, b) => a.far - b.far || (b.m.place?.at ?? 0) - (a.m.place?.at ?? 0))[0]?.m.uid;
+    .sort((a, b) => b.sent - a.sent || a.far - b.far)[0]?.m.uid;
 }
 
 export function choresBetween(before: RoomView, after: RoomView): Chore[] {
