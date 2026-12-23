@@ -423,6 +423,36 @@ export const deskProps = {
 };
 
 /**
+ * A birthday: the cake on the Desk, and the bunting strung under its front edge and right end, drawn for the
+ * left-hand Desk over the Desk drawing (a right-hand Desk mirrors both).
+ */
+export const partyArt = {
+  cake: pix(["...y...", "...r...", ".oorooo", "owwwwwo", "opwpwpo", "occccco", "oqqqqqo", ".ooooo."], { y: "#ffd34d", r: "#e5484d", c: "#e2ae6e", q: "#f58fa8" }),
+  banner: pix(bannerRows(), { y: "#ffd34d", r: "#e5484d", u: "#5fb7e5", g: "#5fae5a" }),
+};
+/** Two strings of flags, tied leg to leg just under the Desk top's side. */
+function bannerRows() {
+  const g = Array.from({ length: DESK_H }, () => Array(DESK_W).fill("."));
+  const set = (x: number, y: number, c: string) => g[y]?.[x] !== undefined && (g[y][x] = c);
+  const [left, mid, right] = [iso(0, DESK_SHORT), iso(DESK_L, DESK_SHORT), iso(DESK_L, 0)];
+  let flag = 0;
+  for (const [a, b] of [[left, mid], [mid, right]]) {
+    const at = (x: number) => {
+      const t = (x - a.x) / (b.x - a.x);
+      // 4px under the top's edge, sagging 2px more in the middle.
+      return Math.round(a.y + (b.y - a.y) * t + 4 + 8 * t * (1 - t));
+    };
+    for (let x = Math.ceil(a.x); x <= Math.floor(b.x); x++) set(x, at(x), "o");
+    for (let x = Math.ceil(a.x) + 1; x + 2 < b.x; x += 5) {
+      const c = "ryug"[flag++ % 4];
+      for (let i = 0; i < 3; i++) set(x + i, at(x + i) + 1, c), set(x + i, at(x + i) + 2, c);
+      set(x + 1, at(x + 1) + 3, c);
+    }
+  }
+  return drawn(g.map((r) => r.join("")));
+}
+
+/**
  * Working motions at the Desk (C1): one paw overlay shared by every Base (b is the Base colour), as a 2-frame
  * loop, plus prop frames. Drawn for the left-hand Desk; a right-hand Desk's overlay is mirrored.
  */

@@ -3,6 +3,7 @@
 import { currentLook, DEFAULT_LOOK, fontSizes, fonts, panelThemes, setLook, type FontId, type PanelTheme } from "./theme";
 import { WORKING_ON_MAX } from "./working-on";
 import { hoursText, togetherTime, weekStart } from "./together";
+import { birthdayPanel } from "./birthday-view";
 import { accessories, actionArt, baseNames, tints, type AccessoryPlace } from "./assets";
 import { h } from "./dom";
 import { client } from "./client";
@@ -410,7 +411,7 @@ export function actionsPanel(ctx: RoomContext): Panel {
 }
 
 export function mePanel(ctx: RoomContext): Panel {
-  return stack(characterEditor(), soundsSection(), appearanceSection(), roomSettings(ctx), account(ctx));
+  return stack(characterEditor(), soundsSection(), appearanceSection(), roomSettings(ctx), birthdayPanel(ctx), account(ctx));
 }
 
 

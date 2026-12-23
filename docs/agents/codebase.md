@@ -38,6 +38,7 @@ Anchor things where they touch the floor: centre a rug on the Couch's feet, not 
 | `src/focus-plant.ts` | The Focus Plant's growth stage from the Room's `focusTotal` minutes. Only the write that creates a log entry adds to it. Pure. |
 | `src/calendar.ts`, `src/content/weather.ts` | The Room's day, weekday, week, season and weather from `now` and `meta/tz` (`view.day`, `.season`, `.weather`); nothing is stored. Seasons count from `SEASON_EPOCH`. The tables: weights, names, window colours. |
 | `src/weather-view.ts`, `src/world-controls.ts` | Draws season and weather in slots a backdrop places over a window or a whole scene. The dev-only World controls (`?edit`), held through `applyHolds`. |
+| `src/birthdays.ts`, `src/birthday-view.ts` | Whether a day is a birthday ("MM-DD", 29 February on the 28th otherwise); the cake, banner and Settings section. |
 | `src/radio.ts` | The Lofi track list, and which track a Radio listener hears (`radio`, tied to one Break by its `endsAt`). Pure. |
 | `src/room-alerts.ts` | Opt-in alerts (Online, Break, Invitation) from the previous and next view. Per-device choices in localStorage. |
 | `src/arcade-scores.ts`, `src/lighting.ts` | The Arcade's high-score lines, and the Lighting phase from the local clock. Pure. |

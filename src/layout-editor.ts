@@ -2,7 +2,7 @@
 // layout-registry.ts), tune numbers, see and drag the invisible walls, pin art notes, then "Copy for Claude".
 // Lazy-imported behind `import.meta.env.DEV`, so production builds drop it. State lives in localStorage
 // only; nothing goes to Firebase or files.
-import { deskProps, icons } from "./assets";
+import { deskProps, icons, partyArt } from "./assets";
 import { deskLayout, DESK_H, propPlaces, ROOM_H, ROOM_W, WALL } from "./desk-layout";
 import { findPath, TOP } from "./paths";
 import { roomFloor, spotAt } from "./places";
@@ -81,7 +81,7 @@ function load(): Saved {
   return migrate(null);
 }
 
-const markupOf = (k: PropName) => (k === "mug" ? icons.mug : k === "bottle" ? icons.bottle : deskProps[k as keyof typeof deskProps]);
+const markupOf = (k: PropName) => (k === "cake" ? partyArt.cake : k === "mug" ? icons.mug : k === "bottle" ? icons.bottle : deskProps[k as keyof typeof deskProps]);
 const SVGNS = "http://www.w3.org/2000/svg";
 const LAYERS = {
   furniture: "Furniture", spots: "Standing spots and cups",

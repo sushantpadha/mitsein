@@ -228,6 +228,17 @@ export const scenes: Scene[] = [
       await cara.client.walkTo(roomId, { scene: "room", x: 20, y: 70 });
     },
   },
+  {
+    name: "birthday",
+    title: "Two birthdays today",
+    people: ["alice", "bob", "cara"],
+    async build({ roomId, people: { alice, bob, cara } }) {
+      const today = SCENE_START.slice(5, 10);
+      await alice.client.setBirthday(roomId, today);
+      await bob.client.setBirthday(roomId, today);
+      await cara.client.setBirthday(roomId, "07-21");
+    },
+  },
   { name: "three", title: "Three Members", people: ["alice", "bob", "cara"], build: ({ roomId, people }) => people.cara.client.startFocus(roomId) },
   { name: "four", title: "Four Members", people: ["alice", "bob", "cara", "dev"], build: ({ roomId, people }) => people.dev.client.startBreak(roomId) },
 ];
