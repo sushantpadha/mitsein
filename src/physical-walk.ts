@@ -55,6 +55,17 @@ export function frames(legs: Leg[], step: number): (Leg & { fade?: boolean })[] 
   return out;
 }
 
+/** How long a Kiss or Hug takes to walk up: longer between scenes, which is much further, with the fades at the Door. */
+export const walkUpMs = (cross: boolean) => (cross ? 4500 : 2000);
+/** The step that walks `path` in `ms` (60 ms a frame), at least 3 px. */
+export function pace(path: Leg[], ms: number) {
+  if (!path.some((l) => l.scene)) return Math.max(3, frames(path, 1).length / 33);
+  // The fades take their frames whatever the step, so what is left for walking decides it.
+  let step = 3;
+  while (frames(path, step).length > ms / 60 - 1 && step < 40) step += 0.25;
+  return step;
+}
+
 /** Solid-pixel counters for a low walk by `walker`: every Desk and seated Character, and the same without one Member's Desk. */
 export function floorOf(members: MemberView[], walker: string) {
   const seated = members.filter((m) => m.uid !== walker && m.where.pose === "desk" && m.where.scene === "room");

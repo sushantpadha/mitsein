@@ -118,11 +118,14 @@ function applyValue(e: Entry, value: unknown, root: HTMLElement) {
 /** Takes the last editor's listeners and timer off the page: the Room can be opened again without a reload. */
 let detach: (() => void) | undefined;
 
-export function attachEditor(scene: HTMLElement, extra?: HTMLElement, showScene?: (id: SceneId) => void) {
+export function attachEditor(scene: HTMLElement, extra?: HTMLElement, showScene?: (id?: SceneId) => void) {
   detach?.();
   const saved = load();
   const sprites = (saved.sprites ??= {});
-  let current: SceneId = "room";
+  /** The scene picked by hand; else the one on screen is edited. */
+  let picked: SceneId | undefined;
+  const onScreen = () => (scene.dataset.view ?? "room") as SceneId;
+  let current = onScreen();
   const save = () => {
     const now = snapshot(), code: Saved = { values: {}, notes: [] };
     // Only what differs from the code is kept, so the rest follows the code; names not loaded yet stay as they were.
@@ -403,8 +406,13 @@ export function attachEditor(scene: HTMLElement, extra?: HTMLElement, showScene?
     const moved = here.filter((e) => e.type === "point" && differs(e, snapshot(), { values: {}, notes: [] })).map((e) => `${e.name}: ${(e.get() as Pt).x}, ${(e.get() as Pt).y}`);
     const numbers = here.filter((e): e is Extract<Entry, { type: "number" }> => e.type === "number");
     const titles = new Set([...numbers.flatMap((e) => e.section ?? []), ...sections.keys()]);
-    const picker = h("select", { "aria-label": "Scene" }, ...[...scenes].map(([id, t]) => h("option", { value: id, selected: id === current }, t)));
-    picker.addEventListener("change", () => ((current = picker.value as SceneId), showScene?.(current), render()));
+    const picker = h("select", { "aria-label": "Scene" }, ...[["", "My view"], ...scenes].map(([id, t]) => h("option", { value: id, selected: id === (picked ?? "") }, t)));
+    picker.addEventListener("change", () => {
+      picked = (picker.value || undefined) as SceneId | undefined;
+      showScene?.(picked);
+      current = picked ?? onScreen();
+      render();
+    });
     const toggle = h("button", { type: "button", "aria-expanded": String(open), onclick: () => ((open = !open), drawPanel()) }, `Layout Editor ${open ? "▾" : "▸"}`);
     // Hidden, not removed, while collapsed: the sections keep themselves up to date only while on the page.
     const body = h("div", { hidden: !open },
@@ -448,5 +456,9 @@ export function attachEditor(scene: HTMLElement, extra?: HTMLElement, showScene?
   });
   // Desks and the Football move with the live Room; keep the outlines on them.
   const tick = setInterval(() => !dragging && drawOverlay(), 1000);
-  detach = () => (clearInterval(tick), painter.destroy());
+  const views = new MutationObserver(() => {
+    if (!picked && onScreen() !== current) ((current = onScreen()), render());
+  });
+  views.observe(scene, { attributeFilter: ["data-view"] });
+  detach = () => (clearInterval(tick), views.disconnect(), painter.destroy());
 }
