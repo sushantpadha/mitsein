@@ -4,6 +4,7 @@
 // logical area scaled by a whole number. Elements are kept per Member and
 // updated in place, so animations survive the once-a-second refresh.
 // Stacking: what stands on the floor gets z-index from its feet's y (floorZ).
+import { deskParty } from "./birthday-view";
 import { accessoryArt, actionArt, bases, blushSprite, deskProps, furniture, gifts, icons, motionArt, profileArt, profiles, sideAccessoryArt, spriteSize, gameBadges, xmasTree, type AccessoryPlace } from "./assets";
 import { machinePlan, motions, nextMotion, TOP_UP_MS, TRIP_STEP, type MachinePlan, type Motion } from "./motion";
 import {
@@ -344,6 +345,7 @@ interface Parts {
   desk: HTMLElement;
   /** The "Working on" sign above the Desk; not inside `desk`, which mirrors. */
   sign: HTMLElement;
+  party: ReturnType<typeof deskParty>;
   deskTop: HTMLButtonElement;
   chair: HTMLElement;
   character: HTMLButtonElement;
@@ -478,7 +480,8 @@ export function createScene(handlers: SceneHandlers) {
       paws.append(w);
     }
     const held = h("span", { class: "held", "aria-hidden": "true" });
-    const desk = h("div", { class: "desk" }, deskTop, mug, bottle);
+    const party = deskParty();
+    const desk = h("div", { class: "desk" }, deskTop, mug, bottle, ...party.els);
     const chair = named(sprite(furniture.chair, "chair"), "chair");
     const tag = h("span", { class: "name-tag" });
     const sign = h("span", { class: "desk-sign", "data-name": "desk sign", hidden: true });
@@ -492,7 +495,7 @@ export function createScene(handlers: SceneHandlers) {
     }
     const bubbles = h("div", { class: "bubbles" });
     p = {
-      desk, sign, deskTop, chair, character, sprite: h("span"), tag, badge, badgeKey: "", mug, bottle, bubbles, marshmallow, paws, held, carry,
+      desk, sign, party, deskTop, chair, character, sprite: h("span"), tag, badge, badgeKey: "", mug, bottle, bubbles, marshmallow, paws, held, carry,
       deskKey: "", spriteKey: "", bubbleKey: "", pose: "desk", face: "front", state: "", act: "", phys: false, pos: m.spot.atDesk,
       walking: false, fading: false, seen: false, awayMs: 0,
     };
@@ -1132,6 +1135,7 @@ export function createScene(handlers: SceneHandlers) {
         const sign = m.workingOn ? signText(m.workingOn) : "";
         if (p.sign.textContent !== sign) p.sign.textContent = sign;
         p.sign.hidden = !sign;
+        p.party.update(m);
         p.sign.title = m.workingOn ? `${m.isMe ? "You are" : `${m.name} is`} working on: ${m.workingOn}` : "";
         const game = m.timer.phase === "break" && (m.activity === "tower" || m.activity === "hop") ? m.activity : "";
         if (game !== p.badgeKey) {

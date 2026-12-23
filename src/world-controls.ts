@@ -11,7 +11,7 @@ const selects: { key: "season" | "weather" | "light"; label: string; options: Re
   { key: "light", label: "Lighting", options: lights },
 ];
 
-export function worldSection(hold: (holds: Holds) => void): HTMLElement {
+export function worldSection(hold: (holds: Holds) => void, members: () => { uid: string; name: string }[]): HTMLElement {
   const holds: Record<string, string> = {};
   const set = (key: string, value: string) => {
     if (value) holds[key] = value;
@@ -25,10 +25,20 @@ export function worldSection(hold: (holds: Holds) => void): HTMLElement {
   });
   const date = h("input", { type: "date", "aria-label": "Held date" });
   date.addEventListener("change", () => set("day", /^\d{4}-/.test(date.value) ? date.value : ""));
+  const birthday = h("select", { "aria-label": "Held birthday" });
+  /** The Members are only known once the Room shows, and change. */
+  const fill = () => {
+    const was = birthday.value;
+    birthday.replaceChildren(h("option", { value: "" }, "Birthday: real"), h("option", { value: "all" }, "Birthday: everyone"), ...members().map((m) => h("option", { value: m.uid }, `Birthday: ${m.name}`)));
+    birthday.value = was;
+  };
+  fill();
+  for (const event of ["pointerdown", "focus"]) birthday.addEventListener(event, fill);
+  birthday.addEventListener("change", () => set("birthday", birthday.value));
   const clear = () => {
-    for (const c of [...controls, date]) c.value = "";
+    for (const c of [...controls, date, birthday]) c.value = "";
     for (const k of Object.keys(holds)) delete holds[k];
     hold({});
   };
-  return h("div", { style: { display: "flex", flexWrap: "wrap", gap: "2px" } }, ...controls, date, h("button", { type: "button", onclick: clear }, "Clear world"));
+  return h("div", { style: { display: "flex", flexWrap: "wrap", gap: "2px" } }, ...controls, date, birthday, h("button", { type: "button", onclick: clear }, "Clear world"));
 }

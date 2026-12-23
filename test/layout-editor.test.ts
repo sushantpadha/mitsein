@@ -44,7 +44,7 @@ describe("handoff", () => {
 
 /** Every registered value as the code had it before the registry. */
 const DEFAULTS = {
-  plant: [3.5, 2.5], bottle: [2, 10], monitor: [19, 0], keyboard: [25.5, 13.5], mouse: [31, 11], notebook: [14.5, 9], mug: [31, 2],
+  plant: [3.5, 2.5], bottle: [2, 10], monitor: [19, 0], keyboard: [25.5, 13.5], mouse: [31, 11], notebook: [14.5, 9], mug: [31, 2], cake: [30.5, 0],
   SIT_IN: 18,
   COUCH: { x: 55, y: 106, w: 66, h: 24, feet: 128 },
   COUCH_BLOCK: { x0: 54, y0: 108, x1: 122, y1: 129 },

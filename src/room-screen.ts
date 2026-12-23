@@ -404,7 +404,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
       // Each dev section holds its own values; both lie over the view here.
       let effects = {}, held = {};
       const lay = () => ((devHolds = (v) => holds.applyHolds(v, { ...effects, ...held })), refresh());
-      registry.registerSection("World", () => world.worldSection((hs) => ((held = hs), lay())));
+      registry.registerSection("World", () => world.worldSection((hs) => ((held = hs), lay()), () => view?.members ?? []));
       return ed.attachEditor(
         scene.el,
         h(

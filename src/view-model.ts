@@ -1,4 +1,5 @@
 // Pure functions: raw Room state + who I am + `now` -> what the UI shows.
+import { isBirthday, validBirthday } from "./birthdays";
 import { dayOf, seasonOf, weatherOn, zoneOr, type Season, type Weather } from "./calendar";
 import type { LightPhase } from "./lighting";
 import { deskLayout, type DeskSpot } from "./desk-layout";
@@ -29,6 +30,10 @@ export interface MemberView {
   manualAway: boolean;
   /** Their "Working on" line, if set. */
   workingOn?: string;
+  /** "MM-DD", if they set one in this Room. */
+  birthday?: string;
+  /** Today, in the Room's zone, is their birthday. */
+  isBirthday: boolean;
   /** When they were last here, if Offline and known. */
   lastSeen?: number;
   /** The device of their most recently active connection. */
@@ -167,6 +172,7 @@ export function roomView(state: RoomState, me: string, now: number): RoomView {
       const refilledAt = room.mugs?.[uid]?.refilledAt;
       const bottleAt = room.bottles?.[uid]?.refilledAt;
       const timer = deriveTimer(room.timers?.[uid], now);
+      const birthday = validBirthday(room.birthdays?.[uid]) ? room.birthdays![uid] : undefined;
       return {
         uid,
         name: profile?.name ?? "?",
@@ -177,6 +183,8 @@ export function roomView(state: RoomState, me: string, now: number): RoomView {
         ...p,
         manualAway: !!m.manualAway,
         workingOn: m.workingOn,
+        birthday,
+        isBirthday: isBirthday(birthday, day),
         mug: {
           ...vesselLevel(room.mugs?.[uid]?.level, MUG_FULL),
           cooled: p.presence === "offline",

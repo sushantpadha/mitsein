@@ -1,4 +1,5 @@
 // The only module that knows about Rooms. It reads and writes them through a Store (Firebase or in memory).
+import { validBirthday } from "./birthdays";
 import { deviceZone } from "./calendar";
 import { EXISTS, increment, serverTimestamp, type Expect, type Store } from "./store";
 import { cleanWorkingOn } from "./working-on";
@@ -63,6 +64,8 @@ export interface RawRoom {
   tower?: RawTower;
   events?: Record<string, RawEvent>;
   timers?: Record<string, RawTimer>;
+  /** Each Member's birthday in this Room, "MM-DD". Only Members can read it. */
+  birthdays?: Record<string, string>;
   /** Where each Member last sent their Character. */
   places?: Record<string, Place>;
   /** Each Member's finished Focuses, for together time. */
@@ -163,7 +166,7 @@ export const reactionKey = (actionId: string) => `${actionId}_r`;
 export const defaultCharacter: Character = { base: "cat", tint: "#f2c48d", head: "", face: "", neck: "" };
 
 /** Per-Member branches of a Room, cleared when a Member leaves. */
-const memberParts = ["members", "connections", "mugs", "bottles", "timers", "focusLog", "places"];
+const memberParts = ["members", "connections", "mugs", "bottles", "timers", "focusLog", "places", "birthdays"];
 
 export type RoomErrorCode = "full" | "invalid-link" | "already-member";
 export class RoomError extends Error {
@@ -374,6 +377,12 @@ export function roomClient(auth: SignedIn, store: Store, zone: () => string | un
     /** Sets or clears my "Working on" line. */
     async setWorkingOn(roomId: string, text: string) {
       await store.set(`rooms/${roomId}/members/${uid()}/workingOn`, cleanWorkingOn(text));
+    },
+
+    /** Sets my birthday in this Room ("MM-DD"), or clears it with null. */
+    async setBirthday(roomId: string, birthday: string | null) {
+      if (birthday !== null && !validBirthday(birthday)) throw new Error("not a date");
+      await store.set(`rooms/${roomId}/birthdays/${uid()}`, birthday);
     },
 
     /** Coming back from appearing Away also forgets my Place, so I start at my Desk. */

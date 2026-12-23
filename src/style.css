@@ -214,6 +214,9 @@ html.page-hidden .wx-cloud { animation: none; }
 /* Mirroring is on these boxes, never on .character (see the handoff traps). */
 .mirror { transform: scaleX(-1); }
 .desk { width: 57px; height: 38px; }
+.desk > .birthday-banner { left: 0; top: 0; }
+/* Taps go through to the Desk and the Mug beside it. */
+.desk > :is(.birthday-banner, .cake) { pointer-events: none; }
 .desk-top { position: absolute; inset: 0; padding: 0; border: 0; background: none; cursor: pointer; display: block; }
 .desk-top > .desk-art { position: absolute; left: 0; top: 0; }
 /* Only the Desk's painted pixels catch taps, so the floor around it can be walked to. */

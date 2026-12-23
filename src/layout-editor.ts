@@ -2,7 +2,7 @@
 // layout-registry.ts), tune numbers, see and drag the invisible walls, pin art notes, then "Copy for Claude".
 // Lazy-imported behind `import.meta.env.DEV`, so production builds drop it. State lives in localStorage
 // only; nothing goes to Firebase or files.
-import { deskProps, icons } from "./assets";
+import { deskProps, icons, partyArt } from "./assets";
 import { deskLayout, DESK_H, propPlaces, ROOM_H, ROOM_W, WALL } from "./desk-layout";
 import { findPath, TOP } from "./paths";
 import { roomFloor, spotAt } from "./places";
@@ -81,7 +81,7 @@ function load(): Saved {
   return migrate(null);
 }
 
-const markupOf = (k: PropName) => (k === "mug" ? icons.mug : k === "bottle" ? icons.bottle : deskProps[k as keyof typeof deskProps]);
+const markupOf = (k: PropName) => (k === "cake" ? partyArt.cake : k === "mug" ? icons.mug : k === "bottle" ? icons.bottle : deskProps[k as keyof typeof deskProps]);
 const SVGNS = "http://www.w3.org/2000/svg";
 const LAYERS = {
   furniture: "Furniture", spots: "Standing spots and cups",
@@ -220,7 +220,7 @@ export function attachEditor(scene: HTMLElement, extra?: HTMLElement) {
   Object.assign(overlay.style, layer("1000"), { overflow: "hidden" });
   const grabs = h("div", { class: "layout-grabs", "data-editor": "", style: { ...layer("1001"), overflow: "hidden" } });
   // A finger on a Desk prop drags it instead of scrolling; the "Working on" sign shows so it can be placed.
-  const style = h("style", {}, ".scene [data-prop] { touch-action: none; } .scene .desk-sign { visibility: visible; }");
+  const style = h("style", {}, ".scene [data-prop] { touch-action: none; pointer-events: auto !important; } .scene .desk-sign { visibility: visible; }");
   scene.append(overlay, grabs, style);
 
   const panel = h("div", { class: "layout-editor", "data-editor": "", style: { position: "fixed", right: "8px", bottom: "8px", zIndex: "10000", background: "#1d1a2bee", color: "#fbf5ef", font: "11px/1.4 monospace", padding: "8px", borderRadius: "6px", maxWidth: "min(320px, calc(100vw - 32px))", maxHeight: narrow ? "45vh" : "60vh", overflow: "auto" } });

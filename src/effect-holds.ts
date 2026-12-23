@@ -1,5 +1,6 @@
 // The dev Effects viewer's held effects, laid over the real RoomView before the scene draws it,
 // so the scene's own code shows them. Dev-only: imported by the Room behind `import.meta.env.DEV`.
+import { isBirthday } from "./birthdays";
 import { seasonOf, weatherOn, type Season, type Weather } from "./calendar";
 import type { DrinkKind } from "./drinks";
 import type { LightPhase } from "./lighting";
@@ -18,6 +19,8 @@ export interface Holds {
   season?: Season;
   weather?: Weather;
   light?: LightPhase;
+  /** Whose birthday it is today: a uid, or "all". */
+  birthday?: string;
 }
 
 /** The held date, season, weather and Lighting. A held day or season brings its own weather. */
@@ -30,7 +33,10 @@ function world(view: RoomView, { day, season, weather, light }: Holds): RoomView
 
 export function applyHolds(real: RoomView, holds: Holds): RoomView {
   const view = world(real, holds);
-  const members = view.members.map((m) => {
+  const members = view.members.map((real) => {
+    // A held date brings its own birthdays.
+    const held = holds.birthday === "all" || holds.birthday === real.uid;
+    const m = held || holds.day ? { ...real, isBirthday: held || isBirthday(real.birthday, view.day) } : real;
     if (m.uid !== holds.uid) return m;
     const presence = holds.presence ?? m.presence;
     const mug = { ...m.mug };
