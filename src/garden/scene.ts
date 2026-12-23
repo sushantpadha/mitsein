@@ -224,12 +224,12 @@ export function gardenScene(on: GardenHandlers): Garden {
       }
       const size = spriteSize(furniture.pantryCrate);
       Object.assign(chest.style, { left: `${Math.round(PANTRY.x - size.w / 2)}px`, top: `${PANTRY.y - size.h}px`, zIndex: String(floorZ(PANTRY.y)) });
-      chest.setAttribute("aria-label", `Pantry, ${view.pantry.length} items`);
+      chest.setAttribute("aria-label", `Pantry, ${view.pantry.length} ${view.pantry.length === 1 ? "item" : "items"}`);
       view.plots.forEach((p, i) => {
         const el = plots[i], b = plotBox(PLOTS[i]);
         // Where it is follows the layout, which `?edit` can move.
         Object.assign(el.style, { left: `${b.x0}px`, top: `${b.y0}px`, width: `${b.x1 - b.x0}px`, height: `${b.y1 - b.y0}px`, zIndex: String(floorZ(b.y1)) });
-        const wet = view.weather === "rain" || (!!p && p.wateredOn === view.day);
+        const wet = view.weather === "rain" || p?.watered === "water";
         const key = JSON.stringify([p?.kind, p?.stage, wet]);
         if (key === keys[i]) return;
         keys[i] = key;

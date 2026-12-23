@@ -8,7 +8,7 @@ import { h, svg } from "../dom";
 import type { Popup, Popups } from "../popup";
 import type { Thing } from "../things";
 import type { RoomView } from "../view-model";
-import { AT_PLOT } from "./chores";
+import { standsAt } from "./chores";
 import { PANTRY_CAP, plotName, STAGES, type PantryItem, type PlotView } from "./growth";
 
 export interface GardenUiOptions {
@@ -70,6 +70,9 @@ export function itemList(
   return list;
 }
 
+/** How long after "Clear" before "Dig it up" listens: longer than a double tap. */
+const CONFIRM_AFTER = 500;
+
 export function gardenUi(o: GardenUiOptions) {
   let waiting: number | undefined;
   /** The popup under way, redrawn when what it shows changes. */
@@ -87,6 +90,12 @@ export function gardenUi(o: GardenUiOptions) {
     return known ?? "someone";
   };
 
+  /** The action a button does: what keeps the keyboard on it across a redraw. */
+  const actOf = (el: Element | null) => (el as HTMLElement | null)?.dataset?.act;
+  /** Focuses the button doing `act`, else `body`: never a different action. */
+  const refocus = (body: HTMLElement, act: string | undefined) =>
+    ((act && body.querySelector<HTMLElement>(`[data-act="${act}"]:not(:disabled)`)) || body).focus({ preventScroll: true });
+
   /** Redraws `body` only when `key` changes, keeping the keyboard in it. */
   function live(body: HTMLElement, key: () => string, make: () => Node[]) {
     let shown = "";
@@ -94,9 +103,9 @@ export function gardenUi(o: GardenUiOptions) {
       const next = key();
       if (next === shown && !force) return;
       shown = next;
-      const held = body.contains(body.ownerDocument.activeElement);
+      const held = body.ownerDocument.activeElement, inside = body.contains(held), act = actOf(held);
       body.replaceChildren(...make());
-      if (held) (body.querySelector<HTMLElement>("button:not(:disabled)") ?? body).focus({ preventScroll: true });
+      if (inside) refocus(body, act);
     };
   }
 
@@ -109,25 +118,31 @@ export function gardenUi(o: GardenUiOptions) {
 
   function plotBubble(i: number) {
     const body = h("div", { class: "popup-list plot-bubble", tabindex: -1, role: "group", "aria-label": `Plot ${i + 1}` });
-    /** "Clear" was pressed: asking. */
-    let sure = "";
+    /** "Clear" was pressed on this crop: asking, since `asked`. */
+    let sure = "", asked = 0;
     let note = "";
     const crop = () => o.view()?.plots[i];
     const popup = () => open?.popup;
     /** Closes on success; otherwise says why not and shows what is there now. */
     const act = (run: Promise<string>, done: string) => {
-      const mine = popup();
+      const mine = popup(), pressed = actOf(body.ownerDocument.activeElement);
+      /** Says why not, and hands the keyboard back: disabling the buttons dropped it. */
+      const refused = (why: string) => {
+        note = why;
+        draw(true);
+        const now = body.ownerDocument.activeElement;
+        if (body.isConnected && (!now || now === body.ownerDocument.body || body.contains(now))) refocus(body, pressed);
+      };
       for (const b of body.querySelectorAll("button")) b.disabled = true;
       run.then(
         (result) => {
           if (result === done) return mine?.close();
-          note = result === "full" ? `The Pantry is full (${PANTRY_CAP}). This will wait.` : result === "unripe" ? "Not ripe yet." : "Someone got there first.";
-          draw(true);
+          refused(result === "full" ? `The Pantry is full (${PANTRY_CAP}). This will wait.` : result === "unripe" ? "Not ripe yet." : "Someone got there first.");
         },
-        (e) => (console.warn("Garden:", e), (note = "That didn't save. Try again."), draw(true)),
+        (e) => (console.warn("Garden:", e), refused("That didn't save. Try again.")),
       );
     };
-    const button = (label: string, onclick: () => void, primary = false) => h("button", { type: "button", class: primary ? "btn primary" : "btn small", onclick }, label);
+    const button = (act: string, label: string, onclick: () => void, primary = false) => h("button", { type: "button", class: primary ? "btn primary" : "btn small", "data-act": act, onclick }, label);
     const content = (view: RoomView, p: PlotView | undefined): Node[] => {
       const said = note ? [h("p", { role: "status" }, note)] : [];
       if (!p)
@@ -135,7 +150,7 @@ export function gardenUi(o: GardenUiOptions) {
           h("p", {}, "Plant a seed. Seeds are free."),
           ...seedsIn(view.season).map((kind) => {
             const plant = () => act(client.plant(o.roomId, i, kind), "planted");
-            return h("button", { type: "button", class: "btn small seed", onclick: plant }, pic(produce[kind]), h("span", {}, h("b", {}, crops[kind].name), ` ${crops[kind].minutes} min of Focus`));
+            return h("button", { type: "button", class: "btn small seed", "data-act": `plant-${kind}`, onclick: plant }, pic(produce[kind]), h("span", {}, h("b", {}, crops[kind].name), ` ${crops[kind].minutes} min of Focus`));
           }),
           ...said,
         ];
@@ -144,26 +159,32 @@ export function gardenUi(o: GardenUiOptions) {
         h("span", {}, h("b", {}, title), ` · ${p.stage}`, h("br", {}), `Planted by ${name(p.by)}`));
       if (p.stage === "ripe") {
         const full = view.pantry.length >= PANTRY_CAP;
-        const harvest = button("Harvest", () => act(client.harvest(o.roomId, i, p.id), "harvested"), true);
+        const harvest = button("harvest", "Harvest", () => act(client.harvest(o.roomId, i, p.id), "harvested"), true);
         harvest.disabled = full;
         return [head, harvest, ...(full ? [h("p", { role: "status" }, `The Pantry is full (${PANTRY_CAP}). This will wait.`)] : said)];
       }
       if (sure === p.id)
+        // Line for line and button for button what was there, so the bubble stays put and "Keep it" is where "Clear"
+        // was. "Dig it up" also ignores the second tap of a double tap.
         return [
           head,
-          h("p", {}, `Dig up this ${title.toLowerCase()}? It's gone for good.`),
-          h("div", { class: "row" }, button("Keep it", () => ((sure = ""), draw(true))), button("Dig it up", () => act(client.clearPlot(o.roomId, i, p.id), "cleared"))),
+          h("p", {}, "Dig it up for good?"),
+          button("dig", "Dig it up", () => performance.now() - asked > CONFIRM_AFTER && act(client.clearPlot(o.roomId, i, p.id), "cleared"), true),
+          button("keep", "Keep it", () => ((sure = ""), draw(true), refocus(body, "clear"))),
+          ...said,
         ];
-      const water = button(p.watered === "rain" ? "The rain watered it" : p.watered ? "Watered today" : "Water", () => act(client.water(o.roomId, i, p.id), "watered"), true);
+      const water = button("water", p.watered === "rain" ? "The rain watered it" : p.watered ? "Watered today" : "Water", () => act(client.water(o.roomId, i, p.id), "watered"), true);
       water.disabled = !!p.watered;
-      return [head, h("p", {}, `About ${p.left} min of Focus to go.`), water, button("Clear", () => ((sure = p.id), draw(true))), ...said];
+      const ask = () => ((sure = p.id), (asked = performance.now()), draw(true), refocus(body, "keep"));
+      const togo = kind ? `About ${p.left} min of Focus to go.` : "This version doesn't know this crop. Reload to see how it grows.";
+      return [head, h("p", {}, togo), water, button("clear", "Clear", ask), ...said];
     };
     const draw = live(body, () => {
       const p = crop(), view = o.view()!;
       return JSON.stringify([p?.id, p?.stage, p?.left, p?.watered, p ? name(p.by) : view.season, view.pantry.length >= PANTRY_CAP]);
     }, () => content(o.view()!, crop()));
     draw();
-    show((onclose) => o.popups.bubble({ target: o.target(`plot-${i + 1}`), label: `Plot ${i + 1}`, content: body, onclose, focus: body.querySelector<HTMLElement>("button:not(:disabled)") }), () => {
+    show((onclose) => o.popups.bubble({ target: o.target(`plot-${i + 1}`), label: `Plot ${i + 1}`, content: body, onclose, focus: body.querySelector<HTMLElement>("button:not(:disabled)") ?? body }), () => {
       draw();
       const el = body.closest(".popup");
       el?.setAttribute("aria-label", plotName(i, crop()));
@@ -196,10 +217,7 @@ export function gardenUi(o: GardenUiOptions) {
       const me = () => o.view()?.members.find((m) => m.isMe);
       // The Garden's spots are fixed: they need no Desk or Football to work out.
       const spot = thing.spots(null!)[0];
-      const near = () => {
-        const w = me()?.where;
-        return w?.scene === "garden" && Math.hypot(w.at.x - spot.x, w.at.y - spot.y) <= AT_PLOT;
-      };
+      const near = () => !!me() && standsAt(me()!, spot);
       const arrive = () => (thing.plot === undefined ? pantry() : plotBubble(thing.plot));
       if (!me()) return;
       // Already there: no write. Appearing Away, I can't walk, so it opens where I am.

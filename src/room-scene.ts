@@ -501,7 +501,8 @@ export function createScene(handlers: SceneHandlers) {
     setTimeout(() => {
       const p = uid ? parts.get(uid) : undefined;
       if (p && p.walk !== undefined && tries < 100) return void setTimeout(() => chore(uid, i, then, tries + 1), 150);
-      if (p && p.scene === "garden") {
+      // Only while the Garden is on screen: a class left on a hidden Character would play when I next came out.
+      if (p && p.scene === "garden" && shown() === "garden") {
         const dx = PLOTS[i].x - (p.pos.x + 8);
         p.face = Math.abs(dx) < 4 ? "front" : dx < 0 ? "left" : "right";
         paint(p);

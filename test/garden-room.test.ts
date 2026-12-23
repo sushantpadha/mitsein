@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { weatherOn } from "../src/calendar";
-import { choresBetween } from "../src/garden/chores";
+import { choresBetween, standsAt } from "../src/garden/chores";
 import { PANTRY_CAP } from "../src/garden/growth";
 import { plotSpot, PLOTS } from "../src/garden/layout";
 import { roomView, type RoomView } from "../src/view-model";
@@ -161,6 +161,24 @@ describe("Harvest, the Pantry and clearing", () => {
     expect(view.pantry).toMatchObject([{ kind: "carrot", by: alice.uid }]);
     expect(view.plots[3]).toMatchObject({ kind: "tomato", by: alice.uid });
     expect(await bob.client.water(roomId, 3, id(view, 3))).not.toBe("gone");
+  });
+});
+
+describe("Walking to a Plot", () => {
+  it("has arrived when beside a spot someone else holds, and not at the next Plot's", async () => {
+    const { roomId, alice, bob } = await two();
+    const presences = [alice, bob].map((p) => p.client.connect(roomId, "desktop"));
+    for (const p of presences) await p.markActive();
+    for (const p of [bob, alice]) {
+      await p.client.walkTo(roomId, { scene: "garden", ...plotSpot(PLOTS[1]) });
+      advance(1000);
+    }
+    const { members } = await look(alice, roomId);
+    const me = members.find((m) => m.isMe)!;
+    // Moved aside, yet there.
+    expect(me.where.at).not.toEqual(plotSpot(PLOTS[1]));
+    expect(standsAt(me, plotSpot(PLOTS[1]))).toBe(true);
+    for (const i of [0, 2, 4]) expect(standsAt(me, plotSpot(PLOTS[i]))).toBe(false);
   });
 });
 

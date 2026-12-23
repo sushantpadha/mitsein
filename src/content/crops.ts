@@ -24,10 +24,10 @@ export const cropOf = (kind: string): Crop | undefined => (Object.hasOwn(crops, 
 export const seedsIn = (season: Season) => (Object.keys(crops) as CropKind[]).filter((k) => (crops[k] as Crop).seasons?.includes(season) ?? true);
 
 if (import.meta.env.DEV)
-  for (const [kind, crop] of Object.entries(crops))
+  for (const [kind, crop] of Object.entries(crops) as [string, Crop][])
     register<number>({
       type: "number", name: `${kind} minutes`, section: "Growing", scene: "garden", file: "src/content/crops.ts", min: 5, max: 1200, step: 5,
       get: () => crop.minutes,
       set: (v) => void (crop.minutes = v),
-      code: (v) => `  ${kind}: minutes: ${v},`,
+      code: (v) => `  ${kind}: { name: ${JSON.stringify(crop.name)}, minutes: ${v}${crop.seasons ? `, seasons: ${JSON.stringify(crop.seasons)}` : ""}${crop.flower ? ", flower: true" : ""} },`,
     });
