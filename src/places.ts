@@ -43,7 +43,10 @@ const footing = (markup: string, feet: Pt): Box => {
   return { x0: Math.ceil(feet.x - w / 2) + 1, y0: feet.y - Math.ceil(h / 2), x1: Math.floor(feet.x + w / 2) - 1, y1: feet.y };
 };
 
-/** The Room's solid map for `count` Desks: the Desks and their seats, the floor props of `theme`, and the Couch, which can be passed behind. */
+/**
+ * The Room's solid map for `count` Desks: the Desks and their seats, the floor props of `theme`, and the Couch, which can
+ * be passed behind. The Collection's book is left out, so it moves no walk: a Character passes in front of it or behind.
+ */
 export function roomFloor(count: number, theme: RoomTheme): Floor {
   const desks = deskLayout(count);
   const corners =

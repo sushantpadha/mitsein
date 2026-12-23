@@ -877,3 +877,21 @@ button.bubble { cursor: pointer; box-shadow: 0 0 0 1px var(--accent); }
 .stage.reeling, .stage.reeling *, .fishing-panel.reeling, .fishing-panel.reeling * { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .stage-note { position: absolute; z-index: 6; left: 8px; right: 8px; top: 8px; margin: 0 auto; max-width: 36ch; text-align: center; pointer-events: none; }
 .pond-sign p { margin: 0; }
+
+/* The Collection: the book's entries, unfound ones as shapes, and a first find's few seconds over the scene. */
+.collection .count { margin-top: 0; }
+.entries { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(130px, 100%), 1fr)); gap: 6px; list-style: none; margin: 0 0 8px; padding: 0; }
+.entry { display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center; padding: 6px 2px; overflow-wrap: anywhere; border: 1px dashed currentColor; border-radius: 4px; }
+.entry .item-art svg { height: 32px; width: auto; max-width: 100%; }
+.entry.unfound .item-art { filter: brightness(0); opacity: 0.45; }
+.stage > .find-toast { position: absolute; top: 8px; left: 50%; translate: -50% 0; width: max-content; max-width: calc(100% - 16px); display: flex; align-items: center; gap: 8px; z-index: 5; pointer-events: none; animation: find-pop 0.5s steps(5); }
+.find-toast .item-art svg { height: 32px; width: auto; }
+.find-toast::before, .find-toast::after { content: "✦"; position: absolute; top: -8px; color: #ffd34d; animation: find-twinkle 0.8s steps(2) infinite; }
+.find-toast::before { left: -4px; }
+.find-toast::after { right: -4px; animation-delay: 0.4s; }
+@keyframes find-pop { from { scale: 0.6; opacity: 0; } }
+@keyframes find-twinkle { 50% { opacity: 0.2; } }
+.find-toast.quiet, .find-toast.quiet::before, .find-toast.quiet::after { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  .stage > .find-toast, .find-toast::before, .find-toast::after { animation: none; }
+}

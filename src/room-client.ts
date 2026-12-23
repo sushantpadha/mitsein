@@ -13,6 +13,7 @@ import type { Envelope } from "./letters";
 import { lettersClient, watchLetters } from "./letters-client";
 import { fishingClient, type Found, type RawFishing } from "./garden/fishing-client";
 import type { PantryItem, RawCrop } from "./garden/growth";
+import { collectionClient } from "./collection-client";
 
 export type Base = "cat" | "dog" | "octopus";
 export interface Character {
@@ -38,6 +39,8 @@ export interface RawMember {
   inboxClearedAt?: number;
   /** Their own time zone, stored on connect: Letters to them open on their morning. */
   tz?: string;
+  /** Kinds whose first find I have been shown. */
+  foundSeen?: Record<string, true>;
   /** The `seq` I've read up to, by chat id. */
   lastRead?: Record<string, number>;
 }
@@ -273,6 +276,7 @@ export function roomClient(auth: SignedIn, store: Store, zone: () => string | un
     ...gardenClient(store, uid),
     ...lettersClient(store, uid),
     ...fishing,
+    ...collectionClient(store, uid),
 
     /** Creates the profile on first sign-in. */
     async ensureProfile() {

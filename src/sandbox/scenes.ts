@@ -425,6 +425,43 @@ export const scenes: Scene[] = [
     build: (s) => post(s, 24 * HOUR, true),
     clicks: ["[data-letter]", ".popup-modal .letter-item"],
   },
+  { name: "collection-empty", title: "The Collection with nothing found (detached modal)", people: ["alice", "bob"], clicks: ['[data-thing="book"]', ".popup-modal"] },
+  {
+    name: "collection-some",
+    title: "The Collection, partly filled",
+    people: ["alice", "bob"],
+    async build(s) {
+      const { roomId, people: { alice, bob } } = s;
+      await s.ago(48 * HOUR, async () => {
+        await alice.client.landed(roomId, "minnow", 8);
+        await bob.client.landed(roomId, "pike", 82);
+      });
+      await ripe(s);
+      const made = await alice.store.get(`rooms/${roomId}/plots`);
+      await alice.client.harvest(roomId, 0, made[0].id);
+      await bob.client.harvest(roomId, 1, made[1].id);
+      await s.keepOnline();
+      await alice.client.seenFinds(roomId, ["minnow", "pike", "carrot", "tomato"]);
+    },
+    // The Inbox card isn't there to close: everything has been seen.
+    clicks: ['[data-thing="book"]', ".popup-modal"],
+  },
+  // Alice walks up to a ripe Plot and harvests the first carrot, before her own eyes.
+  plots("collection-find", "A first find, celebrated", ripe, ['[data-thing="plot-1"]', '[data-act="harvest"]', ".find-toast"]),
+  {
+    name: "collection-away",
+    title: "First finds made while you were away",
+    people: ["alice", "bob"],
+    async build(s) {
+      const { roomId, people: { bob } } = s;
+      await ripe(s);
+      const made = await bob.store.get(`rooms/${roomId}/plots`);
+      await s.keepOnline();
+      await bob.client.harvest(roomId, 0, made[0].id);
+      await bob.client.landed(roomId, "perch", 30);
+    },
+    clicks: [".popup-quiet"],
+  },
   {
     name: "fishing-waiting",
     title: "Fishing: the line is out",

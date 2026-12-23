@@ -10,11 +10,13 @@ export interface Crop {
   /** When its seed can be planted; absent is all year. What is planted keeps growing. */
   seasons?: readonly Season[];
   flower?: true;
+  /** Where to look, for the Collection. */
+  hint: string;
 }
 export const crops = {
-  carrot: { name: "Carrot", minutes: 100 },
-  tomato: { name: "Tomato", minutes: 300 },
-  sunflower: { name: "Sunflower", minutes: 600, flower: true },
+  carrot: { name: "Carrot", minutes: 100, hint: "The quickest thing a Plot can grow." },
+  tomato: { name: "Tomato", minutes: 300, hint: "A seed that wants a good afternoon of Focus." },
+  sunflower: { name: "Sunflower", minutes: 600, flower: true, hint: "The slowest seed, and worth the wait." },
 } satisfies Record<string, Crop>;
 export type CropKind = keyof typeof crops;
 
@@ -29,5 +31,5 @@ if (import.meta.env.DEV)
       type: "number", name: `${kind} minutes`, section: "Growing", scene: "garden", file: "src/content/crops.ts", min: 5, max: 1200, step: 5,
       get: () => crop.minutes,
       set: (v) => void (crop.minutes = v),
-      code: (v) => `  ${kind}: { name: ${JSON.stringify(crop.name)}, minutes: ${v}${crop.seasons ? `, seasons: ${JSON.stringify(crop.seasons)}` : ""}${crop.flower ? ", flower: true" : ""} },`,
+      code: (v) => `  ${kind}: { name: ${JSON.stringify(crop.name)}, minutes: ${v}${crop.seasons ? `, seasons: ${JSON.stringify(crop.seasons)}` : ""}${crop.flower ? ", flower: true" : ""}, hint: ${JSON.stringify(crop.hint)} },`,
     });

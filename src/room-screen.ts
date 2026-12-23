@@ -6,6 +6,8 @@ import { h, svg } from "./dom";
 import { createPopups, type Popup } from "./popup";
 import { client } from "./client";
 import { inboxCard, physicalSentence, reactionPopover } from "./inbox";
+import { sortFinds, type NewFind } from "./finds";
+import { namer } from "./garden/names";
 import { notifier } from "./notifier";
 import { loadAlertPrefs, roomAlerts } from "./room-alerts";
 import { radioFor, trackLabel, tracks } from "./radio";
@@ -236,6 +238,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     covered = true;
     gardenAsk++;
     garden?.cancel();
+    cancelBook();
     popups.close();
   }
   function openSheet() {
@@ -456,6 +459,53 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
       (e) => (console.warn("Fishing didn't load:", e), (anglerAsked = false)),
     );
   }
+  // The Collection's book and its celebrations are a chunk of their own too, fetched when first needed.
+  let collection: import("./collection-ui").CollectionUi | undefined;
+  /** Bumped when something else is used meanwhile. */
+  let bookAsk = 0;
+  const cancelBook = () => (bookAsk++, collection?.cancel());
+  const withCollection = (f: (c: import("./collection-ui").CollectionUi) => void) =>
+    void import("./collection-ui").then((m) => {
+      if (closed) return;
+      collection ??= m.collectionUi({ roomId, popups, stage, view: () => onScreen, walking: (uid) => scene.walking(uid) });
+      f(collection);
+    }, (e) => console.warn("The Collection didn't load:", e));
+  function useBook() {
+    const ask = ++bookAsk;
+    withCollection((c) => ask === bookAsk && c.use());
+  }
+  /** First finds waiting for the card, and every kind already celebrated or put there since the Room opened. */
+  let finds: NewFind[] = [];
+  let findsDone: Set<string> | undefined;
+  /** Something has joined the card that it hasn't been opened for yet. */
+  let findsNew = false;
+  /** Who found each, the card's way: redrawn once a departed finder's name is in. */
+  const finder = namer(() => view, () => {
+    if (inboxKey === null) return;
+    inboxKey = "";
+    showInbox();
+  });
+  /** Celebrates what is found before my eyes, and keeps the rest for the card. */
+  function newInCollection(v: RoomView, now: number) {
+    const mine = v.members.find((m) => m.isMe);
+    const covered = !sheet.hidden || !!tower || hopLauncher.isOpen();
+    const present = !covered && (!document.hidden || !!pip) && mine?.presence === "online";
+    const { celebrate, waiting } = sortFinds(v.newFinds.filter((f) => !findsDone?.has(f.kind)), { now, present, first: !findsDone });
+    findsDone ??= new Set();
+    // The card's own stay until dismissed, as Actions do.
+    const carded = new Set(finds.map((f) => f.kind));
+    finds = [...v.newFinds.filter((f) => carded.has(f.kind)), ...waiting];
+    for (const f of [...celebrate, ...waiting]) findsDone.add(f.kind);
+    if (celebrate.length) {
+      for (const f of celebrate) hear("find", f.by);
+      withCollection((c) => c.celebrate(celebrate));
+      client.seenFinds(roomId, celebrate.map((f) => f.kind)).catch((e) => console.warn("Find not marked seen:", e));
+    }
+    findsNew ||= waiting.length > 0;
+    // The card doesn't open for a find during my Focus, or over a game or the sheet: it opens after.
+    if (findsNew && finds.length && !covered && mine?.timer.phase !== "focus") ((findsNew = false), showInbox());
+    else if (inboxKey !== null) showInbox();
+  }
   const things = thingUser({
     roomId,
     view: () => view,
@@ -466,8 +516,9 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     arcade: openArcade,
     kick: () => scene.kick(),
     garden: useGarden,
+    book: useBook,
     fish: () => angler?.focus(),
-    onuse: () => (taps.cancel(), gardenAsk++, garden?.cancel()),
+    onuse: () => (taps.cancel(), gardenAsk++, garden?.cancel(), cancelBook()),
   });
   // A tap on the floor uses a thing near it, else walks my Character there. One on a popup's backdrop never reaches the scene.
   const taps = floorTaps(scene.el, {
@@ -475,6 +526,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     tap: (at, k) => {
       gardenAsk++;
       garden?.cancel();
+      cancelBook();
       return things.tap(at, k);
     },
   });
@@ -608,7 +660,10 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     const news = view.letters.filter((l) => l.inbox && !mail.has(l.id));
     // In a Focus nothing asks for attention: it waits for the Focus to end. A card already open just takes it in.
     if (news.length && (mine?.timer.phase !== "focus" || inboxKey !== null)) (news.forEach((l) => mail.add(l.id)), showInbox());
+    collection?.update();
     fishingUp();
+    newInCollection(view, now);
+    void client.backfillFinds(roomId, view.pantry, view.found);
     // A bubble follows a Character that has moved.
     popups.place();
     const inv = JSON.stringify(view.invitations.map((i) => i.host));
@@ -680,10 +735,10 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
   const inboxBody = h("div", { tabindex: -1, role: "group", "aria-label": "Actions for you" });
   function showInbox() {
     const posted = view?.letters.filter((l) => l.inbox) ?? [];
-    const key = JSON.stringify([view?.inbox.map((g) => g.ids), view?.physical, posted.map((l) => [l.id, l.fromName])]);
+    const key = JSON.stringify([view?.inbox.map((g) => g.ids), view?.physical, posted.map((l) => [l.id, l.fromName]), finds.map((f) => f.kind)]);
     if (key === inboxKey) return;
     inboxKey = key;
-    if (!view || (!view.inbox.length && !view.physical.length && !posted.length)) return inboxPop?.close();
+    if (!view || (!view.inbox.length && !view.physical.length && !posted.length && !finds.length)) return inboxPop?.close();
     const held = inboxBody.contains(inboxBody.ownerDocument.activeElement);
     inboxBody.replaceChildren(
       inboxCard(
@@ -694,10 +749,14 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
         (ids, k) => client.react(roomId, ids, k).catch((e) => console.warn("Reaction not sent:", e)),
         async () => {
           inboxPop?.close();
-          await client.dismissInbox(roomId);
+          const kinds = finds.map((f) => f.kind);
+          finds = [];
+          await Promise.all([client.dismissInbox(roomId), client.seenFinds(roomId, kinds)]);
         },
         posted,
         (id) => withLetters((l) => l.read(id)),
+        finds,
+        finder,
       ),
     );
     // The button just used went with the old content.
@@ -761,6 +820,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
   return () => {
     closed = true;
     garden?.dispose();
+    collection?.dispose();
     angler?.dispose();
     popups.dispose();
     pip?.close();

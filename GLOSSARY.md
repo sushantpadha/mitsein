@@ -136,6 +136,10 @@ _Avoid_: Message (that is Chat's), mail, note
 **Mailbox**:
 The post by the house wall in the Garden, where a Member writes and reads Letters. Its flag is up while one has arrived unread, and a small envelope shows by the Room's Door. An arrived Letter is also in the Inbox.
 
+**Collection**:
+The Room's shared album of every kind of crop and fish ever found, opened from the book in the Room. A found entry shows who found it first and when, and a fish's biggest size and whose it was; the others are shapes with a hint. Whoever grew a crop or caught a fish found it, whoever harvested it. A first find never changes.
+_Avoid_: Album, encyclopedia, achievements
+
 ## Focus and breaks
 
 **Focus**:

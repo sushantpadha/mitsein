@@ -1,8 +1,8 @@
 // The things in a scene that can be used: tap picking, the "Go to" list, the `?edit` overlay and check:sandbox all read
 // this one table. Pure; boxes come from the live layout values. A new thing is a new row.
 import { furniture, spriteSize } from "./assets";
-import { ARCADE, arcadeSpot, COUCH, couchSpot, DESK_H, deskLayout, DESK_W, footballSpot, RADIO, REFILL_MACHINE, REFILL_SPOT, WATER_SPOT, WATER_STATION, type Box, type DeskSpot } from "./desk-layout";
 import { FISHING_SPOTS, GARDEN_DOOR, GARDEN_DOOR_SPOT, MAILBOX, MAILBOX_SPOT, PANTRY, PANTRY_SPOT, plotBox, plotSpot, PLOTS, POND, SIGN, SIGN_SPOT, ROOM_DOOR, ROOM_DOOR_SPOT } from "./garden/layout";
+import { ARCADE, arcadeSpot, BOOK, BOOK_SPOT, COUCH, couchSpot, DESK_H, deskLayout, DESK_W, footballSpot, RADIO, REFILL_MACHINE, REFILL_SPOT, WATER_SPOT, WATER_STATION, type Box, type DeskSpot } from "./desk-layout";
 import { register, type SceneId } from "./layout-registry";
 import type { Vessel } from "./room-client";
 import type { BreakActivity, Timer } from "./timers";
@@ -25,7 +25,7 @@ export interface ThingCtx {
   desk: DeskSpot;
   ball: Pt;
 }
-export type ThingId = "couch" | "football" | "radio" | "arcade" | "refill" | "water" | "desk" | "door" | "garden-door" | "pantry" | "mailbox" | "pond" | "sign" | `plot-${number}`;
+export type ThingId = "couch" | "football" | "radio" | "arcade" | "refill" | "water" | "desk" | "book" | "door" | "garden-door" | "pantry" | "mailbox" | "pond" | "sign" | `plot-${number}`;
 export interface Thing {
   id: ThingId;
   scene: SceneId;
@@ -70,6 +70,8 @@ export const roomThings: Thing[] = [
     box: ({ desk: { desk } }) => ({ x0: desk.x + 14, y0: desk.y + 8, x1: desk.x + DESK_W - 14, y1: desk.y + DESK_H - 8 }),
     spots: ({ desk }) => [desk.atDesk],
   },
+  // The Collection. Walked to like anything else, with no need of a Break.
+  { id: "book", scene: "room", label: "Collection", when: "walk", box: () => onFeet(furniture.book, BOOK), spots: () => [BOOK_SPOT] },
   { id: "door", scene: "room", label: "Door to the Garden", when: "walk", go: "garden", box: () => onFeet(furniture.door, ROOM_DOOR), spots: () => [ROOM_DOOR_SPOT] },
 ];
 
@@ -92,7 +94,7 @@ export const allThings = () => [...roomThings, ...gardenThings];
  */
 export type GoId = ThingId | "stand";
 export const goTo: { id: GoId; label: string; when: When; outside?: boolean }[] = [
-  ...(["couch", "football", "stand", "radio", "arcade", "refill", "water", "desk", "door"] as const).map((id) =>
+  ...(["couch", "football", "stand", "radio", "arcade", "refill", "water", "desk", "book", "door"] as const).map((id) =>
     id === "door" ? { id, label: "Garden", when: "walk" as const } : (roomThings.find((t) => t.id === id) ?? { id: "stand" as const, label: "Stand", when: "walk" as const }),
   ),
   // The sign is only read, so it isn't somewhere to go.

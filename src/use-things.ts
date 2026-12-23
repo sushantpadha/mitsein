@@ -24,6 +24,8 @@ export function thingUser(o: {
   kick(): void;
   /** A Plot, the Pantry or the Mailbox: walk there and open it. The Pond's sign: read it. */
   garden?(thing: Thing): void;
+  /** The Collection's book: walk there and open it. */
+  book?(thing: Thing): void;
   /** The Pond, already fishing: to the line. */
   fish?(): void;
   /** A thing was used: a walk still waiting to be sent is off. */
@@ -50,6 +52,7 @@ export function thingUser(o: {
       return;
     }
     if (row.refill) return o.refill[row.refill]();
+    if (row.id === "book") return o.book?.(row);
     if (can === "offer") return offer(row);
     // With no timer only the Desk is left: a Place is all that keeps me from it.
     if (phase === "none") return void (me.place && client.sitDown(o.roomId).catch(warn));

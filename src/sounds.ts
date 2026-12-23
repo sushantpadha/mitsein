@@ -56,6 +56,7 @@ const recipes: Record<SoundId, Recipe> = {
   cast: { noise: [{ at: 0, dur: 0.25, f: [2600, 1200], gain: 0.2 }], tones: [{ f: [900, 500], at: 0.3, dur: 0.08, gain: 0.2 }] },
   bite: { tones: [{ f: [300, 180], at: 0, dur: 0.09, gain: 0.5 }, note(988, 0.12, 0.1, "triangle", 0.35)], noise: [{ at: 0, dur: 0.12, f: [1400], gain: 0.25 }] },
   catch: { tones: [note(659, 0, 0.1, "triangle", 0.35), note(880, 0.1, 0.1, "triangle", 0.35), note(1319, 0.2, 0.25, "triangle", 0.3)] },
+  find: { tones: [note(784, 0, 0.09, "triangle", 0.3), note(1175, 0.09, 0.09, "triangle", 0.3), note(1568, 0.18, 0.09, "triangle", 0.3), note(2093, 0.27, 0.3, "sine", 0.25)] },
   // Only the preview button: the weather itself is a recorded loop (see bed).
   weather: { noise: [{ at: 0, dur: 0.9, f: [1600, 700], gain: 0.35 }] },
   revive: { tones: [note(392, 0, 0.1, "triangle"), note(523, 0.09, 0.1, "triangle"), note(659, 0.18, 0.1, "triangle"), note(784, 0.27, 0.25, "triangle")] },

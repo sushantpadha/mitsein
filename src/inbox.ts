@@ -7,6 +7,8 @@ import { reactionKinds, type PhysicalKind, type ReactionKind } from "./room-clie
 import { memberStyle } from "./theme";
 import type { Bundle, MemberView, PhysicalLine } from "./view-model";
 import type { LetterView } from "./letters";
+import { findName } from "./content/collection";
+import type { NewFind } from "./finds";
 
 const art = (kind: string) => actionArt[kind] ?? { label: kind };
 
@@ -36,8 +38,12 @@ export const physicalSentence = (from: string, kind: PhysicalKind, drink?: Drink
 export const physicalText = (l: PhysicalLine, now: number) =>
   `${physicalSentence(l.fromName, l.kind, l.drink)}${l.count > 1 ? ` (x${l.count})` : ""} · ${ago(now - l.latestAt).replace(" ago", "")}`;
 
+/** "New in the Collection: Carrot, first found by Alice · 2h" */
+export const findText = (f: NewFind, name: (uid: string) => string, now: number) =>
+  `New in the Collection: ${findName(f.kind)}, first found by ${name(f.by)} · ${ago(now - f.at).replace(" ago", "")}`;
+
 /** `members` gives each sender's Member colour. */
-export function inboxCard(groups: Bundle[], physical: PhysicalLine[], members: readonly MemberView[], now: number, onReact: (ids: string[], k: ReactionKind) => void, onDismiss: () => void, letters: LetterView[] = [], onRead: (id: string) => void = () => {}) {
+export function inboxCard(groups: Bundle[], physical: PhysicalLine[], members: readonly MemberView[], now: number, onReact: (ids: string[], k: ReactionKind) => void, onDismiss: () => void, letters: LetterView[] = [], onRead: (id: string) => void = () => {}, finds: NewFind[] = [], name: (uid: string) => string = () => "someone") {
   return h(
     "div",
     { class: "card inbox" },
@@ -52,6 +58,7 @@ export function inboxCard(groups: Bundle[], physical: PhysicalLine[], members: r
       ...letters.map((l) =>
         h("li", { style: memberStyle(members, l.from) }, h("p", {}, `A Letter from ${l.fromName}`), h("button", { class: "btn small", "data-letter": l.id, "aria-label": `Read the Letter from ${l.fromName}`, onclick: () => onRead(l.id) }, "Read")),
       ),
+      ...finds.map((f) => h("li", {}, h("p", {}, findText(f, name, now)))),
     ),
     groups.length > 1 ? h("div", {}, h("p", { class: "muted" }, "React to all:"), reactionButtons((k) => onReact(groups.flatMap((g) => g.ids), k), "everything")) : null,
     h("button", { class: "btn small", onclick: onDismiss }, "Dismiss"),
