@@ -33,6 +33,7 @@ Anchor things where they touch the floor: centre a rug on the Couch's feet, not 
 | `src/places.ts`, `src/paths.ts` | Places: the Room's solid map, when a Place counts, who stands where (`MemberView.where`, which the scene only draws) and where a tap lands. `paths.ts` is the pure grid search (`floor`, `nearest`, `findPath`). |
 | `src/floor-tap.ts` | What counts as a floor tap, the marker, and the 4-a-second limit. |
 | `src/things.ts` | The table of usable things (`roomThings`: tap box, where to stand, when it's allowed, what using it does), the "Go to" list, `canUse` and tap picking. A new thing is a new row. Pure. |
+| `src/physical-walk.ts` | Where a Kiss, Hug or Fill walks: the giver's spot beside the receiver, the legs there and back, and what cuts a Kiss or Hug short. Pure; the scene plays it. |
 | `src/use-things.ts` | What using a thing does: walk and use it, or offer to start a Break there. |
 | `src/motion.ts` | Working motions at the Desk. Pure. |
 | `src/working-on.ts` | Cleans the "Working on" line (`members/$uid/workingOn`) and shortens it for the Desk sign. Pure. |

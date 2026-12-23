@@ -123,6 +123,8 @@ async function onBreak({ roomId, people: { alice, bob } }: Stage, activity: Brea
 
 const ARCADE_GAME = ['.tab[data-tab="timer"]', '[data-go="arcade"]'];
 
+const HUG = ['.tab[data-tab="actions"]', '[aria-label="Physical"] [data-kind="hug"]'];
+
 /** One scene per Break Activity. A new Activity doesn't type-check until it has a row here. */
 const breaks: Record<BreakActivity, { title: string; build?: Scene["build"]; clicks?: string[] }> = {
   couch: { title: "on the Couch" },
@@ -229,6 +231,27 @@ export const scenes: Scene[] = [
       await bob.client.walkTo(roomId, { scene: "room", x: 138, y: 100 });
       await cara.client.walkTo(roomId, { scene: "room", x: 20, y: 70 });
     },
+  },
+  {
+    name: "hug-floor",
+    title: "A Hug to someone standing on the floor, both on a Break",
+    people: ["alice", "bob"],
+    async build({ roomId, people: { alice, bob } }) {
+      await alice.client.startBreak(roomId);
+      await bob.client.startBreak(roomId);
+      await bob.client.walkTo(roomId, { scene: "room", x: 40, y: 90 });
+    },
+    clicks: HUG,
+  },
+  {
+    name: "hug-couch",
+    title: "A Hug on the Couch",
+    people: ["alice", "bob"],
+    async build({ roomId, people: { alice, bob } }) {
+      await alice.client.startBreak(roomId);
+      await bob.client.startBreak(roomId);
+    },
+    clicks: HUG,
   },
   {
     name: "birthday",

@@ -26,7 +26,7 @@ import { atArcade } from "./timers";
 import { createStrip } from "./status-strip";
 import { createHopLauncher } from "./hop/launcher";
 import { roomView, type RoomView } from "./view-model";
-import { followKey, followStep } from "./follow";
+import { follower } from "./follow";
 import { floorTaps } from "./floor-tap";
 import { thingUser } from "./use-things";
 import type { GoId, Thing, ThingId } from "./things";
@@ -119,7 +119,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     following: () => following,
     follow: (uid: string | null) => {
       following = uid;
-      followSeen = null;
+      follow = follower();
       followRetryAt = 0;
       refresh();
     },
@@ -161,29 +161,28 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
   // Follow: I copy the followed Member's Focus, and what they do on a Break. Each new thing they do starts a catch-up
   // (join their Break, then match their Activity); what I pick myself afterwards stands until they change.
   let following: string | null = null;
-  let followSeen: string | null = null;
+  let follow = follower();
   let followBusy = false;
-  let followCatching = false;
   /** After a failed write, the next try waits until then. */
   let followRetryAt = 0;
   function followUp(v: RoomView) {
     const mine = v.members.find((m) => m.isMe);
     const them = v.members.find((m) => m.uid === following);
     if (!them || !mine) return void (following = null);
-    const key = followKey(them, hopLauncher.liveSeed());
-    if (key !== followSeen) ((followSeen = key), (followCatching = true));
-    if (!followCatching || followBusy || Date.now() < followRetryAt) return;
+    follow.see(them, hopLauncher.liveSeed());
+    if (followBusy || Date.now() < followRetryAt) return;
     // The view drops joinedBreakOf once the host has gone; the stored timer keeps it.
     const orphan = !!state?.room?.timers?.[them.uid]?.joinedBreakOf && !them.timer.joinedBreakOf;
-    const step = followStep(mine, them, !orphan);
+    const step = follow.step(mine, them, !orphan);
+    if (step === undefined) return;
     const done = (p: Promise<unknown>) => {
       followBusy = true;
       p.catch((e) => ((followRetryAt = Date.now() + 5000), console.warn("Not followed, trying again:", e))).finally(() => (followBusy = false));
     };
     if (step && "join" in step) return done(client.joinBreak(roomId, step.join));
     if (step && "joinFocus" in step) return done(client.joinFocus(roomId, step.joinFocus));
+    if (step && "walk" in step) return done(client.walkTo(roomId, step.walk));
     if (step) return done(client.setBreakActivity(roomId, step.activity));
-    followCatching = false;
     // Same Break and Activity: step into their game too.
     if (them.activity === "tower") openTower();
     else if (them.activity === "hop" && hopLauncher.liveSeed() !== null && !hopLauncher.isOpen()) hopLauncher.play();

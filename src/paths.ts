@@ -58,6 +58,10 @@ export function floor(desks: DeskSpot[], boxes: Box[], behind: Box[] = []): Floo
   return f;
 }
 
+/** Whether a walk can end at `p`; with `behind`, or cross it behind furniture. */
+export const standable = (f: Floor, p: Pt, behind = false) =>
+  p.x >= 0 && p.x < W && p.y >= TOP && p.y < TOP + H && !!(behind ? f.reach : f.main)[cell(p)];
+
 /**
  * The walkable point nearest `p` that also passes `ok`. `tall` above 1 counts a step up or down that many times,
  * so the answer is rather beside `p` than above or below it.

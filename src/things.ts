@@ -2,14 +2,16 @@
 // this one table. Pure; boxes come from the live layout values. A new thing is a new row.
 import { furniture, spriteSize } from "./assets";
 import { ARCADE, arcadeSpot, COUCH, couchSpot, DESK_H, deskLayout, DESK_W, footballSpot, RADIO, REFILL_MACHINE, REFILL_SPOT, WATER_SPOT, WATER_STATION, type Box, type DeskSpot } from "./desk-layout";
-import type { SceneId } from "./layout-registry";
+import { register, type SceneId } from "./layout-registry";
 import type { Vessel } from "./room-client";
 import type { BreakActivity, Timer } from "./timers";
 
 type Pt = { x: number; y: number };
 
 /** A tap picks the nearest usable thing within this many CSS px of it. */
-export const REACH = 22;
+export let REACH = 22;
+if (import.meta.env.DEV)
+  register<number>({ type: "number", name: "REACH", file: "src/things.ts", min: 0, max: 48, step: 1, get: () => REACH, set: (v) => void (REACH = v), code: (v) => `export let REACH = ${v};` });
 
 /** "always": quick gestures. "walk": anywhere you can walk. "break": only on a Break. */
 export type When = "always" | "walk" | "break";

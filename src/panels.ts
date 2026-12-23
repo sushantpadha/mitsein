@@ -380,24 +380,24 @@ export function sendPanel(ctx: RoomContext): Panel {
         b.disabled = !name;
         b.setAttribute("aria-label", name ? `Send ${actionArt[b.dataset.kind!].label} to ${name}` : actionArt[b.dataset.kind!].label);
       }
-      // Both seated at their Desks (Away is fine; Offline is refused by the rules for a Kiss or Hug) and neither walking nor mid Physical Action.
-      const seated = (uid: string | undefined, offlineOk = false) => {
+      // In any phase, wherever they are (Away is fine; Offline is refused by the rules for a Kiss or Hug), with neither walking nor mid Physical Action.
+      const free = (uid: string | undefined, offlineOk = false) => {
         const m = view.members.find((x) => x.uid === uid);
-        return !!m && m.timer.phase !== "break" && (offlineOk || m.presence !== "offline") && !ctx.busy(m.uid);
+        return !!m && (offlineOk || m.presence !== "offline") && !ctx.busy(m.uid);
       };
       const recv = view.members.find((m) => m.uid === to);
       const followed = view.members.find((m) => m.uid === ctx.following?.())?.name;
       followBtn.hidden = !ctx.follow || (!name && !followed);
       followBtn.textContent = followed && (!name || ctx.following?.() === to) ? `Following ${followed} · Stop` : `Follow ${name}`;
       followBtn.setAttribute("aria-pressed", String(!!followed && ctx.following?.() === to));
-      followBtn.title = "Join their Focus or Break and do what they do on it";
-      const meFree = seated(view.members.find((m) => m.isMe)?.uid);
+      followBtn.title = "Join their Focus or Break, and go where they go on it";
+      const meFree = free(view.members.find((m) => m.isMe)?.uid);
       for (const b of physButtons) {
         const kind = b.dataset.kind as keyof typeof physLabel;
         const label = physLabel[kind];
         // A fill works on an Offline receiver. Fill Mug works on a full Mug too (a new Drink); Fill water not on a full Bottle.
         const full = kind === "fill-water" && recv?.bottle.sips === BOTTLE_FULL;
-        const can = !!name && meFree && seated(to!, kind.startsWith("fill-")) && !full;
+        const can = !!name && meFree && free(to!, kind.startsWith("fill-")) && !full;
         b.disabled = !can;
         b.setAttribute("aria-label", name ? `${label} ${name}: walk over${can ? "" : ", not now"}` : label);
       }
