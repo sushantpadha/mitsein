@@ -12,15 +12,15 @@ import type { Season } from "../content/weather";
 import type { MemberView, RoomView } from "../view-model";
 import { weatherSlot } from "../weather-view";
 import { register, type Pt } from "../layout-registry";
-import { bobber, bushes, campfire, flowers, houseWindow, lilypad, mailbox, reeds, splash, treeline, trees, tufts } from "./garden-art";
+import { bobber, bushes, campfire, flowers, houseWindow, lilypad, mailFlag, reeds, splash, treeline, trees, tufts } from "./garden-art";
 import { choresBetween, type Chore } from "./chores";
 import { plotName, STAGES } from "./growth";
 import { namer, signText } from "./names";
 import { BUSH, CAMPFIRE, DECOR, FISHING_FACES, FISHING_SPOTS, MAILBOX, PANTRY, plotBox, PLOTS, POND, SIGN, TREE } from "./layout";
 
 export interface GardenHandlers {
-  /** A Plot, the Pantry's crate, the Pond or its sign was pressed. */
-  use(id: `plot-${number}` | "pantry" | "pond" | "sign"): void;
+  /** A Plot, the Pantry's crate, the Mailbox, the Pond or its sign was pressed. */
+  use(id: `plot-${number}` | "pantry" | "mailbox" | "pond" | "sign"): void;
   /** Plays `uid`'s working motion at a Plot once their Character has walked there, then calls `then`. */
   chore(uid: string | undefined, plot: number, then: () => void): void;
 }
@@ -174,7 +174,6 @@ function draw(season: Season): HTMLElement[] {
     }),
     named(stand(campfire, CAMPFIRE.x, CAMPFIRE.y), "campfire"),
     ...(snow ? [named(box(CAMPFIRE.x - 5, CAMPFIRE.y - 9, 10, 1, { background: "#fff" }), "campfire")] : []),
-    named(stand(mailbox, MAILBOX.x, MAILBOX.y), "mailbox"),
     ...cap("mailbox", MAILBOX.x - 4, MAILBOX.y - 13, 8),
     named(stand(trees[season], TREE.x, TREE.y), "tree"),
     named(stand(bushes[season], BUSH.x, BUSH.y), "bush"),
@@ -253,9 +252,10 @@ export function gardenScene(on: GardenHandlers): Garden {
   const named = (el: HTMLElement, thing: string, label: string) => ((el.dataset.thing = thing), el.setAttribute("aria-label", label), el);
   const chest = named(h("button", { type: "button", class: "prop pantry-crate", "data-name": "pantry", onclick: () => on.use("pantry") }, svg(furniture.pantryCrate)), "pantry", "Pantry");
   const plots = PLOTS.map((_, i) => named(h("button", { type: "button", class: "plot", "data-name": `plot ${i + 1}`, onclick: () => on.use(`plot-${i + 1}`) }, h("span", { class: "plot-crop" })), `plot-${i + 1}`, plotName(i)));
+  const post = named(h("button", { type: "button", class: "prop mailbox", "data-name": "mailbox", onclick: () => on.use("mailbox") }, svg(furniture.mailbox), h("span", { class: "mail-flag" }, svg(mailFlag))), "mailbox", "Mailbox");
   const pondBtn = named(h("button", { type: "button", class: "pond-thing", "data-name": "pond", onclick: () => on.use("pond") }), "pond", "Pond");
   const sign = named(h("button", { type: "button", class: "prop pond-sign-thing", "data-name": "pond sign", onclick: () => on.use("sign") }, svg(furniture.pondSign)), "sign", "Pond's sign");
-  things.append(pondBtn, ...plots, chest, sign);
+  things.append(pondBtn, ...plots, chest, sign, post);
   const name = namer(() => last, () => last && label(last));
   const label = (view: RoomView) => sign.setAttribute("aria-label", `Pond's sign. ${signText(view, name)}`);
   /** A thing standing with its feet at `p`. */
@@ -280,6 +280,10 @@ export function gardenScene(on: GardenHandlers): Garden {
       const anglers = view.members.filter((m) => m.where.pose === "fish").map((m) => (m.isMe ? "you" : m.name));
       pondBtn.setAttribute("aria-label", `Pond${anglers.length ? `. Fishing: ${anglers.join(" and ")}` : ""}`);
       chest.setAttribute("aria-label", `Pantry, ${view.pantry.length} ${view.pantry.length === 1 ? "item" : "items"}`);
+      onFeet(post, furniture.mailbox, MAILBOX);
+      const fresh = view.letters.filter((l) => l.arrived && !l.read).length;
+      post.classList.toggle("flag", fresh > 0);
+      post.setAttribute("aria-label", `Mailbox${fresh ? `, ${fresh} new ${fresh === 1 ? "Letter" : "Letters"}` : view.letters.some((l) => !l.arrived) ? ", a Letter on its way" : ""}`);
       view.plots.forEach((p, i) => {
         const el = plots[i], b = plotBox(PLOTS[i]);
         // Where it is follows the layout, which `?edit` can move.

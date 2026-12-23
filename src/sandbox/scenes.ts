@@ -3,7 +3,7 @@
 import { addDays, seasonOf, weatherOn, type Season, type Weather } from "../calendar";
 import { createClock, type Clock } from "../clock";
 import { PANTRY_CAP, PLOT_COUNT } from "../garden/growth";
-import { GARDEN_DOOR_SPOT, plotSpot, PLOTS } from "../garden/layout";
+import { GARDEN_DOOR_SPOT, MAILBOX_SPOT, plotSpot, PLOTS } from "../garden/layout";
 import { memoryServer } from "../memory-store";
 import { roomClient, type Character, type Presence, type RoomTheme } from "../room-client";
 import type { BreakActivity } from "../timers";
@@ -199,6 +199,39 @@ async function fullPantry(s: Stage) {
   await ripe(s);
 }
 
+/** A carrot grown by `bob` into the Pantry. */
+async function carrot(s: Stage) {
+  const { roomId, people: { bob } } = s;
+  await bob.client.plant(roomId, 0, "carrot");
+  await logFocus(s, 100);
+  await bob.client.harvest(roomId, 0, (await bob.store.get(`rooms/${roomId}/plots/0`)).id);
+}
+
+/** `alice` at the Mailbox, after `build`, which may send her Letters. */
+function atMailbox(name: string, title: string, build: (s: Stage) => Promise<void>, clicks: string[]): Scene {
+  return {
+    name,
+    title,
+    people: ["alice", "bob"],
+    clicks: ['[data-thing="mailbox"]', ...clicks],
+    async build(s) {
+      await build(s);
+      await s.keepOnline();
+      await s.people.alice.client.walkTo(s.roomId, { scene: "garden", ...MAILBOX_SPOT });
+    },
+  };
+}
+
+/** A Letter to `alice` from `bob`, sent `ago` ms back, with a carrot if `item`. */
+async function post(s: Stage, ago: number, item = false) {
+  const { roomId, people: { alice, bob } } = s;
+  await s.ago(ago, async () => {
+    if (item) await carrot(s);
+    const id = item ? Object.keys(await bob.store.get(`rooms/${roomId}/pantry`))[0] : undefined;
+    await bob.client.sendLetter(roomId, alice.uid, "Good morning.\nI saved you the first one.", id);
+  });
+}
+
 /** `alice` on a Break doing `activity`, `bob` in Focus. */
 async function onBreak({ roomId, people: { alice, bob } }: Stage, activity: BreakActivity) {
   // The minigames start from the Arcade: the page picks one there, which opens its screen.
@@ -377,6 +410,22 @@ export const scenes: Scene[] = [
     ['[data-thing="plot-2"]', ".popup-bubble"],
   ),
   plots("pantry-full", "A full Pantry, with ripe crops waiting (detached modal)", fullPantry, ['[data-thing="pantry"]', ".popup-modal"]),
+  atMailbox("letter-writing", "Writing a Letter, with a thing to enclose (detached modal)", carrot, ['[data-act="write"]', ".popup-modal textarea"]),
+  atMailbox("letter-coming", "A Letter on its way, in the Mailbox", (s) => post(s, 0), [".popup-modal"]),
+  {
+    name: "letter-arrived",
+    title: "A Letter has arrived: the Inbox, and the envelope by the Door",
+    people: ["alice", "bob"],
+    build: (s) => post(s, 24 * HOUR),
+    clicks: ["[data-letter]", ".popup-modal .letter-text", ".popup-close"],
+  },
+  {
+    name: "letter-reading",
+    title: "Reading a Letter with something enclosed (detached modal)",
+    people: ["alice", "bob"],
+    build: (s) => post(s, 24 * HOUR, true),
+    clicks: ["[data-letter]", ".popup-modal .letter-item"],
+  },
   {
     name: "fishing-waiting",
     title: "Fishing: the line is out",

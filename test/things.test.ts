@@ -63,7 +63,7 @@ describe("What is allowed when", () => {
     expect(Object.fromEntries(goTo.map((g) => [g.id, g.when]))).toEqual({
       couch: "break", football: "break", radio: "break", arcade: "break", refill: "always", water: "always", desk: "walk", stand: "walk", door: "walk",
       // The Garden's: listed only out there, but for the Pond.
-      pantry: "walk", pond: "break", "plot-1": "walk", "plot-2": "walk", "plot-3": "walk", "plot-4": "walk", "plot-5": "walk", "plot-6": "walk",
+      pantry: "walk", mailbox: "walk", pond: "break", "plot-1": "walk", "plot-2": "walk", "plot-3": "walk", "plot-4": "walk", "plot-5": "walk", "plot-6": "walk",
     });
   });
 });

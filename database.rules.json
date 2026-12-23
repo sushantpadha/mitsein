@@ -45,6 +45,62 @@
         ".validate": "newData.isString()"
       }
     },
+    "letters": {
+      "$roomId": {
+        ".write": "auth != null && !newData.exists() && !newData.parent().parent().child('rooms').child($roomId).exists() && root.child('rooms').child($roomId).child('members').child(auth.uid).exists()",
+        "$reader": {
+          ".write": "auth != null && auth.uid == $reader && !newData.exists()",
+          "envelopes": {
+            ".read": "auth != null && auth.uid == $reader && root.child('rooms').child($roomId).child('members').child(auth.uid).exists()",
+            "$id": {
+              ".write": "auth != null && ((!data.exists() && newData.exists() && auth.uid != $reader && newData.child('from').val() == auth.uid && root.child('rooms').child($roomId).child('members').child(auth.uid).exists() && root.child('rooms').child($roomId).child('members').child($reader).exists() && !data.parent().parent().child('bodies').child($id).exists() && newData.parent().parent().child('bodies').child($id).exists()) || (data.exists() && !newData.exists() && auth.uid == $reader && !newData.parent().parent().child('bodies').child($id).exists()))",
+              ".validate": "$id.matches(/^[A-Za-z0-9_-]{20}$/) && newData.hasChildren(['from', 'sentAt', 'opensAt'])",
+              "from": {
+                ".validate": "newData.isString()"
+              },
+              "sentAt": {
+                ".validate": "newData.val() == now"
+              },
+              "opensAt": {
+                ".validate": "newData.isNumber() && newData.val() >= now + 14400000 && newData.val() <= now + 259200000"
+              },
+              "$other": {
+                ".validate": false
+              }
+            }
+          },
+          "bodies": {
+            "$id": {
+              ".read": "auth != null && auth.uid == $reader && root.child('rooms').child($roomId).child('members').child(auth.uid).exists() && data.parent().parent().child('envelopes').child($id).child('opensAt').isNumber() && data.parent().parent().child('envelopes').child($id).child('opensAt').val() <= now",
+              ".write": "auth != null && ((!data.exists() && newData.exists() && !data.parent().parent().child('envelopes').child($id).exists() && newData.parent().parent().child('envelopes').child($id).child('from').val() == auth.uid) || (data.exists() && !newData.exists() && auth.uid == $reader && !newData.parent().parent().child('envelopes').child($id).exists()))",
+              ".validate": "newData.hasChildren(['text'])",
+              "text": {
+                ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 500"
+              },
+              "item": {
+                ".validate": "newData.hasChildren(['id', 'kind', 'by', 'at']) && newData.child('id').isString() && newData.child('id').val().matches(/^[A-Za-z0-9_-]{20}$/) && root.child('rooms').child($roomId).child('pantry').child(newData.child('id').val()).exists() && !newData.parent().parent().parent().parent().parent().parent().child('rooms').child($roomId).child('pantry').child(newData.child('id').val()).exists() && newData.child('kind').val() == root.child('rooms').child($roomId).child('pantry').child(newData.child('id').val()).child('kind').val() && newData.child('by').val() == root.child('rooms').child($roomId).child('pantry').child(newData.child('id').val()).child('by').val() && newData.child('at').val() == root.child('rooms').child($roomId).child('pantry').child(newData.child('id').val()).child('at').val() && newData.child('size').val() == root.child('rooms').child($roomId).child('pantry').child(newData.child('id').val()).child('size').val()",
+                "$field": {
+                  ".validate": "($field == 'id' && newData.isString()) || ($field != 'id' && newData.val() == root.child('rooms').child($roomId).child('pantry').child(newData.parent().child('id').val()).child($field).val())"
+                }
+              },
+              "$other": {
+                ".validate": "$other.matches(/^seal-[a-z0-9]{20}$/) && newData.val() == true"
+              }
+            }
+          },
+          "read": {
+            ".read": "auth != null && auth.uid == $reader && root.child('rooms').child($roomId).child('members').child(auth.uid).exists()",
+            "$id": {
+              ".write": "auth != null && auth.uid == $reader && root.child('rooms').child($roomId).child('members').child(auth.uid).exists() && (!newData.exists() || data.parent().parent().child('envelopes').child($id).exists())",
+              ".validate": "newData.val() == true"
+            }
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      }
+    },
     "rooms": {
       "$roomId": {
         ".read": "auth != null && data.child('members').child(auth.uid).exists()",
@@ -99,6 +155,9 @@
             },
             "manualAway": {
               ".validate": "newData.isBoolean()"
+            },
+            "tz": {
+              ".validate": "newData.isString() && newData.val().matches(/^[A-Za-z0-9_\\/+-]+$/) && newData.val().length <= 64"
             },
             "workingOn": {
               ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 40"

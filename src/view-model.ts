@@ -8,6 +8,7 @@ import { AWAY_AFTER, whereAll, type Place, type Where } from "./places";
 import { focusSpans, type Span } from "./together";
 import { growCrop, PLOT_COUNT, type PantryItem, type PlotView, type RawCrop } from "./garden/growth";
 import type { RawRadio } from "./radio";
+import { lettersView, type LetterView } from "./letters";
 import type { Found, RawFishing } from "./garden/fishing-client";
 import { drinkOf, type DrinkKind } from "./drinks";
 import { BOTTLE_FULL, CHAT_SIZE, EVENT_TTL, FRESH_TOWER, GROUP_CHAT, MUG_FULL, pairId, reactionKey, type ActionKind, type Character, type PhysicalKind, type ChatMessage, type Device, type RawChat, type RawEvent, type RawRoom, type RawTower, type RoomState, type RoomTheme } from "./room-client";
@@ -119,6 +120,8 @@ export interface RoomView {
   plots: (PlotView | undefined)[];
   /** The shared Pantry, newest first. */
   pantry: PantryItem[];
+  /** My Letters, latest opening first: from whom and when, never what they say. */
+  letters: LetterView[];
   /** Everything ever found, by kind. */
   found: Record<string, Found>;
   /** The biggest catch yet, for the Pond's sign. */
@@ -150,7 +153,7 @@ export function roomView(state: RoomState, me: string, now: number): RoomView {
   const room = state.room, roomId = state.roomId ?? "";
   const tz = zoneOr(room?.meta.tz), day = dayOf(now, tz), season = seasonOf(day);
   const date = { roomId, tz, day, season, weather: weatherOn(roomId, day) };
-  if (!room) return { ...date, name: "", theme: "lofi", joinKey: "", members: [], events: [], inbox: [], physical: [], invitations: [], football: FOOTBALL_HOME, tower: towerOf(undefined), lastRead: {}, focusSpans: {}, focusTotal: 0, plots: Array(PLOT_COUNT).fill(undefined), pantry: [], found: {} };
+  if (!room) return { ...date, name: "", theme: "lofi", joinKey: "", members: [], events: [], inbox: [], physical: [], invitations: [], football: FOOTBALL_HOME, tower: towerOf(undefined), lastRead: {}, focusSpans: {}, focusTotal: 0, plots: Array(PLOT_COUNT).fill(undefined), pantry: [], found: {}, letters: [] };
   const sky = { roomId, tz, day, focusTotal: room.focusTotal ?? 0 };
   const plots = Array.from({ length: PLOT_COUNT }, (_, i) => {
     const crop = (room.plots as Record<number, RawCrop> | undefined)?.[i];
@@ -258,7 +261,7 @@ export function roomView(state: RoomState, me: string, now: number): RoomView {
   const [biggest] = Object.entries(room.found ?? {})
     .flatMap(([kind, f]) => (f.size ? [{ kind, size: f.size, by: f.sizeBy!, at: f.at }] : []))
     .sort((a, b) => b.size - a.size || a.at - b.at);
-  return { ...date, found: room.found ?? {}, biggest: biggest && { kind: biggest.kind, size: biggest.size, by: biggest.by }, name: room.meta.name, theme: room.meta.theme ?? "lofi", jamLink: room.meta.jamLink, joinKey: room.meta.joinKey, members, events, inbox, physical, invitations, football: room.football ?? FOOTBALL_HOME, tower: towerOf(room.tower), groupChat: room.chat?.group, lastRead: room.members[me]?.lastRead ?? {}, focusSpans: Object.fromEntries(members.map((m) => [m.uid, focusSpans(room.focusLog?.[m.uid], room.timers?.[m.uid], now)])), focusTotal: room.focusTotal ?? 0, radio: room.radio, plots, pantry };
+  return { ...date, found: room.found ?? {}, biggest: biggest && { kind: biggest.kind, size: biggest.size, by: biggest.by }, name: room.meta.name, theme: room.meta.theme ?? "lofi", jamLink: room.meta.jamLink, joinKey: room.meta.joinKey, members, events, inbox, physical, invitations, football: room.football ?? FOOTBALL_HOME, tower: towerOf(room.tower), groupChat: room.chat?.group, lastRead: room.members[me]?.lastRead ?? {}, focusSpans: Object.fromEntries(members.map((m) => [m.uid, focusSpans(room.focusLog?.[m.uid], room.timers?.[m.uid], now)])), focusTotal: room.focusTotal ?? 0, radio: room.radio, plots, pantry, letters: lettersView(state.letters, state.lettersRead, (u) => state.profiles[u]?.name ?? "Someone", now, clearedAt) };
 }
 
 /** A chat's messages, oldest first. */

@@ -9,6 +9,7 @@ import { accessories, actionArt, baseNames, tints, type AccessoryPlace } from ".
 import { h } from "./dom";
 import { client } from "./client";
 import { notifier } from "./notifier";
+import { draftKey } from "./letters";
 import { alertLabels, loadAlertPrefs, saveAlertPrefs, type AlertKind } from "./room-alerts";
 import { drinkInfo, drinkName, type DrinkKind } from "./drinks";
 import { actionKinds, BOTTLE_FULL, physicalKinds, type Character, type Vessel } from "./room-client";
@@ -345,7 +346,12 @@ function account(ctx: RoomContext): Panel {
               onclick: async (e: Event) => {
                 const last = view?.members.length === 1;
                 if (!winOf(e).confirm(last ? "You're the last Member. Leaving deletes this Room. Leave?" : "Leave this Room? Your Desk will be freed.")) return;
+                const me = view?.members.find((m) => m.isMe)?.uid;
                 await client.leaveRoom(ctx.roomId);
+                // An unsent Letter goes with me.
+                try {
+                  if (me) localStorage.removeItem(draftKey(ctx.roomId, me));
+                } catch {}
               },
             },
             "Leave Room",

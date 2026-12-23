@@ -9,6 +9,8 @@ import { deriveTimer, timerChangedAt, type BreakActivity, type RawTimer } from "
 import { AWAY_AFTER, PLACE_MAX, type Place } from "./places";
 import { drinkOf, type DrinkKind } from "./drinks";
 import { gardenClient } from "./garden/client";
+import type { Envelope } from "./letters";
+import { lettersClient, watchLetters } from "./letters-client";
 import { fishingClient, type Found, type RawFishing } from "./garden/fishing-client";
 import type { PantryItem, RawCrop } from "./garden/growth";
 
@@ -34,6 +36,8 @@ export interface RawMember {
   /** The Member's "Working on" line for this Room. */
   workingOn?: string;
   inboxClearedAt?: number;
+  /** Their own time zone, stored on connect: Letters to them open on their morning. */
+  tz?: string;
   /** The `seq` I've read up to, by chat id. */
   lastRead?: Record<string, number>;
 }
@@ -142,6 +146,9 @@ export interface RoomState {
   roomId?: string;
   room: RawRoom | null;
   profiles: Record<string, Profile>;
+  /** My Letters' envelopes, and which I have read; they are stored outside the Room. */
+  letters?: Record<string, Envelope>;
+  lettersRead?: Record<string, true>;
 }
 
 export interface ChatMessage {
@@ -264,6 +271,7 @@ export function roomClient(auth: SignedIn, store: Store, zone: () => string | un
     /** The server's clock, as best this client knows it. */
     now,
     ...gardenClient(store, uid),
+    ...lettersClient(store, uid),
     ...fishing,
 
     /** Creates the profile on first sign-in. */
@@ -378,12 +386,15 @@ export function roomClient(auth: SignedIn, store: Store, zone: () => string | un
           changes[`rooms/${roomId}`] = null;
           changes[`pairChats/${roomId}`] = null;
           changes[`hop/${roomId}`] = null;
+          changes[`letters/${roomId}`] = null;
           changes[`joinKeys/${room.meta.joinKey}`] = null;
           // Someone who just joined keeps the Room.
           for (let desk = 0; desk < 4; desk++) if (String(desk) !== mine.desk) expect[`rooms/${roomId}/desks/${desk}`] = null;
         } else {
           for (const part of memberParts) changes[`rooms/${roomId}/${part}/${me}`] = null;
           changes[`rooms/${roomId}/desks/${mine.desk}`] = null;
+          // Letters to me go; the ones I sent are the readers'.
+          changes[`letters/${roomId}/${me}`] = null;
         }
       }
       await store.update(changes, expect);
@@ -566,8 +577,10 @@ export function roomClient(auth: SignedIn, store: Store, zone: () => string | un
         },
       };
       presences.set(roomId, presence);
-      // A Room from before time zones takes its first opener's. The transaction and the rules keep the first.
       const tz = zone(), path = `rooms/${roomId}/meta/tz`;
+      // My own zone, for the Letters sent to me.
+      if (tz) void store.update({ [`rooms/${roomId}/members/${me}/tz`]: tz }, member).catch(() => {});
+      // A Room from before time zones takes its first opener's. The transaction and the rules keep the first.
       if (tz)
         void store
           .get(path)
@@ -738,28 +751,35 @@ export function roomClient(auth: SignedIn, store: Store, zone: () => string | un
         const uids = Object.keys(state.room?.members ?? {});
         if (loaded && uids.every((u) => u in state.profiles)) onState({ ...state });
       };
+      const watchProfile = (u: string) => {
+        if (profileSubs.has(u)) return;
+        profileSubs.set(
+          u,
+          store.watch(`profiles/${u}`, (p) => {
+            state.profiles = { ...state.profiles, [u]: p ?? { name: "?", character: defaultCharacter } };
+            emit();
+          }),
+        );
+      };
       const stopRoom = store.watch(
         `rooms/${roomId}`,
         (room) => {
           loaded = true;
           state.room = room;
-          const uids = Object.keys(state.room?.members ?? {});
-          for (const u of uids) {
-            if (profileSubs.has(u)) continue;
-            profileSubs.set(
-              u,
-              store.watch(`profiles/${u}`, (p) => {
-                state.profiles = { ...state.profiles, [u]: p ?? { name: "?", character: defaultCharacter } };
-                emit();
-              }),
-            );
-          }
+          Object.keys(state.room?.members ?? {}).forEach(watchProfile);
           emit();
         },
         onError,
       );
+      // Whoever wrote to me has a name too, Member still or not.
+      const stopLetters = watchLetters(store, roomId, uid(), (mail) => {
+        Object.assign(state, mail);
+        Object.values(mail.letters ?? {}).forEach((e) => watchProfile(e.from));
+        emit();
+      });
       return () => {
         stopRoom();
+        stopLetters();
         for (const stop of profileSubs.values()) stop();
       };
     },

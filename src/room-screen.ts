@@ -423,10 +423,22 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     const ask = ++gardenAsk;
     void import("./garden/ui").then((m) => {
       if (closed || ask !== gardenAsk) return;
-      garden ??= m.gardenUi({ roomId, popups, view: () => onScreen, walking: (uid) => scene.walking(uid), target: thing });
+      garden ??= m.gardenUi({ roomId, popups, view: () => onScreen, walking: (uid) => scene.walking(uid), target: thing, mailbox: () => withLetters((l) => l.mailbox()) });
       garden.use(t);
     }, (e) => console.warn("The Garden didn't load:", e));
   }
+  // Letters are their own chunk too, fetched when I have one or first use the Mailbox.
+  let letters: import("./garden/letters-ui").LettersUi | undefined;
+  function withLetters(f: (l: import("./garden/letters-ui").LettersUi) => void) {
+    if (letters) return f(letters);
+    void import("./garden/letters-ui").then((m) => {
+      if (closed) return;
+      letters ??= m.lettersUi({ roomId, popups, view: () => onScreen, scene: scene.el });
+      f(letters);
+    }, (e) => console.warn("Letters didn't load:", e));
+  }
+  /** Letters the Inbox card has opened for: only a new one opens it again. */
+  const mail = new Set<string>();
   // The line at the Pond is its own chunk too, fetched when I first fish.
   let angler: import("./garden/fishing-ui").FishingUi | undefined;
   let anglerAsked = false;
@@ -592,6 +604,10 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     if (following) followUp(view);
     for (const p of [...Object.values(panels), settings]) p.update(view);
     garden?.update();
+    if (shown.letters.length || letters) withLetters((l) => l.update());
+    const news = view.letters.filter((l) => l.inbox && !mail.has(l.id));
+    // In a Focus nothing asks for attention: it waits for the Focus to end. A card already open just takes it in.
+    if (news.length && (mine?.timer.phase !== "focus" || inboxKey !== null)) (news.forEach((l) => mail.add(l.id)), showInbox());
     fishingUp();
     // A bubble follows a Character that has moved.
     popups.place();
@@ -663,10 +679,11 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
   let inboxPop: Popup | undefined;
   const inboxBody = h("div", { tabindex: -1, role: "group", "aria-label": "Actions for you" });
   function showInbox() {
-    const key = JSON.stringify([view?.inbox.map((g) => g.ids), view?.physical]);
+    const posted = view?.letters.filter((l) => l.inbox) ?? [];
+    const key = JSON.stringify([view?.inbox.map((g) => g.ids), view?.physical, posted.map((l) => [l.id, l.fromName])]);
     if (key === inboxKey) return;
     inboxKey = key;
-    if (!view?.inbox.length && !view?.physical.length) return inboxPop?.close();
+    if (!view || (!view.inbox.length && !view.physical.length && !posted.length)) return inboxPop?.close();
     const held = inboxBody.contains(inboxBody.ownerDocument.activeElement);
     inboxBody.replaceChildren(
       inboxCard(
@@ -679,6 +696,8 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
           inboxPop?.close();
           await client.dismissInbox(roomId);
         },
+        posted,
+        (id) => withLetters((l) => l.read(id)),
       ),
     );
     // The button just used went with the old content.

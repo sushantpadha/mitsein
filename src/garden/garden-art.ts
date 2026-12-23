@@ -70,24 +70,8 @@ export const treeline = bySeason((season) =>
   ),
 );
 
-/** Flag down, until there is a Letter. */
-export const mailbox = pix(
-  [
-    "..oooooo..",
-    ".obbbbbbo.",
-    "obbbbbbbbo",
-    "obkkkbbbbo",
-    "obbbbbbbbo",
-    "obbbbbbbbo",
-    "oBBBBBrrro",
-    "oooooooooo",
-    "...owwo...",
-    "...owwo...",
-    "...owwo...",
-    "...oooo...",
-  ],
-  { b: "#5b86b5", B: "#3f6290", w: "#a8754a", r: "#c0443d" },
-);
+/** The Mailbox's raised flag. */
+export const mailFlag = pix(["orrro", "orrro", "ooooo", "o....", "o....", "o...."], { r: "#e5484d" });
 
 /** Unlit: a ring of stones round stacked logs. */
 export const campfire = pix(

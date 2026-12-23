@@ -367,7 +367,7 @@ export function fishingUi(o: FishingOptions) {
     frame = view_.requestAnimationFrame(loop);
   }
 
-  /** Off the screen for the moment (my Character is indoors): the line waits. */
+  /** Off the screen for the moment (my Character is indoors, or a popup is open): the line waits. */
   let paused = false;
   function pause(next: boolean) {
     if (next === paused) return;
@@ -431,7 +431,8 @@ export function fishingUi(o: FishingOptions) {
       if (casting() && !paused) run();
       place();
     }
-    pause(o.shown() !== "garden");
+    // The line waits too while a popup is over it (a Letter, the Pond's sign): one thing at a time.
+    pause(o.shown() !== "garden" || !!o.stage.ownerDocument.querySelector(".popup:not(.popup-quiet)"));
   }
 
   const forced = (e: Event) => start((e as CustomEvent<ForcedFish>).detail);

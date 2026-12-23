@@ -20,6 +20,8 @@ export interface GardenUiOptions {
   walking(uid: string): boolean;
   /** The thing's element in the scene, for a bubble to point at. */
   target(id: Thing["id"]): HTMLElement;
+  /** Opens the Mailbox, once my Character is at it. */
+  mailbox(): void;
 }
 export type GardenUi = ReturnType<typeof gardenUi>;
 
@@ -210,7 +212,7 @@ export function gardenUi(o: GardenUiOptions) {
 
   return {
     cancel,
-    /** Walks me to the Plot or the Pantry, then opens it. */
+    /** Walks me to the Plot, the Pantry or the Mailbox, then opens it. */
     use(thing: Thing) {
       cancel();
       // Read from wherever I am.
@@ -219,7 +221,7 @@ export function gardenUi(o: GardenUiOptions) {
       // The Garden's spots are fixed: they need no Desk or Football to work out.
       const spot = thing.spots(null!)[0];
       const near = () => !!me() && standsAt(me()!, spot);
-      const arrive = () => (thing.plot === undefined ? pantry() : plotBubble(thing.plot));
+      const arrive = () => (thing.id === "mailbox" ? o.mailbox() : thing.plot === undefined ? pantry() : plotBubble(thing.plot));
       if (!me()) return;
       // Already there: no write. Appearing Away, I can't walk, so it opens where I am.
       const away = me()!.manualAway;

@@ -6,6 +6,7 @@ import { drinkInfo, drinkOf, type DrinkKind } from "./drinks";
 import { reactionKinds, type PhysicalKind, type ReactionKind } from "./room-client";
 import { memberStyle } from "./theme";
 import type { Bundle, MemberView, PhysicalLine } from "./view-model";
+import type { LetterView } from "./letters";
 
 const art = (kind: string) => actionArt[kind] ?? { label: kind };
 
@@ -36,7 +37,7 @@ export const physicalText = (l: PhysicalLine, now: number) =>
   `${physicalSentence(l.fromName, l.kind, l.drink)}${l.count > 1 ? ` (x${l.count})` : ""} · ${ago(now - l.latestAt).replace(" ago", "")}`;
 
 /** `members` gives each sender's Member colour. */
-export function inboxCard(groups: Bundle[], physical: PhysicalLine[], members: readonly MemberView[], now: number, onReact: (ids: string[], k: ReactionKind) => void, onDismiss: () => void) {
+export function inboxCard(groups: Bundle[], physical: PhysicalLine[], members: readonly MemberView[], now: number, onReact: (ids: string[], k: ReactionKind) => void, onDismiss: () => void, letters: LetterView[] = [], onRead: (id: string) => void = () => {}) {
   return h(
     "div",
     { class: "card inbox" },
@@ -48,6 +49,9 @@ export function inboxCard(groups: Bundle[], physical: PhysicalLine[], members: r
         return h("li", { style: memberStyle(members, g.from) }, h("p", {}, h("span", { class: "sticker" }, actionIcon(g.kind)), ` ${what}`), reactionButtons((k) => onReact(g.ids, k), what));
       }),
       ...physical.map((l) => h("li", {}, h("p", {}, physicalText(l, now)))),
+      ...letters.map((l) =>
+        h("li", { style: memberStyle(members, l.from) }, h("p", {}, `A Letter from ${l.fromName}`), h("button", { class: "btn small", "data-letter": l.id, "aria-label": `Read the Letter from ${l.fromName}`, onclick: () => onRead(l.id) }, "Read")),
+      ),
     ),
     groups.length > 1 ? h("div", {}, h("p", { class: "muted" }, "React to all:"), reactionButtons((k) => onReact(groups.flatMap((g) => g.ids), k), "everything")) : null,
     h("button", { class: "btn small", onclick: onDismiss }, "Dismiss"),
