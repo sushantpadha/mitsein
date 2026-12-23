@@ -4,7 +4,7 @@ import { client } from "../client";
 import { itemOf } from "../content/items";
 import { furniture, spriteSize } from "../assets";
 import { h, svg } from "../dom";
-import { LETTER_MAX, type Enclosed, type LetterBody, type LetterView } from "../letters";
+import { draftKey, edited, emptyDraft, LETTER_MAX, recipientFor, type Draft, type Enclosed, type LetterBody, type LetterView } from "../letters";
 import type { Popup, Popups } from "../popup";
 import type { RoomView } from "../view-model";
 import { ROOM_DOOR } from "./layout";
@@ -19,11 +19,8 @@ export interface LettersUiOptions {
 }
 export type LettersUi = ReturnType<typeof lettersUi>;
 
-interface Draft {
-  to: string;
-  text: string;
-  item?: string;
-}
+/** The Door envelope's tap box, in scene px. */
+const TAP = 18;
 
 /** "Thu 06:00", or "3 Mar" once it is a while ago; on this device's clock. */
 const time = (at: number) => new Date(at).toLocaleString("en-GB", { weekday: "short", hour: "2-digit", minute: "2-digit" });
@@ -94,25 +91,27 @@ export function lettersUi(o: LettersUiOptions) {
     show("Mailbox", body, draw);
   }
 
-  const draftKey = () => `mitsein:letter:${o.roomId}:${me()}`;
+  const key = () => draftKey(o.roomId, me());
   const loadDraft = (): Draft => {
     try {
-      return { to: "", text: "", ...JSON.parse(localStorage.getItem(draftKey()) ?? "{}") };
+      return { ...emptyDraft(), ...JSON.parse(localStorage.getItem(key()) ?? "{}") };
     } catch {
-      return { to: "", text: "" };
+      return emptyDraft();
     }
   };
-  /** Kept in memory too, for where storage is blocked. */
+  /** Kept in memory too, for where storage is blocked. One object for as long as the screen is up. */
   let draft: Draft | undefined;
   const saveDraft = () => {
     try {
-      if (draft?.text || draft?.item) localStorage.setItem(draftKey(), JSON.stringify(draft));
-      else localStorage.removeItem(draftKey());
+      if (draft?.text || draft?.item) localStorage.setItem(key(), JSON.stringify(draft));
+      else localStorage.removeItem(key());
     } catch {}
   };
 
   /** A send under way, which a form closed and opened again must not repeat. */
   let sending = false;
+  /** Tells whichever writing form is open how that send ended: a `note`, or sent to `reader`. */
+  let settled: (note: string, reader?: string) => void = () => {};
 
   function compose() {
     const d = (draft ??= loadDraft());
@@ -126,42 +125,45 @@ export function lettersUi(o: LettersUiOptions) {
     const enclosing = h("summary", {}, "Enclose something from the Pantry");
     const more = h("details", {}, enclosing, picker);
     more.open = !!d.item;
-    const status = h("p", { role: "status" });
+    const status = h("p", { role: "status" }, sending ? "Sending…" : "");
     const send = h("button", { type: "submit", class: "btn primary" }, "Send");
-    const form = h("form", { class: "letters" }, h("label", {}, "To", to), text, count, more, status, send);
-    const ready = () => (send.disabled = sending || !text.value.trim() || !to.value);
+    /** Held still while a send is under way. */
+    const fields = h("fieldset", {}, h("label", {}, "To", to), text, count, more);
+    const form = h("form", { class: "letters" }, fields, status, send);
+    const ready = () => ((fields.disabled = sending), (send.disabled = sending || !text.value.trim() || !to.value));
+    const change = (c: Partial<Draft>) => (Object.assign(d, edited(d, c, to.value)), saveDraft());
     let people = "", things = "";
-    const chosen = new Set(d.item ? [d.item] : []);
+    const chosen = new Set<string>();
     const draw = () => {
       const view = o.view()!;
-      const nextPeople = JSON.stringify(others().map((m) => [m.uid, m.name]));
+      const ids = others().map((m) => m.uid), shown = recipientFor(d, ids);
+      const nextPeople = JSON.stringify([others().map((m) => [m.uid, m.name]), shown]);
       if (nextPeople !== people) {
         people = nextPeople;
-        to.replaceChildren(...others().map((m) => h("option", { value: m.uid }, m.name)));
-        // Someone who left doesn't silently become someone else.
-        if (d.to && !others().some((m) => m.uid === d.to)) to.prepend(h("option", { value: "" }, "Choose who"));
-        to.value = others().some((m) => m.uid === d.to) ? d.to : d.to ? "" : (others()[0]?.uid ?? "");
+        to.replaceChildren(...(shown || !ids.length ? [] : [h("option", { value: "" }, "Choose who")]), ...others().map((m) => h("option", { value: m.uid }, m.name)));
+        to.value = shown;
       }
       if (d.item && !sending && !view.pantry.some((x) => x.id === d.item)) {
-        d.item = undefined;
-        chosen.clear();
-        saveDraft();
+        change({ item: undefined });
         status.textContent = "Someone used what you had enclosed. Your words are kept.";
       }
-      const nextThings = JSON.stringify(view.pantry.map((x) => [x.id, name(x.by)]));
+      chosen.clear();
+      if (d.item) chosen.add(d.item);
+      const nextThings = JSON.stringify([d.item, view.pantry.map((x) => [x.id, name(x.by)])]);
       if (nextThings !== things) {
         things = nextThings;
-        const held = picker.contains(picker.ownerDocument.activeElement);
-        const pick = { max: 1, chosen, onChange: () => ((d.item = [...chosen][0]), saveDraft(), draw()) };
+        const held = picker.ownerDocument.activeElement as HTMLElement | null;
+        const at = picker.contains(held) ? [...picker.querySelectorAll("button")].indexOf(held as HTMLButtonElement) : -1;
+        const pick = { max: 1, chosen, onChange: () => (change({ item: [...chosen][0] }), draw()) };
         picker.replaceChildren(view.pantry.length ? itemList(view.pantry, { view, name, pick }) : h("p", {}, "The Pantry is empty."));
-        if (held) enclosing.focus();
+        if (at >= 0) (picker.querySelectorAll("button")[at] ?? enclosing).focus();
       }
       const item = view.pantry.find((x) => x.id === d.item);
       enclosing.textContent = item ? `Enclosing: ${itemOf(item.kind, item.size).name} (one thing)` : "Enclose something from the Pantry";
       ready();
     };
-    to.addEventListener("change", () => ((d.to = to.value), saveDraft(), ready()));
-    text.addEventListener("input", () => ((d.text = text.value), counted(), saveDraft(), ready()));
+    to.addEventListener("change", () => (change({ to: to.value }), draw()));
+    text.addEventListener("input", () => (change({ text: text.value }), counted(), ready()));
     form.addEventListener("submit", (e) => {
       e.preventDefault();
       if (send.disabled) return;
@@ -170,38 +172,32 @@ export function lettersUi(o: LettersUiOptions) {
       sending = true;
       status.textContent = "Sending…";
       ready();
-      client
-        .sendLetter(o.roomId, sent.to, sent.text, sent.item)
-        .then(
-          (result) => {
-            if (result === "item-gone") {
-              d.item = undefined;
-              chosen.clear();
-              saveDraft();
-              things = "";
-              status.textContent = "Someone used that first, so nothing was sent. Your words are kept.";
-              return;
-            }
-            // The thing is gone, and words typed since are a new draft.
-            if (d.item === sent.item) (d.item = undefined), saveDraft();
-            if (d.text === sent.text) {
-              draft = undefined;
-              try {
-                localStorage.removeItem(draftKey());
-              } catch {}
-            }
-            if (!form.isConnected) return;
-            const done = h("div", { class: "letters", tabindex: -1 }, h("p", { role: "status" }, `Sent. ${reader} can open it after their next 06:00 that is at least four hours away.`));
-            form.replaceWith(done);
-            done.focus();
-          },
-          (err) => {
-            console.warn("Letter not sent:", err);
-            status.textContent = "That didn't send. Your words are kept.";
-          },
-        )
-        .finally(() => ((sending = false), form.isConnected && draw()));
+      client.sendLetter(o.roomId, sent.to, sent.text, sent.item).then(
+        (result) => {
+          sending = false;
+          if (result === "item-gone") {
+            d.item = undefined;
+            saveDraft();
+            return settled("Someone used that first, so nothing was sent. Your words are kept.");
+          }
+          Object.assign(d, emptyDraft());
+          saveDraft();
+          settled("", reader);
+        },
+        (err) => {
+          sending = false;
+          console.warn("Letter not sent:", err);
+          settled("That didn't send. Your words are kept.");
+        },
+      );
     });
+    settled = (note, sentTo) => {
+      if (!form.isConnected) return;
+      if (sentTo === undefined) return (status.textContent = note), draw();
+      const done = h("div", { class: "letters", tabindex: -1 }, h("p", { role: "status" }, `Sent. ${sentTo} can open it after their next 06:00 that is at least four hours away.`));
+      form.replaceWith(done);
+      done.focus();
+    };
     counted();
     draw();
     show("Write a Letter", form, () => form.isConnected && draw(), text);
@@ -242,7 +238,7 @@ export function lettersUi(o: LettersUiOptions) {
         return [
           ...words,
           ...(sure
-            ? [h("p", {}, "Delete it for good?"), button("keep", "Keep it", () => popup.close()), button("delete", "Delete for good", () => void remove())]
+            ? [h("p", {}, `Delete it for good?${content.item ? " What is enclosed goes too." : ""}`), button("keep", "Keep it", () => popup.close()), button("delete", "Delete for good", () => void remove())]
             : [button("keep", "Keep it", () => popup.close()), button("ask", "Delete", () => ((sure = true), draw(), body.querySelector<HTMLElement>('[data-act="keep"]')?.focus()))]),
         ];
       },
@@ -272,9 +268,9 @@ export function lettersUi(o: LettersUiOptions) {
       if (!fresh.length) return envelope.remove();
       envelope.dataset.id = fresh[0].id;
       envelope.setAttribute("aria-label", `Read the Letter from ${fresh[0].fromName}${fresh.length > 1 ? ` (${fresh.length} waiting)` : ""}`);
-      const { w, h: tall } = spriteSize(furniture.envelope), door = spriteSize(furniture.door);
-      // To the right of the Door, on the wall.
-      Object.assign(envelope.style, { left: `${Math.round(ROOM_DOOR.x + door.w / 2)}px`, top: `${ROOM_DOOR.y - tall - 6}px`, width: `${w}px`, height: `${tall}px`, zIndex: "2" });
+      const door = spriteSize(furniture.door);
+      // Just right of the Door, on the wall: the sprite in a box big enough for a thumb (18 scene px is 36 CSS px on a phone).
+      Object.assign(envelope.style, { left: `${Math.ceil(ROOM_DOOR.x + door.w / 2)}px`, top: `${ROOM_DOOR.y - door.h}px`, width: `${TAP}px`, height: `${TAP}px`, zIndex: "2" });
       if (!envelope.isConnected) o.scene.append(envelope);
     },
   };

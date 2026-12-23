@@ -437,8 +437,8 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
       f(letters);
     }, (e) => console.warn("Letters didn't load:", e));
   }
-  /** The Letters in my Inbox when it last looked: one arriving opens the card again. */
-  let mail = "";
+  /** Letters the Inbox card has opened for: only a new one opens it again. */
+  const mail = new Set<string>();
   // The line at the Pond is its own chunk too, fetched when I first fish.
   let angler: import("./garden/fishing-ui").FishingUi | undefined;
   let anglerAsked = false;
@@ -605,8 +605,9 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     for (const p of [...Object.values(panels), settings]) p.update(view);
     garden?.update();
     if (shown.letters.length || letters) withLetters((l) => l.update());
-    const arrived = view.letters.filter((l) => l.inbox).map((l) => l.id).join();
-    if (arrived !== mail) ((mail = arrived), showInbox());
+    const news = view.letters.filter((l) => l.inbox && !mail.has(l.id));
+    // In a Focus nothing asks for attention: it waits for the Focus to end. A card already open just takes it in.
+    if (news.length && (mine?.timer.phase !== "focus" || inboxKey !== null)) (news.forEach((l) => mail.add(l.id)), showInbox());
     fishingUp();
     // A bubble follows a Character that has moved.
     popups.place();

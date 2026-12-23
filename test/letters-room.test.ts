@@ -95,11 +95,21 @@ describe("Letters", () => {
     expect(await alice.client.sendLetter(roomId, bob.uid, "for you", id)).toBe("sent");
     await alice.see(roomId, (v) => !v.pantry.length);
     const coming = await letters(bob, roomId, 1);
-    expect(JSON.stringify(coming.letters)).not.toContain("carrot");
     toOpening(coming);
     expect(await bob.client.readLetter(roomId, coming.letters[0].id)).toMatchObject({ text: "for you", item: { id, kind: "carrot", by: alice.uid, size: 23 } });
     await bob.client.deleteLetter(roomId, coming.letters[0].id);
     expect((await see(bob, roomId)).pantry).toEqual([]);
+  });
+
+  it("tell nothing about what is enclosed before they open", async () => {
+    const { roomId, alice, bob } = await two();
+    const id = await carrot(alice, roomId);
+    await alice.client.sendLetter(roomId, bob.uid, "for you", id);
+    await alice.client.sendLetter(roomId, bob.uid, "just words");
+    const envelopes = Object.entries((await bob.store.get(`letters/${roomId}/${bob.uid}/envelopes`)) as Record<string, object>);
+    expect(envelopes.map(([, e]) => Object.keys(e).sort())).toEqual([["from", "opensAt", "sentAt"], ["from", "opensAt", "sentAt"]]);
+    expect(envelopes.map(([key]) => key)).not.toContain(id);
+    expect(JSON.stringify((await letters(bob, roomId, 2)).letters)).not.toContain(id);
   });
 
   it("carry a fish with its size and who caught it", async () => {
@@ -110,7 +120,7 @@ describe("Letters", () => {
     await alice.see(roomId, (v) => !v.pantry.length);
     const coming = await letters(bob, roomId, 1);
     toOpening(coming);
-    expect(await bob.client.readLetter(roomId, fish)).toMatchObject({ item: { kind: "pike", size: 82, by: alice.uid } });
+    expect(await bob.client.readLetter(roomId, coming.letters[0].id)).toMatchObject({ item: { kind: "pike", size: 82, by: alice.uid } });
   });
 
   it("send nothing when the thing has been used, and one of two racing Letters wins", async () => {
@@ -139,6 +149,13 @@ describe("Letters", () => {
     advance(72 * H);
     expect(mail.letters[0].arrived).toBe(true);
     expect(await alice.client.readLetter(roomId, mail.letters[0].id)).toEqual({ text: "to alice" });
+  });
+
+  it("keep their sender's name after they leave, on a fresh look", async () => {
+    const { roomId, alice, bob } = await two();
+    await alice.client.sendLetter(roomId, bob.uid, "bye");
+    await alice.client.leaveRoom(roomId);
+    await bob.see(roomId, (v) => v.members.length === 1 && v.letters[0]?.fromName === "Alice");
   });
 
   it("all go when the Room does", async () => {

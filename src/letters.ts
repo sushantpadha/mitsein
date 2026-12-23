@@ -27,6 +27,27 @@ export interface LetterBody {
   item?: Enclosed;
 }
 
+/** A Letter being written. `to` is "" until it has something in it, or someone is picked. */
+export interface Draft {
+  to: string;
+  text: string;
+  item?: string;
+}
+export const emptyDraft = (): Draft => ({ to: "", text: "", item: undefined });
+/** Where this device keeps `uid`'s unsent Letter in a Room. */
+export const draftKey = (roomId: string, uid: string) => `mitsein:letter:${roomId}:${uid}`;
+/**
+ * Who the form shows, of `others`; "" asks me to choose. Only a draft with nothing in it takes someone by itself, so
+ * words never change hands when a Member leaves.
+ */
+export const recipientFor = (d: Draft, others: string[]) => (d.to ? (others.includes(d.to) ? d.to : "") : d.text || d.item ? "" : (others[0] ?? ""));
+/** `d` after `change`, its recipient fixed as the one `shown` once there is something in it. */
+export function edited(d: Draft, change: Partial<Draft>, shown: string): Draft {
+  const next = { ...d, ...change };
+  if (!next.to && (next.text || next.item)) next.to = shown;
+  return next;
+}
+
 /** One of my Letters as I see it: never what it says. */
 export interface LetterView extends Envelope {
   id: string;

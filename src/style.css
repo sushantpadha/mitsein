@@ -767,6 +767,8 @@ button.bubble { cursor: pointer; box-shadow: 0 0 0 1px var(--accent); }
 /* The Garden's Plots: a button over the soil, with its crop standing in it, and the Pantry's crate. */
 .plot, .pantry-crate { position: absolute; margin: 0; padding: 0; border: 0; border-radius: 2px; background: none; box-shadow: none; line-height: 0; cursor: pointer; overflow: visible; }
 .mailbox, .door-letter { position: absolute; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; line-height: 0; cursor: pointer; overflow: visible; }
+.door-letter { display: flex; align-items: center; justify-content: center; }
+.letters fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 .mailbox .mail-flag { position: absolute; display: none; left: 8px; top: -3px; }
 .mailbox.flag .mail-flag { display: block; }
 .letters { width: min(34ch, 100%); }

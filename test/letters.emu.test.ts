@@ -45,9 +45,11 @@ describe("Letter rules", () => {
     await alice.client.harvest(roomId, 0, crop);
     expect(await alice.client.sendLetter(roomId, bob.uid, "for you", crop)).toBe("sent");
     const coming = await bob.see(roomId, (v) => v.letters.length === 1 && !v.pantry.length);
-    expect(coming.letters[0]).toMatchObject({ id: crop, from: alice.uid, arrived: false });
-    expect(await bob.client.readLetter(roomId, crop)).toBe("early");
-    await expect(read(bob, `${box(roomId, bob)}/bodies/${crop}`)).rejects.toThrow(denied);
+    const sent = coming.letters[0].id;
+    expect(sent).not.toBe(crop);
+    expect(coming.letters[0]).toMatchObject({ from: alice.uid, arrived: false });
+    expect(await bob.client.readLetter(roomId, sent)).toBe("early");
+    await expect(read(bob, `${box(roomId, bob)}/bodies/${sent}`)).rejects.toThrow(denied);
     expect(await alice.client.sendLetter(roomId, bob.uid, "again", crop)).toBe("item-gone");
 
     await opened(roomId, alice, bob);
@@ -55,7 +57,7 @@ describe("Letter rules", () => {
     await bob.see(roomId, (v) => v.letters.some((l) => l.id === other && l.read));
     await bob.client.deleteLetter(roomId, other);
     await bob.client.deleteLetter(roomId, other);
-    await bob.client.deleteLetter(roomId, crop);
+    await bob.client.deleteLetter(roomId, sent);
     await bob.see(roomId, (v) => !v.letters.length);
   });
 
@@ -149,27 +151,41 @@ describe("Letter rules", () => {
     await asAdmin(pantry, stored);
     const item = { id, ...stored };
     const gone = { [pantry]: null };
-    const tried = (key: string, what: object, also: object = gone) => send(alice, roomId, bob, key, {}, { text: "hi", item: what }, also);
-    await expect(tried(id, item, {}), "left in the Pantry").rejects.toThrow(denied);
-    await expect(tried(other, item), "under another id").rejects.toThrow(denied);
-    await expect(tried(id, { ...item, kind: "sunflower" })).rejects.toThrow(denied);
-    await expect(tried(id, { ...item, by: bob.uid })).rejects.toThrow(denied);
-    await expect(tried(id, { ...item, at: stored.at - 1 })).rejects.toThrow(denied);
-    await expect(tried(id, { ...item, size: 99 })).rejects.toThrow(denied);
-    await expect(tried(id, { ...item, extra: "x" })).rejects.toThrow(denied);
-    await expect(tried(id, { id, kind: "carrot" })).rejects.toThrow(denied);
-    await expect(tried(other, { ...item, id: other }, {}), "never in the Pantry").rejects.toThrow(denied);
-    // One thing, two readers, one write.
-    await expect(
-      tried(id, item, {
-        ...gone,
-        [`${box(roomId, cara)}/envelopes/${id}`]: { from: alice.uid, sentAt: serverTimestamp(), opensAt: Date.now() + 5 * H },
-        [`${box(roomId, cara)}/bodies/${id}`]: { text: "hi", item },
-      }),
-    ).rejects.toThrow(denied);
-    await tried(id, item);
+    const tried = (what: object, also: object = gone) => send(alice, roomId, bob, other, {}, { text: "hi", item: what }, also);
+    await expect(tried(item, {}), "left in the Pantry").rejects.toThrow(denied);
+    await expect(tried({ ...item, id: other }), "another item's id").rejects.toThrow(denied);
+    await expect(tried({ ...item, kind: "sunflower" })).rejects.toThrow(denied);
+    await expect(tried({ ...item, by: bob.uid })).rejects.toThrow(denied);
+    await expect(tried({ ...item, at: stored.at - 1 })).rejects.toThrow(denied);
+    await expect(tried({ ...item, size: 99 })).rejects.toThrow(denied);
+    await expect(tried({ ...item, extra: "x" })).rejects.toThrow(denied);
+    await expect(tried({ id, kind: "carrot" })).rejects.toThrow(denied);
+    await expect(tried({ id }), "only an id").rejects.toThrow(denied);
+    await expect(tried({ id: `${id}/kind` }), "a path for an id").rejects.toThrow(denied);
+    await expect(tried({ ...item, id: "c".repeat(20) }, {}), "never in the Pantry").rejects.toThrow(denied);
+    await tried(item);
     expect((await read(alice, pantry)).val()).toBeNull();
-    await expect(send(alice, roomId, cara, id, {}, { text: "hi", item }, gone)).rejects.toThrow(denied);
+    await expect(send(alice, roomId, cara, id, {}, { text: "hi", item }, gone), "used once").rejects.toThrow(denied);
+  });
+
+  it("tell the reader nothing by what they may delete, sealed as the app sends them", async () => {
+    const { roomId, alice, bob } = await three();
+    const pantry = `rooms/${roomId}/pantry/${id}`;
+    await asAdmin(pantry, { kind: "carrot", by: alice.uid, at: Date.now() - H });
+    await alice.client.sendLetter(roomId, bob.uid, "with", id);
+    await alice.client.sendLetter(roomId, bob.uid, "without");
+    const b = box(roomId, bob);
+    const sent = Object.keys((await read(bob, `${b}/envelopes`)).val());
+    expect(sent).toHaveLength(2);
+    expect(sent).not.toContain(id);
+    // Naming every part the reader knows of, whether or not there is an item, is refused alike.
+    for (const key of sent)
+      for (const parts of [["text"], ["item"], ["text", "item"], ["text", "item/id", "item/kind", "item/by", "item/at"]]) {
+        const changes = { [`${b}/envelopes/${key}`]: null, ...Object.fromEntries(parts.map((p) => [`${b}/bodies/${key}/${p}`, null])) };
+        await expect(update(ref(bob.db), changes), parts.join()).rejects.toThrow(denied);
+      }
+    for (const key of sent) await bob.client.deleteLetter(roomId, key);
+    expect((await read(bob, `${b}/envelopes`)).val()).toBeNull();
   });
 
   it("keep a fish's size with it", async () => {

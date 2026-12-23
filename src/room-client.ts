@@ -751,27 +751,32 @@ export function roomClient(auth: SignedIn, store: Store, zone: () => string | un
         const uids = Object.keys(state.room?.members ?? {});
         if (loaded && uids.every((u) => u in state.profiles)) onState({ ...state });
       };
+      const watchProfile = (u: string) => {
+        if (profileSubs.has(u)) return;
+        profileSubs.set(
+          u,
+          store.watch(`profiles/${u}`, (p) => {
+            state.profiles = { ...state.profiles, [u]: p ?? { name: "?", character: defaultCharacter } };
+            emit();
+          }),
+        );
+      };
       const stopRoom = store.watch(
         `rooms/${roomId}`,
         (room) => {
           loaded = true;
           state.room = room;
-          const uids = Object.keys(state.room?.members ?? {});
-          for (const u of uids) {
-            if (profileSubs.has(u)) continue;
-            profileSubs.set(
-              u,
-              store.watch(`profiles/${u}`, (p) => {
-                state.profiles = { ...state.profiles, [u]: p ?? { name: "?", character: defaultCharacter } };
-                emit();
-              }),
-            );
-          }
+          Object.keys(state.room?.members ?? {}).forEach(watchProfile);
           emit();
         },
         onError,
       );
-      const stopLetters = watchLetters(store, roomId, uid(), (mail) => (Object.assign(state, mail), emit()));
+      // Whoever wrote to me has a name too, Member still or not.
+      const stopLetters = watchLetters(store, roomId, uid(), (mail) => {
+        Object.assign(state, mail);
+        Object.values(mail.letters ?? {}).forEach((e) => watchProfile(e.from));
+        emit();
+      });
       return () => {
         stopRoom();
         stopLetters();

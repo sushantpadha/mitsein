@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { opensAt } from "../src/letters";
+import { edited, emptyDraft, opensAt, recipientFor } from "../src/letters";
 
 const H = 3_600_000;
 const open = (now: string, tz: string) => new Date(opensAt(Date.parse(now), tz)).toISOString();
@@ -47,5 +47,30 @@ describe("opensAt", () => {
 
   it("counts an unknown zone as UTC", () => {
     expect(open("2026-03-04T14:00:00Z", "Not/AZone")).toBe("2026-03-05T06:00:00.000Z");
+  });
+});
+
+describe("Who a Letter being written is for", () => {
+  const others = ["bob", "cara"];
+
+  it("is someone by itself only while there is nothing in it", () => {
+    expect(recipientFor(emptyDraft(), others)).toBe("bob");
+    expect(recipientFor(emptyDraft(), [])).toBe("");
+  });
+
+  it("is fixed by the first word, or the first thing enclosed, as whoever was shown", () => {
+    for (const change of [{ text: "D" }, { item: "x" }]) {
+      const d = edited(emptyDraft(), change, "bob");
+      expect(d.to).toBe("bob");
+      expect(recipientFor(d, ["cara", "bob"])).toBe("bob");
+      // Bob has left: choose again, never Cara by default.
+      expect(recipientFor(d, ["cara"])).toBe("");
+      expect(recipientFor(edited(d, { text: "Dear" }, ""), ["cara"])).toBe("");
+    }
+  });
+
+  it("is chosen again for words with nobody on them, and is whoever I pick", () => {
+    expect(recipientFor({ to: "", text: "hi" }, others)).toBe("");
+    expect(edited({ to: "bob", text: "hi" }, { to: "cara" }, "cara").to).toBe("cara");
   });
 });

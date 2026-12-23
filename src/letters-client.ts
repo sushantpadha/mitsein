@@ -9,6 +9,12 @@ const LEAD = 60_000;
 
 const mine = (roomId: string, uid: string) => `letters/${roomId}/${uid}`;
 
+/**
+ * A child of the body whose name the reader can't know before it opens. Without it they could delete the named parts
+ * one by one and learn, from what is refused, whether something is enclosed.
+ */
+const seal = () => `seal-${Array.from(crypto.getRandomValues(new Uint8Array(20)), (b) => "abcdefghijklmnopqrstuvwxyz234567"[b % 32]).join("")}`;
+
 /** Streams my envelopes and which I've read. Never a body. */
 export function watchLetters(store: Store, roomId: string, uid: string, on: (s: { letters?: Record<string, Envelope>; lettersRead?: Record<string, true> }) => void) {
   // Refused once I'm no longer a Member; the Room's own watch says so.
@@ -34,14 +40,14 @@ export function lettersClient(store: Store, uid: () => string) {
       const pantry = `${room}/pantry/${itemId}`;
       const [theirs, ours, item] = await Promise.all([store.get(`${room}/members/${to}/tz`), store.get(`${room}/meta/tz`), itemId ? store.get(pantry) : null]);
       if (itemId && !item) return "item-gone";
-      // A Letter with an item takes the item's id, which is how the rules hold one item to one Letter.
-      const id = itemId ?? store.newKey(`${mine(roomId, to)}/envelopes`);
+      // Never the item's id: the reader watches the Pantry, and would know what is coming.
+      const id = store.newKey(`${mine(roomId, to)}/envelopes`);
       const envelope = `${mine(roomId, to)}/envelopes/${id}`, body = `${mine(roomId, to)}/bodies/${id}`;
       try {
         await store.update(
           {
             [envelope]: { from: me, sentAt: serverTimestamp(), opensAt: opensAt(store.now() + LEAD, isZone(theirs) ? theirs : zoneOr(ours)) },
-            [body]: { text, ...(itemId ? { item: { ...item, id: itemId } } : {}) },
+            [body]: { text, ...(itemId ? { item: { ...item, id: itemId } } : {}), [seal()]: true },
             ...(itemId ? { [pantry]: null } : {}),
           },
           { [envelope]: null, [body]: null, [`${room}/members/${me}/desk`]: EXISTS, [`${room}/members/${to}/desk`]: EXISTS, ...(itemId ? { [pantry]: EXISTS } : {}) },
@@ -69,7 +75,7 @@ export function lettersClient(store: Store, uid: () => string) {
       }
       if (!body) return "gone";
       await store.set(`${path}/read/${id}`, true).catch((e) => console.warn("Not marked read:", e));
-      return body;
+      return { text: body.text, ...(body.item ? { item: body.item } : {}) };
     },
 
     /** Deletes one of my Letters, and anything enclosed with it. */
