@@ -104,7 +104,7 @@ h1, h2 { font-size: var(--fs); margin: 0.6em 0; }
 .room-list { list-style: none; padding: 0; display: grid; gap: 6px; }
 
 /* Room screen: Compact by default, Wide from 600px. */
-.room-screen { height: 100%; display: flex; flex-direction: column; }
+.room-screen { position: relative; height: 100%; display: flex; flex-direction: column; }
 /* The top bar is wood (stone in the Stone panel theme). */
 .room-header { display: flex; align-items: center; gap: 8px; padding: 2px 4px; order: 0; color: var(--on-dark); border: calc(3 * var(--px)) solid transparent; border-image: var(--pf-wood) 3 fill / calc(3 * var(--px)) stretch; }
 .room-name { flex: 1; font-size: var(--fs); margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -432,10 +432,7 @@ h1, h2 { font-size: var(--fs); margin: 0.6em 0; }
 
 /* Actions: bubbles over receivers, projectiles, pops. */
 .stage { position: relative; }
-.overlay { position: absolute; left: 8px; right: 8px; top: 8px; display: grid; justify-items: center; pointer-events: none; z-index: 5; }
-.overlay > * { pointer-events: auto; max-width: 440px; width: 100%; max-height: 70dvh; overflow-y: auto; }
 .card p { margin: 0 0 6px; }
-.card h2 { color: var(--ink); margin-top: 0; }
 .card .icon { --sp: 1px; }
 .inbox-list { list-style: none; padding: 0; margin: 0 0 8px; display: grid; gap: 10px; }
 .inbox-list > li { border-left: calc(2 * var(--px)) solid var(--member, transparent); padding-left: 6px; }
@@ -589,19 +586,37 @@ button.bubble { cursor: pointer; box-shadow: 0 0 0 1px var(--accent); }
 .sound-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20ch), 1fr)); gap: 4px 8px; }
 .sound-row { display: grid; grid-template-columns: minmax(0, 1fr) 30px; gap: 4px; }
 
-/* The Drink choice, popped out beside the coffee machine. */
+/* Popups (popup.ts): an attached bubble with a wedge, and a detached modal, over the whole Room screen but under the
+   game screens and the ⚙ sheet. */
 .scene-box { position: relative; }
+.popups { position: absolute; inset: 0; z-index: 20; pointer-events: none; }
+.popups > * { pointer-events: auto; }
+.popup-backdrop { position: absolute; inset: 0; }
+.popup-backdrop.dim { background: var(--frame); opacity: 0.6; }
+.popup { position: absolute; width: max-content; display: flex; flex-direction: column; margin: 0; padding: 2px; max-width: calc(100% - 8px); max-height: calc(100% - 8px); }
+.popup-bubble { max-width: min(440px, 100% - 8px); }
+.popup-modal { inset: 0; margin: auto; width: fit-content; height: fit-content; min-width: min(260px, 100% - 16px); max-width: min(440px, 100% - 16px); max-height: calc(100% - 16px); }
+/* The quiet card: at the top of the stage, clear of the Break offers at the bottom, under the game screens. */
+.popup-quiet.popup-modal { inset: 8px 8px auto; margin: 0 auto; z-index: 5; max-height: calc(100% - 64px); }
+.popup-scroll { min-height: 0; overflow-y: auto; padding: 4px; }
+.popup-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.popup-title { margin: 0; min-width: 0; color: var(--ink); }
+.popup-bubble .popup-title { color: var(--ink-soft); }
+.popup-close { flex: none; }
+.popup-wedge { position: absolute; pointer-events: none; }
+.popup-wedge .edge { fill: var(--frame); }
+.popup-wedge .fill { fill: var(--paper); }
+:root[data-panels="stardew"] .popup-wedge .fill { fill: var(--wood); }
 /* Two drinks across, one where the popup is too narrow for two words. */
-.drink-pop { position: absolute; z-index: 6; width: calc(24ch + 40px); display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8ch + 8px), 1fr)); gap: 4px; padding: 6px; border: calc(var(--panel-slice) * var(--px)) solid transparent; border-image: var(--pf-panel) var(--panel-slice) fill / calc(var(--panel-slice) * var(--px)) stretch; }
-.drink-pop[hidden] { display: none; }
-.drink-pop .refill-same { grid-column: 1 / -1; }
-.drink-pop.arcade-pop { width: auto; grid-template-columns: 1fr; }
+.drink-choice { width: calc(24ch + 16px); max-width: 100%; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8ch + 8px), 1fr)); gap: 4px; }
+.drink-choice .refill-same, .drink-choice .drink-group { grid-column: 1 / -1; }
+.drink-choice .drink-group { color: var(--ink-soft); }
+.popup-list { display: grid; gap: 4px; }
 .arcade-game { display: flex; align-items: center; gap: 6px; }
 .arcade-scores { color: var(--ink-soft); }
 .arcade-scores p { margin: 2px 0; }
 .arcade-icon { line-height: 0; }
 .arcade-icon svg { width: 14px; height: 14px; image-rendering: pixelated; }
-.drink-pop .drink-group { grid-column: 1 / -1; color: var(--ink-soft); }
 
 /* ⚙ settings sheet: bottom sheet on narrow screens, side drawer on wide ones. */
 .sheet { position: fixed; inset: 0; z-index: 50; display: flex; align-items: flex-end; }

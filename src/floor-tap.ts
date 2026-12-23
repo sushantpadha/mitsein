@@ -17,8 +17,6 @@ export function floorTaps<To extends Pt & { scene: SceneId }>(
     /** Where a tap at `at` (Room px) would send my Character; null for nowhere. */
     landing(at: Pt): To | null | undefined;
     walk(to: To): void;
-    /** Asked as the pointer goes down: true leaves this tap alone. */
-    blocked?(): boolean;
   },
 ) {
   let sent = 0;
@@ -49,7 +47,7 @@ export function floorTaps<To extends Pt & { scene: SceneId }>(
     // A second finger makes it a pinch.
     if (!e.isPrimary) return drop?.();
     drop?.();
-    if (e.button !== 0 || (e.target as Element).closest(THINGS) || opts.blocked?.() || Date.now() - scrolled < 100) return;
+    if (e.button !== 0 || (e.target as Element).closest(THINGS) || Date.now() - scrolled < 100) return;
     // The scene moves into the Pop out window and back, so listen wherever it is now.
     const win = scene.ownerDocument.defaultView ?? window;
     const moved = (m: PointerEvent) => Math.hypot(m.clientX - e.clientX, m.clientY - e.clientY) >= SLOP;

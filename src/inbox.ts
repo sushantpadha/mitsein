@@ -1,4 +1,4 @@
-// The Reaction popover and the "while you were away" Inbox card.
+// What goes in the Reaction popover and the "while you were away" Inbox card (popup.ts frames both).
 import { actionArt } from "./assets";
 import { actionIcon, ago } from "./room-scene";
 import { h } from "./dom";
@@ -21,15 +21,10 @@ function reactionButtons(onReact: (kind: ReactionKind) => void, what: string) {
 
 const describe = (kind: string, count: number) => `${art(kind).label}${count > 1 ? ` ×${count}` : ""}`;
 
-export function reactionPopover(kind: string, count: number, onReact: (k: ReactionKind) => void, onClose: () => void) {
+export function reactionPopover(kind: string, count: number, onReact: (k: ReactionKind) => void) {
   const what = describe(kind, count);
-  return h(
-    "div",
-    { class: "frame card", role: "dialog", "aria-label": `React to ${what}` },
-    h("p", {}, h("span", { class: "sticker" }, actionIcon(kind)), ` ${what} for you`),
-    reactionButtons(onReact, what),
-    h("button", { class: "btn small quiet", onclick: onClose }, "Close"),
-  );
+  const content = h("div", { class: "card" }, h("p", {}, h("span", { class: "sticker" }, actionIcon(kind)), ` ${what} for you`), reactionButtons(onReact, what));
+  return { label: `React to ${what}`, content };
 }
 
 /** "Alice got up to give you a hug", "Alice filled your Mug with cocoa" */
@@ -44,8 +39,7 @@ export const physicalText = (l: PhysicalLine, now: number) =>
 export function inboxCard(groups: Bundle[], physical: PhysicalLine[], members: readonly MemberView[], now: number, onReact: (ids: string[], k: ReactionKind) => void, onDismiss: () => void) {
   return h(
     "div",
-    { class: "frame card inbox", role: "dialog", "aria-label": "While you were away" },
-    h("h2", {}, "While you were away"),
+    { class: "card inbox" },
     h(
       "ul",
       { class: "inbox-list" },

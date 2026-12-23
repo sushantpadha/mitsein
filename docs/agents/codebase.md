@@ -39,9 +39,10 @@ Anchor things where they touch the floor: centre a rug on the Couch's feet, not 
 | `src/room-alerts.ts` | Opt-in alerts (Online, Break, Invitation) from the previous and next view. Per-device choices in localStorage. |
 | `src/arcade-scores.ts`, `src/lighting.ts` | The Arcade's high-score lines, and the Lighting phase from the local clock. Pure. |
 | `src/desk-layout.ts` | Pixel Desk layouts, `propPlaces`, seats, Couch spots, Break Activity spots, walking routes. Draw anything on a Desk against `propPlaces`. |
-| `src/room-screen.ts` | Wires the shell: tabs, target selection, Inbox overlay, presence activity, Pop out, Football kicks. |
+| `src/room-screen.ts` | Wires the shell: tabs, target selection, what each popup holds, presence activity, Pop out, Football kicks. |
 | `src/room-scene.ts`, `src/status-strip.ts` | Keyed DOM, updated in place every second. Don't rebuild them, or animations restart. `room-scene.ts` also holds the theme `backdrops`. |
 | `src/panels.ts`, `src/inbox.ts`, `src/notifier.ts`, `src/chat-panel.ts` | Tab panels (Send, Timer, Break Activities, refills, Room settings), the Reaction popover and Inbox card, unread cues and system notifications, and Chat. |
+| `src/popup.ts` | The two popup styles, `bubble` and `modal`, one open at a time (plus a `quiet` modal that blocks nothing), and `placeBubble`, the pure placement near edges. Every popup goes through it. |
 | `src/sound-policy.ts`, `src/sounds.ts` | Pure policy for whether a sound plays, how loud and where; and the WebAudio synth with per-device Sounds settings. `sounds.ts` also plays the Focus music and ambient loops from `public/audio` (CC0 recordings, sources in `CREDITS`); the service worker skips `/audio/`. `room-screen.ts` turns Room changes into sound events. |
 | `src/assets.ts` | The single asset manifest. All pixel art lives here. |
 | `src/home-page.ts`, `src/demo-room.ts` | The signed-out home page, with a demo Room that feeds made-up state through the real `roomView` and scene. No Firebase. |
