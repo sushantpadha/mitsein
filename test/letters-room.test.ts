@@ -102,6 +102,17 @@ describe("Letters", () => {
     expect((await see(bob, roomId)).pantry).toEqual([]);
   });
 
+  it("carry a fish with its size and who caught it", async () => {
+    const { roomId, alice, bob } = await two();
+    const fish = alice.client.newItemId(roomId);
+    expect(await alice.client.keepFish(roomId, fish, "pike", 82)).toBe("kept");
+    expect(await alice.client.sendLetter(roomId, bob.uid, "look at this", fish)).toBe("sent");
+    await alice.see(roomId, (v) => !v.pantry.length);
+    const coming = await letters(bob, roomId, 1);
+    toOpening(coming);
+    expect(await bob.client.readLetter(roomId, fish)).toMatchObject({ item: { kind: "pike", size: 82, by: alice.uid } });
+  });
+
   it("send nothing when the thing has been used, and one of two racing Letters wins", async () => {
     const { roomId, people } = await roomWith("alice", "bob", "cara");
     const [alice, bob, cara] = people;

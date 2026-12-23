@@ -175,7 +175,7 @@ describe("Letter rules", () => {
   it("keep a fish's size with it", async () => {
     const { roomId, alice, bob } = await three();
     const pantry = `rooms/${roomId}/pantry/${id}`;
-    const stored = { kind: "carrot", by: alice.uid, at: Date.now() - H, size: 23 };
+    const stored = { kind: "pike", by: alice.uid, at: Date.now() - H, size: 23 };
     await asAdmin(pantry, stored);
     const tried = (item: object) => send(alice, roomId, bob, id, {}, { text: "hi", item }, { [pantry]: null });
     await expect(tried({ id, kind: stored.kind, by: stored.by, at: stored.at })).rejects.toThrow(denied);

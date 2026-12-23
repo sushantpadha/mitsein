@@ -70,25 +70,6 @@ export const treeline = bySeason((season) =>
   ),
 );
 
-/** The flag on its side is down; `mailFlag` goes up over it when a Letter has arrived. */
-export const mailbox = pix(
-  [
-    "..oooooo..",
-    ".obbbbbbo.",
-    "obbbbbbbbo",
-    "obkkkbbbbo",
-    "obbbbbbbbo",
-    "obbbbbbbbo",
-    "oBBBBBrrro",
-    "oooooooooo",
-    "...owwo...",
-    "...owwo...",
-    "...owwo...",
-    "...oooo...",
-  ],
-  { b: "#5b86b5", B: "#3f6290", w: "#a8754a", r: "#c0443d" },
-);
-
 /** The Mailbox's raised flag. */
 export const mailFlag = pix(["orrro", "orrro", "ooooo", "o....", "o....", "o...."], { r: "#e5484d" });
 
@@ -137,3 +118,7 @@ export const houseWindow = pix(
   ],
   { f: "#8a5a3a", c: "#8fc4e0", w: "#e8f6ff", g: "#47813f", p: "#f58fa8", y: "#ffd34d", b: "#9a5b3c" },
 );
+
+/** The float on a fishing line, and the splash round it when something bites. */
+export const bobber = pix([".o.", "orr", "orr", "www"], { r: "#e5484d" });
+export const splash = pix(["..w...w..", "w..w.w..w", ".........", ".www.www."], { w: "#eafaff" });

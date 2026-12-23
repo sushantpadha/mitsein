@@ -7,6 +7,7 @@ import { GARDEN_DOOR_SPOT, MAILBOX_SPOT, plotSpot, PLOTS } from "../garden/layou
 import { memoryServer } from "../memory-store";
 import { roomClient, type Character, type Presence, type RoomTheme } from "../room-client";
 import type { BreakActivity } from "../timers";
+import type { ForcedFish } from "../garden/fishing-ui";
 
 /** Marks sandbox code, so `scripts/doctor.sh` can check it isn't in a production build. */
 export const SANDBOX_MARKER = "mitsein-sandbox";
@@ -35,6 +36,8 @@ export interface Scene {
   build?(stage: Stage): Promise<void>;
   /** CSS selectors the page clicks in turn once the Room shows, to open something. */
   clicks?: string[];
+  /** A game at the Pond forced after the clicks, as `?edit` does. */
+  fire?: ForcedFish;
 }
 
 export type Stage = Awaited<ReturnType<typeof openScene>>;
@@ -248,6 +251,7 @@ const breaks: Record<BreakActivity, { title: string; build?: Scene["build"]; cli
   football: { title: "kicking the Football", build: (s) => s.people.alice.client.kickFootball(s.roomId, 60, 120) },
   stand: { title: "standing" },
   desk: { title: "sitting at the Desk" },
+  fish: { title: "fishing at the Pond" },
   radio: { title: "at the Radio", build: (s) => s.people.alice.client.setRadio(s.roomId, 1) },
   arcade: { title: "at the Arcade", clicks: ARCADE_GAME },
   tower: { title: "playing the Tower", clicks: [...ARCADE_GAME, ".arcade-game:nth-of-type(1)"] },
@@ -421,6 +425,44 @@ export const scenes: Scene[] = [
     people: ["alice", "bob"],
     build: (s) => post(s, 24 * HOUR, true),
     clicks: ["[data-letter]", ".popup-modal .letter-item"],
+  },
+  {
+    name: "fishing-waiting",
+    title: "Fishing: the line is out",
+    people: ["alice", "bob"],
+    build: (s) => onBreak(s, "fish"),
+    clicks: [".fish-cast"],
+  },
+  {
+    name: "fishing-bite",
+    title: "Fishing: a bite",
+    people: ["alice", "bob"],
+    build: (s) => onBreak(s, "fish"),
+    clicks: [".fishing-panel"],
+    fire: { kind: "pike" },
+  },
+  {
+    name: "fishing-two",
+    title: "Two people fishing, one with a bite, and a catch on the sign",
+    people: ["alice", "bob"],
+    async build({ roomId, people: { alice, bob } }) {
+      await alice.client.startBreak(roomId, "fish");
+      await bob.client.startBreak(roomId, "fish");
+      await bob.client.landed(roomId, "pike", 82);
+      await bob.client.setFishing(roomId, "bite");
+    },
+  },
+  {
+    name: "fishing-catch",
+    title: "A catch, with a full Pantry",
+    people: ["alice", "bob"],
+    async build(s) {
+      await fullPantry(s);
+      await s.keepOnline();
+      await s.people.alice.client.startBreak(s.roomId, "fish");
+    },
+    clicks: [".fishing-panel"],
+    fire: { kind: "carp", size: 54 },
   },
   {
     name: "apart",

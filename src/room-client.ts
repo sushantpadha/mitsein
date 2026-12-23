@@ -11,6 +11,7 @@ import { drinkOf, type DrinkKind } from "./drinks";
 import { gardenClient } from "./garden/client";
 import type { Envelope } from "./letters";
 import { lettersClient, watchLetters } from "./letters-client";
+import { fishingClient, type Found, type RawFishing } from "./garden/fishing-client";
 import type { PantryItem, RawCrop } from "./garden/growth";
 
 export type Base = "cat" | "dog" | "octopus";
@@ -85,6 +86,10 @@ export interface RawRoom {
   plots?: Record<string, RawCrop> | (RawCrop | undefined)[];
   /** The shared Pantry, by item id. */
   pantry?: Record<string, Omit<PantryItem, "id">>;
+  /** What each angler shows at the Pond. */
+  fishing?: Record<string, RawFishing>;
+  /** Everything ever found in the Room, by kind. */
+  found?: Record<string, Found>;
 }
 /**
  * The Tower, a stack of layers of three blocks each. `layers` has one digit per layer, bottom first:
@@ -179,7 +184,7 @@ export const reactionKey = (actionId: string) => `${actionId}_r`;
 export const defaultCharacter: Character = { base: "cat", tint: "#f2c48d", head: "", face: "", neck: "" };
 
 /** Per-Member branches of a Room, cleared when a Member leaves. */
-const memberParts = ["members", "connections", "mugs", "bottles", "timers", "focusLog", "places", "birthdays"];
+const memberParts = ["members", "connections", "mugs", "bottles", "timers", "focusLog", "places", "birthdays", "fishing"];
 
 export type RoomErrorCode = "full" | "invalid-link" | "already-member";
 export class RoomError extends Error {
@@ -260,11 +265,14 @@ export function roomClient(auth: SignedIn, store: Store, zone: () => string | un
     return { timer, rolled: true };
   };
 
+  const fishing = fishingClient(store, uid);
+
   return {
     /** The server's clock, as best this client knows it. */
     now,
     ...gardenClient(store, uid),
     ...lettersClient(store, uid),
+    ...fishing,
 
     /** Creates the profile on first sign-in. */
     async ensureProfile() {
@@ -455,7 +463,9 @@ export function roomClient(auth: SignedIn, store: Store, zone: () => string | un
     /** Sets my Break Activity. Only while I'm on a Break. */
     async setBreakActivity(roomId: string, activity: BreakActivity): Promise<void> {
       const { timer } = await myBreak(roomId);
-      await store.set(`rooms/${roomId}/timers/${uid()}`, { ...timer, activity });
+      const next = { ...timer, activity };
+      if (activity !== "fish") return store.set(`rooms/${roomId}/timers/${uid()}`, next);
+      await store.update(within(`rooms/${roomId}`, { [`timers/${uid()}`]: next, ...(await fishing.fishingEntry(roomId)) }));
     },
     /** Moves the Football to x, y (Room px), rolling through the bounce points `via` (at most 2). Only while I'm on a Break. */
     /** Picks the track for everyone on my Radio Break. */
@@ -681,7 +691,9 @@ export function roomClient(auth: SignedIn, store: Store, zone: () => string | un
     async startBreak(roomId: string, activity?: BreakActivity) {
       const { focusMin, breakMin } = await myTimer(roomId);
       const t = now();
-      await store.set(`rooms/${roomId}/timers/${uid()}`, { phase: "break", startedAt: t, endsAt: t + breakMin * 60_000, focusMin, breakMin, changedAt: serverTimestamp(), ...(activity ? { activity } : {}) });
+      const timer = { phase: "break", startedAt: t, endsAt: t + breakMin * 60_000, focusMin, breakMin, changedAt: serverTimestamp(), ...(activity ? { activity } : {}) };
+      if (activity !== "fish") return store.set(`rooms/${roomId}/timers/${uid()}`, timer);
+      await store.update(within(`rooms/${roomId}`, { [`timers/${uid()}`]: timer, ...(await fishing.fishingEntry(roomId)) }));
     },
 
     /** Joins another Member's Break, sharing its end time. */

@@ -22,12 +22,14 @@ export interface RawCrop {
   /** The last day it was watered. */
   wateredOn?: string;
 }
-/** Stored at `rooms/$room/pantry/$id`: `by` grew it, `at` is when it was put in. */
+/** Stored at `rooms/$room/pantry/$id`: `by` grew or caught it, `at` is when it was put in. */
 export interface PantryItem {
   id: string;
   kind: string;
   by: string;
   at: number;
+  /** In cm. Only a fish has one. */
+  size?: number;
 }
 
 /** Minutes of growth added by a watering (own crop, someone else's) and by a day of rain. The rules hold waterings to 20 and 30. */

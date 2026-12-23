@@ -157,7 +157,7 @@ export function lettersUi(o: LettersUiOptions) {
         if (held) enclosing.focus();
       }
       const item = view.pantry.find((x) => x.id === d.item);
-      enclosing.textContent = item ? `Enclosing: ${itemOf(item.kind).name} (one thing)` : "Enclose something from the Pantry";
+      enclosing.textContent = item ? `Enclosing: ${itemOf(item.kind, item.size).name} (one thing)` : "Enclose something from the Pantry";
       ready();
     };
     to.addEventListener("change", () => ((d.to = to.value), saveDraft(), ready()));
@@ -208,12 +208,12 @@ export function lettersUi(o: LettersUiOptions) {
   }
 
   function enclosed(item: Enclosed) {
-    const { name: what, art } = itemOf(item.kind);
+    const { name: what, art } = itemOf(item.kind, item.size);
     return h(
       "div",
       { class: "letter-item" },
       h("span", { class: "item-art", "aria-hidden": "true" }, svg(art)),
-      h("span", {}, h("b", {}, what), ` from ${name(item.by)}, ${date(item.at)}${item.size === undefined ? "" : ` · ${item.size} cm`}`),
+      h("span", {}, h("b", {}, what), item.size === undefined ? ` from ${name(item.by)}, ${date(item.at)}` : `, ${item.size} cm, caught by ${name(item.by)}, ${date(item.at)}`),
     );
   }
 
