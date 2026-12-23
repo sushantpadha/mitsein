@@ -17,7 +17,7 @@ export interface From {
 
 /** Solid-pixel counters for a low walk by `walker`: every Desk and seated Character, and the same without one Member's Desk. */
 export function floorOf(members: MemberView[], walker: string) {
-  const seated = members.filter((m) => m.uid !== walker && m.timer.phase !== "break");
+  const seated = members.filter((m) => m.uid !== walker && m.where.pose === "desk");
   const bodies = seated.map((m) => bodyAt(m.spot.atDesk));
   const desks = (skip?: string) => members.filter((m) => m.uid !== skip).map((m) => m.spot);
   return { all: solidCounter(desks(), bodies), without: (uid: string) => solidCounter(desks(uid), bodies) as (b: Box) => number };
@@ -86,6 +86,12 @@ export function gestureReturn(walk: { seated: boolean; there: Pt[] }, f: Floor, 
   while (k > 1 && !(between(pos.x, there[k - 1].x, there[k].x) && between(pos.y, there[k - 1].y, there[k].y))) k--;
   return [pos, ...there.slice(0, k).reverse()];
 }
+
+/**
+ * Where a Member chose to be: their pose, their Place and their Break Activity. The same across a move of a shared spot
+ * (others joining the Couch or a queue, the Football rolling), which mustn't cut a trip of theirs short.
+ */
+export const chosen = ({ where, place, activity }: MemberView) => `${where.pose} ${where.placed ? place?.at : ""} ${activity}`;
 
 /** What a Kiss or Hug needs its receiver to keep: where they are, what they're doing, not focusing, not Offline. */
 const stance = ({ where: w, activity, timer, presence }: MemberView) =>

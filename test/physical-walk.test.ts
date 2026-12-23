@@ -3,7 +3,7 @@ import { advance, now, roomWith, type Person } from "./memory-people";
 import { besideSpot, bodyAt, COUCH, DESK_H, lowRoute, machineSpot, REFILL_SPOT, ROOM_W, solidCounter, WATER_SPOT } from "../src/desk-layout";
 import { standable } from "../src/paths";
 import { overlaps, roomFloor } from "../src/places";
-import { fillLegs, gestureCut, gestureReturn, gestureSpot, gestureWalk, type From } from "../src/physical-walk";
+import { chosen, fillLegs, gestureCut, gestureReturn, gestureSpot, gestureWalk, type From } from "../src/physical-walk";
 import { roomView, type MemberView, type RoomView } from "../src/view-model";
 import { waitFor } from "./shared-people";
 
@@ -182,5 +182,27 @@ describe("Kiss, Hug and Fill from anywhere to anywhere", () => {
     const [home, down] = walk.there;
     const pos = { x: home.x, y: (home.y + down.y) >> 1 };
     expect(gestureReturn(walk, roomFloor(2, "lofi"), { pos, pose: "desk", free: false }, giver.where)).toEqual([pos, home]);
+  });
+});
+
+describe("A trip under way", () => {
+  it("is cut by my own choice, not by a shared spot moving", async () => {
+    const { roomId, alice, bob } = await room(2);
+    await alice.client.startBreak(roomId);
+    const me = async () => of(await look(alice, roomId), alice);
+    const moves = async (then: () => Promise<unknown>) => {
+      const before = await me();
+      advance(1);
+      await then();
+      const after = await me();
+      return { spot: JSON.stringify(after.where.at) !== JSON.stringify(before.where.at), chose: chosen(after) !== chosen(before) };
+    };
+    // Bob's Break shifts my Couch seat; the Football rolls from under me.
+    expect(await moves(() => bob.client.startBreak(roomId))).toEqual({ spot: true, chose: false });
+    expect(await moves(() => alice.client.setBreakActivity(roomId, "football"))).toEqual({ spot: true, chose: true });
+    expect(await moves(() => bob.client.kickFootball(roomId, 40, 120))).toEqual({ spot: true, chose: false });
+    expect((await moves(() => alice.client.walkTo(roomId, { scene: "room", x: 40, y: 80 }))).chose).toBe(true);
+    expect((await moves(() => alice.client.walkTo(roomId, { scene: "room", x: 120, y: 90 }))).chose).toBe(true);
+    expect((await moves(() => alice.client.stopTimer(roomId))).chose).toBe(true);
   });
 });

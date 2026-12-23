@@ -494,13 +494,14 @@ export function timerPanel(ctx: RoomContext): Panel {
       const main = t.phase === "focus" ? startBreak : host && t.phase === "none" ? joinFocus : startFocus;
       for (const b of [joinFocus, startFocus, startBreak, stop]) b.className = b === main ? "btn primary big" : "btn small quiet";
       const here = t.phase !== "break" ? "" : atArcade(me.activity) ? "arcade" : me.activity;
-      goTo.forEach(({ label, when }, i) => {
+      goTo.forEach(({ id, label, when }, i) => {
         const b = goBtns[i], can = canUse(when, t.phase);
         const why = can === "offer" ? `${label}: start a Break` : can === "no" ? `${label}, not during a Focus` : label;
         b.disabled = can === "no";
         b.setAttribute("aria-label", why);
         b.title = why;
-        if (t.phase === "break") b.setAttribute("aria-pressed", String(b.dataset.go === here));
+        // A Refill is something done, not somewhere to be.
+        if (t.phase === "break" && id !== "refill" && id !== "water") b.setAttribute("aria-pressed", String(b.dataset.go === here));
         else b.removeAttribute("aria-pressed");
       });
       goNote.textContent = t.phase === "focus" ? "In a Focus you can only refill." : "Couch, Football, Radio and Arcade start a Break.";

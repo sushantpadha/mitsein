@@ -20,7 +20,7 @@ import { lightPhase } from "./lighting";
 import { applyLighting, memberColor, memberStyle } from "./theme";
 import { paintWeather, weatherSlot } from "./weather-view";
 import { drinkInfo, drinkName, drinkOf, type DrinkKind } from "./drinks";
-import { fillLegs, floorOf, gestureCut, gestureReturn, gestureWalk, wayRound, type From } from "./physical-walk";
+import { chosen, fillLegs, floorOf, gestureCut, gestureReturn, gestureWalk, wayRound, type From } from "./physical-walk";
 import { roomFloor, type Where } from "./places";
 import { canUse, roomThings, type ThingId } from "./things";
 import { BOTTLE_FULL, MUG_FULL, type Character, type RoomTheme, type Vessel } from "./room-client";
@@ -363,6 +363,8 @@ interface Parts {
   goal?: string;
   /** Where its Member is now. */
   where?: Where;
+  /** What they last chose (see `chosen`). */
+  chose?: string;
   /** At a Place, or on the way to or from one: the next walk finds its way round the furniture. */
   free?: boolean;
   /** Walking to someone for a Kiss, Hug or Fill: a new destination waits until the trip home. */
@@ -887,13 +889,14 @@ export function createScene(handlers: SceneHandlers) {
   }
   /** At the coffee machine, side-on, asking which Drink. */
   const askHere = (p: Parts) => ((p.face = "left"), (p.act = "giver"), paint(p));
-  /** From wherever `p` is back to where its Member is: their Desk, past `mid` (see lowRoute), or their Place. `arrived` runs before they face it, `then` after. */
+  /** From wherever `p` is back to where its Member is now: their Desk, past `mid` (see lowRoute), or elsewhere. `arrived` runs before they face it, `then` after. */
   function walkHome(p: Parts, m: MemberView, floor: ReturnType<typeof floorOf>, mid: (b: Box) => number, arrived: () => void, then?: () => void) {
-    const { placed, at, face } = m.where;
-    const pose = m.where.pose;
+    const w = p.where ?? m.where;
+    const { placed, at, face, pose } = w;
     const legs = placed ? path(p.pos, at) : pose === "desk" ? lowRoute(p.pos, at, floor.all, mid, floor.without(m.uid)) : wayRound(floorNow(), p.pos, false, at, pose === "couch");
     walk(p, legs, () => {
       arrived();
+      (p.pose = pose), (p.free = placed), (p.goal = goalKey(w));
       p.face = face;
       paint(p);
       then?.();
@@ -929,7 +932,7 @@ export function createScene(handlers: SceneHandlers) {
     const legs = seated ? lowRoute(m.spot.atDesk, spot, floor.all, floor.without(m.uid)) : wayRound(floorNow(), p.pos, fromOf(p).pose === "couch", spot, false);
     if (!seated) p.free = true;
     if (p.pose !== "desk") p.pose = "stand";
-    const home = (then?: () => void) => walkHome(p, m, floor, floor.all, () => (end(), (p.pose = m.where.pose), (p.free = m.where.placed)), then);
+    const home = (then?: () => void) => walkHome(p, m, floor, floor.all, end, then);
     const go = (seed: number, color?: string) => {
       const plan = machinePlan(seed);
       undo = visit(p, { uid: m.uid, drink: kind, spot, level: old, plan, at, hits: floor.all, newColor: color });
@@ -1016,7 +1019,7 @@ export function createScene(handlers: SceneHandlers) {
         p.act = "";
         paint(p);
       };
-      const toDesk = () => walkHome(p, m, floor, floor.without(to), () => ((p.trip = undefined), (p.pose = m.where.pose), (p.free = m.where.placed)));
+      const toDesk = () => walkHome(p, m, floor, floor.without(to), () => (p.trip = undefined));
       /** No Fill after all: carry the Mug back to its Desk, then walk home. */
       const home = () => {
         if (!live) return;
@@ -1100,7 +1103,10 @@ export function createScene(handlers: SceneHandlers) {
         // Walk to the Desk, Break spot or Place when it changes; snap on first sight.
         const w = (p.where = m.where);
         p.chair.classList.toggle("empty", w.pose !== "desk");
-        if (goalKey(w) !== p.goal && !p.giving) {
+        // A trip goes on while only a shared spot moved; it ends at wherever they belong by then.
+        const choice = chosen(m), changed = choice !== p.chose;
+        p.chose = choice;
+        if (goalKey(w) !== p.goal && !p.giving && (changed || !p.trip)) {
           if (p.goal === undefined) {
             p.goal = goalKey(w);
             p.pose = w.pose;
