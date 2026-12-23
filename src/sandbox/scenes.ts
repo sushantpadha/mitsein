@@ -417,7 +417,6 @@ export const scenes: Scene[] = [
     title: "A Letter has arrived: the Inbox, and the envelope by the Door",
     people: ["alice", "bob"],
     build: (s) => post(s, 24 * HOUR),
-    clicks: ["[data-letter]", ".popup-modal .letter-text", ".popup-close"],
   },
   {
     name: "letter-reading",
