@@ -520,7 +520,7 @@ export function timerPanel(ctx: RoomContext): Panel {
         const seen = ctx.scene?.() ?? me.where.scene;
         const label = id === "door" && seen === "garden" ? "Room" : named;
         const plot = id.startsWith("plot-") ? Number(id.slice(5)) - 1 : undefined;
-        b.hidden = (!!outside && seen !== "garden") || (id === "decorate" && !Object.keys(view.decorations).length);
+        b.hidden = (!!outside && seen !== "garden") || (id === "decorate" && !Object.keys(view.decorations).length) || (id === "merchant" && !view.merchant.here);
         b.textContent = label;
         const said = plot === undefined ? label : plotName(plot, view.plots[plot]);
         const why = can === "offer" ? `${label}: start a Break` : can === "no" ? `${label}, not during a Focus` : said;

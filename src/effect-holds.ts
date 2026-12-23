@@ -6,6 +6,7 @@ import type { DrinkKind } from "./drinks";
 import type { LightPhase } from "./lighting";
 import { whereAll } from "./places";
 import { cropOf, crops } from "./content/crops";
+import { merchantOn } from "./merchant";
 import { growCrop, PANTRY_CAP, STAGES, type PlotView } from "./garden/growth";
 import type { Presence, RoomView } from "./view-model";
 
@@ -26,6 +27,8 @@ export interface Holds {
   /** Each Plot's crop: "empty", or a kind and a stage as "tomato:growing". */
   [plot: `plot${number}`]: string | undefined;
   pantry?: "empty" | "full";
+  /** Brings the Merchant, or sends it away. A held date brings its own visit. */
+  merchant?: "visiting" | "away";
   /** One held Letter from me to me: on its way, or arrived. Its words stay unwritten. */
   mail?: "coming" | "arrived";
 }
@@ -55,6 +58,13 @@ function posted(view: RoomView, mail: Holds["mail"]): RoomView {
   return { ...view, letters: [{ id: "held", from: me?.uid ?? "", fromName: me?.name ?? "Someone", sentAt: at, opensAt: at, arrived, read: false, inbox: arrived }] };
 }
 
+/** The held Merchant. Offers follow the date, so a held season doesn't change them. */
+function visit(view: RoomView, { day, merchant }: Holds): RoomView {
+  if (!day && !merchant) return view;
+  const here = merchant ? merchant === "visiting" : undefined;
+  return { ...view, merchant: { ...merchantOn(view.roomId, day ?? view.day, view.tz, view.decorations, here), held: true } };
+}
+
 /** The held date, season, weather and Lighting. A held day or season brings its own weather. */
 function world(view: RoomView, { day, season, weather, light }: Holds): RoomView {
   if (!day && !season && !weather && !light) return view;
@@ -64,7 +74,7 @@ function world(view: RoomView, { day, season, weather, light }: Holds): RoomView
 }
 
 export function applyHolds(real: RoomView, holds: Holds): RoomView {
-  const view = posted(grown(world(real, holds), holds), holds.mail);
+  const view = visit(posted(grown(world(real, holds), holds), holds.mail), holds);
   const members = view.members.map((real) => {
     // A held date brings its own birthdays.
     const held = holds.birthday === "all" || holds.birthday === real.uid;

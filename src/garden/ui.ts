@@ -9,6 +9,8 @@ import type { Popup, Popups } from "../popup";
 import type { Thing } from "../things";
 import type { RoomView } from "../view-model";
 import { standsAt } from "./chores";
+import { merchantShop } from "./merchant-ui";
+import { longDay } from "../merchant";
 import { namer, signText } from "./names";
 import { PANTRY_CAP, plotName, STAGES, type PantryItem, type PlotView } from "./growth";
 
@@ -22,6 +24,8 @@ export interface GardenUiOptions {
   target(id: Thing["id"]): HTMLElement;
   /** Opens the Mailbox, once my Character is at it. */
   mailbox(): void;
+  /** Opens the Decorations' list. */
+  decorate(): void;
 }
 export type GardenUi = ReturnType<typeof gardenUi>;
 
@@ -40,7 +44,7 @@ function when(at: number, view: RoomView) {
  */
 export function itemList(
   items: PantryItem[],
-  o: { view: RoomView; name(uid: string): string; pick?: { max: number; chosen: Set<string>; onChange(): void } },
+  o: { view: RoomView; name(uid: string): string; pick?: { max: number; chosen: Set<string>; onChange(): void; swap?: boolean } },
 ): HTMLElement {
   const of = (x: PantryItem) => itemOf(x.kind, x.size);
   const groups = new Map(items.map((x) => [`${x.kind} ${x.size === undefined}`, of(x)]));
@@ -61,9 +65,13 @@ export function itemList(
       for (const same of alike.values()) rows.append(h("li", {}, ...row(same[0], same.length)));
     } else
       for (const item of mine) {
-        const b = h("button", { type: "button", class: "btn small item", "aria-pressed": String(pick.chosen.has(item.id)) }, ...row(item));
+        const b = h("button", { type: "button", class: "btn small item", "data-item": item.id, "aria-pressed": String(pick.chosen.has(item.id)) }, ...row(item));
         b.addEventListener("click", () => {
-          if (!pick.chosen.delete(item.id) && pick.chosen.size < pick.max) pick.chosen.add(item.id);
+          if (!pick.chosen.delete(item.id)) {
+            // With `swap`, choosing past the limit lets the first choice go.
+            if (pick.swap && pick.chosen.size >= pick.max) pick.chosen.delete(pick.chosen.values().next().value!);
+            if (pick.chosen.size < pick.max) pick.chosen.add(item.id);
+          }
           b.setAttribute("aria-pressed", String(pick.chosen.has(item.id)));
           pick.onChange();
         });
@@ -208,20 +216,36 @@ export function gardenUi(o: GardenUiOptions) {
     show((onclose) => o.popups.bubble({ target: o.target("sign"), label: "Pond's sign", content: body, onclose, focus: body }), () => draw());
   }
 
+  /** The Merchant's shop, or, while it is away, when it comes back. */
+  function merchant() {
+    const view = o.view()!;
+    if (view.merchant.here) {
+      const shop = merchantShop({ roomId: o.roomId, view: o.view, name, decorate: o.decorate });
+      return show((onclose) => o.popups.modal({ title: "Merchant", content: shop.el, onclose }), shop.draw);
+    }
+    const body = h("div", { class: "popup-list pond-sign", tabindex: -1, role: "group", "aria-label": "Snail's trail" });
+    const text = () => (o.view()!.merchant.here ? "The Merchant has arrived." : `A snail's trail. The Merchant comes Wednesday and Thursday: next on ${longDay(o.view()!.merchant.next)}.`);
+    const draw = live(body, text, () => [h("p", {}, text())]);
+    draw();
+    show((onclose) => o.popups.bubble({ target: o.target("merchant"), label: "The Merchant", content: body, onclose, focus: body }), () => draw());
+  }
+
   const cancel = () => (clearInterval(waiting), (waiting = undefined));
 
   return {
     cancel,
-    /** Walks me to the Plot, the Pantry or the Mailbox, then opens it. */
+    /** Walks me to the Plot, the Pantry, the Mailbox or the Merchant, then opens it. */
     use(thing: Thing) {
       cancel();
       // Read from wherever I am.
       if (thing.id === "sign") return sign();
+      // Away, there is nothing to walk up to.
+      if (thing.id === "merchant" && !o.view()!.merchant.here) return merchant();
       const me = () => o.view()?.members.find((m) => m.isMe);
       // The Garden's spots are fixed: they need no Desk or Football to work out.
       const spot = thing.spots(null!)[0];
       const near = () => !!me() && standsAt(me()!, spot);
-      const arrive = () => (thing.id === "mailbox" ? o.mailbox() : thing.plot === undefined ? pantry() : plotBubble(thing.plot));
+      const arrive = () => (thing.id === "mailbox" ? o.mailbox() : thing.id === "merchant" ? merchant() : thing.plot === undefined ? pantry() : plotBubble(thing.plot));
       if (!me()) return;
       // Already there: no write. Appearing Away, I can't walk, so it opens where I am.
       const away = me()!.manualAway;

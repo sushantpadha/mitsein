@@ -23,7 +23,7 @@ export function thingUser(o: {
   radio(): void;
   arcade(): void;
   kick(): void;
-  /** A Plot, the Pantry or the Mailbox: walk there and open it. The Pond's sign: read it. */
+  /** A Plot, the Pantry, the Mailbox or the Merchant: walk there and open it. The Pond's sign: read it. */
   garden?(thing: Thing): void;
   /** The Collection's book: walk there and open it. */
   book?(thing: Thing): void;
@@ -48,7 +48,7 @@ export function thingUser(o: {
     if (id === "decorate") return o.decorate?.();
     // Each Door goes its own way, however often it is tapped on the way there.
     if (row?.go) return void (me.where.scene !== row.go && client.walkTo(o.roomId, { scene: row.go, ...doorPorch(row.go) }).catch(warn));
-    if (row && (row.plot !== undefined || row.id === "pantry" || row.id === "mailbox" || row.id === "sign")) return o.garden?.(row);
+    if (row && (row.plot !== undefined || row.id === "pantry" || row.id === "mailbox" || row.id === "merchant" || row.id === "sign")) return o.garden?.(row);
     if (!row) {
       // From outside, or with a Place out there, standing means by the Couch again.
       if (phase === "none" || outside || me.place?.scene === "garden") void client.walkTo(o.roomId, { scene: "room", ...standSpot(0) }).catch(warn);
@@ -92,7 +92,9 @@ export function thingUser(o: {
     const view = o.view(), me = view?.members.find((m) => m.isMe);
     if (!view || !me) return null;
     const scene = o.scene?.() ?? me.where.scene;
-    const thing = pickThing(sceneThings[scene], { desk: me.spot, ball: view.football }, me.timer.phase, at, REACH / k);
+    // The Merchant's trail is only pressed directly, so tapping the grass by it walks there.
+    const there = sceneThings[scene].filter((t) => t.id !== "merchant" || view.merchant.here);
+    const thing = pickThing(there, { desk: me.spot, ball: view.football }, me.timer.phase, at, REACH / k);
     const on = (t: Thing) => ((b) => at.x >= b.x0 && at.x <= b.x1 && at.y >= b.y0 && at.y <= b.y1)(t.box({ desk: me.spot, ball: view.football }));
     // Inside a Decoration place beats a thing merely near, never one the tap is on.
     const decor = canUse("walk", me.timer.phase) === "yes" && !(thing && on(thing)) ? placeAt(view, scene, at) : undefined;

@@ -3,6 +3,7 @@
 import { client } from "./client";
 import { decorArt } from "./content/decor-art";
 import { decorationOf, type Slot } from "./content/decorations";
+import { longDay } from "./merchant";
 import { decorPlaces, fitting, inSight, placeBox, standsAtPlace } from "./decor";
 import { h, svg } from "./dom";
 import type { Popup, Popups } from "./popup";
@@ -137,9 +138,9 @@ export function decorUi(o: DecorUiOptions) {
     live(
       (content) => o.popups.modal({ title: "Decorate", content, onclose: () => (open = undefined) }),
       (view) => ({
-        key: groups.map(([, ids]) => ids.map((id) => at(view, id))),
-        els: () =>
-          groups.flatMap(([title, ids]) => [
+        key: [view.merchant.here, view.merchant.next, groups.map(([, ids]) => ids.map((id) => at(view, id)))],
+        els: () => [
+          ...groups.flatMap(([title, ids]) => [
             h("h3", {}, title),
             h(
               "div",
@@ -150,6 +151,8 @@ export function decorUi(o: DecorUiOptions) {
               }),
             ),
           ]),
+          h("p", {}, view.merchant.here ? "The Merchant is in the Garden today." : `The Merchant next comes on ${longDay(view.merchant.next)}.`),
+        ],
       }),
     );
   }

@@ -15,12 +15,13 @@ import { register, type Pt } from "../layout-registry";
 import { bobber, bushes, campfire, flowers, houseWindow, lilypad, mailFlag, reeds, splash, treeline, trees, tufts } from "./garden-art";
 import { choresBetween, type Chore } from "./chores";
 import { plotName, STAGES } from "./growth";
+import { merchantSpot } from "./merchant-scene";
 import { namer, signText } from "./names";
 import { BUSH, CAMPFIRE, DECOR, FISHING_FACES, FISHING_SPOTS, MAILBOX, PANTRY, plotBox, PLOTS, POND, SIGN, TREE } from "./layout";
 
 export interface GardenHandlers {
-  /** A Plot, the Pantry's crate, the Mailbox, the Pond or its sign was pressed. */
-  use(id: `plot-${number}` | "pantry" | "mailbox" | "pond" | "sign"): void;
+  /** A Plot, the Pantry's crate, the Mailbox, the Merchant, the Pond or its sign was pressed. */
+  use(id: `plot-${number}` | "pantry" | "mailbox" | "merchant" | "pond" | "sign"): void;
   /** Plays `uid`'s working motion at a Plot once their Character has walked there, then calls `then`. */
   chore(uid: string | undefined, plot: number, then: () => void): void;
 }
@@ -255,7 +256,8 @@ export function gardenScene(on: GardenHandlers): Garden {
   const post = named(h("button", { type: "button", class: "prop mailbox", "data-name": "mailbox", onclick: () => on.use("mailbox") }, svg(furniture.mailbox), h("span", { class: "mail-flag" }, svg(mailFlag))), "mailbox", "Mailbox");
   const pondBtn = named(h("button", { type: "button", class: "pond-thing", "data-name": "pond", onclick: () => on.use("pond") }), "pond", "Pond");
   const sign = named(h("button", { type: "button", class: "prop pond-sign-thing", "data-name": "pond sign", onclick: () => on.use("sign") }, svg(furniture.pondSign)), "sign", "Pond's sign");
-  things.append(pondBtn, ...plots, chest, sign, post);
+  const merchant = merchantSpot(() => on.use("merchant"));
+  things.append(pondBtn, ...plots, chest, sign, post, merchant.el);
   const name = namer(() => last, () => last && label(last));
   const label = (view: RoomView) => sign.setAttribute("aria-label", `Pond's sign. ${signText(view, name)}`);
   /** A thing standing with its feet at `p`. */
@@ -274,6 +276,7 @@ export function gardenScene(on: GardenHandlers): Garden {
         season = view.season;
         ground.replaceChildren(...draw(season));
       }
+      merchant.update(view);
       onFeet(chest, furniture.pantryCrate, PANTRY);
       onFeet(sign, furniture.pondSign, SIGN);
       Object.assign(pondBtn.style, { left: `${POND.x}px`, top: `${POND.y}px`, width: `${POND.w}px`, height: `${POND.h}px` });

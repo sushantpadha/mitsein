@@ -1,12 +1,13 @@
 // The sandbox's scenes: named Rooms built on the in-memory store, for `?sandbox` and for tests.
 // Build them with real Room client calls, so they can't drift from the product. Adding one: add to `scenes`.
-import { addDays, seasonOf, weatherOn, type Season, type Weather } from "../calendar";
+import { addDays, dayOf, seasonOf, weatherOn, type Season, type Weather } from "../calendar";
 import { createClock, type Clock } from "../clock";
 import { PANTRY_CAP, PLOT_COUNT } from "../garden/growth";
 import { crops, type CropKind } from "../content/crops";
 import { decorations } from "../content/decorations";
 import { decorPlaces, fitting } from "../decor";
-import { GARDEN_DOOR_SPOT, MAILBOX_SPOT, plotSpot, PLOTS } from "../garden/layout";
+import { gives, merchantOn } from "../merchant";
+import { GARDEN_DOOR_SPOT, MAILBOX_SPOT, MERCHANT_SPOT, plotSpot, PLOTS } from "../garden/layout";
 import { memoryServer } from "../memory-store";
 import { roomClient, type Character, type Presence, type RoomTheme } from "../room-client";
 import type { BreakActivity } from "../timers";
@@ -261,6 +262,36 @@ function atMailbox(name: string, title: string, build: (s: Stage) => Promise<voi
   };
 }
 
+/** Three of each year-round crop and three fish in the Pantry. */
+async function stocked(s: Stage) {
+  const { roomId, people: { alice, bob } } = s;
+  for (let i = 0; i < PLOT_COUNT; i++) await (i % 2 ? bob : alice).client.plant(roomId, i, ["carrot", "tomato", "sunflower"][i % 3]);
+  await logFocus(s, 600);
+  const made = await alice.store.get(`rooms/${roomId}/plots`);
+  for (let i = 0; i < PLOT_COUNT; i++) await alice.client.harvest(roomId, i, made[i].id);
+  await ripe(s);
+  const again = await alice.store.get(`rooms/${roomId}/plots`);
+  for (let i = 0; i < 3; i++) await bob.client.harvest(roomId, i, again[i].id);
+  for (const [kind, size] of [["minnow", 8], ["perch", 30], ["pike", 82]] as const) await bob.client.keepFish(roomId, bob.client.newItemId(roomId), kind, size);
+}
+
+/** `alice` in front of the Merchant (or its trail), and `bob` out on the lawn, after `build`. The scenes start on a Wednesday. */
+function market(name: string, title: string, build: (s: Stage) => Promise<void>, clicks?: string[]): Scene {
+  return {
+    name,
+    title,
+    people: ["alice", "bob"],
+    clicks,
+    async build(s) {
+      const { roomId, keepOnline, people: { alice, bob } } = s;
+      await build(s);
+      await keepOnline();
+      await alice.client.walkTo(roomId, { scene: "garden", ...MERCHANT_SPOT });
+      await bob.client.walkTo(roomId, { scene: "garden", x: 72, y: 118 });
+    },
+  };
+}
+
 /** A Letter to `alice` from `bob`, sent `ago` ms back, with a carrot if `item`. */
 async function post(s: Stage, ago: number, item = false) {
   const { roomId, people: { alice, bob } } = s;
@@ -428,6 +459,27 @@ export const scenes: Scene[] = [
   garden("summer", "cloudy", "The Garden, a cloudy summer day"),
   garden("autumn", "rain", "The Garden in autumn rain"),
   garden("winter", "snow", "The Garden under snow"),
+  market("merchant-visiting", "The Merchant in the Garden", async () => {}),
+  market("merchant-offers", "The Merchant's offers, with a stocked Pantry (detached modal)", stocked, ['[data-thing="merchant"]', ".popup-modal"]),
+  market(
+    "merchant-bought",
+    "One offer traded for already",
+    async (s) => {
+      await stocked(s);
+      const { roomId, clock, people: { bob } } = s;
+      const tz: string = await bob.store.get(`rooms/${roomId}/meta/tz`);
+      const [offer] = merchantOn(roomId, dayOf(clock.now(), tz), tz).offers;
+      const left = Object.entries((await bob.store.get(`rooms/${roomId}/pantry`)) as Record<string, { kind: string; size?: number }>);
+      // The first offer asks only for year-round crops, all stocked.
+      const ids = offer.wants.map((want) => left.splice(left.findIndex(([, x]) => gives(want, x)), 1)[0][0]);
+      await bob.client.trade(roomId, offer.kind, ids);
+    },
+    ['[data-thing="merchant"]', ".popup-modal"],
+  ),
+  {
+    ...market("merchant-away", "A day the Merchant is away: its trail, and when it comes back", async () => {}, ['[data-thing="merchant"]', ".popup-bubble"]),
+    at: "2026-03-06T14:00:00",
+  },
   { name: "decor-empty", title: "Decorations owned, none placed, and the list of places", people: ["alice", "bob"], build: everyPiece, clicks: ['.tab[data-tab="timer"]', '[data-go="decorate"]', ".popup-modal"] },
   { name: "decor-full", title: "Every Decoration place filled", people: ["alice", "bob"], build: everyPlace },
   {
