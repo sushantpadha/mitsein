@@ -47,11 +47,11 @@ A small gesture one Member sends to another. It is either a Virtual Action or a 
 _Avoid_: Poke, reaction (for the sent gesture), message
 
 **Virtual Action**:
-An Action that flies from the sender's Character to the receiver's: a smile, heart, hug, kiss, "drink water" or a marshmallow in their Mug. Shown as a pixel-art icon. It can be Reacted to.
+An Action that flies from the sender's Character to the receiver's (by the Door if they are in different scenes): a smile, heart, hug, kiss, "drink water" or a marshmallow in their Mug. Shown as a pixel-art icon. It can be Reacted to.
 _Avoid_: Flying Action, emoji
 
 **Physical Action**:
-An Action where the sender's Character walks over to do it, then goes back to where it was: Kiss, Hug, Fill Mug or Fill water. It works on a Focus, a Break or with no timer. A Kiss or Hug goes to wherever the receiver is, and ends early if they move, change what they're doing, go Offline or leave; a fill always goes to their Desk. Shown as words, not an icon. It lands in the Inbox but can't be Reacted to.
+An Action where the sender's Character walks over to do it, then goes back to where it was: Kiss, Hug, Fill Mug or Fill water. It works on a Focus, a Break or with no timer, and across the Room and the Garden, by the Door. A Kiss or Hug goes to wherever the receiver is, and ends early if they move, change what they're doing, go Offline or leave; a fill always goes to their Desk. Shown as words, not an icon. It lands in the Inbox but can't be Reacted to.
 _Avoid_: Flying Action, live action
 
 **Bundle**:
@@ -103,6 +103,16 @@ _Avoid_: Coffee machine, dispenser
 The spot in the Room where Water Bottles are refilled.
 _Avoid_: Water cooler, tap
 
+## The Garden
+
+**Garden**:
+The second scene, outdoors through the Door, the same size as the Room. It has six plots of soil, a pond, a campfire and a mailbox, and shows the season, weather and Lighting. A Member is in the Room or the Garden, and sees whichever their own Character is in. Starting or ending a timer brings them back in, and so does going Away or Offline.
+_Avoid_: Yard, outside (as a name); the Focus Plant is not the Garden
+
+**Door**:
+The way between the Room and the Garden: on the Room's back wall, and in the house wall from the Garden. Using it walks a Character through. The Room's Door says who is outside.
+_Avoid_: Gate (that is Desk Hop's), portal
+
 ## Focus and breaks
 
 **Focus**:
@@ -141,7 +151,7 @@ What a Character does during a Break: sit on the Couch (the default), play with 
 _Avoid_: Action (that is a gesture sent to another Member), break action
 
 **Place**:
-Where a Member last sent their Character by tapping the floor, or by Following someone who did. It holds with no timer, or on a Break spent standing, while the Member is Online. Starting or stopping a timer, a Focus or Break running out, going Away and going Offline all send the Character back to where it would be otherwise.
+Where a Member last sent their Character, in the Room or the Garden, by tapping the floor or the Door, or by Following someone who did. It holds with no timer, or on a Break spent standing, while the Member is Online. Starting or stopping a timer, a Focus or Break running out, going Away and going Offline all send the Character back to where it would be otherwise.
 _Avoid_: Position, location, waypoint
 
 **Football**:

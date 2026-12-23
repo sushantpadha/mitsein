@@ -1,9 +1,11 @@
 // Using a thing (a tap on or near it, or the "Go to" list): walk over and use it, or offer to start a Break there first.
 import { client } from "./client";
 import { standSpot } from "./desk-layout";
+import { doorPorch } from "./garden/layout";
 import { landing } from "./places";
 import type { Vessel } from "./room-client";
-import { canUse, goTo, pickThing, REACH, roomThings, type GoId, type Thing } from "./things";
+import type { SceneId } from "./layout-registry";
+import { allThings, canUse, goTo, pickThing, REACH, sceneThings, type GoId, type Thing, type ThingId } from "./things";
 import type { RoomView } from "./view-model";
 
 type Pt = { x: number; y: number };
@@ -11,6 +13,8 @@ type Pt = { x: number; y: number };
 export function thingUser(o: {
   roomId: string;
   view(): RoomView | null;
+  /** The scene on screen, which taps mean; my Character's own if not said. */
+  scene?(): SceneId;
   /** Offers to start a Break at `thing`, by it; `start` takes it up. */
   offer(thing: Thing, start: () => void): void;
   refill: Record<Vessel, () => void>;
@@ -23,16 +27,20 @@ export function thingUser(o: {
 }) {
   const warn = (e: unknown) => console.warn("Not there:", e);
 
-  function use(id: GoId): void {
+  function use(id: GoId | ThingId): void {
     const view = o.view(), me = view?.members.find((m) => m.isMe);
     if (!me) return;
     const { phase } = me.timer;
-    const row = roomThings.find((t) => t.id === id);
-    const can = canUse(goTo.find((g) => g.id === id)!.when, phase);
+    const outside = me.where.scene === "garden";
+    const row = allThings().find((t) => t.id === id);
+    const can = canUse((row ?? goTo.find((g) => g.id === id)!).when, phase);
     if (can === "no") return;
     o.onuse();
+    // Each Door goes its own way, however often it is tapped on the way there.
+    if (row?.go) return void (me.where.scene !== row.go && client.walkTo(o.roomId, { scene: row.go, ...doorPorch(row.go) }).catch(warn));
     if (!row) {
-      if (phase === "none") void client.walkTo(o.roomId, { scene: "room", ...standSpot(0) }).catch(warn);
+      // From outside, or with a Place out there, standing means by the Couch again.
+      if (phase === "none" || outside || me.place?.scene === "garden") void client.walkTo(o.roomId, { scene: "room", ...standSpot(0) }).catch(warn);
       else if (me.activity !== "stand") void client.setBreakActivity(o.roomId, "stand").catch(warn);
       return;
     }
@@ -40,11 +48,15 @@ export function thingUser(o: {
     if (can === "offer") return offer(row);
     // With no timer only the Desk is left: a Place is all that keeps me from it.
     if (phase === "none") return void (me.place && client.sitDown(o.roomId).catch(warn));
-    if (row.activity === "radio") return o.radio();
+    // From outside I walk in first; the tracks are a tap on the radio once there.
+    if (row.activity === "radio" && !outside) return o.radio();
     if (row.activity === "arcade") return o.arcade();
     if (row.activity !== me.activity) void client.setBreakActivity(o.roomId, row.activity!).catch(warn);
     else if (row.activity === "football") o.kick();
   }
+
+  /** A "Go to" button. Its one Door row means the Door on screen, which stays the same one until the view changes. */
+  const go = (id: GoId) => use(id === "door" && o.scene?.() === "garden" ? "garden-door" : id);
 
   function offer(row: Thing) {
     o.offer(row, () => {
@@ -58,11 +70,12 @@ export function thingUser(o: {
   function tap(at: Pt, k: number): { mark?: Pt; run(): void } | null {
     const view = o.view(), me = view?.members.find((m) => m.isMe);
     if (!view || !me) return null;
-    const thing = pickThing(roomThings, { desk: me.spot, ball: view.football }, me.timer.phase, at, REACH / k);
+    const scene = o.scene?.() ?? me.where.scene;
+    const thing = pickThing(sceneThings[scene], { desk: me.spot, ball: view.football }, me.timer.phase, at, REACH / k);
     if (thing) return { run: () => use(thing.id) };
-    const to = landing(view, at);
+    const to = landing(view, at, scene);
     return to && { mark: to, run: () => void client.walkTo(o.roomId, to).catch(warn) };
   }
 
-  return { use, tap };
+  return { use, go, tap };
 }

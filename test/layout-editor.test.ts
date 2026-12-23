@@ -69,6 +69,21 @@ const DEFAULTS = {
   STAND_LEFT: { x: -21, y: -2 },
   STAND_RIGHT: { x: 2, y: -2 },
   ARCADE_QUEUE: { x: 8, y: -17 },
+  // The Door and the Garden (src/garden/layout.ts).
+  ROOM_DOOR: { x: 29, y: 39 }, ROOM_DOOR_SPOT: { x: 18, y: 28 }, GARDEN_DOOR: { x: 20, y: 41 }, GARDEN_DOOR_SPOT: { x: 12, y: 30 },
+  ROOM_DOOR_PORCH: { x: 16, y: 56 }, GARDEN_DOOR_PORCH: { x: 12, y: 40 },
+  PLOT_1: { x: 46, y: 68 }, PLOT_2: { x: 68, y: 68 }, PLOT_3: { x: 90, y: 68 }, PLOT_4: { x: 46, y: 96 }, PLOT_5: { x: 68, y: 96 }, PLOT_6: { x: 90, y: 96 },
+  POND: { x: 118, y: 50, w: 52, h: 36 }, CAMPFIRE: { x: 136, y: 122 }, MAILBOX: { x: 42, y: 50 }, MAILBOX_SPOT: { x: 46, y: 36 },
+  MERCHANT: { x: 17, y: 100 }, MERCHANT_SPOT: { x: 10, y: 100 }, FESTIVAL: { x: 68, y: 132 }, TREE: { x: 163, y: 46 }, BUSH: { x: 167, y: 140 },
+  DECOR_LAMP: { x: 31, y: 68 }, DECOR_BENCH: { x: 17, y: 137 }, DECOR_FENCE: { x: 92, y: 37 },
+  FISHING_SPOTS_1: { x: 102, y: 56 }, FISHING_SPOTS_2: { x: 102, y: 72 }, FISHING_SPOTS_3: { x: 126, y: 86 }, FISHING_SPOTS_4: { x: 148, y: 86 },
+  CAMPFIRE_SPOTS_1: { x: 112, y: 106 }, CAMPFIRE_SPOTS_2: { x: 144, y: 106 }, CAMPFIRE_SPOTS_3: { x: 128, y: 99 }, CAMPFIRE_SPOTS_4: { x: 128, y: 122 },
+  HOUSE: { x: 0, y: 2 }, GARDEN_WINDOW: { x: 30, y: 20 }, FENCE: { x: 44, y: 27 }, TREELINE: { x: 44, y: 17 },
+  PATH_1: { x: 14, y: 39, w: 14, h: 15 }, PATH_2: { x: 16, y: 46, w: 92, h: 10 }, PATH_3: { x: 96, y: 50, w: 12, h: 62 }, PATH_4: { x: 40, y: 112, w: 66, h: 7 },
+  STONES_1: { x: 20, y: 42 }, STONES_2: { x: 19, y: 49 }, STONES_3: { x: 30, y: 50 }, STONES_4: { x: 44, y: 49 }, STONES_5: { x: 58, y: 51 }, STONES_6: { x: 73, y: 50 }, STONES_7: { x: 88, y: 49 }, STONES_8: { x: 101, y: 56 }, STONES_9: { x: 100, y: 68 }, STONES_10: { x: 103, y: 80 }, STONES_11: { x: 99, y: 92 }, STONES_12: { x: 101, y: 104 }, STONES_13: { x: 88, y: 114 }, STONES_14: { x: 72, y: 115 }, STONES_15: { x: 55, y: 114 }, STONES_16: { x: 44, y: 115 },
+  FLOWERS_1: { x: 4, y: 56 }, FLOWERS_2: { x: 9, y: 62 }, FLOWERS_3: { x: 3, y: 74 }, FLOWERS_4: { x: 110, y: 41 }, FLOWERS_5: { x: 116, y: 44 }, FLOWERS_6: { x: 164, y: 90 }, FLOWERS_7: { x: 157, y: 98 }, FLOWERS_8: { x: 30, y: 130 }, FLOWERS_9: { x: 112, y: 134 }, FLOWERS_10: { x: 106, y: 138 }, FLOWERS_11: { x: 52, y: 140 }, FLOWERS_12: { x: 60, y: 41 }, FLOWERS_13: { x: 4, y: 114 },
+  TUFTS_1: { x: 34, y: 60 }, TUFTS_2: { x: 6, y: 88 }, TUFTS_3: { x: 108, y: 96 }, TUFTS_4: { x: 160, y: 74 }, TUFTS_5: { x: 86, y: 122 }, TUFTS_6: { x: 36, y: 108 }, TUFTS_7: { x: 120, y: 140 }, TUFTS_8: { x: 150, y: 134 }, TUFTS_9: { x: 70, y: 136 }, TUFTS_10: { x: 10, y: 68 },
+  FESTIVAL_SPOTS_1: { x: 38, y: 116 }, FESTIVAL_SPOTS_2: { x: 54, y: 126 }, FESTIVAL_SPOTS_3: { x: 72, y: 126 }, FESTIVAL_SPOTS_4: { x: 88, y: 116 },
 };
 const nothing: Saved = { values: {}, notes: [] };
 const changed = (values: Saved["values"]) => handoff({ values, notes: [] }, nothing);

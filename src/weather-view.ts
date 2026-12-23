@@ -22,7 +22,7 @@ if (typeof document !== "undefined") {
   mark();
 }
 
-export function weatherSlot(layer: Layer, r: Rect, theme: RoomTheme): HTMLElement {
+export function weatherSlot(layer: Layer, r: Rect, theme: RoomTheme | "garden"): HTMLElement {
   const el = h("div", { class: "bg wx", style: { left: `${r.x}px`, top: `${r.y}px`, width: `${r.w}px`, height: `${r.h}px` } });
   Object.assign(el.dataset, { wx: layer, look: theme, w: String(r.w), h: String(r.h) });
   return el;
@@ -39,7 +39,7 @@ export function paintWeather(root: HTMLElement, sky: { season: Season; weather: 
       const text = `${seasonNames[sky.season]}, ${weatherNames[sky.weather].toLowerCase()} outside`;
       el.setAttribute("role", "img");
       el.setAttribute("aria-label", text);
-    } else el.replaceChildren(...draw[layer](r, windowLooks[el.dataset.look as RoomTheme], sky.season, sky.weather));
+    } else el.replaceChildren(...draw[layer](r, windowLooks[el.dataset.look as keyof typeof windowLooks], sky.season, sky.weather));
   }
 }
 

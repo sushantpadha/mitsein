@@ -14,6 +14,7 @@ import { actionKinds, BOTTLE_FULL, physicalKinds, type Character, type Vessel } 
 import { groups, soundIds, soundLabels, type SoundGroup } from "./sound-policy";
 import { loopLabels, loops, sounds } from "./sounds";
 import { atArcade } from "./timers";
+import type { SceneId } from "./layout-registry";
 import { canUse, goTo, type GoId } from "./things";
 import { actionIcon, characterSprite } from "./room-scene";
 import type { RoomView } from "./view-model";
@@ -43,6 +44,8 @@ export interface RoomContext {
   refillMug(): void;
   /** Walks my Character to a thing and uses it (see use-things.ts). */
   use?(id: GoId): void;
+  /** The scene on screen. */
+  scene?(): SceneId;
   /** Who I follow, if anyone: I copy their Break and Break Activity. */
   following?(): string | null;
   follow?(uid: string | null): void;
@@ -494,8 +497,10 @@ export function timerPanel(ctx: RoomContext): Panel {
       const main = t.phase === "focus" ? startBreak : host && t.phase === "none" ? joinFocus : startFocus;
       for (const b of [joinFocus, startFocus, startBreak, stop]) b.className = b === main ? "btn primary big" : "btn small quiet";
       const here = t.phase !== "break" ? "" : atArcade(me.activity) ? "arcade" : me.activity;
-      goTo.forEach(({ id, label, when }, i) => {
+      goTo.forEach(({ id, label: named, when }, i) => {
         const b = goBtns[i], can = canUse(when, t.phase);
+        const label = id === "door" && (ctx.scene?.() ?? me.where.scene) === "garden" ? "Room" : named;
+        b.textContent = label;
         const why = can === "offer" ? `${label}: start a Break` : can === "no" ? `${label}, not during a Focus` : label;
         b.disabled = can === "no";
         b.setAttribute("aria-label", why);

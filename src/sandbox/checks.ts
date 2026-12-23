@@ -2,10 +2,12 @@
 // A new page-side check is a function here returning its problems.
 
 import { ROOM_W } from "../desk-layout";
+import { gardenFloor, gardenSpots } from "../garden/layout";
+import type { SceneId } from "../layout-registry";
 import { nearest } from "../paths";
-import { roomFloor } from "../places";
+import { sceneFloor } from "../places";
 import type { RoomTheme } from "../room-client";
-import { pickThing, REACH, roomThings, thingsOnScreen } from "../things";
+import { pickThing, REACH, sceneThings, thingsOnScreen } from "../things";
 
 const CONTROLS = 'button, a[href], input:not([type="hidden"]), select, textarea, summary, [role="button"], [tabindex]';
 
@@ -44,15 +46,19 @@ function popupsOffScreen() {
   });
 }
 
-/** Every thing in the scene can be walked to, and a tap on its centre means it. */
+/** Every thing in the scene can be walked to, and a tap on its centre means it; so can every spot in the Garden. */
 function things() {
   const scene = document.querySelector<HTMLElement>(".room-screen .scene");
   if (!scene) return [];
   const c = thingsOnScreen(scene);
   if (!c) return ["no things to check: my Desk isn't in the scene"];
-  const floor = roomFloor(c.desks, (scene.dataset.theme ?? "lofi") as RoomTheme);
+  const view = (scene.dataset.view ?? "room") as SceneId;
+  const floor = sceneFloor(view, c.desks, (scene.dataset.theme ?? "lofi") as RoomTheme);
   const frame = scene.getBoundingClientRect(), k = frame.width / ROOM_W;
-  return roomThings.flatMap((t) => {
+  const lawn = gardenFloor();
+  const spots = gardenSpots().flatMap(([name, s]) => (Math.hypot(nearest(lawn, s).x - s.x, nearest(lawn, s).y - s.y) > 2 ? [`Garden spot can't be stood on: ${name}`] : []));
+  if (view === "garden" && !scene.querySelector('[data-name="pond"]')) spots.push("the Garden isn't drawn");
+  return [...spots, ...sceneThings[view].flatMap((t) => {
     const out: string[] = [];
     const el = scene.querySelector<HTMLElement>(`[data-thing="${t.id}"]`);
     if (!el) return [`thing missing: ${t.label}`];
@@ -67,10 +73,10 @@ function things() {
     if (hit?.closest(".character-btn:not(.me)")) return out;
     const button = hit?.closest<HTMLElement>('button:not(.character-btn.me), [role="button"]');
     // A thing takes its own tap; on anything else the floor tap picks.
-    const got = button ? button.dataset.thing : pickThing(roomThings, c, "break", mid, REACH / k)?.id;
+    const got = button ? button.dataset.thing : pickThing(sceneThings[view], c, "break", mid, REACH / k)?.id;
     if (got !== t.id) out.push(`a tap on the centre of ${t.label} ${button && !got ? `hits ${button.getAttribute("aria-label")}` : `picks ${got ?? "the floor"}`}`);
     return out;
-  });
+  })];
 }
 /** How far from the open floor a standing spot may be. Seats are a step off it; the top Desk of 3 is the furthest, against the wall. */
 const STEP_OFF = 25;
