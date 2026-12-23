@@ -1,0 +1,100 @@
+// The things in a scene that can be used: tap picking, the "Go to" list, the `?edit` overlay and check:sandbox all read
+// this one table. Pure; boxes come from the live layout values. A new thing is a new row.
+import { furniture, spriteSize } from "./assets";
+import { ARCADE, arcadeSpot, COUCH, couchSpot, DESK_H, deskLayout, DESK_W, footballSpot, RADIO, REFILL_MACHINE, REFILL_SPOT, WATER_SPOT, WATER_STATION, type Box, type DeskSpot } from "./desk-layout";
+import { register, type SceneId } from "./layout-registry";
+import type { Vessel } from "./room-client";
+import type { BreakActivity, Timer } from "./timers";
+
+type Pt = { x: number; y: number };
+
+/** A tap picks the nearest usable thing within this many CSS px of it. */
+export let REACH = 22;
+if (import.meta.env.DEV)
+  register<number>({ type: "number", name: "REACH", file: "src/things.ts", min: 0, max: 48, step: 1, get: () => REACH, set: (v) => void (REACH = v), code: (v) => `export let REACH = ${v};` });
+
+/** "always": quick gestures. "walk": anywhere you can walk. "break": only on a Break. */
+export type When = "always" | "walk" | "break";
+/** What using a thing does now: it works, it offers to start a Break first, or nothing. */
+export const canUse = (when: When, phase: Timer["phase"]): "yes" | "offer" | "no" =>
+  when === "always" ? "yes" : phase === "focus" ? "no" : when === "break" && phase === "none" ? "offer" : "yes";
+
+/** What a table's boxes and spots are worked out from: my Desk and the Football's feet. */
+export interface ThingCtx {
+  desk: DeskSpot;
+  ball: Pt;
+}
+export type ThingId = "couch" | "football" | "radio" | "arcade" | "refill" | "water" | "desk";
+export interface Thing {
+  id: ThingId;
+  scene: SceneId;
+  label: string;
+  when: When;
+  /** What using it on a Break makes my Break Activity. The Desk, with no timer, just sits me down. */
+  activity?: BreakActivity;
+  /** Using it is a Refill of this. */
+  refill?: Vessel;
+  /** The tap box, in scene px. */
+  box(c: ThingCtx): Box;
+  /** Where a Character stands (its top-left) to use it. */
+  spots(c: ThingCtx): Pt[];
+}
+
+/** A floor sprite's box, from its feet. */
+const onFeet = (markup: string, feet: Pt): Box => {
+  const { w, h } = spriteSize(markup), x0 = Math.round(feet.x - w / 2);
+  return { x0, y0: feet.y - h, x1: x0 + w, y1: feet.y };
+};
+const couchSeat = () => [couchSpot(0, 1)];
+
+export const roomThings: Thing[] = [
+  { id: "couch", scene: "room", label: "Couch", when: "break", activity: "couch", box: () => ({ x0: COUCH.x, y0: COUCH.y, x1: COUCH.x + COUCH.w, y1: COUCH.y + COUCH.h }), spots: couchSeat },
+  {
+    id: "football", scene: "room", label: "Football", when: "break", activity: "football",
+    box: ({ ball }) => ({ x0: Math.round(ball.x - 3), y0: ball.y - 7, x1: Math.round(ball.x - 3) + 7, y1: ball.y }),
+    spots: ({ ball }) => [footballSpot(ball, 0)],
+  },
+  // Radio listeners sit on the Couch.
+  { id: "radio", scene: "room", label: "Radio", when: "break", activity: "radio", box: () => onFeet(furniture.radio, RADIO), spots: couchSeat },
+  { id: "arcade", scene: "room", label: "Arcade", when: "break", activity: "arcade", box: () => onFeet(furniture.arcade, ARCADE), spots: () => [arcadeSpot(0)] },
+  { id: "refill", scene: "room", label: "Refill Machine", when: "always", refill: "mug", box: () => onFeet(furniture.refillMachine, REFILL_MACHINE), spots: () => [REFILL_SPOT] },
+  { id: "water", scene: "room", label: "Water Station", when: "always", refill: "bottle", box: () => onFeet(furniture.waterStation, WATER_STATION), spots: () => [WATER_SPOT] },
+  {
+    id: "desk", scene: "room", label: "Your Desk", when: "walk", activity: "desk",
+    // Tighter than the drawing: the floor inside its corners is for walking.
+    box: ({ desk: { desk } }) => ({ x0: desk.x + 14, y0: desk.y + 8, x1: desk.x + DESK_W - 14, y1: desk.y + DESK_H - 8 }),
+    spots: ({ desk }) => [desk.atDesk],
+  },
+];
+
+/** The "Go to" list, in order: the things, and standing about. */
+export type GoId = ThingId | "stand";
+export const goTo: { id: GoId; label: string; when: When }[] = (["couch", "football", "stand", "radio", "arcade", "refill", "water", "desk"] as const).map(
+  (id) => roomThings.find((t) => t.id === id) ?? { id: "stand", label: "Stand", when: "walk" },
+);
+
+/**
+ * The thing a tap at `p` means: of those usable in `phase` within `reach` scene px, the nearest box, and of two it is
+ * inside, the smaller. Undefined is the floor.
+ */
+export function pickThing(things: Thing[], c: ThingCtx, phase: Timer["phase"], p: Pt, reach: number): Thing | undefined {
+  let best: Thing | undefined, far = Infinity, size = Infinity;
+  for (const t of things) {
+    if (canUse(t.when, phase) === "no") continue;
+    const b = t.box(c);
+    const d = Math.hypot(Math.max(b.x0 - p.x, 0, p.x - b.x1), Math.max(b.y0 - p.y, 0, p.y - b.y1));
+    const area = (b.x1 - b.x0) * (b.y1 - b.y0);
+    if (d <= reach && (d < far || (d === far && area < size))) [best, far, size] = [t, d, area];
+  }
+  return best;
+}
+
+/** The same context read off a drawn Room (for `?edit` and check:sandbox); null before my Desk is there. */
+export function thingsOnScreen(scene: HTMLElement): (ThingCtx & { desks: number }) | null {
+  const mine = scene.querySelector<HTMLElement>('[data-thing="desk"]')?.parentElement;
+  const desks = scene.querySelectorAll(".desk").length;
+  const desk = mine && deskLayout(desks).find((d) => d.desk.x === parseFloat(mine.style.left) && d.desk.y === parseFloat(mine.style.top));
+  const ball = scene.querySelector<HTMLElement>(".football");
+  if (!desk || !ball?.style.left) return null;
+  return { desk, desks, ball: { x: parseFloat(ball.style.left) + 3, y: parseFloat(ball.style.top) + 7 } };
+}

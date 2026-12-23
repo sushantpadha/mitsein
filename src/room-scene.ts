@@ -8,8 +8,8 @@ import { deskParty } from "./birthday-view";
 import { accessoryArt, actionArt, bases, blushSprite, deskProps, furniture, gifts, icons, motionArt, profileArt, profiles, sideAccessoryArt, spriteSize, gameBadges, xmasTree, type AccessoryPlace } from "./assets";
 import { machinePlan, motions, nextMotion, TOP_UP_MS, TRIP_STEP, type MachinePlan, type Motion } from "./motion";
 import {
-  besideSpot, bodyAt, type Box, COUCH, DESK_H, DESK_W, footballFloor, iso, kickTarget, propPlaces, REFILL_CUP, REFILL_MACHINE, REFILL_SPOT, ROOM_H, ROOM_W, roll, route, steps, ARCADE,
-  WALL, WATER_CUP, WATER_SPOT, WATER_STATION, characterZ, floorZ, footballZ, lowRoute, machineSpot, solidCounter, sweep, DESK_SIGN, FOCUS_PLANT, RADIO, GIFTS, TALL_PLANT_LEFT, TALL_PLANT_RIGHT, XMAS_TREE,
+  besideSpot, type Box, COUCH, DESK_H, DESK_W, footballFloor, iso, kickTarget, propPlaces, REFILL_CUP, REFILL_MACHINE, REFILL_SPOT, ROOM_H, ROOM_W, roll, route, steps, ARCADE,
+  WALL, WATER_CUP, WATER_SPOT, WATER_STATION, characterZ, floorZ, footballZ, lowRoute, machineSpot, sweep, DESK_SIGN, FOCUS_PLANT, RADIO, GIFTS, TALL_PLANT_LEFT, TALL_PLANT_RIGHT, XMAS_TREE,
 } from "./desk-layout";
 import { signText } from "./working-on";
 import { h, svg } from "./dom";
@@ -20,8 +20,9 @@ import { lightPhase } from "./lighting";
 import { applyLighting, memberColor, memberStyle } from "./theme";
 import { paintWeather, weatherSlot } from "./weather-view";
 import { drinkInfo, drinkName, drinkOf, type DrinkKind } from "./drinks";
-import { findPath } from "./paths";
+import { chosen, fillLegs, floorOf, gestureCut, gestureReturn, gestureWalk, wayRound, type From } from "./physical-walk";
 import { roomFloor, type Where } from "./places";
+import { canUse, roomThings, type ThingId } from "./things";
 import { BOTTLE_FULL, MUG_FULL, type Character, type RoomTheme, type Vessel } from "./room-client";
 import type { EventView, MemberView, RoomView } from "./view-model";
 
@@ -105,22 +106,14 @@ export const WALKUP_MS = 8500;
 
 export interface SceneHandlers {
   onSelect(uid: string): void;
-  /** Tapped the coffee machine: refill my Mug. */
-  onRefill(): void;
   /** Tapped my own Mug or Water Bottle: take a sip. */
   onDrink(vessel: Vessel): void;
-  /** Tapped the Water Station: refill my Water Bottle. */
-  onRefillBottle(): void;
+  /** Tapped a thing itself (a tap near one comes through the floor, see floor-tap.ts), or activated it from the keyboard. */
+  onUse?(id: ThingId): void;
   /** Tapped an Action bubble over my own Character. */
   onBubble(pending: MemberView["pending"][number]): void;
-  /** Tapped the Football while my Break Activity is Football: its roll, bounce points then resting spot (Room px, its feet). */
+  /** A kick of the Football while my Break Activity is Football (see `kick`): its roll, bounce points then resting spot (Room px, its feet). */
   onKick?(path: Pt[]): void;
-  /** Tapped the arcade cabinet while my Break Activity is minigames. */
-  onGame?(): void;
-  /** The radio was tapped: listen on my Break, or pick the next track if I already am. */
-  onRadio?(): void;
-  /** The Arcade was tapped by someone not at it: show its high scores. */
-  onArcadeScores?(): void;
   /** My Character's working motion took a sip from my Mug or Water Bottle. */
   onSip?(drink: Vessel): void;
   /** Someone's drink starts to fill at the machine. */
@@ -186,6 +179,11 @@ const tappable = (el: HTMLElement, label: string, fn: () => void) => {
   el.onclick = fn;
   el.onkeydown = (e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), fn());
   return el;
+};
+/** A thing that can be used (see things.ts). */
+const usable = (el: HTMLElement, id: ThingId, label: string, use: (() => void) | undefined) => {
+  el.dataset.thing = id;
+  return tappable(el, label, () => use?.());
 };
 const named = (el: HTMLElement, name: string, prop = false) => {
   el.dataset.name = name;
@@ -365,6 +363,8 @@ interface Parts {
   goal?: string;
   /** Where its Member is now. */
   where?: Where;
+  /** What they last chose (see `chosen`). */
+  chose?: string;
   /** At a Place, or on the way to or from one: the next walk finds its way round the furniture. */
   free?: boolean;
   /** Walking to someone for a Kiss, Hug or Fill: a new destination waits until the trip home. */
@@ -417,19 +417,22 @@ export function createScene(handlers: SceneHandlers) {
   const el = h("div", { class: "scene", role: "group" });
   const parts = new Map<string, Parts>();
   let last: RoomView | undefined;
+  /** Each Kiss, Hug or Fill under way: ends early if the view no longer allows it. */
+  const gestures = new Set<(view: RoomView) => void>();
   /** Fills whose drink shows full: put down, or never walked (Away receiver, too late, someone busy). */
   const shownFull = new Set<string>();
 
-  const ball = h("button", { class: "football", "data-name": "football", "aria-label": "Football", onclick: kick });
+  const use = (id: ThingId) => () => handlers.onUse?.(id);
+  const ball = h("button", { class: "football", "data-name": "football", "data-thing": "football", "aria-label": "Football", onclick: use("football") });
   ball.append(svg(furniture.football));
   let ballKey = "";
   let ballAt: Pt = { x: 0, y: 0 };
   // The arcade cabinet: where Members off playing a game stand. Tapping it opens my game.
-  const radio = named(tappable(stand(furniture.radio, RADIO.x, RADIO.y), "Radio", () => handlers.onRadio?.()), "radio");
-  const arcade = named(tappable(stand(furniture.arcade, ARCADE.x, ARCADE.y), "Pick a minigame", () => (myGamer() ? handlers.onGame?.() : handlers.onArcadeScores?.())), "arcade");
+  const radio = named(usable(stand(furniture.radio, RADIO.x, RADIO.y), "radio", "Radio", use("radio")), "radio");
+  const arcade = named(usable(stand(furniture.arcade, ARCADE.x, ARCADE.y), "arcade", "Arcade", use("arcade")), "arcade");
   // Day and night: one tint over the whole stage from my own clock, swapped only when the phase changes.
   const light = h("div", { class: "light", "aria-hidden": "true" });
-  const couch = named(sprite(furniture.couch), "couch");
+  const couch = named(usable(sprite(furniture.couch), "couch", "Couch", use("couch")), "couch");
   place(couch, COUCH.x, COUCH.y, COUCH.feet);
   // The Focus Plant: its sprite changes with the Room's total Focus (see update).
   let plantKey = -1;
@@ -438,8 +441,8 @@ export function createScene(handlers: SceneHandlers) {
   let bgEls = backdrops[theme]();
   el.append(
     ...bgEls,
-    named(tappable(stand(furniture.refillMachine, REFILL_MACHINE.x, REFILL_MACHINE.y), "Refill my Mug", () => handlers.onRefill()), "refill machine"),
-    named(tappable(stand(furniture.waterStation, WATER_STATION.x, WATER_STATION.y), "Refill my Water Bottle", () => handlers.onRefillBottle()), "water station"),
+    named(usable(stand(furniture.refillMachine, REFILL_MACHINE.x, REFILL_MACHINE.y), "refill", "Refill my Mug", use("refill")), "refill machine"),
+    named(usable(stand(furniture.waterStation, WATER_STATION.x, WATER_STATION.y), "water", "Refill my Water Bottle", use("water")), "water station"),
     couch,
     ball,
     arcade,
@@ -465,7 +468,7 @@ export function createScene(handlers: SceneHandlers) {
   function partsFor(m: MemberView): Parts {
     let p = parts.get(m.uid);
     if (p) return p;
-    const deskTop = h("button", { class: "desk-top", "data-name": "desk", onclick: () => handlers.onSelect(m.uid) }, sprite(furniture.desk, "desk-art"));
+    const deskTop = h("button", { class: "desk-top", "data-name": "desk", "data-thing": m.isMe ? "desk" : undefined, onclick: () => (m.isMe ? handlers.onUse?.("desk") : handlers.onSelect(m.uid)) }, sprite(furniture.desk, "desk-art"));
     for (const [name, markup] of Object.entries(deskProps)) deskTop.append(onDesk(named(sprite(markup), name, true), markup, propPlaces[name as keyof typeof deskProps]));
     const marshmallow = h("span", { class: "marshmallow", "aria-hidden": "true" });
     const mug = h("button", { class: "mug", onclick: () => (m.isMe ? handlers.onDrink("mug") : handlers.onSelect(m.uid)) }, mugSprite(), marshmallow, h("span", { class: "steam", "aria-hidden": "true" }, h("i"), h("i"), h("i")), h("span", { class: "drips", "aria-hidden": "true" }, h("i"), h("i")));
@@ -514,7 +517,7 @@ export function createScene(handlers: SceneHandlers) {
   function put(p: Parts, at: Pt) {
     p.pos = at;
     // Finding its way past the back of the Couch, it goes behind it, as the Couch draws in front of whoever is there.
-    const behind = p.free && p.where?.pose !== "couch" && at.y + 16 < COUCH.feet && at.x + 15 > COUCH.x && at.x + 1 < COUCH.x + COUCH.w;
+    const behind = p.free && p.pose !== "couch" && p.where?.pose !== "couch" && at.y + 16 < COUCH.feet && at.x + 15 > COUCH.x && at.x + 1 < COUCH.x + COUCH.w;
     place(p.character, at.x, at.y, behind ? Math.min(characterZ(at), COUCH.feet - 1) : characterZ(at));
     place(p.bubbles, at.x + 8, at.y - 9);
   }
@@ -572,6 +575,8 @@ export function createScene(handlers: SceneHandlers) {
 
   /** Walking, on a refill trip or in a Physical Action: no working motion, and no new Physical Action. */
   const busy = (p: Parts) => p.walking || p.walk !== undefined || p.phys || !!p.trip;
+
+  const occupied = (p: Parts) => p.phys || !!p.trip || !!p.ask;
 
   const full = { mug: MUG_FULL, bottle: BOTTLE_FULL };
   const setLevel = (s: HTMLElement, level: number) => s.style.setProperty("--level", String(level));
@@ -745,14 +750,6 @@ export function createScene(handlers: SceneHandlers) {
     if (!p.paws.hidden || p.writing) show(p, m, undefined);
   }
 
-  /** Solid-pixel counters for a low walk by `walker`: every Desk and seated Character, and the same without one Member's Desk. */
-  function floorOf(view: RoomView, walker: string) {
-    const seated = view.members.filter((m) => m.uid !== walker && m.timer.phase !== "break");
-    const bodies = seated.map((m) => bodyAt(m.spot.atDesk));
-    const desks = (skip?: string) => view.members.filter((m) => m.uid !== skip).map((m) => m.spot);
-    return { all: solidCounter(desks(), bodies), without: (uid: string) => solidCounter(desks(uid), bodies) };
-  }
-
   /**
    * A Fill Mug or Fill water from its event's `at`: the giver walks low to beside the receiver's chair and picks the drink
    * up, carries it to the Refill Machine or Water Station, fills it there (see visit), carries it back, puts it down (it
@@ -770,18 +767,11 @@ export function createScene(handlers: SceneHandlers) {
     const bail = () => (skip(), ask?.home());
     if (!giver || !recv || !gm || !rm || giver.phys || recv.phys || rm.presence === "away") return bail();
     const drink: Vessel = e.kind === "fill-mug" ? "mug" : "bottle";
-    const floor = floorOf(view, e.from);
-    // Where the giver goes back to: their Desk, or wherever else they stand.
-    const home = gm.where.at;
-    const seated = gm.where.pose === "desk" && !giver.free;
-    const spot = besideSpot(rm.spot.atDesk, floor.without(e.to));
-    const machine = machineSpot(drink === "mug" ? REFILL_SPOT : WATER_SPOT, floor.all);
-    const legs = {
-      there: seated ? lowRoute(giver.pos, spot, floor.all, floor.without(e.from), floor.without(e.to)) : path(giver.pos, spot),
-      toMachine: lowRoute(spot, machine, floor.all, floor.without(e.to), floor.all),
-      back: lowRoute(machine, spot, floor.all, floor.all, floor.without(e.to)),
-      home: gm.where.pose === "desk" ? lowRoute(spot, home, floor.all, floor.without(e.to), floor.without(e.from)) : path(spot, home),
-    };
+    const floor = floorOf(view.members, e.from);
+    // A trip of their own under way is dropped.
+    if (!ask) giver.trip?.();
+    const legs = fillLegs(drink, gm, rm, view.members, view.theme, fromOf(giver));
+    const { spot, machine } = legs;
     const ms = (path: Pt[]) => steps(path, TRIP_STEP).length * 60;
     const plan = machinePlan(e.at);
     // After an ask the Mug is already in paw at the machine.
@@ -797,6 +787,8 @@ export function createScene(handlers: SceneHandlers) {
     let undo = () => {};
     let level = 0;
     let done = false;
+    /** Someone left the Room: nobody to carry it to, or nobody to carry it. */
+    const check = (v: RoomView) => void ([e.from, e.to].every((uid) => v.members.some((m) => m.uid === uid)) || finish());
     const putDown = () => {
       carry(giver, drink, null);
       onDesk.classList.remove("carried");
@@ -815,21 +807,26 @@ export function createScene(handlers: SceneHandlers) {
     const finish = () => {
       if (done) return;
       done = true;
+      gestures.delete(check);
       undo();
       putDown();
       giver.act = "";
+      recv.phys = false;
       // From wherever the giver is to wherever they belong now: on time that's from the receiver's side, late it may be anywhere.
       const mine = giver.where!;
       const onTime = giver.pos.x === spot.x && giver.pos.y === spot.y && goalKey(mine) === goalKey(gm.where);
       const tuned = () => (onTime ? legs.home : mine.pose === "desk" ? lowRoute(giver.pos, mine.at, floor.all, floor.all, floor.without(e.from)) : path(giver.pos, mine.at));
-      goTo(giver, mine, TRIP_STEP, () => ((giver.phys = recv.phys = false), paint(giver)), tuned);
-      giver.giving = false;
+      goHome(giver, mine, TRIP_STEP, tuned);
     };
+    gestures.add(check);
     // Each step runs at its time from `at`; a tab woken from the background past the end just goes home.
     const step = (t: number, f: () => void) => setTimeout(() => !done && (now() - e.at > endMs ? finish() : f()), Math.max(0, e.at + t - now()));
     if (ask) level = ask.level;
     else {
-      step(0, () => walk(giver, legs.there, undefined, TRIP_STEP));
+      step(0, () => {
+        if (!legs.seated) (giver.free = true), (giver.pose = "stand");
+        walk(giver, legs.there, undefined, TRIP_STEP);
+      });
       step(pick, () => {
         snap(spot, faceRecv);
         onDesk.classList.add("carried");
@@ -853,8 +850,11 @@ export function createScene(handlers: SceneHandlers) {
   }
 
   const goalKey = (w: Where) => `${w.pose} ${w.at.x},${w.at.y} ${w.placed}`;
+  const floorNow = () => roomFloor(last!.members.length, last!.theme);
   /** A walk between two points round the furniture. */
-  const path = (from: Pt, to: Pt) => findPath(roomFloor(last!.members.length, last!.theme), from, to);
+  const path = (from: Pt, to: Pt) => wayRound(floorNow(), from, false, to, false);
+  /** `p` as a walk starts: mid walk, it isn't on the Couch. */
+  const fromOf = (p: Parts): From => ({ pos: p.pos, pose: p.walk === undefined ? p.pose : "stand", free: !!p.free });
 
   /**
    * Walks `p` from wherever it now shows to where its Member is, at `step` px a frame. Between the usual spots it keeps
@@ -863,10 +863,7 @@ export function createScene(handlers: SceneHandlers) {
   function goTo(p: Parts, w: Where, step?: number, then?: () => void, tuned?: () => Pt[]) {
     const fromDesk = p.pose === "desk" || w.pose === "desk";
     const free = w.placed || !!p.free;
-    // On and off the Couch by its front, not through its back.
-    const front = (q: Pt) => ({ x: q.x, y: COUCH.feet - 1 });
-    const off = p.pose === "couch" && p.walk === undefined ? [p.pos] : [], on = w.pose === "couch" ? [w.at] : [];
-    const round = () => [...off, ...path(off.length ? front(p.pos) : p.pos, on.length ? front(w.at) : w.at), ...on];
+    const round = () => wayRound(floorNow(), p.pos, fromOf(p).pose === "couch", w.at, w.pose === "couch");
     const legs = !free && tuned ? tuned() : !free ? route(p.pos, w.at, fromDesk ? p.atDesk : undefined) : round();
     p.goal = goalKey(w);
     p.pose = w.pose;
@@ -879,20 +876,27 @@ export function createScene(handlers: SceneHandlers) {
     }, step);
   }
 
+  /** The trip home after a Kiss, Hug or Fill: a new destination waits until they're there. */
+  const goHome = (giver: Parts, w: Where, step: number, tuned: () => Pt[]) =>
+    goTo(giver, w, step, () => ((giver.phys = giver.giving = false), paint(giver)), tuned);
+
   const at = (s: Pt) => ({ left: `${s.x + 8}px`, top: `${s.y + 2}px` });
-  /** `uid`'s Character and Member if they can set off on a trip now: seated or standing at a Place, not walking or busy. */
+  /** `uid`'s Character and Member if they can set off on a trip now: not walking or busy. */
   function setOff(uid: string) {
     const p = parts.get(uid), m = last?.members.find((x) => x.uid === uid);
-    if (!p || !m || !last || (p.pose !== "desk" && !m.where.placed) || p.walk !== undefined || p.trip || p.phys) return undefined;
+    if (!p || !m || !last || p.walk !== undefined || p.trip || p.phys) return undefined;
     return { p, m, view: last };
   }
   /** At the coffee machine, side-on, asking which Drink. */
   const askHere = (p: Parts) => ((p.face = "left"), (p.act = "giver"), paint(p));
-  /** From wherever `p` is back to where its Member is: their Desk, past `mid` (see lowRoute), or their Place. `arrived` runs before they face it, `then` after. */
+  /** From wherever `p` is back to where its Member is now: their Desk, past `mid` (see lowRoute), or elsewhere. `arrived` runs before they face it, `then` after. */
   function walkHome(p: Parts, m: MemberView, floor: ReturnType<typeof floorOf>, mid: (b: Box) => number, arrived: () => void, then?: () => void) {
-    const { placed, at, face } = m.where;
-    walk(p, placed ? path(p.pos, at) : lowRoute(p.pos, m.spot.atDesk, floor.all, mid, floor.without(m.uid)), () => {
+    const w = p.where ?? m.where;
+    const { placed, at, face, pose } = w;
+    const legs = placed ? path(p.pos, at) : pose === "desk" ? lowRoute(p.pos, at, floor.all, mid, floor.without(m.uid)) : wayRound(floorNow(), p.pos, false, at, pose === "couch");
+    walk(p, legs, () => {
       arrived();
+      (p.pose = pose), (p.free = placed), (p.goal = goalKey(w));
       p.face = face;
       paint(p);
       then?.();
@@ -904,7 +908,7 @@ export function createScene(handlers: SceneHandlers) {
    * the machine and asks which Drink (handlers.onChoose); the refill is written then and the trip goes on from there.
    */
   function refillTrip(p: Parts, m: MemberView, view: RoomView, kind: Vessel, refilledAt: number | null) {
-    const floor = floorOf(view, m.uid);
+    const floor = floorOf(view.members, m.uid);
     const spot = machineSpot(kind === "mug" ? REFILL_SPOT : WATER_SPOT, floor.all);
     const onDesk = kind === "mug" ? p.mug : p.bottle;
     const old = p.sips ? p.sips[kind] / full[kind] : m[kind].level;
@@ -923,6 +927,11 @@ export function createScene(handlers: SceneHandlers) {
     // Cut short (a Break, or a walk elsewhere): the drink goes back.
     const trip = () => (end(), carry(p, kind, null), (p.act = ""), paint(p));
     p.trip = trip;
+    // From the Desk by the tuned route, else (a Place, a Break spot, a walk under way) round the furniture.
+    const seated = p.pose === "desk" && !p.free && p.walk === undefined && !m.where.placed;
+    const legs = seated ? lowRoute(m.spot.atDesk, spot, floor.all, floor.without(m.uid)) : wayRound(floorNow(), p.pos, fromOf(p).pose === "couch", spot, false);
+    if (!seated) p.free = true;
+    if (p.pose !== "desk") p.pose = "stand";
     const home = (then?: () => void) => walkHome(p, m, floor, floor.all, end, then);
     const go = (seed: number, color?: string) => {
       const plan = machinePlan(seed);
@@ -931,7 +940,7 @@ export function createScene(handlers: SceneHandlers) {
     };
     onDesk.classList.add("carried");
     carry(p, kind, old);
-    walk(p, m.where.placed ? path(p.pos, spot) : lowRoute(m.spot.atDesk, spot, floor.all, floor.without(m.uid)), () => {
+    walk(p, legs, () => {
       if (refilledAt !== null) return go(refilledAt, kind === "mug" ? drinkInfo[m.mug.drink].color : undefined);
       askHere(p);
       // Before the choice, or after a refill write that failed once its local copy had started the pour: stop the
@@ -967,12 +976,20 @@ export function createScene(handlers: SceneHandlers) {
 
   return {
     el,
-    /** Starts my Mug refill trip: true if my Character can go now (else the caller asks for the Drink without a walk). */
+    /** Starts my Mug refill trip, from wherever I am: false if I'm not in the scene, or mid trip or Physical Action. */
     startRefill(uid: string) {
-      const go = setOff(uid);
-      if (go) refillTrip(go.p, go.m, go.view, "mug", null);
-      return !!go;
+      const p = parts.get(uid), m = last?.members.find((x) => x.uid === uid);
+      if (!p || !m || !last || occupied(p)) return false;
+      refillTrip(p, m, last, "mug", null);
+      return true;
     },
+    /** On a refill trip or in a Physical Action: a plain walk can be cut short, these can't. */
+    occupied(uid: string) {
+      const p = parts.get(uid);
+      return !!p && occupied(p);
+    },
+    /** Kicks the Football, if my Break Activity is Football. */
+    kick,
     /**
      * My Fill Mug for `to`: my Character walks to their Desk, picks up their Mug, carries it to the coffee machine and asks
      * there which Drink; `ask` gets a cancel that carries the Mug back and sends them home. Once chosen, call endAsk and send
@@ -983,7 +1000,7 @@ export function createScene(handlers: SceneHandlers) {
       const r = parts.get(to), rm = go?.view.members.find((x) => x.uid === to);
       if (!go || !r || !rm) return false;
       const { p, m } = go;
-      const floor = floorOf(go.view, uid);
+      const floor = floorOf(go.view.members, uid);
       const beside = besideSpot(rm.spot.atDesk, floor.without(to));
       const machine = machineSpot(REFILL_SPOT, floor.all);
       const faceRecv = beside.x < rm.spot.atDesk.x ? "right" : "left";
@@ -1014,7 +1031,10 @@ export function createScene(handlers: SceneHandlers) {
       // A goal change (a Break) cuts it short: the Mug goes back at once.
       p.trip = () => ((live = false), free(), drop(), (p.trip = undefined), paint(p));
       p.ask = { to, level: 0, home };
-      walk(p, m.where.placed ? path(p.pos, beside) : lowRoute(m.spot.atDesk, beside, floor.all, floor.without(uid), floor.without(to)), () => {
+      const seated = p.pose === "desk" && !p.free && !m.where.placed;
+      const there = seated ? lowRoute(m.spot.atDesk, beside, floor.all, floor.without(uid), floor.without(to)) : wayRound(floorNow(), p.pos, p.pose === "couch", beside, false);
+      if (!seated) (p.free = true), (p.pose = "stand");
+      walk(p, there, () => {
         if (!p.ask) return;
         p.face = faceRecv;
         paint(p);
@@ -1083,7 +1103,10 @@ export function createScene(handlers: SceneHandlers) {
         // Walk to the Desk, Break spot or Place when it changes; snap on first sight.
         const w = (p.where = m.where);
         p.chair.classList.toggle("empty", w.pose !== "desk");
-        if (goalKey(w) !== p.goal && !p.giving) {
+        // A trip goes on while only a shared spot moved; it ends at wherever they belong by then.
+        const choice = chosen(m), changed = choice !== p.chose;
+        p.chose = choice;
+        if (goalKey(w) !== p.goal && !p.giving && (changed || !p.trip)) {
           if (p.goal === undefined) {
             p.goal = goalKey(w);
             p.pose = w.pose;
@@ -1110,8 +1133,7 @@ export function createScene(handlers: SceneHandlers) {
           if (p.choose && mugNew) p.choose(mugAt!, m.mug.drink);
           else if (p.trip) {
             // Already on the trip: this is the server's own timestamp for the same refill.
-          } else if ((p.pose === "desk" || w.placed) && p.walk === undefined) refillTrip(p, m, view, mugNew ? "mug" : "bottle", (mugNew ? mugAt : bottleAt)!);
-          else if (mugNew) drink(p);
+          } else refillTrip(p, m, view, mugNew ? "mug" : "bottle", (mugNew ? mugAt : bottleAt)!);
         }
 
         // Working motions while seated and awake. Walking (or any busy state) stops them at once; they restart at Typing.
@@ -1192,6 +1214,7 @@ export function createScene(handlers: SceneHandlers) {
         p.trip?.();
         parts.delete(uid);
       }
+      for (const check of gestures) check(view);
 
       // The Football: rolls from its old spot through its bounces to its new one when kicked.
       const f = view.football;
@@ -1216,9 +1239,7 @@ export function createScene(handlers: SceneHandlers) {
         }
         ballAt = { x: f.x, y: f.y };
       }
-      const kickable = myKickable();
-      ball.disabled = !kickable;
-      ball.setAttribute("aria-label", kickable ? "Football. Kick it" : "Football");
+      ball.setAttribute("aria-label", myKickable() ? "Football. Kick it" : "Football");
       const stage = plantStage(view.focusTotal);
       if (stage !== plantKey) {
         plantKey = stage;
@@ -1235,7 +1256,13 @@ export function createScene(handlers: SceneHandlers) {
       radio.classList.toggle("playing", view.members.some((m) => m.timer.phase === "break" && m.activity === "radio"));
       radio.setAttribute("aria-label", hearing ? `Radio: ${trackLabel(hearing.track)}. Choose track` : me?.timer.phase === "break" ? "Radio. Choose track" : "Radio");
       radio.title = hearing ? `Radio: ${trackLabel(hearing.track)}` : "Radio";
-      arcade.setAttribute("aria-label", myGamer() ? "Pick a minigame" : "Arcade: high scores");
+      arcade.setAttribute("aria-label", myGamer() ? "Pick a minigame" : "Arcade");
+      // What can't be used now says so.
+      const phaseNow = me?.timer.phase ?? "none";
+      for (const thing of el.querySelectorAll<HTMLElement>("[data-thing]")) {
+        const row = roomThings.find((t) => t.id === thing.dataset.thing)!;
+        thing.setAttribute("aria-disabled", String(canUse(row.when, phaseNow) === "no"));
+      }
       const lit = (view.light ?? lightPhase(new Date(now)));
       const phase = `light light-${lit}`;
       if (light.className !== phase) light.className = phase;
@@ -1265,45 +1292,46 @@ export function createScene(handlers: SceneHandlers) {
       if (p) ((p.act = on ? "blushing" : ""), paint(p));
     },
     /**
-     * Plays a Physical Action from its event's `at`. A fill: see fillWalk. A Kiss or Hug: the giver walks to the receiver's chair (~2 s), turns side-on and
-     * acts (~3.5 s, eyes shut for the last 1.5 s), both blush as one heart floats up (~1 s) and the giver walks back (~2 s). Not played for an Away receiver, or once it's over.
+     * Plays a Physical Action from its event's `at`. A fill: see fillWalk. A Kiss or Hug: the giver walks to beside the
+     * receiver, wherever they are (~2 s), turns side-on and acts (~3.5 s, eyes shut for the last 1.5 s), both blush as one
+     * heart floats up (~1 s) and the giver walks back (~2 s). Not played for a receiver who is Away, or once it's over; it
+     * ends early if they move, change what they're doing, go Offline or leave.
      */
     physical(e: EventView, view: RoomView, now: () => number) {
       const giver = parts.get(e.from), recv = parts.get(e.to);
       const gm = view.members.find((m) => m.uid === e.from), rm = view.members.find((m) => m.uid === e.to);
       if (e.kind === "fill-mug" || e.kind === "fill-water") return fillWalk(e, view, now);
-      if (!giver || !recv || !gm || !rm || giver.phys || recv.phys || rm.presence === "away" || now() - e.at > WALKUP_MS) return;
-      // Beside the receiver: at their Place if they stand at one, else at their chair.
-      const chair = rm.where.placed ? rm.where.at : rm.spot.atDesk;
-      // Stand on the side of them toward the middle of the Room; a Hug overlaps by 4 px.
-      const side = chair.x + 8 < ROOM_W / 2 ? 1 : -1;
-      const spot = { x: chair.x + side * (e.kind === "hug" ? 12 : 14), y: chair.y };
-      const seated = gm.where.pose === "desk" && !giver.free && !rm.where.placed;
-      // Round the front of the Desks, not through them.
-      const front = Math.max(...view.members.map((m) => m.spot.desk.y + DESK_H)) - 12;
-      const home = gm.spot.atDesk;
-      const there = seated ? [home, { x: home.x, y: front }, { x: spot.x, y: front }, spot] : path(giver.pos, spot);
+      if (!giver || !recv || !gm || !rm || giver.phys || recv.phys || rm.presence !== "online" || now() - e.at > WALKUP_MS) return;
+      const kind = e.kind as "kiss" | "hug";
+      // A trip of their own under way is dropped.
+      giver.trip?.();
+      const trip = gestureWalk(kind, gm, rm, view.members, view.theme, fromOf(giver));
+      const { spot, side, there } = trip;
       giver.phys = recv.phys = giver.giving = true;
+      if (!trip.seated) (giver.free = true), (giver.pose = trip.pose);
       // Stop both working motions now, not when the current one ends; they restart at Typing.
       rest(giver, gm);
       rest(recv, rm);
       giver.character.style.setProperty("--lean", `${-side}px`);
       const set = (p: Parts, act: string) => ((p.act = act), paint(p));
       let done = false;
+      const check = (v: RoomView) => void (gestureCut(v.members, e.from, rm) && finish());
       const finish = () => {
         if (done) return;
         done = true;
+        gestures.delete(check);
         set(giver, "");
         set(recv, "");
+        recv.phys = false;
         const mine = giver.where!;
-        const legs = seated && mine.pose === "desk" ? [giver.pos, ...[...there].reverse().slice(1)] : path(giver.pos, mine.at);
-        goTo(giver, mine, pace(legs), () => ((giver.phys = recv.phys = false), paint(giver)), () => legs);
-        giver.giving = false;
+        const legs = gestureReturn({ seated: trip.seated && goalKey(mine) === goalKey(gm.where), there }, floorNow(), fromOf(giver), mine);
+        goHome(giver, mine, pace(legs), () => legs);
       };
+      gestures.add(check);
       // Each step runs at its time from `at`; a tab woken from the background past the end just goes home.
       const step = (ms: number, f: () => void) =>
         setTimeout(() => !done && (now() - e.at > WALKUP_MS ? finish() : f()), Math.max(0, e.at + ms - now()));
-      // A walk-up leg takes ~2 s (33 frames) however far apart the Desks are.
+      // A walk-up leg takes ~2 s (33 frames) however far apart they are.
       const pace = (path: Pt[]) => Math.max(3, steps(path, 1).length / 33);
       const arrive = () => {
         clearInterval(giver.walk);
@@ -1316,15 +1344,15 @@ export function createScene(handlers: SceneHandlers) {
       step(0, () => walk(giver, there, undefined, pace(there)));
       step(2000, () => {
         arrive();
-        set(giver, `giver act-${e.kind}`);
-        if (e.kind === "hug") set(recv, "act-hug");
+        set(giver, `giver act-${kind}`);
+        if (kind === "hug") set(recv, "act-hug");
       });
-      step(4000, () => set(giver, `giver act-${e.kind} shut`));
+      step(4000, () => set(giver, `giver act-${kind} shut`));
       step(5500, () => {
         set(giver, "giver blushing");
         set(recv, "blushing");
         // From where they touch: the giver's front edge, at mouth height.
-        pop("heart", { x: chair.x + side * (e.kind === "hug" ? 6 : 7), y: chair.y + 7 });
+        pop("heart", { x: spot.x - side * (kind === "hug" ? 6 : 7), y: spot.y + 7 });
       });
       step(6500, finish);
     },

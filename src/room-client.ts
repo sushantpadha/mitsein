@@ -412,6 +412,12 @@ export function roomClient(auth: SignedIn, store: Store, zone: () => string | un
       );
     },
 
+    /** Forgets my Place: back to my Desk. */
+    async sitDown(roomId: string) {
+      await settled.get(roomId)?.catch(() => {});
+      await store.set(`rooms/${roomId}/places/${uid()}`, null);
+    },
+
     /** Fills my Mug with `drink` (default: what it last held), replacing whatever was left. */
     async refill(roomId: string, drink?: DrinkKind) {
       const d = drink ?? (await myDrink(roomId));
@@ -652,10 +658,10 @@ export function roomClient(auth: SignedIn, store: Store, zone: () => string | un
     },
 
     /** Starts my own Break now, which invites the Room. Also ends a Focus early. */
-    async startBreak(roomId: string) {
+    async startBreak(roomId: string, activity?: BreakActivity) {
       const { focusMin, breakMin } = await myTimer(roomId);
       const t = now();
-      await store.set(`rooms/${roomId}/timers/${uid()}`, { phase: "break", startedAt: t, endsAt: t + breakMin * 60_000, focusMin, breakMin, changedAt: serverTimestamp() });
+      await store.set(`rooms/${roomId}/timers/${uid()}`, { phase: "break", startedAt: t, endsAt: t + breakMin * 60_000, focusMin, breakMin, changedAt: serverTimestamp(), ...(activity ? { activity } : {}) });
     },
 
     /** Joins another Member's Break, sharing its end time. */

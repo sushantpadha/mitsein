@@ -121,13 +121,16 @@ async function onBreak({ roomId, people: { alice, bob } }: Stage, activity: Brea
   await alice.client.setBreakActivity(roomId, activity);
 }
 
-const ARCADE_GAME = ['.tab[data-tab="timer"]', '[data-activity="arcade"]'];
+const ARCADE_GAME = ['.tab[data-tab="timer"]', '[data-go="arcade"]'];
+
+const HUG = ['.tab[data-tab="actions"]', '[aria-label="Physical"] [data-kind="hug"]'];
 
 /** One scene per Break Activity. A new Activity doesn't type-check until it has a row here. */
 const breaks: Record<BreakActivity, { title: string; build?: Scene["build"]; clicks?: string[] }> = {
   couch: { title: "on the Couch" },
   football: { title: "kicking the Football", build: (s) => s.people.alice.client.kickFootball(s.roomId, 60, 120) },
   stand: { title: "standing" },
+  desk: { title: "sitting at the Desk" },
   radio: { title: "at the Radio", build: (s) => s.people.alice.client.setRadio(s.roomId, 1) },
   arcade: { title: "at the Arcade", clicks: ARCADE_GAME },
   tower: { title: "playing the Tower", clicks: [...ARCADE_GAME, ".arcade-game:nth-of-type(1)"] },
@@ -198,7 +201,8 @@ export const scenes: Scene[] = [
     clicks: ['[data-name="radio"]', ".popup-bubble"],
   },
   { name: "popup-arcade", title: "Choosing a minigame (detached modal)", people: ["alice", "bob"], build: (s) => onBreak(s, "couch"), clicks: [...ARCADE_GAME, ".popup-modal"] },
-  { name: "popup-scores", title: "Arcade high scores (detached modal)", people: ["alice"], clicks: ['[data-name="arcade"]', ".popup-modal"] },
+  { name: "popup-scores", title: "Arcade high scores, with the Break offer (attached bubble)", people: ["alice"], clicks: ['[data-thing="arcade"]', ".popup-bubble"] },
+  { name: "popup-start-break", title: "Offering a Break from the Couch (attached bubble)", people: ["alice", "bob"], clicks: ['[data-thing="couch"]', ".popup-bubble"] },
   {
     name: "popup-reaction",
     title: "Reacting to an Action (attached bubble)",
@@ -227,6 +231,27 @@ export const scenes: Scene[] = [
       await bob.client.walkTo(roomId, { scene: "room", x: 138, y: 100 });
       await cara.client.walkTo(roomId, { scene: "room", x: 20, y: 70 });
     },
+  },
+  {
+    name: "hug-floor",
+    title: "A Hug to someone standing on the floor, both on a Break",
+    people: ["alice", "bob"],
+    async build({ roomId, people: { alice, bob } }) {
+      await alice.client.startBreak(roomId);
+      await bob.client.startBreak(roomId);
+      await bob.client.walkTo(roomId, { scene: "room", x: 40, y: 90 });
+    },
+    clicks: HUG,
+  },
+  {
+    name: "hug-couch",
+    title: "A Hug on the Couch",
+    people: ["alice", "bob"],
+    async build({ roomId, people: { alice, bob } }) {
+      await alice.client.startBreak(roomId);
+      await bob.client.startBreak(roomId);
+    },
+    clicks: HUG,
   },
   {
     name: "birthday",

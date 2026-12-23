@@ -1,8 +1,8 @@
 // Taps on the floor: a press and release of one pointer that stays put (not a drag, pinch or scroll), off every
-// button and other Character, shows a marker where the Character will stand and asks to walk there, a few times a second.
+// button and other Character, asks what it does: use a thing, or walk there with a marker where the Character will
+// stand. A few times a second.
 import { ROOM_W } from "./desk-layout";
 import { h } from "./dom";
-import type { SceneId } from "./layout-registry";
 
 type Pt = { x: number; y: number };
 /** A tap moves less than this, in CSS px. */
@@ -11,16 +11,15 @@ const SLOP = 8;
 const EVERY = 250;
 const THINGS = 'button:not(.character-btn.me), a, input, [role="button"], .tappable';
 
-export function floorTaps<To extends Pt & { scene: SceneId }>(
+export function floorTaps(
   scene: HTMLElement,
   opts: {
-    /** Where a tap at `at` (Room px) would send my Character; null for nowhere. */
-    landing(at: Pt): To | null | undefined;
-    walk(to: To): void;
+    /** What a tap at `at` (Room px, the scene drawn `k` times size) does, and where its marker goes; null for nothing. */
+    tap(at: Pt, k: number): { mark?: Pt; run(): void } | null | undefined;
   },
 ) {
   let sent = 0;
-  let pending: To | undefined;
+  let pending: (() => void) | undefined;
   let timer: number | undefined;
   let scrolled = 0;
   /** Ends the press under way. */
@@ -29,17 +28,26 @@ export function floorTaps<To extends Pt & { scene: SceneId }>(
   const send = () => {
     timer = undefined;
     sent = Date.now();
-    if (pending) opts.walk(pending);
+    const run = pending;
     pending = undefined;
+    run?.();
   };
-  const tap = (at: Pt) => {
-    const to = opts.landing(at);
-    if (!to) return;
-    const mark = h("span", { class: "floor-mark", "aria-hidden": "true", style: { left: `${to.x + 8}px`, top: `${to.y + 15}px` } });
+  /** Drops a tap still waiting for its turn. */
+  const cancel = () => {
+    clearTimeout(timer);
+    timer = pending = undefined;
+  };
+  const tap = (at: Pt, k: number) => {
+    const does = opts.tap(at, k);
+    if (!does) return;
     scene.querySelector(".floor-mark")?.remove();
-    scene.append(mark);
-    setTimeout(() => mark.remove(), 900);
-    pending = to;
+    const to = does.mark;
+    if (to) {
+      const mark = h("span", { class: "floor-mark", "aria-hidden": "true", style: { left: `${to.x + 8}px`, top: `${to.y + 15}px` } });
+      scene.append(mark);
+      setTimeout(() => mark.remove(), 900);
+    }
+    pending = does.run;
     if (timer === undefined) timer = window.setTimeout(send, Math.max(0, sent + EVERY - Date.now()));
   };
 
@@ -58,7 +66,7 @@ export function floorTaps<To extends Pt & { scene: SceneId }>(
       if (moved(m)) return;
       // The scene is scaled by CSS.
       const r = scene.getBoundingClientRect(), k = r.width / ROOM_W;
-      tap({ x: (m.clientX - r.left) / k, y: (m.clientY - r.top) / k });
+      tap({ x: (m.clientX - r.left) / k, y: (m.clientY - r.top) / k }, k);
     };
     const second = (m: PointerEvent) => m.pointerId !== e.pointerId && end();
     const scroll = () => ((scrolled = Date.now()), end());
@@ -76,6 +84,7 @@ export function floorTaps<To extends Pt & { scene: SceneId }>(
   scene.addEventListener("pointerdown", down);
 
   return {
+    cancel,
     dispose() {
       drop?.();
       clearTimeout(timer);

@@ -52,6 +52,7 @@ const DEFAULTS = {
   KICK: { x: 65, y: 32 },
   DESK_SIGN: { x: 35, y: -5 },
   FOCUS_PLANT: { x: 141, y: 30 },
+  REACH: 22,
   RADIO: { x: 130, y: 138 },
   ARCADE: { x: 26, y: 137 },
   REFILL_MACHINE: { x: 13, y: 46 },

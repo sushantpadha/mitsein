@@ -26,9 +26,10 @@ import { atArcade } from "./timers";
 import { createStrip } from "./status-strip";
 import { createHopLauncher } from "./hop/launcher";
 import { roomView, type RoomView } from "./view-model";
-import { followKey, followStep } from "./follow";
+import { follower } from "./follow";
 import { floorTaps } from "./floor-tap";
-import { landing } from "./places";
+import { thingUser } from "./use-things";
+import type { GoId, Thing, ThingId } from "./things";
 
 export const shareLink = (joinKey: string) => `${location.origin}${location.pathname}#/j/${joinKey}`;
 
@@ -114,12 +115,11 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
   // Desk Hop plays over the Room stage (declared below), and asks for it as its game screen opens.
   const hopLauncher = createHopLauncher({ roomId, me: me.uid, host: () => (cover(), stage), hear, onLeave: () => leaveGame() });
   const ctx = {
-    openArcade: () => openArcade(),
-    openRadio: () => popRadio(),
+    use: (id: GoId) => things.use(id),
     following: () => following,
     follow: (uid: string | null) => {
       following = uid;
-      followSeen = null;
+      follow = follower();
       followRetryAt = 0;
       refresh();
     },
@@ -161,29 +161,28 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
   // Follow: I copy the followed Member's Focus, and what they do on a Break. Each new thing they do starts a catch-up
   // (join their Break, then match their Activity); what I pick myself afterwards stands until they change.
   let following: string | null = null;
-  let followSeen: string | null = null;
+  let follow = follower();
   let followBusy = false;
-  let followCatching = false;
   /** After a failed write, the next try waits until then. */
   let followRetryAt = 0;
   function followUp(v: RoomView) {
     const mine = v.members.find((m) => m.isMe);
     const them = v.members.find((m) => m.uid === following);
     if (!them || !mine) return void (following = null);
-    const key = followKey(them, hopLauncher.liveSeed());
-    if (key !== followSeen) ((followSeen = key), (followCatching = true));
-    if (!followCatching || followBusy || Date.now() < followRetryAt) return;
+    follow.see(them, hopLauncher.liveSeed());
+    if (followBusy || Date.now() < followRetryAt) return;
     // The view drops joinedBreakOf once the host has gone; the stored timer keeps it.
     const orphan = !!state?.room?.timers?.[them.uid]?.joinedBreakOf && !them.timer.joinedBreakOf;
-    const step = followStep(mine, them, !orphan);
+    const step = follow.step(mine, them, !orphan);
+    if (step === undefined) return;
     const done = (p: Promise<unknown>) => {
       followBusy = true;
       p.catch((e) => ((followRetryAt = Date.now() + 5000), console.warn("Not followed, trying again:", e))).finally(() => (followBusy = false));
     };
     if (step && "join" in step) return done(client.joinBreak(roomId, step.join));
     if (step && "joinFocus" in step) return done(client.joinFocus(roomId, step.joinFocus));
+    if (step && "walk" in step) return done(client.walkTo(roomId, step.walk));
     if (step) return done(client.setBreakActivity(roomId, step.activity));
-    followCatching = false;
     // Same Break and Activity: step into their game too.
     if (them.activity === "tower") openTower();
     else if (them.activity === "hop" && hopLauncher.liveSeed() !== null && !hopLauncher.isOpen()) hopLauncher.play();
@@ -277,10 +276,11 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     if (!atArcade(mine.activity)) client.setBreakActivity(roomId, "arcade").catch((e) => ((arcadeAsked = false), console.warn("Activity not set:", e)));
     else refresh();
   }
-  /** Pops every minigame, each with its icon, with the high scores; or only the scores. */
-  function popArcade(scoresOnly = false) {
+  const arcadeScores = () =>
+    h("div", { class: "arcade-scores", tabindex: -1, "aria-label": "High scores" }, ...arcadeLines(view!.members, view!.tower.best, hopLauncher.best()).map((l) => h("p", {}, l)));
+  /** Pops every minigame, each with its icon, with the high scores. */
+  function popArcade() {
     if (!view) return;
-    const scores = h("div", { class: "arcade-scores", tabindex: -1, "aria-label": "High scores" }, ...arcadeLines(view.members, view.tower.best, hopLauncher.best()).map((l) => h("p", {}, l)));
     const play = (game: "tower" | "hop") => () => {
       popup.close();
       client
@@ -293,10 +293,11 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     const content = h(
       "div",
       { class: "popup-list" },
-      ...(scoresOnly ? [] : games).map(([g, label]) => h("button", { class: `btn small arcade-game${g === "hop" && hop.join ? " hop-join" : ""}`, onclick: play(g) }, h("span", { class: "arcade-icon", "aria-hidden": "true" }, svg(gameBadges[g])), label)),
-      scores,
+      ...games.map(([g, label]) => h("button", { class: `btn small arcade-game${g === "hop" && hop.join ? " hop-join" : ""}`, onclick: play(g) }, h("span", { class: "arcade-icon", "aria-hidden": "true" }, svg(gameBadges[g])), label)),
+      arcadeScores(),
     );
-    const popup = popups.modal({ title: scoresOnly ? "Arcade high scores" : "Choose a minigame", content, focus: scoresOnly ? scores : null });
+    const popup = popups.modal({ title: "Choose a minigame", content });
+    phased = { popup, phase: "break" };
   }
   /** Pops the Lofi tracks beside the radio, the one I hear marked; picking one tunes me in and plays it for the Room. */
   function popRadio() {
@@ -316,28 +317,23 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
       ...tracks.map((_, t) => h("button", { class: `btn small radio-track${t === now ? " now" : ""}`, "aria-pressed": String(t === now), onclick: play(t) }, `${t === now ? "▶ " : ""}${trackLabel(t)}`)),
     );
     const popup = popups.bubble({ target: thing("radio"), label: "Choose a track", content, focus: content.querySelector<HTMLElement>(".now") });
+    phased = { popup, phase: "break" };
   }
-  /** A thing in the Room, by its name, for a popup to point at. */
-  const thing = (name: string) => [...scene.el.querySelectorAll<HTMLElement>("[data-name]")].find((el) => el.dataset.name === name)!;
+  /** The last popup that only makes sense in one timer phase: it closes when mine leaves it. */
+  let phased: { popup: Popup; phase: Timer["phase"] } | undefined;
+  /** A thing in the Room, for a popup to point at. */
+  const thing = (id: ThingId) => scene.el.querySelector<HTMLElement>(`[data-thing="${id}"]`)!;
   const scene = createScene({
     onSelect: select,
-    onRefill: () => refillMug(),
     onDrink: (v) => {
       const m = view?.members.find((x) => x.isMe);
       if (m && !scene.busy(me.uid) && (v === "mug" ? m.mug.sips : m.bottle.sips)) ctx.drink(v);
     },
-    onRefillBottle: () => {
-      if (scene.busy(me.uid)) return;
-      ctx.refill();
-      client.refillBottle(roomId).catch((e) => console.warn("Not refilled:", e));
-    },
+    onUse: (id) => things.use(id),
     onChoose: (cancel) => pickDrink(refillWith(cancel), myDrink(), cancel),
     // The scene's motions run on after the screen closes: they mustn't write or be heard then.
     onPour: (by, vessel) => !closed && hear(vessel === "mug" ? "pour" : "fill", by),
     onSip: (drink) => !closed && client.sip(roomId, drink).catch((e) => console.warn("Sip not saved:", e)),
-    onGame: openArcade,
-    onRadio: () => popRadio(),
-    onArcadeScores: () => popArcade(true),
     onKick: (path) => client.kickFootball(roomId, path[path.length - 1].x, path[path.length - 1].y, path.slice(0, -1)).catch((e) => console.warn("Kick not sent:", e)),
     onBubble: (g) => {
       const mine = scene.el.querySelector<HTMLElement>(".character-btn.me")!;
@@ -350,6 +346,11 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
       const popup = popups.bubble({ target: mine, label, content });
     },
   });
+  function refillBottle() {
+    if (scene.occupied(me.uid)) return;
+    ctx.refill();
+    client.refillBottle(roomId).catch((e) => console.warn("Not refilled:", e));
+  }
   // The Drink choice pops out beside the coffee machine (a Refill Mug or Fill Mug asks for it).
   /** With no activity in the Drink choice for this long, it refills the same Drink. */
   const AUTO_REFILL_MS = 60_000;
@@ -365,7 +366,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
   }
   /** My Mug refill: walk to the machine and ask there; with no walk possible, ask at once. */
   function refillMug() {
-    if (scene.busy(me.uid)) return;
+    if (scene.occupied(me.uid)) return;
     covered = false;
     if (scene.startRefill(me.uid)) refresh();
     else pickDrink(refillWith(), myDrink());
@@ -387,15 +388,33 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
         ...ds.map((d) => h("button", { class: "btn small", "aria-label": `${drinkName(d)}, ${group.toLowerCase()}`, onclick: choose(d) }, drinkName(d))),
       ]),
     );
-    const popup: Popup = popups.bubble({ target: thing("refill machine"), side: "right", label: "Choose drink", content, onclose: () => (stopAutoRefill(), popCancel?.()) });
+    const popup: Popup = popups.bubble({ target: thing("refill"), side: "right", label: "Choose drink", content, onclose: () => (stopAutoRefill(), popCancel?.()) });
     for (const ev of ["pointerdown", "pointermove", "keydown", "wheel"]) popup.el.addEventListener(ev, () => autoRefill && armAutoRefill(autoRefill.pick));
     armAutoRefill(choose(same));
   }
-  // A tap on the floor walks my Character there. One on a popup's backdrop never reaches the scene.
-  const taps = floorTaps(scene.el, {
-    landing: (at) => view && landing(view, at),
-    walk: (to) => void client.walkTo(roomId, to).catch((e) => console.warn("Not walking:", e)),
+  /** "Start a Break here", in a bubble by the thing; the Arcade's also has the high scores. */
+  function offerBreak(t: Thing, start: () => void) {
+    const content = h(
+      "div",
+      { class: "popup-list" },
+      h("button", { class: "btn small", onclick: () => (popup.close(), start()) }, "Start a Break here"),
+      t.id === "arcade" ? arcadeScores() : null,
+    );
+    const popup: Popup = popups.bubble({ target: thing(t.id), label: t.label, content });
+    phased = { popup, phase: "none" };
+  }
+  const things = thingUser({
+    roomId,
+    view: () => view,
+    offer: offerBreak,
+    refill: { mug: refillMug, bottle: refillBottle },
+    radio: popRadio,
+    arcade: openArcade,
+    kick: () => scene.kick(),
+    onuse: () => taps.cancel(),
   });
+  // A tap on the floor uses a thing near it, else walks my Character there. One on a popup's backdrop never reaches the scene.
+  const taps = floorTaps(scene.el, { tap: things.tap });
   const sceneBox = h("div", { class: "scene-box" }, scene.el);
   /** Dev Effects viewer: held effects laid over the view the scene draws. */
   let devHolds: ((v: RoomView) => RoomView) | undefined;
@@ -508,6 +527,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     notifier.setTitle(`${view.name} · Mitsein`);
     listen(view, now);
     const mine = view.members.find((m) => m.isMe);
+    if (phased && mine?.timer.phase !== phased.phase) (phased.popup.close(), (phased = undefined));
     sounds.focus(mine?.timer.phase === "focus");
     sounds.radio(mine ? radioFor(mine, view.radio) : null);
     const shown = devHolds ? devHolds(view) : view;

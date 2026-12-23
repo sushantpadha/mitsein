@@ -392,6 +392,10 @@ html.page-hidden .wx-cloud { animation: none; }
 /* Water Bottles: same idea, a fill from --level. */
 .bottle { position: absolute; width: 4px; height: 8px; padding: 0; border: 0; background: none; cursor: pointer; }
 .tappable { cursor: pointer; }
+.tappable[aria-disabled="true"] { cursor: default; }
+/* A tap on the Couch falls through to the floor, which picks between it and the Football or Radio on its drawing.
+   It catches clicks only for the Layout Editor's notes and painter. */
+.scene:not([data-picking]) [data-thing="couch"] { pointer-events: none; }
 .bottle-sprite { position: relative; display: inline-block; width: 4px; height: 8px; }
 .bottle-sprite svg { position: absolute; inset: 0; }
 .bottle-sprite::before { content: ""; position: absolute; left: 1px; top: 2px; width: 2px; height: 5px; background: #d4f3ff; opacity: 0.5; }
@@ -406,7 +410,6 @@ html.page-hidden .wx-cloud { animation: none; }
 
 /* The Football: rolls to where it was kicked. */
 .football { width: 7px; height: 7px; padding: 0; border: 0; background: none; cursor: pointer; }
-.football:disabled { cursor: default; }
 .football.rolling svg { animation: spin 0.9s steps(8); }
 @keyframes spin { to { transform: rotate(360deg); } }
 

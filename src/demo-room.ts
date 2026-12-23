@@ -32,9 +32,10 @@ export function demoRoom() {
   };
   const room = state.room!;
   const noop = () => {};
-  const scene = createScene({ onSelect: noop, onRefill: noop, onDrink: noop, onRefillBottle: noop, onBubble: noop });
-  scene.el.setAttribute("aria-label", "Ana the cat and Kai the octopus sitting at their Desks");
-  const box = h("div", { class: "scene-box demo-scene" }, scene.el);
+  const scene = createScene({ onSelect: noop, onDrink: noop, onBubble: noop });
+  // A picture: nothing in it can be used or focused.
+  scene.el.inert = true;
+  const box = h("div", { class: "scene-box demo-scene", role: "img", "aria-label": "Ana the cat and Kai the octopus sitting at their Desks" }, scene.el);
 
   function refresh() {
     const t = now();

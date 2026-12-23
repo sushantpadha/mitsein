@@ -51,7 +51,7 @@ An Action that flies from the sender's Character to the receiver's: a smile, hea
 _Avoid_: Flying Action, emoji
 
 **Physical Action**:
-An Action where the sender's Character gets up and walks over to do it: Kiss, Hug, Fill Mug or Fill water. Shown as words, not an icon. It lands in the Inbox but can't be Reacted to.
+An Action where the sender's Character walks over to do it, then goes back to where it was: Kiss, Hug, Fill Mug or Fill water. It works on a Focus, a Break or with no timer. A Kiss or Hug goes to wherever the receiver is, and ends early if they move, change what they're doing, go Offline or leave; a fill always goes to their Desk. Shown as words, not an icon. It lands in the Inbox but can't be Reacted to.
 _Avoid_: Flying Action, live action
 
 **Bundle**:
@@ -137,11 +137,11 @@ The sofa at the bottom of the Room where Characters sit during a Break.
 _Avoid_: Sofa, lounge, Break spot
 
 **Break Activity**:
-What a Character does during a Break: sit on the Couch (the default), play with the Football, stand (beside the Couch, or at its Place), listen to the Radio, or play minigames at the Arcade (picking one, then the Tower or Desk Hop).
+What a Character does during a Break: sit on the Couch (the default), play with the Football, stand (beside the Couch, or at its Place), sit at its own Desk, listen to the Radio, or play minigames at the Arcade (picking one, then the Tower or Desk Hop). Tapping the matching thing, or picking it under "Go to", walks there; a Follower takes it up too.
 _Avoid_: Action (that is a gesture sent to another Member), break action
 
 **Place**:
-Where a Member last sent their Character by tapping the floor. It holds with no timer, or on a Break spent standing, while the Member is Online. Starting or stopping a timer, a Focus or Break running out, going Away and going Offline all send the Character back to where it would be otherwise.
+Where a Member last sent their Character by tapping the floor, or by Following someone who did. It holds with no timer, or on a Break spent standing, while the Member is Online. Starting or stopping a timer, a Focus or Break running out, going Away and going Offline all send the Character back to where it would be otherwise.
 _Avoid_: Position, location, waypoint
 
 **Football**:
@@ -177,7 +177,7 @@ The radio in front of the Couch, and the Break Activity of listening to it. Ever
 _Avoid_: Music Break, stereo, jukebox
 
 **Follow**:
-Copying another Member's Focus and Break: you join their Focus, or join their Break and then do whatever Break Activity they pick, minigame included. It lasts until you stop it. Picking something yourself holds until they change again.
+Copying another Member's Focus and Break: you join their Focus, or join their Break and then do whatever Break Activity they pick, minigame included (the Desk means your own). If they stand at a Place, you stand beside them. With no timer there is nothing to follow. It lasts until you stop it. Picking something yourself holds until they change again.
 _Avoid_: Spectate, mirror
 
 **Break Invitation**:
