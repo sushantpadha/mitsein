@@ -76,6 +76,13 @@ describe("Garden rules", () => {
     await expect(water(alice, 50, "2026-03-04")).rejects.toThrow(denied);
     await expect(update(ref(alice.db, `rooms/${roomId}/plots/0`), { id: "b".repeat(20), boost: 50, wateredOn: "2026-03-05" })).rejects.toThrow(denied);
     await water(alice, 50, "2026-03-05");
+    // Neither wiping the day, to water again the same day, nor going back to an earlier one.
+    await expect(water(bob, 80, null)).rejects.toThrow(denied);
+    await expect(water(bob, 80, "2026-03-04")).rejects.toThrow(denied);
+    await expect(water(bob, null, "2026-03-06")).rejects.toThrow(denied);
+    await expect(set(ref(bob.db, `rooms/${roomId}/plots/0/wateredOn`), null)).rejects.toThrow(denied);
+    await expect(set(ref(bob.db, `rooms/${roomId}/plots/0/boost`), null)).rejects.toThrow(denied);
+    await water(bob, 80, "2026-03-06");
   });
 
   it("put a crop in the Pantry only by taking it from its Plot", async () => {

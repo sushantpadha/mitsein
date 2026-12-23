@@ -64,6 +64,8 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
   let state: RoomState | null = null;
   let closed = false;
   let view: RoomView | null = null;
+  /** `view` as drawn, with anything `?edit` holds laid over it: what the Garden's popups show. */
+  let onScreen: RoomView | null = null;
   // Sounds. My own sips and refills from tapping my Mug or Bottle stay silent; the rest is told apart by what changed in the Room.
   const panel_ = { drinks: 0, drinkAt: 0, refillAt: 0 };
   const hear = (sound: SoundId, by: string, viaMeTab = false) => {
@@ -229,9 +231,11 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
   );
   /** Set once the sheet or a game screen has opened since I last set off for the machine. */
   let covered = false;
-  /** The sheet or a game screen is opening: the popup goes, and a walk to the machine is off. */
+  /** The sheet or a game screen is opening: the popup goes, and a walk to the machine or a Plot no longer opens one. */
   function cover() {
     covered = true;
+    gardenAsk++;
+    garden?.cancel();
     popups.close();
   }
   function openSheet() {
@@ -419,7 +423,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     const ask = ++gardenAsk;
     void import("./garden/ui").then((m) => {
       if (closed || ask !== gardenAsk) return;
-      garden ??= m.gardenUi({ roomId, popups, view: () => view, walking: (uid) => scene.walking(uid), target: thing });
+      garden ??= m.gardenUi({ roomId, popups, view: () => onScreen, walking: (uid) => scene.walking(uid), target: thing });
       garden.use(t);
     }, (e) => console.warn("The Garden didn't load:", e));
   }
@@ -580,6 +584,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     sounds.radio(mine ? radioFor(mine, view.radio) : null);
     let shown = devHolds ? devHolds(view) : view;
     if (import.meta.env.DEV) shown = angler?.overlay(shown) ?? shown;
+    onScreen = shown;
     sounds.weather(!document.hidden || pip ? shown.weather : null);
     scene.update(shown, sel, now);
     strip.update(view, sel, now);

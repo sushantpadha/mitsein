@@ -1,5 +1,5 @@
 // What someone just did at a Plot, told from the change between two views, so no extra write is needed. Pure.
-import type { RoomView } from "../view-model";
+import type { MemberView, RoomView } from "../view-model";
 import { boosts, type PlotView } from "./growth";
 import { plotSpot, PLOTS } from "./layout";
 
@@ -14,6 +14,17 @@ export interface Chore {
 
 /** Two at one Plot stand side by side, within this of its spot. */
 export const AT_PLOT = 40;
+
+/** This close counts as standing on the spot. */
+const ON_SPOT = 4;
+
+/**
+ * Whether `m` is already at `spot` in the Garden, or on the way there: nobody need send them again. With the spot taken
+ * they stand beside it, so their Place being the spot counts too.
+ */
+export function standsAt({ where, place }: Pick<MemberView, "where" | "place">, spot: { x: number; y: number }) {
+  return where.scene === "garden" && ((place?.x === spot.x && place.y === spot.y) || Math.hypot(where.at.x - spot.x, where.at.y - spot.y) <= ON_SPOT);
+}
 
 /** Of those standing by Plot `i` whom `who` allows: the nearest, then the latest to come. */
 function by(view: RoomView, i: number, who: (uid: string) => boolean = () => true) {

@@ -279,12 +279,12 @@ export function gardenScene(on: GardenHandlers): Garden {
       Object.assign(pondBtn.style, { left: `${POND.x}px`, top: `${POND.y}px`, width: `${POND.w}px`, height: `${POND.h}px` });
       const anglers = view.members.filter((m) => m.where.pose === "fish").map((m) => (m.isMe ? "you" : m.name));
       pondBtn.setAttribute("aria-label", `Pond${anglers.length ? `. Fishing: ${anglers.join(" and ")}` : ""}`);
-      chest.setAttribute("aria-label", `Pantry, ${view.pantry.length} items`);
+      chest.setAttribute("aria-label", `Pantry, ${view.pantry.length} ${view.pantry.length === 1 ? "item" : "items"}`);
       view.plots.forEach((p, i) => {
         const el = plots[i], b = plotBox(PLOTS[i]);
         // Where it is follows the layout, which `?edit` can move.
         Object.assign(el.style, { left: `${b.x0}px`, top: `${b.y0}px`, width: `${b.x1 - b.x0}px`, height: `${b.y1 - b.y0}px`, zIndex: String(floorZ(b.y1)) });
-        const wet = view.weather === "rain" || (!!p && p.wateredOn === view.day);
+        const wet = view.weather === "rain" || p?.watered === "water";
         const key = JSON.stringify([p?.kind, p?.stage, wet]);
         if (key === keys[i]) return;
         keys[i] = key;

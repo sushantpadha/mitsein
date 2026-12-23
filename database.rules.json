@@ -376,11 +376,11 @@
               ".validate": "newData.isNumber() && newData.val() >= 0"
             },
             "boost": {
-              ".write": "auth != null && root.child('rooms').child($roomId).child('members').child(auth.uid).exists() && data.parent().exists() && newData.parent().child('wateredOn').val() != data.parent().child('wateredOn').val()",
+              ".write": "auth != null && root.child('rooms').child($roomId).child('members').child(auth.uid).exists() && data.parent().exists() && newData.exists() && newData.parent().child('wateredOn').exists() && (!data.parent().child('wateredOn').exists() || newData.parent().child('wateredOn').val() > data.parent().child('wateredOn').val())",
               ".validate": "newData.isNumber() && newData.val() > (data.exists() ? data.val() : 0) && newData.val() <= (data.exists() ? data.val() : 0) + (data.parent().child('by').val() == auth.uid ? 20 : 30)"
             },
             "wateredOn": {
-              ".write": "auth != null && root.child('rooms').child($roomId).child('members').child(auth.uid).exists() && data.parent().exists() && newData.val() != data.val() && (newData.parent().child('boost').exists() ? newData.parent().child('boost').val() : 0) > (data.parent().child('boost').exists() ? data.parent().child('boost').val() : 0)",
+              ".write": "auth != null && root.child('rooms').child($roomId).child('members').child(auth.uid).exists() && data.parent().exists() && newData.exists() && (!data.exists() || newData.val() > data.val()) && (newData.parent().child('boost').exists() ? newData.parent().child('boost').val() : 0) > (data.parent().child('boost').exists() ? data.parent().child('boost').val() : 0)",
               ".validate": "newData.isString() && newData.val().matches(/^20[0-9][0-9]-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$/)"
             },
             "$other": {

@@ -141,10 +141,11 @@ async function logFocus({ roomId, clock, people }: Stage, minutes: number) {
   for (let left = minutes; left > 0; left -= 180) {
     const run = Math.min(180, left);
     await bob.client.setTimerLengths(roomId, run, 5);
+    // The run ends now, not later: a stop dated ahead would keep sending `bob` back to his Desk.
+    clock.advance(-run * MIN);
     await bob.client.startFocus(roomId);
     clock.advance(run * MIN);
     await bob.client.stopTimer(roomId);
-    clock.advance(-run * MIN);
   }
   await bob.client.setTimerLengths(roomId, 25, 5);
 }
@@ -360,13 +361,15 @@ export const scenes: Scene[] = [
   plots("garden-ripe", "Ripe crops, and the Harvest bubble", ripe, ['[data-thing="plot-2"]', ".popup-bubble"]),
   plots(
     "garden-watered",
-    "Watered and rained-on crops",
+    "A watered crop, the day after rain",
     async (s) => {
       const { roomId, clock, keepOnline, people: { alice, bob } } = s;
-      // Planted the day before a rainy one.
-      clock.set(Date.parse(`${addDays(dayWith(roomId, "spring", "rain"), -1)}T14:00:00`));
+      // A rainy day followed by a dry one: planted before the rain, watered after it.
+      let rain = dayWith(roomId, "spring", "rain");
+      while (weatherOn(roomId, addDays(rain, 1)) === "rain") rain = addDays(rain, 1);
+      clock.set(Date.parse(`${addDays(rain, -1)}T14:00:00`));
       await everyStage(s);
-      clock.advance(24 * HOUR);
+      clock.advance(48 * HOUR);
       await keepOnline();
       const made = await bob.store.get(`rooms/${roomId}/plots`);
       await alice.client.water(roomId, 1, made[1].id);
