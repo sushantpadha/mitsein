@@ -86,6 +86,10 @@ A new sprite needs no registration if it is made with `pix()` and exported, howe
 
 The Effects section at the bottom of the panel triggers every sound and visual effect by hand, on the Character picked in "On". The ♪ buttons play each sound. Drinking, Tilting, Kick, and Kiss or Hug (to the second pick) play once. The Drink and presence menus, Cooled and Blushing hold until changed or "Clear holds"; a held Drink shows its steam or condensation. Held effects change only your own screen, never Firebase. The section uses the real scene and sound code, so what you see is what the Room does.
 
+### World
+
+The World section holds the date, season, weather and Lighting on your own screen only. A held date or season brings that day's weather unless a weather is held too.
+
 ### Hand it to an agent
 
 "Copy for Claude" copies one plain-text block to the clipboard. It lists every changed value written as the code it replaces (for example `mug: [31, 11],` or `let SIT_IN = 15;`), grouped by file, then every repainted sprite as the `pix()` call that replaces it, then every note with its item and position. Paste the block into chat and the agent applies it.

@@ -1,0 +1,34 @@
+// Dev-only World section of the Layout Editor: hold the date, season, weather and Lighting on this screen only
+// (applyHolds lays them over the view). A later control is one more row in `selects`, and a field of Holds.
+import { seasonNames, weatherNames } from "./content/weather";
+import { h } from "./dom";
+import type { Holds } from "./effect-holds";
+
+const lights = { dawn: "Dawn", day: "Day", dusk: "Dusk", night: "Night" };
+const selects: { key: "season" | "weather" | "light"; label: string; options: Record<string, string> }[] = [
+  { key: "season", label: "Season", options: seasonNames },
+  { key: "weather", label: "Weather", options: weatherNames },
+  { key: "light", label: "Lighting", options: lights },
+];
+
+export function worldSection(hold: (holds: Holds) => void): HTMLElement {
+  const holds: Record<string, string> = {};
+  const set = (key: string, value: string) => {
+    if (value) holds[key] = value;
+    else delete holds[key];
+    hold({ ...holds } as Holds);
+  };
+  const controls = selects.map(({ key, label, options }) => {
+    const el = h("select", { "aria-label": `Held ${label.toLowerCase()}` }, h("option", { value: "" }, `${label}: real`), ...Object.entries(options).map(([v, text]) => h("option", { value: v }, text)));
+    el.addEventListener("change", () => set(key, el.value));
+    return el;
+  });
+  const date = h("input", { type: "date", "aria-label": "Held date" });
+  date.addEventListener("change", () => set("day", date.value));
+  const clear = () => {
+    for (const c of [...controls, date]) c.value = "";
+    for (const k of Object.keys(holds)) delete holds[k];
+    hold({});
+  };
+  return h("div", { style: { display: "flex", flexWrap: "wrap", gap: "2px" } }, ...controls, date, h("button", { type: "button", onclick: clear }, "Clear world"));
+}

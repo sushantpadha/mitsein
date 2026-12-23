@@ -1,7 +1,8 @@
 // Pure: which sound plays, how loud and where, from the event and my settings.
+import type { Weather } from "./content/weather";
 import type { Timer } from "./timers";
 
-export const soundIds = ["sip", "pour", "fill", "actionSent", "actionReceived", "reaction", "kiss", "hug", "kick", "block", "crash", "focusStart", "focusEnd", "breakStart", "breakEnd", "chat", "join", "leave", "hop", "bonk", "pickup", "revive"] as const;
+export const soundIds = ["sip", "pour", "fill", "actionSent", "actionReceived", "reaction", "kiss", "hug", "kick", "block", "crash", "focusStart", "focusEnd", "breakStart", "breakEnd", "chat", "join", "leave", "hop", "bonk", "pickup", "revive", "weather"] as const;
 export type SoundId = (typeof soundIds)[number];
 export const soundLabels: Record<SoundId, string> = {
   sip: "Sip",
@@ -26,6 +27,7 @@ export const soundLabels: Record<SoundId, string> = {
   bonk: "Desk Hop: knocked",
   pickup: "Desk Hop: pickup",
   revive: "Desk Hop: revive",
+  weather: "Rain and wind outside",
 };
 
 export const groups = ["effects", "music", "ambient"] as const;
@@ -45,6 +47,18 @@ export const defaultSettings = (): SoundSettings => ({ volume: 0.3, groups: { ef
 /** Music and ambient loops play only during my own Focus, on this device, when their toggle is on and the volume is up. */
 /** Music plays in my Focus or on my Radio Break; the ambient loop only in my Focus. */
 export const bedPlays = (group: "music" | "ambient", s: SoundSettings, myFocus: boolean, radio = false) => (myFocus || (radio && group === "music")) && s.groups[group] && s.volume > 0;
+
+/** The weather you can hear, by its loop in public/audio; snow and the rest are silent. */
+const weatherLoops: Partial<Record<Weather, "rain" | "wind">> = { rain: "rain", wind: "wind" };
+/** How loud the weather is under the master volume. */
+export const WEATHER_GAIN = 0.35;
+
+/** The loop for the weather outside, if it may be heard now: an effect, silent in my Focus and while hidden. */
+export function weatherSound(weather: Weather | null, s: SoundSettings, myFocus: boolean, visible: boolean) {
+  const loop = weather && weatherLoops[weather];
+  if (!loop || myFocus || !visible || !s.groups.effects || s.off.includes("weather") || s.volume <= 0) return null;
+  return { loop, volume: Math.min(1, s.volume) * WEATHER_GAIN };
+}
 
 /** How much quieter other Members are. */
 export const OTHERS_GAIN = 0.5;

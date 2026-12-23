@@ -8,6 +8,7 @@ How the code is laid out, how to test it, and the traps that have bitten past se
 - **Desk keys are numeric**, so a Room's `desks` can come back as an array. Treat it generically.
 - **A CSS `transform` on `.character` breaks the idle animation.** Mirror the Desk element or the inner `svg`s instead.
 - **A Focus that rolls into its Break is stored as an ended Focus.** `setBreakActivity` and `kickFootball` rewrite it as a Break in the same write, and the Football rule checks the timer after the write.
+- **A `.validate` rule doesn't run on a delete.** A value that must never change needs the guard in a `.write` above it (`meta/tz`).
 - **Only one Vite dev server per project.** A second one exits with "Found another Vite dev process". Serve any prototype page from the `dev:emu` server. `check:sandbox` makes its server through Vite's API, which takes no lock.
 - **The emulator keeps old rules** until they are pushed. `scripts/doctor.sh` detects this and prints the fix.
 - **Match Playwright role names exactly.** `getByRole` matches substrings unless you pass `exact: true`.
@@ -35,6 +36,8 @@ Anchor things where they touch the floor: centre a rug on the Couch's feet, not 
 | `src/working-on.ts` | Cleans the "Working on" line (`members/$uid/workingOn`) and shortens it for the Desk sign. Pure. |
 | `src/together.ts` | Together time from the Focus log (`focusLog/$uid/f<start>`, kept 8 days). Every timer write logs the Focus it ends first, in `myTimer`. Pure. |
 | `src/focus-plant.ts` | The Focus Plant's growth stage from the Room's `focusTotal` minutes. Only the write that creates a log entry adds to it. Pure. |
+| `src/calendar.ts`, `src/content/weather.ts` | The Room's day, weekday, week, season and weather from `now` and `meta/tz` (`view.day`, `.season`, `.weather`); nothing is stored. Seasons count from `SEASON_EPOCH`. The tables: weights, names, window colours. |
+| `src/weather-view.ts`, `src/world-controls.ts` | Draws season and weather in slots a backdrop places over a window or a whole scene. The dev-only World controls (`?edit`), held through `applyHolds`. |
 | `src/radio.ts` | The Lofi track list, and which track a Radio listener hears (`radio`, tied to one Break by its `endsAt`). Pure. |
 | `src/room-alerts.ts` | Opt-in alerts (Online, Break, Invitation) from the previous and next view. Per-device choices in localStorage. |
 | `src/arcade-scores.ts`, `src/lighting.ts` | The Arcade's high-score lines, and the Lighting phase from the local clock. Pure. |

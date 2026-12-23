@@ -50,7 +50,7 @@
         ".read": "auth != null && data.child('members').child(auth.uid).exists()",
         ".write": "auth != null && ((!data.exists() && newData.child('desks/0').val() == auth.uid && !newData.child('desks/1').exists() && !newData.child('desks/2').exists() && !newData.child('desks/3').exists()) || (!newData.exists() && data.child('members').child(auth.uid).exists() && (!data.child('desks/0').exists() || data.child('desks/0').val() == auth.uid) && (!data.child('desks/1').exists() || data.child('desks/1').val() == auth.uid) && (!data.child('desks/2').exists() || data.child('desks/2').val() == auth.uid) && (!data.child('desks/3').exists() || data.child('desks/3').val() == auth.uid)))",
         "meta": {
-          ".write": "auth != null && data.parent().child('members').child(auth.uid).exists()",
+          ".write": "auth != null && data.parent().child('members').child(auth.uid).exists() && (!data.child('tz').exists() || newData.child('tz').val() == data.child('tz').val())",
           ".validate": "newData.hasChildren(['name', 'createdAt', 'joinKey'])",
           "name": {
             ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 60"
@@ -60,6 +60,9 @@
           },
           "joinKey": {
             ".validate": "newData.isString() && newData.val().length >= 8"
+          },
+          "tz": {
+            ".validate": "newData.isString() && newData.val().matches(/^[A-Za-z0-9_\\/+-]+$/) && newData.val().length <= 64 && (!data.exists() || newData.val() == data.val())"
           },
           "theme": {
             ".validate": "newData.val() == 'lofi' || newData.val() == 'office' || newData.val() == 'christmas' || newData.val() == 'beach'"

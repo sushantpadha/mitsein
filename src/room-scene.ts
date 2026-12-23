@@ -17,6 +17,7 @@ import { plantLabel, plantStage } from "./focus-plant";
 import { radioFor, trackLabel } from "./radio";
 import { lightPhase } from "./lighting";
 import { applyLighting, memberColor, memberStyle } from "./theme";
+import { paintWeather, weatherSlot } from "./weather-view";
 import { drinkInfo, drinkName, drinkOf, type DrinkKind } from "./drinks";
 import { findPath } from "./paths";
 import { roomFloor, type Where } from "./places";
@@ -199,6 +200,9 @@ const rug = (style: Record<string, string>) => {
   return el;
 };
 const WIN = { x: 52, y: 4, w: 72, h: 28 };
+const OFFICE_WIN = { x: 28, y: 7, w: 20, h: 22 };
+/** The ledge along the foot of a window, over its frame. */
+const sillOf = (w: typeof WIN) => ({ x: w.x, y: w.y + w.h - 2, w: w.w, h: 4 });
 /** Theme A, Lofi night: planks, wall, a night window with moon and skyline, string lights, rug. */
 function backdrop() {
   const buildings: [number, number, number][] = [[0, 9, 12], [8, 7, 18], [14, 10, 9], [23, 6, 21], [28, 9, 14], [36, 7, 11], [42, 8, 19], [49, 6, 8], [54, 9, 16], [62, 10, 12]]; // x, width, height
@@ -207,6 +211,7 @@ function backdrop() {
     bg({ left: "0", top: "0", width: `${ROOM_W}px`, height: `${WALL}px`, background: "#3a2f4f", borderBottom: "2px solid #2a2238" }),
     bg({ left: `${WIN.x}px`, top: `${WIN.y}px`, width: `${WIN.w}px`, height: `${WIN.h}px`, background: "linear-gradient(#141a40,#3b3170 65%,#b0607a)" }),
     bg({ left: "104px", top: "6px", width: "6px", height: "6px", borderRadius: "50%", background: "#fff3c4", boxShadow: "0 0 6px #fff3c4" }),
+    weatherSlot("sky", WIN, "lofi"),
     ...buildings.flatMap(([x, w, hh], i) => [
       bg({ left: `${WIN.x + x}px`, top: `${WIN.y + WIN.h - hh}px`, width: `${w}px`, height: `${hh}px`, background: i % 2 ? "#1b1733" : "#221d3d" }),
       bg({
@@ -215,8 +220,11 @@ function backdrop() {
         opacity: String(0.35 + (i % 3) * 0.15), maskImage: `linear-gradient(${90 + i * 37}deg,#000 30%,transparent 55%,#000 80%)`,
       }),
     ]),
+    weatherSlot("air", WIN, "lofi"),
     bg({ left: `${WIN.x - 2}px`, top: `${WIN.y - 2}px`, width: `${WIN.w + 4}px`, height: `${WIN.h + 4}px`, border: "2px solid #c9a27a" }),
     bg({ left: `${WIN.x + WIN.w / 2 - 1}px`, top: `${WIN.y}px`, width: "2px", height: `${WIN.h}px`, background: "#c9a27a" }),
+    weatherSlot("sill", sillOf(WIN), "lofi"),
+    weatherSlot("label", WIN, "lofi"),
     bg({ left: "4px", top: "1px", width: "168px", height: "2px", background: "repeating-linear-gradient(90deg,#ffd34d 0 1px,transparent 1px 9px,#f58fa8 9px 10px,transparent 10px 18px)" }),
     // The rug centres on the Couch's feet, not its drawing.
     rug({ left: `${COUCH.x - 10}px`, top: `${COUCH.feet - 13}px`, width: `${COUCH.w + 20}px`, height: "26px", borderRadius: "50%", background: "#7a4b6b", boxShadow: "inset 0 0 0 2px #9b6589" }),
@@ -233,8 +241,14 @@ function office() {
     // The company sign, centred on the wall where Lofi night has its window.
     bg({ left: `${WIN.x}px`, top: "5px", width: `${WIN.w}px`, height: "15px", background: "#2f4a6b", boxShadow: "inset 0 0 0 1px #1f3550, 0 1px 0 #a99c80" }),
     h("div", { class: "bg office-sign", style: { left: `${WIN.x}px`, top: "6px", width: `${WIN.w}px` } }, h("b", {}, "PUNDER MEOWFFLIN"), h("span", {}, "paper co. · est. purr")),
-    // Window with blinds, left of the sign.
-    bg({ left: "27px", top: "6px", width: "20px", height: "22px", background: "repeating-linear-gradient(#eee8da 0 2px,#c9c1ae 2px 3px),linear-gradient(#9cc9ea,#d6ebf7)", border: "1px solid #8d96a0" }),
+    // Window with its blinds drawn halfway up, left of the sign.
+    bg({ left: `${OFFICE_WIN.x}px`, top: `${OFFICE_WIN.y}px`, width: `${OFFICE_WIN.w}px`, height: `${OFFICE_WIN.h}px`, background: "linear-gradient(#9cc9ea,#d6ebf7)" }),
+    weatherSlot("sky", OFFICE_WIN, "office"),
+    weatherSlot("air", OFFICE_WIN, "office"),
+    bg({ left: `${OFFICE_WIN.x}px`, top: `${OFFICE_WIN.y}px`, width: `${OFFICE_WIN.w}px`, height: "6px", background: "repeating-linear-gradient(#eee8da 0 2px,#c9c1ae 2px 3px)" }),
+    bg({ left: `${OFFICE_WIN.x - 1}px`, top: `${OFFICE_WIN.y - 1}px`, width: `${OFFICE_WIN.w + 2}px`, height: `${OFFICE_WIN.h + 2}px`, border: "1px solid #8d96a0" }),
+    weatherSlot("sill", sillOf(OFFICE_WIN), "office"),
+    weatherSlot("label", OFFICE_WIN, "office"),
     // Whiteboard with marker scribbles, right of the sign.
     bg({ left: "128px", top: "7px", width: "22px", height: "15px", background: "#f6f7f4", border: "1px solid #9aa1a8" }),
     bg({ left: "131px", top: "10px", width: "12px", height: "1px", background: "#3b6fb6" }),
@@ -250,17 +264,20 @@ function office() {
 }
 /** Theme C, Cold Christmas: snowy mountain window with garland and bow, baubles along the wall, red rug. */
 function christmas() {
-  const win = (style: Record<string, string>, cls = "") => h("div", { class: `bg ${cls}`, style: { left: `${WIN.x}px`, top: `${WIN.y}px`, width: `${WIN.w}px`, height: `${WIN.h}px`, ...style } });
+  const win = (style: Record<string, string>) => h("div", { class: "bg", style: { left: `${WIN.x}px`, top: `${WIN.y}px`, width: `${WIN.w}px`, height: `${WIN.h}px`, ...style } });
   return [
     bg({ inset: "0", background: "repeating-linear-gradient(90deg,#6e6470 0 15px,#625963 15px 16px)" }),
     bg({ left: "0", top: "0", width: `${ROOM_W}px`, height: `${WALL}px`, background: "repeating-linear-gradient(90deg,#4f6585 0 7px,#475b79 7px 8px)", borderBottom: "2px solid #2c3850" }),
     win({ background: "linear-gradient(#1b2a4e,#4d6a99 70%,#9cb6d8)" }),
+    weatherSlot("sky", WIN, "christmas"),
     win({ background: "#7f93b8", clipPath: "polygon(0 70%,18% 30%,30% 52%,46% 14%,62% 48%,74% 26%,100% 66%,100% 100%,0 100%)" }),
     win({ background: "#f4f8ff", clipPath: "polygon(14% 38%,18% 30%,22% 38%,20% 36%,18% 40%,16% 36%,41% 24%,46% 14%,51% 24%,48% 22%,46% 27%,43% 22%,71% 32%,74% 26%,78% 32%,76% 31%,74% 34%,72% 31%)" }),
     win({ background: "#e9f0fb", clipPath: "polygon(0 82%,25% 74%,55% 80%,80% 72%,100% 78%,100% 100%,0 100%)" }),
-    win({}, "snow"),
+    weatherSlot("air", WIN, "christmas"),
     bg({ left: `${WIN.x - 2}px`, top: `${WIN.y - 2}px`, width: `${WIN.w + 4}px`, height: `${WIN.h + 4}px`, border: "2px solid #e8e2d6" }),
     bg({ left: `${WIN.x + WIN.w / 2 - 1}px`, top: `${WIN.y}px`, width: "2px", height: `${WIN.h}px`, background: "#e8e2d6" }),
+    weatherSlot("sill", sillOf(WIN), "christmas"),
+    weatherSlot("label", WIN, "christmas"),
     bg({ left: `${WIN.x - 4}px`, top: `${WIN.y - 4}px`, width: `${WIN.w + 8}px`, height: `${WIN.h + 8}px`, border: "2px dotted #2f7a46", outline: "1px dotted #ffd34d", outlineOffset: "-1px" }),
     bg({ left: "85px", top: "0px", width: "6px", height: "4px", background: "radial-gradient(circle at 25% 50%,#e5484d 1.4px,transparent 1.6px),radial-gradient(circle at 75% 50%,#e5484d 1.4px,transparent 1.6px)" }),
     bg({ left: "0", top: "0", width: `${ROOM_W}px`, height: "3px", background: "repeating-linear-gradient(90deg,#2f7a46 0 4px,#3d9156 4px 8px)" }),
@@ -276,12 +293,17 @@ function beach() {
     bg({ inset: "0", background: "repeating-conic-gradient(#e3c68b 0 25%,transparent 0 100%) 0 0/9px 7px, repeating-conic-gradient(#f6e2b6 0 25%,transparent 0 100%) 4px 3px/11px 9px", opacity: "0.6" }),
     bg({ left: "0", top: "0", width: `${ROOM_W}px`, height: "14px", background: "linear-gradient(#f7b58a,#ffd9a8)" }),
     bg({ left: "80px", top: "8px", width: "16px", height: "8px", borderRadius: "8px 8px 0 0", background: "#ffe08a" }),
+    weatherSlot("sky", { x: 0, y: 0, w: ROOM_W, h: 14 }, "beach"),
     bg({ left: "0", top: "14px", width: `${ROOM_W}px`, height: "24px", background: "linear-gradient(#3b93bf,#5fbfd2 80%,#8fd8de)" }),
+    weatherSlot("veil", { x: 0, y: 14, w: ROOM_W, h: 24 }, "beach"),
     bg({ left: "0", top: "17px", width: `${ROOM_W}px`, height: "1px", background: "repeating-linear-gradient(90deg,transparent 0 10px,#cdeff5 10px 14px,transparent 14px 23px)", opacity: "0.6" }),
     bg({ left: "0", top: "37px", width: `${ROOM_W}px`, height: "2px", background: "#f4fbfb" }),
     h("div", { class: "bg wave", style: { left: "0", top: "35px", width: `${ROOM_W}px`, height: "3px" } }),
     h("div", { class: "bg wave", style: { left: "0", top: "35px", width: `${ROOM_W}px`, height: "3px", animationDelay: "3.7s", backgroundPosition: "7px 0" } }),
     bg({ left: "0", top: "39px", width: `${ROOM_W}px`, height: "3px", background: "linear-gradient(#d7bb83,transparent)" }),
+    weatherSlot("air", { x: 0, y: 0, w: ROOM_W, h: 38 }, "beach"),
+    weatherSlot("sill", { x: 0, y: 38, w: ROOM_W, h: 5 }, "beach"),
+    weatherSlot("label", { x: 0, y: 0, w: ROOM_W, h: 38 }, "beach"),
     rug({ left: `${COUCH.x - 10}px`, top: `${COUCH.feet - 13}px`, width: `${COUCH.w + 20}px`, height: "26px", borderRadius: "2px", background: "repeating-linear-gradient(90deg,#e5484d 0 6px,#fbf5ef 6px 12px)" }),
     bg({ inset: "0", background: "radial-gradient(circle at 50% 0%,rgba(255,200,140,.3),transparent 60%)", mixBlendMode: "screen", zIndex: "999", pointerEvents: "none" }),
   ];
@@ -1025,6 +1047,7 @@ export function createScene(handlers: SceneHandlers) {
         el.prepend(...bgEls);
         el.dataset.theme = theme;
       }
+      paintWeather(el, view);
       const seen = new Set<string>();
       for (const m of view.members) {
         seen.add(m.uid);
@@ -1205,7 +1228,7 @@ export function createScene(handlers: SceneHandlers) {
       radio.setAttribute("aria-label", hearing ? `Radio: ${trackLabel(hearing.track)}. Choose track` : me?.timer.phase === "break" ? "Radio. Choose track" : "Radio");
       radio.title = hearing ? `Radio: ${trackLabel(hearing.track)}` : "Radio";
       arcade.setAttribute("aria-label", myGamer() ? "Pick a minigame" : "Arcade: high scores");
-      const lit = lightPhase(new Date(now));
+      const lit = (view.light ?? lightPhase(new Date(now)));
       const phase = `light light-${lit}`;
       if (light.className !== phase) light.className = phase;
       applyLighting(lit);

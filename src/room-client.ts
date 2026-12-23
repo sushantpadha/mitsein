@@ -1,4 +1,5 @@
 // The only module that knows about Rooms. It reads and writes them through a Store (Firebase or in memory).
+import { deviceZone } from "./calendar";
 import { EXISTS, increment, serverTimestamp, type Expect, type Store } from "./store";
 import { cleanWorkingOn } from "./working-on";
 import { endingFocus, LOG_KEEP, type FocusLog } from "./together";
@@ -49,7 +50,7 @@ export type RawEvent =
   | { type: "reaction"; from: string; to: string; kind: ReactionKind; at: number; replyTo: string };
 
 export interface RawRoom {
-  meta: { name: string; createdAt: number; joinKey: string; theme?: RoomTheme; jamLink?: string };
+  meta: { name: string; createdAt: number; joinKey: string; theme?: RoomTheme; jamLink?: string; /** The IANA zone the Room's dates are in. Set once. */ tz?: string };
   desks: Record<string, string> | string[];
   members: Record<string, RawMember>;
   connections?: Record<string, Record<string, RawConnection>>;
@@ -123,6 +124,8 @@ export interface RawHop {
 export type RoomTheme = "lofi" | "office" | "christmas" | "beach";
 
 export interface RoomState {
+  /** Which Room; the client sets it, and the weather is seeded by it. */
+  roomId?: string;
   room: RawRoom | null;
   profiles: Record<string, Profile>;
 }
@@ -191,7 +194,7 @@ export interface SignedIn {
   currentUser: { uid: string; displayName: string | null; email: string | null } | null;
 }
 
-export function roomClient(auth: SignedIn, store: Store) {
+export function roomClient(auth: SignedIn, store: Store, zone: () => string | undefined = deviceZone) {
   const uid = () => {
     const u = auth.currentUser;
     if (!u) throw new Error("not signed in");
@@ -258,9 +261,10 @@ export function roomClient(auth: SignedIn, store: Store) {
       const me = uid();
       const roomId = store.newKey("rooms");
       const joinKey = newJoinKey();
+      const tz = zone();
       await store.update({
         [`rooms/${roomId}`]: {
-          meta: { name, createdAt: serverTimestamp(), joinKey },
+          meta: { name, createdAt: serverTimestamp(), joinKey, ...(tz ? { tz } : {}) },
           desks: { 0: me },
           members: { [me]: { desk: "0", joinedAt: serverTimestamp(), joinKey } },
           mugs: { [me]: { level: MUG_FULL, refilledAt: serverTimestamp(), drink: "coffee" } },
@@ -530,6 +534,13 @@ export function roomClient(auth: SignedIn, store: Store) {
         },
       };
       presences.set(roomId, presence);
+      // A Room from before time zones takes its first opener's. The transaction and the rules keep the first.
+      const tz = zone(), path = `rooms/${roomId}/meta/tz`;
+      if (tz)
+        void store
+          .get(path)
+          .then((old) => (old === null ? store.transaction(path, (v) => (v === null ? tz : undefined)) : undefined))
+          .catch(() => {}); // not a Member, or another device got there first
       return presence;
     },
 
@@ -686,7 +697,7 @@ export function roomClient(auth: SignedIn, store: Store) {
 
     /** Streams the raw Room state plus every Member's profile. Returns unsubscribe. */
     subscribe(roomId: string, onState: (s: RoomState) => void, onError: (e: Error) => void = () => {}) {
-      const state: RoomState = { room: null, profiles: {} };
+      const state: RoomState = { roomId, room: null, profiles: {} };
       const profileSubs = new Map<string, () => void>();
       let loaded = false;
       const emit = () => {

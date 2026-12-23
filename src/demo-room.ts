@@ -15,6 +15,7 @@ const VISITOR = "demo-visitor";
 export function demoRoom() {
   const start = now();
   const state: RoomState = {
+    roomId: "demo",
     profiles: {
       [ANA]: { name: "Ana", character: { base: "cat", tint: "#f2c48d", head: "bow", face: "", neck: "" } },
       [KAI]: { name: "Kai", character: { base: "octopus", tint: "#5fb7e5", head: "", face: "glasses", neck: "scarf" } },
