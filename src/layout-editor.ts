@@ -5,6 +5,7 @@
 import { deskProps, icons, partyArt } from "./assets";
 import { deskLayout, DESK_H, propPlaces, ROOM_H, ROOM_W, WALL } from "./desk-layout";
 import { findPath, TOP } from "./paths";
+import { REACH, roomThings, thingsOnScreen } from "./things";
 import { roomFloor, spotAt } from "./places";
 import type { RoomTheme } from "./room-client";
 import { h } from "./dom";
@@ -86,7 +87,7 @@ const SVGNS = "http://www.w3.org/2000/svg";
 const LAYERS = {
   furniture: "Furniture", spots: "Standing spots and cups",
   COUCH_BLOCK: "Couch block", FLOOR_EDGE: "Football floor", KICK: "Kick range", wall: "WALL", walkup: "Walk-up route",
-  blocked: "Blocked areas", path: "Path to pointer",
+  blocked: "Blocked areas", path: "Path to pointer", taps: "Tap targets and where to stand",
 } as Record<string, string>;
 const LABEL: Record<string, string> = { FLOOR_EDGE: "footballFloor" };
 
@@ -135,7 +136,7 @@ export function attachEditor(scene: HTMLElement, extra?: HTMLElement) {
     } catch {}
     render();
   };
-  const show = new Set(Object.keys(LAYERS).filter((l) => !["spots", "blocked", "path"].includes(l)));
+  const show = new Set(Object.keys(LAYERS).filter((l) => !["spots", "blocked", "path", "taps"].includes(l)));
   let noting = false;
   let dragging = false;
   const narrow = matchMedia("(max-width: 600px)").matches, coarse = matchMedia("(pointer: coarse)").matches;
@@ -336,14 +337,36 @@ export function attachEditor(scene: HTMLElement, extra?: HTMLElement) {
     walkLine.setAttribute("points", findPath(floor, from, to).map((p) => `${p.x + 8},${p.y + 15}`).join(" "));
   });
 
+  /** Each thing's tap box, the reach around it at this size, and where a Character stands to use it (at its feet). */
+  const drawThings = () => {
+    const c = thingsOnScreen(scene);
+    if (!c) return;
+    const r = REACH / (scene.getBoundingClientRect().width / ROOM_W);
+    const rect = (x: number, y: number, w: number, hh: number, extra: Record<string, string>) => {
+      const el = document.createElementNS(SVGNS, "rect");
+      for (const [k, v] of Object.entries({ x, y, width: w, height: hh, fill: "none", stroke: "#f6f", "stroke-width": "0.5", ...extra })) el.setAttribute(k, String(v));
+      overlay.append(el);
+    };
+    for (const t of roomThings) {
+      const b = t.box(c);
+      rect(b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0, {});
+      rect(b.x0 - r, b.y0 - r, b.x1 - b.x0 + 2 * r, b.y1 - b.y0 + 2 * r, { rx: String(r), "stroke-width": "0.3", "stroke-dasharray": "1 1" });
+      overlay.append(text(b.x0, b.y1 + 3, t.label, "#f6f"));
+      for (const p of t.spots(c)) rect(p.x + 6, p.y + 14, 4, 2, { fill: "#f6f" });
+    }
+  };
+
   const render = () => (drawOverlay(), drawPanel());
   function drawOverlay() {
+    // Notes and paint click the sprites themselves.
+    scene.toggleAttribute("data-picking", noting || painter.on);
     overlay.replaceChildren();
     grabs.replaceChildren();
     const ctx = context(), db = ctx.desksBottom;
     if (current === "room") {
       if (show.has("blocked")) drawBlocked();
       if (show.has("path")) overlay.append(walkLine);
+      if (show.has("taps")) drawThings();
       if (show.has("wall")) overlay.append(line(0, WALL, ROOM_W, WALL, "#7cf"), text(2, WALL - 1, `WALL ${WALL}`, "#7cf"));
       if (show.has("walkup")) overlay.append(line(0, db - 12, ROOM_W, db - 12, "#fd6", { "stroke-dasharray": "2 1" }), text(2, db - 13, `walk-up front ${db - 12} (desksBottom - 12)`, "#fd6"));
       for (const n of saved.notes) {

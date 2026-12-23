@@ -20,7 +20,7 @@ export interface RawTimer {
   changedAt?: number;
 }
 
-export type BreakActivity = "couch" | "football" | "stand" | "arcade" | "tower" | "hop" | "radio";
+export type BreakActivity = "couch" | "football" | "stand" | "arcade" | "tower" | "hop" | "radio" | "desk";
 /** At the Arcade: picking a minigame ("arcade") or playing one. */
 export const atArcade = (a: BreakActivity | undefined) => a === "arcade" || a === "tower" || a === "hop";
 

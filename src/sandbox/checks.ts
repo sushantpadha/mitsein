@@ -1,6 +1,12 @@
 // What `npm run check:sandbox` asks each scene's page, besides watching its console and requests.
 // A new page-side check is a function here returning its problems.
 
+import { ROOM_W } from "../desk-layout";
+import { nearest } from "../paths";
+import { roomFloor } from "../places";
+import type { RoomTheme } from "../room-client";
+import { pickThing, REACH, roomThings, thingsOnScreen } from "../things";
+
 const CONTROLS = 'button, a[href], input:not([type="hidden"]), select, textarea, summary, [role="button"], [tabindex]';
 
 /** Visible text, leaving out what's hidden from assistive technology. */
@@ -38,4 +44,35 @@ function popupsOffScreen() {
   });
 }
 
-export const pageChecks: (() => string[])[] = [unlabelled, popupsOffScreen];
+/** Every thing in the scene can be walked to, and a tap on its centre means it. */
+function things() {
+  const scene = document.querySelector<HTMLElement>(".room-screen .scene");
+  if (!scene) return [];
+  const c = thingsOnScreen(scene);
+  if (!c) return ["no things to check: my Desk isn't in the scene"];
+  const floor = roomFloor(c.desks, (scene.dataset.theme ?? "lofi") as RoomTheme);
+  const frame = scene.getBoundingClientRect(), k = frame.width / ROOM_W;
+  return roomThings.flatMap((t) => {
+    const out: string[] = [];
+    const el = scene.querySelector<HTMLElement>(`[data-thing="${t.id}"]`);
+    if (!el) return [`thing missing: ${t.label}`];
+    // A seat is a step off the floor.
+    for (const s of t.spots(c)) {
+      const q = nearest(floor, s);
+      if (Math.hypot(q.x - s.x, q.y - s.y) > STEP_OFF) out.push(`can't be reached on foot: ${t.label}`);
+    }
+    const b = t.box(c), mid = { x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2 };
+    // What a tap there lands on, under any popup. A Character there is selected, which is meant.
+    const hit = document.elementsFromPoint(frame.x + mid.x * k, frame.y + mid.y * k).find((e) => scene.contains(e));
+    if (hit?.closest(".character-btn:not(.me)")) return out;
+    const button = hit?.closest<HTMLElement>('button:not(.character-btn.me), [role="button"]');
+    // A thing takes its own tap; on anything else the floor tap picks.
+    const got = button ? button.dataset.thing : pickThing(roomThings, c, "break", mid, REACH / k)?.id;
+    if (got !== t.id) out.push(`a tap on the centre of ${t.label} ${button && !got ? `hits ${button.getAttribute("aria-label")}` : `picks ${got ?? "the floor"}`}`);
+    return out;
+  });
+}
+/** How far from the open floor a standing spot may be. Seats are a step off it; the top Desk of 3 is the furthest, against the wall. */
+const STEP_OFF = 25;
+
+export const pageChecks: (() => string[])[] = [unlabelled, popupsOffScreen, things];

@@ -312,7 +312,7 @@
               ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 60"
             },
             "activity": {
-              ".validate": "(newData.val() == 'couch' || newData.val() == 'football' || newData.val() == 'stand' || newData.val() == 'arcade' || newData.val() == 'tower' || newData.val() == 'hop' || newData.val() == 'radio') && newData.parent().child('phase').val() == 'break'"
+              ".validate": "(newData.val() == 'couch' || newData.val() == 'football' || newData.val() == 'stand' || newData.val() == 'arcade' || newData.val() == 'tower' || newData.val() == 'hop' || newData.val() == 'radio' || newData.val() == 'desk') && newData.parent().child('phase').val() == 'break'"
             },
             "joinedBreakOf": {
               ".validate": "newData.isString() && newData.parent().parent().parent().child('members').child(newData.val()).exists()"

@@ -62,6 +62,8 @@ The checkboxes also toggle five outlines. Drag a box edge to change it; its labe
 | WALL | blue | The back wall's line. | no |
 | Walk-up route | yellow, dashed | The line a Character walks along in front of the Desks on the way to a Kiss, Hug or Fill. | no |
 
+Three more are off by default: blocked areas, the path to the pointer, and "Tap targets and where to stand" (each thing's tap box, the 22 CSS px around it that still counts, and its standing spot).
+
 The "Scene" picker chooses whose things are shown. Today there is only the Room.
 
 ### Registering something new
