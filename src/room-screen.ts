@@ -27,6 +27,8 @@ import { createStrip } from "./status-strip";
 import { createHopLauncher } from "./hop/launcher";
 import { roomView, type RoomView } from "./view-model";
 import { followKey, followStep } from "./follow";
+import { floorTaps } from "./floor-tap";
+import { landing } from "./places";
 
 export const shareLink = (joinKey: string) => `${location.origin}${location.pathname}#/j/${joinKey}`;
 
@@ -69,7 +71,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
       sound,
       by,
       me: me.uid,
-      at: m ? (m.spot.atDesk.x + 8) / ROOM_W : undefined,
+      at: m ? (m.where.at.x + 8) / ROOM_W : undefined,
       viaMeTab,
       myFocus: view?.members.find((x) => x.isMe)?.timer.phase === "focus",
       visible: !document.hidden || !!pip,
@@ -109,8 +111,8 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     for (const uid of prev.keys()) if (!next.has(uid)) hear("leave", uid);
     if (kicked && v.football.by) hear("kick", v.football.by);
   }
-  // Desk Hop plays over the Room stage (declared below).
-  const hopLauncher = createHopLauncher({ roomId, me: me.uid, host: () => stage, hear, onLeave: () => leaveGame() });
+  // Desk Hop plays over the Room stage (declared below), and asks for it as its game screen opens.
+  const hopLauncher = createHopLauncher({ roomId, me: me.uid, host: () => (cover(), stage), hear, onLeave: () => leaveGame() });
   const ctx = {
     openArcade: () => openArcade(),
     openRadio: () => popRadio(),
@@ -138,6 +140,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     fillMug(to: string, same: DrinkKind) {
       // Mid ask-walk (or any busy state): no second ask, and no popup up front.
       if (scene.busy(me.uid)) return;
+      covered = false;
       const send = (d: DrinkKind, failed?: () => void) =>
         void client.sendPhysical(roomId, to, "fill-mug", d).catch((e) => (console.warn("Not sent:", e), failed?.()));
       const asked = (d: DrinkKind) => (scene.endAsk(me.uid), send(d, () => scene.cancelAsk(me.uid)));
@@ -215,7 +218,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
   const sheetBody = h("div", { class: "sheet-body" }, settings.el);
   const sheet = h(
     "div",
-    { class: "sheet", role: "dialog", "aria-modal": "true", "aria-label": "Settings", hidden: true, onkeydown: (e: KeyboardEvent) => e.key === "Escape" && closeSheet() },
+    { class: "sheet", role: "dialog", "aria-modal": "true", "aria-label": "Settings", hidden: true, onkeydown: (e: KeyboardEvent) => e.key === "Escape" && (e.preventDefault(), closeSheet()) },
     h("div", { class: "sheet-backdrop", onclick: () => closeSheet() }),
     h(
       "div",
@@ -224,8 +227,15 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
       sheetBody,
     ),
   );
-  function openSheet() {
+  /** Set once the sheet or a game screen has opened since I last set off for the machine. */
+  let covered = false;
+  /** The sheet or a game screen is opening: the popup goes, and a walk to the machine is off. */
+  function cover() {
+    covered = true;
     popups.close();
+  }
+  function openSheet() {
+    cover();
     sheet.hidden = false;
     (sheet.querySelector(".sheet-head button") as HTMLElement).focus();
   }
@@ -244,6 +254,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
   }
   function openTower() {
     if (tower) return;
+    cover();
     const frame = openGameFrame(stage, { title: "Tower", game: "tower", onBack: () => (closeTower(), leaveGame()) });
     const card = towerRoom({ me: me.uid, write: (t) => client.writeTower(roomId, t) });
     frame.body.append(card.el);
@@ -329,7 +340,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     onArcadeScores: () => popArcade(true),
     onKick: (path) => client.kickFootball(roomId, path[path.length - 1].x, path[path.length - 1].y, path.slice(0, -1)).catch((e) => console.warn("Kick not sent:", e)),
     onBubble: (g) => {
-      const mine = thing(`character ${view?.members.find((m) => m.isMe)?.name}`);
+      const mine = scene.el.querySelector<HTMLElement>(".character-btn.me")!;
       const react = (kind: ReactionKind) => {
         popup.close();
         mine.focus();
@@ -355,12 +366,15 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
   /** My Mug refill: walk to the machine and ask there; with no walk possible, ask at once. */
   function refillMug() {
     if (scene.busy(me.uid)) return;
+    covered = false;
     if (scene.startRefill(me.uid)) refresh();
     else pickDrink(refillWith(), myDrink());
   }
   const myDrink = () => view?.members.find((m) => m.isMe)?.mug.drink ?? "coffee";
   /** Pops the Drink choice out at the coffee machine; `pick` gets the choice, `same` is what the Mug holds now (a big button refills it). Closing it without a pick runs `cancel`. */
   function pickDrink(pick: (d: DrinkKind) => void, same: DrinkKind, cancel?: () => void) {
+    // The Room screen has closed, or something is over it: no choice to offer.
+    if (closed || covered || !sheet.hidden || tower || hopLauncher.isOpen()) return cancel?.();
     // Opening closes any popup already there, which cancels its trip so it doesn't stay stuck at the machine.
     let popCancel = cancel;
     const choose = (d: DrinkKind) => () => ((popCancel = undefined), popup.close(), pick(d));
@@ -377,6 +391,11 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     for (const ev of ["pointerdown", "pointermove", "keydown", "wheel"]) popup.el.addEventListener(ev, () => autoRefill && armAutoRefill(autoRefill.pick));
     armAutoRefill(choose(same));
   }
+  // A tap on the floor walks my Character there. One on a popup's backdrop never reaches the scene.
+  const taps = floorTaps(scene.el, {
+    landing: (at) => view && landing(view, at),
+    walk: (to) => void client.walkTo(roomId, to).catch((e) => console.warn("Not walking:", e)),
+  });
   const sceneBox = h("div", { class: "scene-box" }, scene.el);
   /** Dev Effects viewer: held effects laid over the view the scene draws. */
   let devHolds: ((v: RoomView) => RoomView) | undefined;
@@ -421,7 +440,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     sheet,
   );
   root.append(screen);
-  const popups = createPopups(screen, { scene: scene.el, home: () => tabButtons.find((b) => b.dataset.tab === tab) ?? gear });
+  const popups = createPopups(screen, { scene: scene.el, area: stage, home: () => tabButtons.find((b) => b.dataset.tab === tab) ?? gear });
 
   function selectTab(t: Tab) {
     tab = t;
@@ -492,6 +511,8 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     hopLauncher.update(view);
     if (following) followUp(view);
     for (const p of [...Object.values(panels), settings]) p.update(view);
+    // A bubble follows a Character that has moved.
+    popups.place();
     const inv = JSON.stringify(view.invitations.map((i) => i.host));
     if (inv !== bannerKey) {
       bannerKey = inv;
@@ -562,6 +583,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     if (key === inboxKey) return;
     inboxKey = key;
     if (!view?.inbox.length && !view?.physical.length) return inboxPop?.close();
+    const held = inboxBody.contains(inboxBody.ownerDocument.activeElement);
     inboxBody.replaceChildren(
       inboxCard(
         view.inbox,
@@ -575,7 +597,9 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
         },
       ),
     );
-    inboxPop ??= popups.modal({ title: "While you were away", content: inboxBody, focus: inboxBody, onclose: () => ((inboxPop = undefined), (inboxKey = null)) });
+    // The button just used went with the old content.
+    if (held) inboxBody.focus();
+    inboxPop ??= popups.modal({ title: "While you were away", quiet: true, content: inboxBody, onclose: () => ((inboxPop = undefined), (inboxKey = null)) });
   }
   client.trimEvents(roomId).catch(() => {});
 
@@ -633,7 +657,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
 
   return () => {
     closed = true;
-    popups.close();
+    popups.dispose();
     pip?.close();
     stop();
     hopLauncher.dispose();
@@ -641,6 +665,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     chat.dispose();
     (clearInterval(tick), sounds.focus(false), sounds.radio(null));
     ro.disconnect();
+    taps.dispose();
     for (const e of activity) removeEventListener(e, active);
     document.removeEventListener("visibilitychange", onVisible);
     notifier.setTitle("Mitsein");

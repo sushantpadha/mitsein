@@ -7,10 +7,11 @@ All notable changes to Mitsein are recorded here. The format follows [Keep a Cha
 ### Added
 
 - **Reset look** button in Settings, Appearance: back to the default font, size and panels.
+- Walking: with no timer or on a Break, tap the floor and your Character walks there, around the furniture. Everyone in the Room sees it. Starting or ending a timer, or going Away, sends it back.
 
 ### Changed
 
-- Popups share two looks: a bubble pointing at the coffee machine, the radio or your Character, and a titled box for the Arcade and "While you were away". A ✕ button, Escape or a tap outside closes them, and that tap does nothing else.
+- Popups share two looks: a bubble pointing at the coffee machine, the radio or your Character, and a titled box for the Arcade. A ✕ button, Escape or a tap outside closes them, and that tap does nothing else. "While you were away" is a titled box at the top of the Room that blocks nothing; ✕ or Escape closes it.
 - Text sizes of 24 px and up are gone. A device that had one saved gets the nearest smaller size.
 
 ### Fixed

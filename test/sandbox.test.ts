@@ -32,6 +32,18 @@ describe("sandbox scenes", () => {
     expect((await see(stage, "alice")).members.map((m) => m.presence)).toEqual(["online", "offline"]);
   });
 
+  it("has people standing where they walked to", async () => {
+    const about = await see(await openScene(scene("standing-about")), "alice");
+    expect(about.members.map((m) => m.where.placed)).toEqual([true, true]);
+    expect(about.members[0].where.at).not.toEqual(about.members[1].where.at);
+    const stage = await openScene(scene("walking-mix"));
+    expect((await see(stage, "alice")).members.map((m) => [m.timer.phase, m.where.pose, m.where.placed])).toEqual([["focus", "desk", false], ["break", "stand", true], ["none", "stand", true]]);
+    // Moving the sandbox's clock on isn't going Away.
+    stage.clock.advance(10 * 60_000);
+    await stage.keepOnline();
+    expect((await see(stage, "cara")).members[2].where.placed).toBe(true);
+  });
+
   it("fills the Inbox", async () => {
     const view = await see(await openScene(scene("full-inbox")), "alice");
     expect(view.inbox.length).toBeGreaterThan(5);

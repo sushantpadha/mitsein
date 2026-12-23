@@ -1,5 +1,6 @@
 // The two popup styles: an attached bubble, with a wedge pointing at its target, and a detached modal with a title.
 // One is open at a time. A close button, Escape or a tap outside closes it and focus goes back to what opened it.
+// A `quiet` modal is a card nobody asked for: it blocks nothing, and waits out of sight while another popup is open.
 import { h, svg } from "./dom";
 
 export type Box = { x: number; y: number; w: number; h: number };
@@ -69,34 +70,38 @@ export interface BubbleOptions extends Common {
 }
 export interface ModalOptions extends Common {
   title: string;
+  /** No backdrop, no focus taken and no closing on a tap outside; it sits at the top of the `area`. */
+  quiet?: boolean;
 }
 export type Popups = ReturnType<typeof createPopups>;
 
 /**
- * The popups of one screen, drawn over all of `root`. `scene` is the scaled scene that scene-px targets refer to; `home`
- * takes the focus when what opened a popup is gone.
+ * The popups of one screen, drawn over all of `root`, quiet ones inside `area`. `scene` is the scaled scene that
+ * scene-px targets refer to; `home` takes the focus when what opened a popup is gone.
  */
-export function createPopups(root: HTMLElement, o: { scene: HTMLElement; home(): HTMLElement | null }) {
+export function createPopups(root: HTMLElement, o: { scene: HTMLElement; area: HTMLElement; home(): HTMLElement | null }) {
   const layer = h("div", { class: "popups" });
   root.append(layer);
-  let open: { popup: Popup; from: HTMLElement | null; dispose(restore: boolean): void; place(): void } | undefined;
-  const place = () => open?.place();
-  const resized = new ResizeObserver(place);
-  root.addEventListener("scroll", place, true);
+  type Open = { popup: Popup; box: HTMLElement; from: HTMLElement | null; dispose(restore: boolean): void; place(): void };
+  let open: Open | undefined;
+  let card: Open | undefined;
 
   const onKey = (e: KeyboardEvent) => {
     if (e.key !== "Escape" || e.defaultPrevented) return;
     e.preventDefault();
-    open?.popup.close();
+    (open ?? card)?.popup.close();
   };
   // Keys go to the document the screen is in, which Pop out changes.
   let keys: Document | undefined;
-  const listen = (doc?: Document) => {
+  const listen = () => {
+    const doc = open || card ? layer.ownerDocument : undefined;
     if (keys === doc) return;
     keys?.removeEventListener("keydown", onKey);
     doc?.addEventListener("keydown", onKey);
     keys = doc;
   };
+  const place = () => (listen(), open?.place());
+  root.addEventListener("scroll", place, true);
 
   function restore(els: (HTMLElement | null)[]) {
     for (const el of els) {
@@ -106,19 +111,22 @@ export function createPopups(root: HTMLElement, o: { scene: HTMLElement; home():
     }
   }
 
-  function show(kind: "bubble" | "modal", name: string, c: Common, target?: Box | HTMLElement, side?: Side): Popup {
+  function show(kind: "bubble" | "modal", name: string, c: Common, target?: Box | HTMLElement, side?: Side, quiet?: boolean): Popup {
     const active = layer.ownerDocument.activeElement as HTMLElement | null;
     // Replacing a popup from inside it: the new one hands focus back to what opened the first.
-    const from = open && layer.contains(active) ? open.from : active === layer.ownerDocument.body ? null : active;
-    open?.dispose(false);
+    const from = open?.box.contains(active) ? open.from : active === layer.ownerDocument.body ? null : active;
+    (quiet ? card : open)?.dispose(false);
 
-    const popup: Popup = { el: null!, close: () => open?.popup === popup && open.dispose(true) };
+    const popup: Popup = {
+      el: null!,
+      close: () => (open?.popup === popup ? open : card?.popup === popup ? card : undefined)?.dispose(true),
+    };
     const x = h("button", { class: "btn small popup-close", "aria-label": "Close", onclick: () => popup.close() }, "✕");
     const wedge = kind === "bubble" ? (svg(WEDGE_SVG) as SVGElement) : null;
     const scroll = h("div", { class: "popup-scroll" }, h("div", { class: "popup-head" }, h(kind === "modal" ? "h2" : "span", { class: "popup-title" }, name), x), c.content);
-    const box = (popup.el = h("div", { class: `popup frame popup-${kind}`, role: "dialog", "aria-label": name, tabindex: -1 }, scroll));
+    const box = (popup.el = h("div", { class: `popup frame popup-${kind}${quiet ? " popup-quiet" : ""}`, role: "dialog", "aria-label": name, tabindex: -1 }, scroll));
     if (wedge) box.prepend(wedge);
-    const backdrop = h("div", { class: `popup-backdrop${kind === "modal" ? " dim" : ""}`, onclick: () => popup.close() });
+    const backdrop = quiet ? null : h("div", { class: `popup-backdrop${kind === "modal" ? " dim" : ""}`, onclick: () => popup.close() });
 
     let last: Box | undefined;
     const locate = () => {
@@ -134,9 +142,7 @@ export function createPopups(root: HTMLElement, o: { scene: HTMLElement; home():
       return target && { x: r.x - base.x + target.x * k, y: r.y - base.y + target.y * k, w: target.w * k, h: target.h * k };
     };
     const position = () => {
-      listen(layer.ownerDocument);
       if (!wedge) return;
-      box.style.left = box.style.top = "0px";
       const at = locate();
       if (!at) return;
       const size = { w: box.offsetWidth, h: box.offsetHeight };
@@ -149,36 +155,51 @@ export function createPopups(root: HTMLElement, o: { scene: HTMLElement; home():
       wedge.style.top = `${Math.round(cy - 5 - box.clientTop)}px`;
       wedge.style.rotate = `${POINT[p.side].turn}deg`;
     };
+    const resized = wedge && new ResizeObserver(position);
 
-    open = {
+    const entry: Open = {
       popup,
-      from,
+      box,
+      from: quiet ? null : from,
       place: position,
       dispose(back) {
-        open = undefined;
-        // Only take the focus back if it hasn't gone somewhere else meanwhile.
-        const now = layer.ownerDocument.activeElement;
-        const held = !now || now === layer.ownerDocument.body || layer.contains(now);
-        resized.disconnect();
-        listen(undefined);
-        layer.replaceChildren();
-        if (back && held) restore([from, target && "nodeType" in target ? target : null, o.home()]);
+        // Only take the focus back if it hasn't gone somewhere else meanwhile. A quiet card never had it unless given.
+        const now = box.ownerDocument.activeElement;
+        const held = box.contains(now) || (!quiet && (!now || now === box.ownerDocument.body || !!backdrop?.contains(now)));
+        if (quiet) card = undefined;
+        else open = undefined;
+        resized?.disconnect();
+        backdrop?.remove();
+        box.remove();
+        if (card) card.box.hidden = !!open;
+        listen();
+        if (back && held) restore([entry.from, target && "nodeType" in target ? target : null, o.home()]);
         c.onclose?.();
       },
     };
-    layer.append(backdrop, box);
+    if (quiet) {
+      card = entry;
+      box.hidden = !!open;
+      o.area.append(box);
+    } else {
+      open = entry;
+      if (card) card.box.hidden = true;
+      layer.append(backdrop!, box);
+    }
+    listen();
     position();
-    for (const el of [layer, box, o.scene.parentElement!]) resized.observe(el);
-    (c.focus ?? c.content.querySelector<HTMLElement>("button, a[href], input, [tabindex]") ?? box).focus({ preventScroll: true });
+    if (resized) for (const el of [layer, box, o.scene.parentElement!]) resized.observe(el);
+    if (!quiet) (c.focus ?? c.content.querySelector<HTMLElement>("button, a[href], input, [tabindex]") ?? box).focus({ preventScroll: true });
     return popup;
   }
 
   return {
     bubble: (b: BubbleOptions) => show("bubble", b.label, b, b.target, b.side),
-    modal: (m: ModalOptions) => show("modal", m.title, m),
+    modal: (m: ModalOptions) => show("modal", m.title, m, undefined, undefined, m.quiet),
+    /** Closes the popup in front, leaving a quiet card: that one is closed by its own handle. */
     close: () => open?.popup.close(),
-    /** Whether a popup is up, for taps and keys that shouldn't act under one. */
-    isOpen: () => !!open,
+    /** The screen is going: closes both. */
+    dispose: () => (open?.popup.close(), card?.popup.close()),
     /** Call when the scene rescales or the screen moves to another window. */
     place,
   };

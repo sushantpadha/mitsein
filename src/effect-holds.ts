@@ -1,6 +1,7 @@
 // The dev Effects viewer's held effects, laid over the real RoomView before the scene draws it,
 // so the scene's own code shows them. Dev-only: imported by the Room behind `import.meta.env.DEV`.
 import type { DrinkKind } from "./drinks";
+import { whereAll } from "./places";
 import type { Presence, RoomView } from "./view-model";
 
 export interface Holds {
@@ -22,5 +23,9 @@ export function applyHolds(view: RoomView, holds: Holds): RoomView {
     if (holds.cooled) mug.cooled = true;
     return { ...m, presence, mug };
   });
-  return { ...view, members, football: holds.football ?? view.football };
+  const football = holds.football ?? view.football;
+  // A held Football or presence moves people too.
+  if (!holds.football && !holds.presence) return { ...view, members, football };
+  const wheres = whereAll(members, football, view.theme);
+  return { ...view, members: members.map((m, i) => ({ ...m, where: wheres[i] })), football };
 }

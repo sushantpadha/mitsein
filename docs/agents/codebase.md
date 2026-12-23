@@ -29,6 +29,8 @@ Anchor things where they touch the floor: centre a rug on the Couch's feet, not 
 | `src/clock.ts` | The one clock for "what time is it in the Room", settable. Code that needs that uses it or `client.now()`, never `Date.now()`. |
 | `src/view-model.ts` | Pure: raw state + me + `now` gives what the UI shows: presence, Mug, Water Bottle, timer, Break Activity, Football, Inbox, Invitations, Desk spots. |
 | `src/timers.ts` | Phase derivation and `BreakActivity`. A joined Break or Focus records its host in `joinedBreakOf` or `joinedFocusOf`. |
+| `src/places.ts`, `src/paths.ts` | Places: the Room's solid map, when a Place counts, who stands where (`MemberView.where`, which the scene only draws) and where a tap lands. `paths.ts` is the pure grid search (`floor`, `nearest`, `findPath`). |
+| `src/floor-tap.ts` | What counts as a floor tap, the marker, and the 4-a-second limit. |
 | `src/motion.ts` | Working motions at the Desk. Pure. |
 | `src/working-on.ts` | Cleans the "Working on" line (`members/$uid/workingOn`) and shortens it for the Desk sign. Pure. |
 | `src/together.ts` | Together time from the Focus log (`focusLog/$uid/f<start>`, kept 8 days). Every timer write logs the Focus it ends first, in `myTimer`. Pure. |
@@ -40,7 +42,7 @@ Anchor things where they touch the floor: centre a rug on the Couch's feet, not 
 | `src/room-screen.ts` | Wires the shell: tabs, target selection, what each popup holds, presence activity, Pop out, Football kicks. |
 | `src/room-scene.ts`, `src/status-strip.ts` | Keyed DOM, updated in place every second. Don't rebuild them, or animations restart. `room-scene.ts` also holds the theme `backdrops`. |
 | `src/panels.ts`, `src/inbox.ts`, `src/notifier.ts`, `src/chat-panel.ts` | Tab panels (Send, Timer, Break Activities, refills, Room settings), the Reaction popover and Inbox card, unread cues and system notifications, and Chat. |
-| `src/popup.ts` | The two popup styles, `bubble` and `modal`, one open at a time, and `placeBubble`, the pure placement near edges. Every popup goes through it. |
+| `src/popup.ts` | The two popup styles, `bubble` and `modal`, one open at a time (plus a `quiet` modal that blocks nothing), and `placeBubble`, the pure placement near edges. Every popup goes through it. |
 | `src/sound-policy.ts`, `src/sounds.ts` | Pure policy for whether a sound plays, how loud and where; and the WebAudio synth with per-device Sounds settings. `sounds.ts` also plays the Focus music and ambient loops from `public/audio` (CC0 recordings, sources in `CREDITS`); the service worker skips `/audio/`. `room-screen.ts` turns Room changes into sound events. |
 | `src/assets.ts` | The single asset manifest. All pixel art lives here. |
 | `src/home-page.ts`, `src/demo-room.ts` | The signed-out home page, with a demo Room that feeds made-up state through the real `roomView` and scene. No Firebase. |
