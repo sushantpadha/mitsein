@@ -57,7 +57,7 @@ describe("Crop growth", () => {
   });
 
   it("never ripens a crop it doesn't know, from a newer client", () => {
-    const p = growCrop(crop(dry, { kind: "pumpkin", boost: 100_000 }), sky("2027-03-01", 1_000_000));
+    const p = growCrop(crop(dry, { kind: "moon-melon", boost: 100_000 }), sky("2027-03-01", 1_000_000));
     expect([p.stage, p.left]).toEqual(["growing", Infinity]);
   });
 
@@ -65,9 +65,10 @@ describe("Crop growth", () => {
     expect(growCrop(crop(dry, { wateredOn: "2030-01-01" }), sky(dry, 1000)).watered).toBe("water");
   });
 
-  it("names a Plot, and offers every year-round seed in every season", () => {
+  it("names a Plot, and offers each season its own two seeds beside the year-round three", () => {
     expect(plotName(1)).toBe("Plot 2, empty");
     expect(plotName(1, growCrop(crop(dry, { kind: "tomato" }), sky(dry, 1250)))).toBe("Plot 2, tomato, growing");
-    for (const season of ["spring", "summer", "autumn", "winter"] as const) expect(seedsIn(season)).toEqual(["carrot", "tomato", "sunflower"]);
+    const own = { spring: ["strawberry", "tulip"], summer: ["corn", "blueberry"], autumn: ["pumpkin", "grape"], winter: ["snowdrop", "leek"] } as const;
+    for (const [season, two] of Object.entries(own)) expect(seedsIn(season as keyof typeof own)).toEqual(["carrot", "tomato", "sunflower", ...two]);
   });
 });

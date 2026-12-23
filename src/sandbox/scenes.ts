@@ -3,6 +3,7 @@
 import { addDays, seasonOf, weatherOn, type Season, type Weather } from "../calendar";
 import { createClock, type Clock } from "../clock";
 import { PANTRY_CAP, PLOT_COUNT } from "../garden/growth";
+import { crops, type CropKind } from "../content/crops";
 import { GARDEN_DOOR_SPOT, MAILBOX_SPOT, plotSpot, PLOTS } from "../garden/layout";
 import { memoryServer } from "../memory-store";
 import { roomClient, type Character, type Presence, type RoomTheme } from "../room-client";
@@ -185,6 +186,23 @@ async function ripe(s: Stage) {
   const { roomId, people: { alice, bob } } = s;
   for (let i = 0; i < PLOT_COUNT; i++) await (i % 2 ? bob : alice).client.plant(roomId, i, ["carrot", "tomato", "sunflower"][i % 3]);
   await logFocus(s, 600);
+}
+
+/** A season's own two crops, each as a sprout, growing and ripe. */
+function seasonal(season: Season, a: CropKind, b: CropKind): Scene {
+  const stages = [0.5, 0.8, 1];
+  return plots(`garden-seeds-${season}`, `The ${season} crops, sprout to ripe`, async (s) => {
+    const { roomId, clock, keepOnline, people: { alice } } = s;
+    clock.set(Date.parse(`${dayWith(roomId, season, "clear")}T14:00:00`));
+    await keepOnline();
+    // The one with the most growing to do goes in first, and the Focus logged between plantings sets each stage.
+    const rows = [a, b].flatMap((kind, row) => stages.map((part, i) => ({ kind, plot: row * 3 + i, grown: Math.ceil(crops[kind].minutes * part) }))).sort((x, y) => y.grown - x.grown);
+    for (const [i, row] of rows.entries()) {
+      await alice.client.plant(roomId, row.plot, row.kind);
+      const gap = row.grown - (rows[i + 1]?.grown ?? 0);
+      if (gap) await logFocus(s, gap);
+    }
+  });
 }
 
 /** A full Pantry, with every Plot ripe again. */
@@ -409,6 +427,10 @@ export const scenes: Scene[] = [
     },
     ['[data-thing="plot-2"]', ".popup-bubble"],
   ),
+  seasonal("spring", "strawberry", "tulip"),
+  seasonal("summer", "corn", "blueberry"),
+  seasonal("autumn", "pumpkin", "grape"),
+  seasonal("winter", "snowdrop", "leek"),
   plots("pantry-full", "A full Pantry, with ripe crops waiting (detached modal)", fullPantry, ['[data-thing="pantry"]', ".popup-modal"]),
   atMailbox("letter-writing", "Writing a Letter, with a thing to enclose (detached modal)", carrot, ['[data-act="write"]', ".popup-modal textarea"]),
   atMailbox("letter-coming", "A Letter on its way, in the Mailbox", (s) => post(s, 0), [".popup-modal"]),

@@ -80,7 +80,7 @@ const DEFAULTS = {
   // Crop growth (content/crops.ts and garden/growth.ts).
   SIGN: { x: 170, y: 98 }, SIGN_SPOT: { x: 160, y: 100 },
   "bite wait min": 3, "bite wait max": 10, "fishing difficulty": 1,
-  "carrot minutes": 100, "tomato minutes": 300, "sunflower minutes": 600, "water my own": 20, "water another's": 30, "rain boost": 20,
+  "carrot minutes": 100, "tomato minutes": 300, "sunflower minutes": 600, "strawberry minutes": 200, "tulip minutes": 150, "corn minutes": 400, "blueberry minutes": 240, "pumpkin minutes": 500, "grape minutes": 360, "snowdrop minutes": 80, "leek minutes": 180, "water my own": 20, "water another's": 30, "rain boost": 20,
   MERCHANT: { x: 17, y: 100 }, MERCHANT_SPOT: { x: 10, y: 100 }, FESTIVAL: { x: 68, y: 132 }, TREE: { x: 163, y: 46 }, BUSH: { x: 167, y: 140 },
   DECOR_LAMP: { x: 31, y: 68 }, DECOR_BENCH: { x: 17, y: 137 }, DECOR_FENCE: { x: 92, y: 37 },
   FISHING_SPOTS_1: { x: 102, y: 56 }, FISHING_SPOTS_2: { x: 102, y: 72 }, FISHING_SPOTS_3: { x: 126, y: 86 }, FISHING_SPOTS_4: { x: 148, y: 86 },
