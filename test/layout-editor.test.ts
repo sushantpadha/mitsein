@@ -82,6 +82,11 @@ const DEFAULTS = {
   "bite wait min": 3, "bite wait max": 10, "fishing difficulty": 1,
   "carrot minutes": 100, "tomato minutes": 300, "sunflower minutes": 600, "strawberry minutes": 200, "tulip minutes": 150, "corn minutes": 400, "blueberry minutes": 240, "pumpkin minutes": 500, "grape minutes": 360, "snowdrop minutes": 80, "leek minutes": 180, "water my own": 20, "water another's": 30, "rain boost": 20,
   MERCHANT: { x: 17, y: 100 }, MERCHANT_SPOT: { x: 10, y: 100 }, FESTIVAL: { x: 68, y: 132 }, TREE: { x: 163, y: 46 }, BUSH: { x: 167, y: 140 },
+  // The Decoration places and where to stand at them; on a Desk, `propPlaces.decor`.
+  decor: [10, 1],
+  PLACE_WALL_LEFT: { x: 10, y: 25 }, PLACE_WALL_RIGHT: { x: 161, y: 25 }, PLACE_RUG_LEFT: { x: 16, y: 96 }, PLACE_RUG_RIGHT: { x: 160, y: 96 }, PLACE_LAMP_LEFT: { x: 7, y: 74 }, PLACE_LAMP_RIGHT: { x: 169, y: 74 },
+  SPOT_WALL_LEFT: { x: 3, y: 44 }, SPOT_WALL_RIGHT: { x: 157, y: 44 }, SPOT_RUG_LEFT: { x: 8, y: 73 }, SPOT_RUG_RIGHT: { x: 152, y: 73 }, SPOT_LAMP_LEFT: { x: 13, y: 58 }, SPOT_LAMP_RIGHT: { x: 147, y: 58 },
+  SPOT_GARDEN_PATH: { x: 23, y: 68 }, SPOT_GARDEN_LAWN: { x: 24, y: 118 }, SPOT_GARDEN_FENCE: { x: 84, y: 36 },
   DECOR_LAMP: { x: 31, y: 68 }, DECOR_BENCH: { x: 17, y: 137 }, DECOR_FENCE: { x: 92, y: 37 },
   FISHING_SPOTS_1: { x: 102, y: 56 }, FISHING_SPOTS_2: { x: 102, y: 72 }, FISHING_SPOTS_3: { x: 126, y: 86 }, FISHING_SPOTS_4: { x: 148, y: 86 },
   CAMPFIRE_SPOTS_1: { x: 112, y: 106 }, CAMPFIRE_SPOTS_2: { x: 144, y: 106 }, CAMPFIRE_SPOTS_3: { x: 128, y: 99 }, CAMPFIRE_SPOTS_4: { x: 128, y: 122 },

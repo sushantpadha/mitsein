@@ -140,6 +140,10 @@ The post by the house wall in the Garden, where a Member writes and reads Letter
 The Room's shared album of every kind of crop and fish ever found, opened from the book in the Room. A found entry shows who found it first and when, and a fish's biggest size and whose it was; the others are shapes with a hint. Whoever grew a crop or caught a fish found it, whoever harvested it. A first find never changes.
 _Avoid_: Album, encyclopedia, achievements
 
+**Decoration**:
+A piece the Room owns for one kind of place: a wall, a rug, a lamp, a Garden or a Desk piece. There are nine shared places in the Room and the Garden, which any Member can change, and one on each Desk, which only its Member can. Taking a piece down keeps it. A shared piece stands in one place at a time; any number of Desks can show a Desk piece. A Decoration never blocks a walk, and only a filled wall, lamp or Garden place takes a tap; the rest are changed from "Go to: Decorate".
+_Avoid_: Furniture, item (that is the Pantry's), skin
+
 ## Focus and breaks
 
 **Focus**:

@@ -4,6 +4,8 @@ import { addDays, seasonOf, weatherOn, type Season, type Weather } from "../cale
 import { createClock, type Clock } from "../clock";
 import { PANTRY_CAP, PLOT_COUNT } from "../garden/growth";
 import { crops, type CropKind } from "../content/crops";
+import { decorations } from "../content/decorations";
+import { decorPlaces, fitting } from "../decor";
 import { GARDEN_DOOR_SPOT, MAILBOX_SPOT, plotSpot, PLOTS } from "../garden/layout";
 import { memoryServer } from "../memory-store";
 import { roomClient, type Character, type Presence, type RoomTheme } from "../room-client";
@@ -225,6 +227,25 @@ async function carrot(s: Stage) {
   await bob.client.harvest(roomId, 0, (await bob.store.get(`rooms/${roomId}/plots/0`)).id);
 }
 
+/** The Room owns every piece there is. */
+async function everyPiece({ roomId, people: { alice } }: Stage) {
+  for (const kind of Object.keys(decorations)) await alice.client.grantDecoration(roomId, kind);
+}
+
+/** Every shared place and both Desks filled. */
+async function everyPlace(s: Stage) {
+  const { roomId, people: { alice, bob } } = s;
+  await everyPiece(s);
+  const used = new Set<string>();
+  for (const p of decorPlaces) {
+    const kind = fitting(decorations, p.slot).find((k) => !used.has(k))!;
+    used.add(kind);
+    await alice.client.placeDecoration(roomId, p.id, kind);
+  }
+  await alice.client.setDeskDecor(roomId, "desk-cactus");
+  await bob.client.setDeskDecor(roomId, "desk-duck");
+}
+
 /** `alice` at the Mailbox, after `build`, which may send her Letters. */
 function atMailbox(name: string, title: string, build: (s: Stage) => Promise<void>, clicks: string[]): Scene {
   return {
@@ -407,6 +428,25 @@ export const scenes: Scene[] = [
   garden("summer", "cloudy", "The Garden, a cloudy summer day"),
   garden("autumn", "rain", "The Garden in autumn rain"),
   garden("winter", "snow", "The Garden under snow"),
+  { name: "decor-empty", title: "Decorations owned, none placed, and the list of places", people: ["alice", "bob"], build: everyPiece, clicks: ['.tab[data-tab="timer"]', '[data-go="decorate"]', ".popup-modal"] },
+  { name: "decor-full", title: "Every Decoration place filled", people: ["alice", "bob"], build: everyPlace },
+  {
+    name: "decor-garden",
+    title: "The Garden's Decorations",
+    people: ["alice", "bob"],
+    async build(s) {
+      await everyPlace(s);
+      await s.people.alice.client.walkTo(s.roomId, { scene: "garden", x: 56, y: 110 });
+    },
+  },
+  { name: "decor-choosing", title: "Choosing a Decoration (attached bubble)", people: ["alice", "bob"], build: everyPlace, clicks: ['[data-decor="wall-left"]', ".popup-bubble"] },
+  {
+    name: "decor-desk",
+    title: "Choosing my Desk's Decoration",
+    people: ["alice", "bob"],
+    build: everyPlace,
+    clicks: ['.tab[data-tab="timer"]', '[data-go="decorate"]', '[data-choice="desk"]', ".popup-bubble"],
+  },
   plots("garden-empty", "Six empty Plots, and the seeds (attached bubble)", async () => {}, ['[data-thing="plot-2"]', ".popup-bubble"]),
   plots("garden-stages", "A crop at every stage, and a growing one's bubble", everyStage, ['[data-thing="plot-2"]', ".popup-bubble"]),
   plots("garden-ripe", "Ripe crops, and the Harvest bubble", ripe, ['[data-thing="plot-2"]', ".popup-bubble"]),

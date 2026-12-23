@@ -92,13 +92,15 @@ export const allThings = () => [...roomThings, ...gardenThings];
  * The "Go to" list, in order: the things, standing about, and the Door (named for where it leads from where I am),
  * then the Garden's things, listed only when I'm out there (the Pond always: it can be gone to from inside).
  */
-export type GoId = ThingId | "stand";
+export type GoId = ThingId | "stand" | "decorate";
 export const goTo: { id: GoId; label: string; when: When; outside?: boolean }[] = [
   ...(["couch", "football", "stand", "radio", "arcade", "refill", "water", "desk", "book", "door"] as const).map((id) =>
     id === "door" ? { id, label: "Garden", when: "walk" as const } : (roomThings.find((t) => t.id === id) ?? { id: "stand" as const, label: "Stand", when: "walk" as const }),
   ),
   // The sign is only read, so it isn't somewhere to go.
   ...gardenThings.filter((t) => !t.go && t.id !== "sign").map(({ id, label, when }) => ({ id, label, when, outside: id !== "pond" })),
+  // Every Decoration place, in one list. Shown once the Room owns a piece.
+  { id: "decorate", label: "Decorate", when: "walk" },
 ];
 
 /**
