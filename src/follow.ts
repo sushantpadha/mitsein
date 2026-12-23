@@ -19,7 +19,7 @@ const spotOf = (them: Doing) => (them.activity === "stand" && them.where?.placed
 
 /** What changes when the followed Member does something new; the next step comes once that one lands. */
 export const followKey = (them: Doing, hopSeed: number | null) =>
-  them.timer.phase === "none" ? "none" : them.timer.phase === "focus" ? `focus|${them.timer.endsAt}` : `break|${them.timer.endsAt}|${them.activity}|${them.activity === "hop" ? hopSeed : ""}|${spotOf(them)?.at ?? ""}`;
+  them.timer.phase === "none" ? "none" : them.timer.phase === "focus" ? `focus|${them.timer.endsAt}` : `break|${them.timer.endsAt}|${them.activity}|${them.activity === "hop" ? hopSeed : ""}`;
 
 /**
  * The next write that makes me do what `them` does: join their Focus, or join their Break and then match its Break Activity,
@@ -53,10 +53,13 @@ export function follower() {
   let seen: string | null = null;
   let catching = false;
   let fresh = false;
+  let spotAt: number | undefined;
   return {
     see(them: Doing, hopSeed: number | null) {
-      const key = followKey(them, hopSeed);
-      if (key !== seen) ((fresh = seen === null), (seen = key), (catching = true));
+      // A new spot is news too. It going (they're Away) and the same one coming back are not.
+      const key = followKey(them, hopSeed), at = spotOf(them)?.at;
+      if (key !== seen || (at !== undefined && at !== spotAt)) ((fresh = seen === null), (seen = key), (catching = true));
+      spotAt = at ?? spotAt;
     },
     step(me: Doing, them: Doing, joinable = true): FollowStep | undefined {
       if (!catching) return undefined;

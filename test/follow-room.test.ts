@@ -114,6 +114,23 @@ describe("Follow", () => {
     expect(await settle(roomId, [ab])).toEqual([0]);
   });
 
+  it("my own pick holds while the one I follow goes Away and comes back to the same spot", async () => {
+    const { roomId, people: [alice, bob] } = await room("alice", "bob");
+    await bob.client.startBreak(roomId);
+    const ab = following(alice, bob);
+    await settle(roomId, [ab]);
+    await tap(bob, roomId, 40, 80);
+    expect(await settle(roomId, [ab])).toEqual([1]);
+    await alice.client.setBreakActivity(roomId, "couch");
+    for (const away of [true, false]) {
+      await bob.client.setManualAway(roomId, away);
+      expect(await settle(roomId, [ab])).toEqual([0]);
+      expect(of(await look(bob, roomId), bob).where.placed).toBe(false);
+    }
+    await tap(bob, roomId, 138, 90);
+    expect(await settle(roomId, [ab])).toEqual([1]);
+  });
+
   it("does nothing with no timer, and doesn't send someone appearing Away", async () => {
     const { roomId, people: [alice, bob] } = await room("alice", "bob");
     const ab = following(alice, bob);

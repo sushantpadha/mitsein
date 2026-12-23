@@ -297,6 +297,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
       arcadeScores(),
     );
     const popup = popups.modal({ title: "Choose a minigame", content });
+    phased = { popup, phase: "break" };
   }
   /** Pops the Lofi tracks beside the radio, the one I hear marked; picking one tunes me in and plays it for the Room. */
   function popRadio() {
@@ -316,7 +317,10 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
       ...tracks.map((_, t) => h("button", { class: `btn small radio-track${t === now ? " now" : ""}`, "aria-pressed": String(t === now), onclick: play(t) }, `${t === now ? "▶ " : ""}${trackLabel(t)}`)),
     );
     const popup = popups.bubble({ target: thing("radio"), label: "Choose a track", content, focus: content.querySelector<HTMLElement>(".now") });
+    phased = { popup, phase: "break" };
   }
+  /** The last popup that only makes sense in one timer phase: it closes when mine leaves it. */
+  let phased: { popup: Popup; phase: Timer["phase"] } | undefined;
   /** A thing in the Room, for a popup to point at. */
   const thing = (id: ThingId) => {
     const el = scene.el.querySelector<HTMLElement>(`[data-thing="${id}"]`)!;
@@ -403,6 +407,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
       t.id === "arcade" ? arcadeScores() : null,
     );
     const popup: Popup = popups.bubble({ target: thing(t.id), label: t.label, content });
+    phased = { popup, phase: "none" };
   }
   const things = thingUser({
     roomId,
@@ -530,6 +535,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     notifier.setTitle(`${view.name} · Mitsein`);
     listen(view, now);
     const mine = view.members.find((m) => m.isMe);
+    if (phased && mine?.timer.phase !== phased.phase) (phased.popup.close(), (phased = undefined));
     sounds.focus(mine?.timer.phase === "focus");
     sounds.radio(mine ? radioFor(mine, view.radio) : null);
     const shown = devHolds ? devHolds(view) : view;
