@@ -2,7 +2,7 @@
 // Member's Character is right now, so every client draws the same thing.
 import { furniture, gifts, spriteSize, xmasTree } from "./assets";
 import {
-  arcadeSpot, ARCADE, bodyAt, COUCH_BLOCK, couchSpot, deskLayout, footballSpot, GIFTS, RADIO, REFILL_MACHINE, ROOM_H, ROOM_W,
+  arcadeSpot, ARCADE, BOOK, bodyAt, COUCH_BLOCK, couchSpot, deskLayout, footballSpot, GIFTS, RADIO, REFILL_MACHINE, ROOM_H, ROOM_W,
   standSpot, TALL_PLANT_LEFT, TALL_PLANT_RIGHT, WATER_STATION, XMAS_TREE, type Box,
 } from "./desk-layout";
 import { spotFrom } from "./garden/fishing-client";
@@ -56,6 +56,7 @@ export function roomFloor(count: number, theme: RoomTheme): Floor {
     footing(furniture.waterStation, WATER_STATION),
     footing(furniture.arcade, ARCADE),
     footing(furniture.radio, RADIO),
+    footing(furniture.book, BOOK),
     ...corners,
   ];
   return floor(desks, boxes, [{ ...COUCH_BLOCK }]);

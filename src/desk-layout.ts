@@ -104,6 +104,9 @@ export const ARCADE_QUEUE: Pt = { x: 8, y: -17 };
 export const arcadeSpot = (k: number): Pt => ({ x: ARCADE.x + ARCADE_QUEUE.x + (k >> 1) * 14, y: ARCADE.y + ARCADE_QUEUE.y - (k % 2) * 11 });
 /** The radio's feet (bottom-centre): on the rug in front of the Couch's right end. Tunable. */
 export const RADIO: Pt = { x: 130, y: 138 };
+/** The Collection's book on its stand, by its feet, and where a Character stands to read it. Tunable. */
+export const BOOK: Pt = { x: 46, y: 143 };
+export const BOOK_SPOT: Pt = { x: 54, y: 127 };
 /** Fixed furniture feet, and where a Character stands to use the machines. */
 /** The Focus Plant's shelf on the back wall, right of the window: its bottom centre. Tunable. */
 export const FOCUS_PLANT = { x: 141, y: 30 };
@@ -378,6 +381,7 @@ if (import.meta.env.DEV) {
   registerPoint("FOCUS_PLANT", FOCUS_PLANT, { anchor: "feet", el: "focus plant" });
   registerPoint("RADIO", RADIO, { anchor: "feet", el: "radio", code: pt("RADIO: Pt") });
   registerPoint("ARCADE", ARCADE, { anchor: "feet", el: "arcade", code: pt("ARCADE: Pt") });
+  registerPoint("BOOK", BOOK, { anchor: "feet", el: "book", code: pt("BOOK: Pt") });
   registerPoint("REFILL_MACHINE", REFILL_MACHINE, { anchor: "feet", el: "refill machine" });
   registerPoint("WATER_STATION", WATER_STATION, { anchor: "feet", el: "water station" });
   const corner = (name: string, v: Pt, el: string, x: (n: number) => string) =>
@@ -391,6 +395,7 @@ if (import.meta.env.DEV) {
   const spot = (name: string, v: Pt, o: { origin?: () => Pt; size?: [number, number] } = {}) =>
     registerPoint(name, v, { anchor: "topleft", layer: "spots", size: [16, 16], code: pt(`${name}: Pt`), ...o });
   spot("REFILL_SPOT", REFILL_SPOT);
+  spot("BOOK_SPOT", BOOK_SPOT);
   spot("WATER_SPOT", WATER_SPOT);
   spot("REFILL_CUP", REFILL_CUP, { size: [6, 7] });
   spot("WATER_CUP", WATER_CUP, { size: [5, 9] });

@@ -129,6 +129,10 @@ _Avoid_: Plant (that is the Focus Plant), produce
 The Room's shared store of what has been gathered, crops and fish, up to 60 items, each showing who grew or caught it and when (and a fish's size). Its crate stands by the house wall in the Garden.
 _Avoid_: Inventory, bag, chest
 
+**Collection**:
+The Room's shared album of every kind of crop and fish ever found, opened from the book in the Room. A found entry shows who found it first and when, and a fish's biggest size and whose it was; the others are shapes with a hint. Whoever grew a crop or caught a fish found it, whoever harvested it. A first find never changes.
+_Avoid_: Album, encyclopedia, achievements
+
 ## Focus and breaks
 
 **Focus**:

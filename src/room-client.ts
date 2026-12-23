@@ -11,6 +11,7 @@ import { drinkOf, type DrinkKind } from "./drinks";
 import { gardenClient } from "./garden/client";
 import { fishingClient, type Found, type RawFishing } from "./garden/fishing-client";
 import type { PantryItem, RawCrop } from "./garden/growth";
+import { collectionClient } from "./collection-client";
 
 export type Base = "cat" | "dog" | "octopus";
 export interface Character {
@@ -34,6 +35,8 @@ export interface RawMember {
   /** The Member's "Working on" line for this Room. */
   workingOn?: string;
   inboxClearedAt?: number;
+  /** Kinds whose first find I have been shown. */
+  foundSeen?: Record<string, true>;
   /** The `seq` I've read up to, by chat id. */
   lastRead?: Record<string, number>;
 }
@@ -265,6 +268,7 @@ export function roomClient(auth: SignedIn, store: Store, zone: () => string | un
     now,
     ...gardenClient(store, uid),
     ...fishing,
+    ...collectionClient(store, uid),
 
     /** Creates the profile on first sign-in. */
     async ensureProfile() {

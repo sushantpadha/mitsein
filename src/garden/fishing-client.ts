@@ -21,6 +21,10 @@ export interface Found {
   at: number;
   size?: number;
   sizeBy?: string;
+  /** The Pantry item a first find was counted from, which `by` and `at` are copied from. */
+  from?: string;
+  /** Counted well after it got to the Pantry, so not news. */
+  old?: true;
 }
 
 /** The first spot from `wanted` not in `taken`. */
