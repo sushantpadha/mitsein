@@ -799,7 +799,7 @@ export function createScene(handlers: SceneHandlers) {
     const snap = (at: Pt, face: Parts["face"]) => {
       clearInterval(giver.walk);
       giver.walk = undefined;
-      giver.walking = false;
+      giver.walking = giver.fading = false;
       put(giver, at);
       giver.face = face;
       paint(giver);
@@ -1301,7 +1301,7 @@ export function createScene(handlers: SceneHandlers) {
       const giver = parts.get(e.from), recv = parts.get(e.to);
       const gm = view.members.find((m) => m.uid === e.from), rm = view.members.find((m) => m.uid === e.to);
       if (e.kind === "fill-mug" || e.kind === "fill-water") return fillWalk(e, view, now);
-      if (!giver || !recv || !gm || !rm || giver.phys || recv.phys || rm.presence !== "online" || now() - e.at > WALKUP_MS) return;
+      if (!giver || !recv || !gm || !rm || giver.phys || recv.phys || recv.trip || rm.presence !== "online" || now() - e.at > WALKUP_MS) return;
       const kind = e.kind as "kiss" | "hug";
       // A trip of their own under way is dropped.
       giver.trip?.();
@@ -1336,7 +1336,7 @@ export function createScene(handlers: SceneHandlers) {
       const arrive = () => {
         clearInterval(giver.walk);
         giver.walk = undefined;
-        giver.walking = false;
+        giver.walking = giver.fading = false;
         put(giver, spot);
         giver.face = side > 0 ? "left" : "right";
         paint(giver);

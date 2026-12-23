@@ -37,9 +37,12 @@ const APART: Record<Gesture, number> = { kiss: 14, hug: 12 };
 /** The furthest to the side it still looks like touching. */
 const APART_MAX = 22;
 
+/** Sitting here is sitting on the Couch: at most as far out as its arm. */
+const onCouch = (p: Pt) => p.x + 4 >= COUCH.x && p.x + 12 <= COUCH.x + COUCH.w;
+
 /**
  * Where the giver of a Kiss or Hug stands. Beside a Desk: the tuned spot, on the side toward the middle of the Room.
- * Anywhere else: that side or the other, clear of the furniture and of `others`; with neither, the nearest spot that is.
+ * Anywhere else: that side or the other, clear of the furniture and of `others`; with neither, squeezed up beside them on the Couch, else the nearest spot that is.
  */
 export function gestureSpot(kind: Gesture, to: Where, others: Pt[], f: Floor): Pt {
   const { at, pose } = to;
@@ -48,11 +51,19 @@ export function gestureSpot(kind: Gesture, to: Where, others: Pt[], f: Floor): P
   // Behind the Couch only if the receiver is: on it, or already back there.
   const behind = pose === "couch" || !standable(f, at);
   const free = (p: Pt) => !others.some((o) => overlaps(o, p));
+  // Beside someone on the Couch: on it too, or clear of its end, not half off it.
+  const level = (p: Pt) => (pose !== "couch" || onCouch(p) || p.x + 15 <= COUCH.x || p.x + 1 >= COUCH.x + COUCH.w) && standable(f, p, behind || p.y + 16 >= COUCH.feet);
   for (let d = APART[kind]; d <= APART_MAX; d++)
     for (const side of [middle, -middle]) {
       const p = { x: at.x + side * d, y: at.y };
-      if (standable(f, p, behind) && free(p)) return p;
+      if (level(p) && free(p)) return p;
     }
+  if (pose === "couch") {
+    // Boxed in: squeeze up on the Couch over a neighbour's edge, on the roomier side.
+    const room = (p: Pt) => Math.min(...others.map((o) => Math.abs(o.x - p.x) + Math.abs(o.y - p.y)));
+    const [p] = [middle, -middle].map((side) => ({ x: at.x + side * APART[kind], y: at.y })).filter(onCouch).sort((a, b) => room(b) - room(a));
+    if (p) return p;
+  }
   return nearest(f, { x: at.x + middle * APART[kind], y: at.y }, (p) => !overlaps(at, p) && free(p), 2.5);
 }
 
@@ -64,7 +75,7 @@ export function gestureWalk(kind: Gesture, giver: MemberView, receiver: MemberVi
   /** Which side of the receiver the giver is on. */
   const side = spot.x > to.at.x || (spot.x === to.at.x && to.at.x + 8 < ROOM_W / 2) ? 1 : -1;
   // Next to someone on the Couch, the giver sits on it too.
-  const pose: Where["pose"] = to.pose === "couch" && spot.y === to.at.y ? "couch" : "stand";
+  const pose: Where["pose"] = to.pose === "couch" && spot.y === to.at.y && onCouch(spot) ? "couch" : "stand";
   const home = giver.spot.atDesk;
   const seated = giver.where.pose === "desk" && to.pose === "desk" && !from.free && from.pos.x === home.x && from.pos.y === home.y;
   // From Desk to Desk: round the front of the Desks, not through them.

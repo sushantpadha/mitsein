@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { advance, now, roomWith, type Person } from "./memory-people";
-import { besideSpot, bodyAt, COUCH, DESK_H, lowRoute, machineSpot, REFILL_SPOT, ROOM_W, solidCounter, WATER_SPOT } from "../src/desk-layout";
+import { arcadeSpot, besideSpot, bodyAt, COUCH, COUCH_SEAT, couchSpot, DESK_H, lowRoute, machineSpot, REFILL_SPOT, ROOM_W, solidCounter, WATER_SPOT } from "../src/desk-layout";
 import { standable } from "../src/paths";
 import { overlaps, roomFloor } from "../src/places";
 import { chosen, fillLegs, gestureCut, gestureReturn, gestureSpot, gestureWalk, type From } from "../src/physical-walk";
@@ -182,6 +182,32 @@ describe("Kiss, Hug and Fill from anywhere to anywhere", () => {
     const [home, down] = walk.there;
     const pos = { x: home.x, y: (home.y + down.y) >> 1 };
     expect(gestureReturn(walk, roomFloor(2, "lofi"), { pos, pose: "desk", free: false }, giver.where)).toEqual([pos, home]);
+  });
+});
+
+describe("Where a gesture stands", () => {
+  const sitting = (x: number) => ({ scene: "room", at: { x, y: COUCH.y + COUCH_SEAT.y }, pose: "couch", face: "front", placed: false }) as const;
+
+  it("on a Couch of any number, sits on it or stands clear of its end, level", () => {
+    for (const n of [2, 3, 4])
+      for (let g = 0; g < n; g++)
+        for (let r = 0; r < n; r++) {
+          if (g === r) continue;
+          const others = Array.from({ length: n }, (_, k) => k).filter((k) => k !== g && k !== r).map((k) => couchSpot(k, n));
+          for (const kind of KINDS) {
+            const at = couchSpot(r, n), spot = gestureSpot(kind, sitting(at.x), others, roomFloor(n, "lofi"));
+            const on = spot.x + 4 >= COUCH.x && spot.x + 12 <= COUCH.x + COUCH.w;
+            const clear = spot.x + 15 <= COUCH.x || spot.x + 1 >= COUCH.x + COUCH.w;
+            if (spot.y === at.y) expect(on || clear, `${kind} ${g} to ${r} of ${n}: ${spot.x}`).toBe(true);
+            if (n === 4) expect(spot.y, `${kind} ${g} to ${r}`).toBe(at.y);
+          }
+        }
+  });
+
+  it("is level with the head of the Arcade queue", () => {
+    const at = arcadeSpot(0);
+    for (const kind of KINDS)
+      for (const others of [[], [arcadeSpot(1)]]) expect(gestureSpot(kind, { scene: "room", at, pose: "stand", face: "left", placed: false }, others, roomFloor(2, "lofi")).y).toBe(at.y);
   });
 });
 
