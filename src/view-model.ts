@@ -1,12 +1,13 @@
 // Pure functions: raw Room state + who I am + `now` -> what the UI shows.
 import { deskLayout, type DeskSpot } from "./desk-layout";
-import { deriveTimer, type BreakActivity, type Timer } from "./timers";
+import { deriveTimer, timerChangedAt, type BreakActivity, type Timer } from "./timers";
+import { AWAY_AFTER, whereAll, type Place, type Where } from "./places";
 import { focusSpans, type Span } from "./together";
 import type { RawRadio } from "./radio";
 import { drinkOf, type DrinkKind } from "./drinks";
 import { BOTTLE_FULL, CHAT_SIZE, EVENT_TTL, FRESH_TOWER, GROUP_CHAT, MUG_FULL, pairId, reactionKey, type ActionKind, type Character, type PhysicalKind, type ChatMessage, type Device, type RawChat, type RawEvent, type RawRoom, type RawTower, type RoomState, type RoomTheme } from "./room-client";
 
-export const AWAY_AFTER = 5 * 60_000;
+export { AWAY_AFTER };
 /** Where the Football rests before anyone has kicked it (Room px, its feet): right of the Couch and its Stand spot. */
 export const FOOTBALL_HOME = { x: 148, y: 118 };
 /** The most Actions in one Bundle; the next one of that sender and kind starts a new Bundle. */
@@ -36,6 +37,10 @@ export interface MemberView {
   /** What they do on a Break; "couch" when not on one. */
   activity: BreakActivity;
   timer: Timer;
+  /** Their Place, while it is newer than their last timer change. */
+  place?: Place;
+  /** Where their Character is now, the same for every Member. */
+  where: Where;
   /** Unreacted Actions waiting over this Member, as Bundles. */
   pending: Bundle[];
 }
@@ -168,6 +173,8 @@ export function roomView(state: RoomState, me: string, now: number): RoomView {
         },
         bottle: { ...vesselLevel(room.bottles?.[uid]?.level, BOTTLE_FULL), refilledAt: bottleAt },
         timer,
+        place: (room.places?.[uid]?.at ?? 0) > timerChangedAt(room.timers?.[uid], now) ? room.places![uid] : undefined,
+        where: undefined as unknown as Where,
         activity: timer.phase === "break" ? (room.timers?.[uid]?.activity ?? "couch") : "couch",
         pending: waiting(uid),
       };
@@ -175,6 +182,8 @@ export function roomView(state: RoomState, me: string, now: number): RoomView {
     .sort((a, b) => a.desk - b.desk);
   const spots = deskLayout(members.length);
   members.forEach((m, i) => (m.spot = spots[i]));
+  const wheres = whereAll(members, room.football ?? FOOTBALL_HOME, room.meta.theme ?? "lofi");
+  members.forEach((m, i) => (m.where = wheres[i]));
   const inbox = waiting(me);
   const clearedAt = room.members[me]?.inboxClearedAt ?? 0;
   const lines = new Map<string, PhysicalLine>();

@@ -3,7 +3,8 @@ import { EXISTS, increment, serverTimestamp, type Expect, type Store } from "./s
 import { cleanWorkingOn } from "./working-on";
 import { endingFocus, LOG_KEEP, type FocusLog } from "./together";
 import type { RawRadio } from "./radio";
-import { deriveTimer, type BreakActivity, type RawTimer } from "./timers";
+import { deriveTimer, timerChangedAt, type BreakActivity, type RawTimer } from "./timers";
+import { AWAY_AFTER, PLACE_MAX, type Place } from "./places";
 import { drinkOf, type DrinkKind } from "./drinks";
 
 export type Base = "cat" | "dog" | "octopus";
@@ -61,6 +62,8 @@ export interface RawRoom {
   tower?: RawTower;
   events?: Record<string, RawEvent>;
   timers?: Record<string, RawTimer>;
+  /** Where each Member last sent their Character. */
+  places?: Record<string, Place>;
   /** Each Member's finished Focuses, for together time. */
   focusLog?: Record<string, FocusLog>;
   /** The Room's total Focus minutes, for the Focus Plant. */
@@ -157,7 +160,7 @@ export const reactionKey = (actionId: string) => `${actionId}_r`;
 export const defaultCharacter: Character = { base: "cat", tint: "#f2c48d", head: "", face: "", neck: "" };
 
 /** Per-Member branches of a Room, cleared when a Member leaves. */
-const memberParts = ["members", "connections", "mugs", "bottles", "timers", "focusLog"];
+const memberParts = ["members", "connections", "mugs", "bottles", "timers", "focusLog", "places"];
 
 export type RoomErrorCode = "full" | "invalid-link" | "already-member";
 export class RoomError extends Error {
@@ -198,6 +201,8 @@ export function roomClient(auth: SignedIn, store: Store) {
   const myDrink = async (roomId: string) => drinkOf(await store.get(`rooms/${roomId}/mugs/${uid()}/drink`));
   /** This client's open presence connections, by roomId. */
   const presences = new Map<string, Presence>();
+  /** By roomId: resolves once the last presence write, which may forget my Place, has been made. */
+  const settled = new Map<string, Promise<unknown>>();
   const now = () => store.now();
   const lastRead = (roomId: string, chatId: string) => `rooms/${roomId}/members/${uid()}/lastRead/${chatId}`;
   /** Adds a child with a new key under `path`. */
@@ -231,7 +236,8 @@ export function roomClient(auth: SignedIn, store: Store) {
     if (!raw || t.phase !== "break") throw new Error("not on a Break");
     if (raw.phase === "break") return { timer: raw, rolled: false };
     await myTimer(roomId);
-    const timer: RawTimer = { phase: "break", startedAt: raw.endsAt, endsAt: t.endsAt, focusMin: t.focusMin, breakMin: t.breakMin };
+    // It changed when the Focus ran out, not now, so a Place sent since still counts.
+    const timer: RawTimer = { phase: "break", startedAt: raw.endsAt, changedAt: raw.endsAt, endsAt: t.endsAt, focusMin: t.focusMin, breakMin: t.breakMin };
     return { timer, rolled: true };
   };
 
@@ -366,8 +372,31 @@ export function roomClient(auth: SignedIn, store: Store) {
       await store.set(`rooms/${roomId}/members/${uid()}/workingOn`, cleanWorkingOn(text));
     },
 
+    /** Coming back from appearing Away also forgets my Place, so I start at my Desk. */
     async setManualAway(roomId: string, away: boolean) {
-      await store.set(`rooms/${roomId}/members/${uid()}/manualAway`, away);
+      await store.update(within(`rooms/${roomId}`, { [`members/${uid()}/manualAway`]: away, ...(away ? {} : { [`places/${uid()}`]: null }) }));
+    },
+
+    /**
+     * Sends my Character to `to` (a tap on the floor). With no timer the Place alone says so; on a Break my Activity
+     * becomes "stand" in the same write. Does nothing on a Focus.
+     */
+    async walkTo(roomId: string, to: Omit<Place, "at">): Promise<void> {
+      const me = uid();
+      // Coming online or back from Away forgets my Place; let that land first.
+      await settled.get(roomId)?.catch(() => {});
+      const phase = deriveTimer((await store.get(`rooms/${roomId}/timers/${me}`)) ?? undefined, now()).phase;
+      if (phase === "focus") return;
+      const within16 = (n: number, max: number) => Math.min(max, Math.max(0, Math.round(n)));
+      const place = { scene: to.scene, x: within16(to.x, PLACE_MAX.x), y: within16(to.y, PLACE_MAX.y), at: serverTimestamp() };
+      if (phase === "none") return store.set(`rooms/${roomId}/places/${me}`, place);
+      const { timer, rolled } = await myBreak(roomId);
+      await store.update(
+        within(`rooms/${roomId}`, {
+          ...(rolled ? { [`timers/${me}`]: { ...timer, activity: "stand" } } : { [`timers/${me}/activity`]: "stand" }),
+          [`places/${me}`]: place,
+        }),
+      );
     },
 
     /** Fills my Mug with `drink` (default: what it last held), replacing whatever was left. */
@@ -461,7 +490,16 @@ export function roomClient(auth: SignedIn, store: Store) {
       const lastSeen = `rooms/${roomId}/members/${me}/lastSeen`;
       // The rules refuse these writes once I've left the Room.
       const member = { [`rooms/${roomId}/members/${me}/desk`]: EXISTS };
-      const announce = () => store.update({ [conn]: { device, lastActive: serverTimestamp() } }, member);
+      const place = `rooms/${roomId}/places/${me}`;
+      const announce = (forgetPlace: boolean) => store.update({ [conn]: { device, lastActive: serverTimestamp() }, ...(forgetPlace ? { [place]: null } : {}) }, member);
+      /** No connection of mine was used lately (so none at all, coming online), or I chose to appear Away. */
+      const wasAway = async () => {
+        const [conns, manual] = await Promise.all([store.get(connections), store.get(`rooms/${roomId}/members/${me}/manualAway`)]);
+        return !!manual || !Object.values((conns ?? {}) as Record<string, RawConnection>).some((c) => now() - c.lastActive <= AWAY_AFTER);
+      };
+      // Until the first announce, which forgets my Place unless another device kept me Online, `walkTo` waits.
+      let announced = () => {};
+      settled.set(roomId, new Promise<void>((resolve) => (announced = resolve)));
       let stopped = false;
       const stop = store.watchConnected(async (connected) => {
         if (!connected) return;
@@ -469,14 +507,21 @@ export function roomClient(auth: SignedIn, store: Store) {
           await store.onDisconnect(conn).remove();
           await store.onDisconnect(lastSeen, member).set(serverTimestamp());
           // disconnect() may have run while we awaited; don't re-announce.
-          if (!stopped) await announce();
+          if (!stopped) await announce(await wasAway().catch(() => true));
         } catch {
           // Not a Member any more; nothing to announce.
         }
+        announced();
       });
       const presence: Presence = {
-        markActive: () => announce(),
+        markActive() {
+          const before = settled.get(roomId) ?? Promise.resolve();
+          const done = before.catch(() => {}).then(async () => announce(await wasAway().catch(() => false)));
+          settled.set(roomId, done);
+          return done;
+        },
         async disconnect() {
+          announced();
           if (presences.get(roomId) === presence) presences.delete(roomId);
           stopped = true;
           stop();
@@ -583,14 +628,14 @@ export function roomClient(auth: SignedIn, store: Store) {
     async startFocus(roomId: string) {
       const { focusMin, breakMin } = await myTimer(roomId);
       const t = now();
-      await store.set(`rooms/${roomId}/timers/${uid()}`, { phase: "focus", startedAt: t, endsAt: t + focusMin * 60_000, focusMin, breakMin });
+      await store.set(`rooms/${roomId}/timers/${uid()}`, { phase: "focus", startedAt: t, endsAt: t + focusMin * 60_000, focusMin, breakMin, changedAt: serverTimestamp() });
     },
 
     /** Starts my own Break now, which invites the Room. Also ends a Focus early. */
     async startBreak(roomId: string) {
       const { focusMin, breakMin } = await myTimer(roomId);
       const t = now();
-      await store.set(`rooms/${roomId}/timers/${uid()}`, { phase: "break", startedAt: t, endsAt: t + breakMin * 60_000, focusMin, breakMin });
+      await store.set(`rooms/${roomId}/timers/${uid()}`, { phase: "break", startedAt: t, endsAt: t + breakMin * 60_000, focusMin, breakMin, changedAt: serverTimestamp() });
     },
 
     /** Joins another Member's Break, sharing its end time. */
@@ -599,7 +644,7 @@ export function roomClient(auth: SignedIn, store: Store) {
       const hostTimer = deriveTimer((await store.get(`rooms/${roomId}/timers/${host}`)) ?? undefined, t);
       if (hostTimer.phase !== "break" || hostTimer.joinedBreakOf) throw new Error("no open Break to join");
       const { focusMin, breakMin } = await myTimer(roomId);
-      await store.set(`rooms/${roomId}/timers/${uid()}`, { phase: "break", startedAt: t, endsAt: hostTimer.endsAt, focusMin, breakMin, joinedBreakOf: host });
+      await store.set(`rooms/${roomId}/timers/${uid()}`, { phase: "break", startedAt: t, endsAt: hostTimer.endsAt, focusMin, breakMin, joinedBreakOf: host, changedAt: serverTimestamp() });
     },
 
     /** Joins another Member's Focus, sharing its end time. Joining a joined Focus joins its host. */
@@ -610,12 +655,12 @@ export function roomClient(auth: SignedIn, store: Store) {
       const { focusMin, breakMin } = await myTimer(roomId);
       // The rules only accept a host who is still a Member.
       const root = hostTimer.joinedFocusOf && (await store.get(`rooms/${roomId}/members/${hostTimer.joinedFocusOf}`)) !== null ? hostTimer.joinedFocusOf : host;
-      await store.set(`rooms/${roomId}/timers/${uid()}`, { phase: "focus", startedAt: t, endsAt: hostTimer.endsAt, focusMin, breakMin, joinedFocusOf: root });
+      await store.set(`rooms/${roomId}/timers/${uid()}`, { phase: "focus", startedAt: t, endsAt: hostTimer.endsAt, focusMin, breakMin, joinedFocusOf: root, changedAt: serverTimestamp() });
     },
 
     async stopTimer(roomId: string) {
       const { focusMin, breakMin } = await myTimer(roomId);
-      await store.set(`rooms/${roomId}/timers/${uid()}`, { phase: "none", focusMin, breakMin });
+      await store.set(`rooms/${roomId}/timers/${uid()}`, { phase: "none", focusMin, breakMin, changedAt: serverTimestamp() });
     },
 
     /**
@@ -634,7 +679,9 @@ export function roomClient(auth: SignedIn, store: Store) {
       // The same Break goes on, so its Activity does too.
       const activity = t.phase === "break" && raw?.phase === "break" && raw.activity ? { activity: raw.activity } : {};
       const running = t.phase === "none" ? {} : { startedAt: now(), endsAt: t.endsAt, ...host, ...activity };
-      await store.set(`rooms/${roomId}/timers/${uid()}`, { phase: t.phase, ...running, focusMin, breakMin });
+      // New lengths are not a start or a stop, so they send nobody home.
+      const changedAt = timerChangedAt(raw ?? undefined, now());
+      await store.set(`rooms/${roomId}/timers/${uid()}`, { phase: t.phase, ...running, focusMin, breakMin, ...(changedAt ? { changedAt } : {}) });
     },
 
     /** Streams the raw Room state plus every Member's profile. Returns unsubscribe. */

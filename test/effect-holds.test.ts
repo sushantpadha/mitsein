@@ -3,7 +3,7 @@ import { applyHolds } from "../src/effect-holds";
 import type { MemberView, RoomView } from "../src/view-model";
 
 const member = (uid: string): MemberView =>
-  ({ uid, presence: "online", mug: { sips: 0, level: 0, cooled: false, drink: "coffee", marshmallow: false } }) as MemberView;
+  ({ uid, presence: "online", timer: { phase: "none" }, spot: { atDesk: { x: 0, y: 0 }, facing: "left" }, mug: { sips: 0, level: 0, cooled: false, drink: "coffee", marshmallow: false } }) as MemberView;
 const view = (): RoomView => ({ members: [member("ana"), member("kai")], football: { x: 88, y: 120 } }) as RoomView;
 
 describe("applyHolds", () => {

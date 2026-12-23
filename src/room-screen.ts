@@ -26,6 +26,8 @@ import { createStrip } from "./status-strip";
 import { createHopLauncher } from "./hop/launcher";
 import { roomView, type RoomView } from "./view-model";
 import { followKey, followStep } from "./follow";
+import { floorTaps } from "./floor-tap";
+import { landing } from "./places";
 
 export const shareLink = (joinKey: string) => `${location.origin}${location.pathname}#/j/${joinKey}`;
 
@@ -68,7 +70,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
       sound,
       by,
       me: me.uid,
-      at: m ? (m.spot.atDesk.x + 8) / ROOM_W : undefined,
+      at: m ? (m.where.at.x + 8) / ROOM_W : undefined,
       viaMeTab,
       myFocus: view?.members.find((x) => x.isMe)?.timer.phase === "focus",
       visible: !document.hidden || !!pip,
@@ -403,6 +405,12 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     (drinkPop.firstElementChild as HTMLElement).focus();
     armAutoRefill(choose(same));
   }
+  // A tap on the floor walks my Character there. One that closes the Drink choice doesn't also walk.
+  const taps = floorTaps(scene.el, {
+    blocked: () => !drinkPop.hidden,
+    landing: (at) => view && landing(view, at),
+    walk: (to) => void client.walkTo(roomId, to).catch((e) => console.warn("Not walking:", e)),
+  });
   const sceneBox = h("div", { class: "scene-box" }, scene.el, drinkPop);
   /** Dev Effects viewer: held effects laid over the view the scene draws. */
   let devHolds: ((v: RoomView) => RoomView) | undefined;
@@ -667,6 +675,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     chat.dispose();
     (clearInterval(tick), sounds.focus(false), sounds.radio(null));
     ro.disconnect();
+    taps.dispose();
     for (const e of activity) removeEventListener(e, active);
     document.removeEventListener("visibilitychange", onVisible);
     notifier.setTitle("Mitsein");

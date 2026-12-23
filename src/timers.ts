@@ -16,6 +16,8 @@ export interface RawTimer {
   joinedFocusOf?: string;
   /** What the Character does during this Break. Absent means "couch". Cleared by every new timer write. */
   activity?: BreakActivity;
+  /** When I last started or stopped a timer (server time). Absent on a timer written before Places: then `startedAt`. */
+  changedAt?: number;
 }
 
 export type BreakActivity = "couch" | "football" | "stand" | "arcade" | "tower" | "hop" | "radio";
@@ -43,4 +45,16 @@ export function deriveTimer(raw: RawTimer | undefined, now: number): Timer {
   // A Focus that has ended, joined or not, rolls into the owner's own Break.
   if (now < raw.endsAt) return running("focus", raw.endsAt, raw.joinedFocusOf ? { joinedFocusOf: raw.joinedFocusOf } : {});
   return running("break", raw.endsAt + breakMin * MIN);
+}
+
+/**
+ * The last time my timer changed, at or before `now`: a start, a stop, or a Focus or Break running out. A Place sent
+ * before it no longer counts. 0 if it never did.
+ */
+export function timerChangedAt(raw: RawTimer | undefined, now: number): number {
+  if (!raw) return 0;
+  const changed = raw.changedAt ?? raw.startedAt ?? 0;
+  if (raw.phase === "none" || raw.endsAt === undefined) return changed;
+  const runOuts = raw.phase === "focus" ? [raw.endsAt, raw.endsAt + raw.breakMin * MIN] : [raw.endsAt];
+  return Math.max(changed, ...runOuts.filter((t) => t <= now));
 }

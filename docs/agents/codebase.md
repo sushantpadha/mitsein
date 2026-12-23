@@ -29,6 +29,8 @@ Anchor things where they touch the floor: centre a rug on the Couch's feet, not 
 | `src/clock.ts` | The one clock for "what time is it in the Room", settable. Code that needs that uses it or `client.now()`, never `Date.now()`. |
 | `src/view-model.ts` | Pure: raw state + me + `now` gives what the UI shows: presence, Mug, Water Bottle, timer, Break Activity, Football, Inbox, Invitations, Desk spots. |
 | `src/timers.ts` | Phase derivation and `BreakActivity`. A joined Break or Focus records its host in `joinedBreakOf` or `joinedFocusOf`. |
+| `src/places.ts`, `src/paths.ts` | Places: the Room's solid map, when a Place counts, who stands where (`MemberView.where`, which the scene only draws) and where a tap lands. `paths.ts` is the pure grid search (`floor`, `nearest`, `findPath`). |
+| `src/floor-tap.ts` | What counts as a floor tap, the marker, and the 4-a-second limit. |
 | `src/motion.ts` | Working motions at the Desk. Pure. |
 | `src/working-on.ts` | Cleans the "Working on" line (`members/$uid/workingOn`) and shortens it for the Desk sign. Pure. |
 | `src/together.ts` | Together time from the Focus log (`focusLog/$uid/f<start>`, kept 8 days). Every timer write logs the Focus it ends first, in `myTimer`. Pure. |
