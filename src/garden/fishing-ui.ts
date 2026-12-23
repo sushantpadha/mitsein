@@ -37,6 +37,8 @@ export interface ForcedFish {
 /** How long after the button lets go, or the card shows, a stray press is still ignored. */
 const SETTLE = 400;
 const HINT_KEY = "mitsein:easy-hint";
+/** How long a passing note stays, and how long a write may take before I say why. */
+const NOTE = 6000, SLOW = 4000;
 
 export function fishingUi(o: FishingOptions) {
   let on = false;
@@ -50,7 +52,20 @@ export function fishingUi(o: FishingOptions) {
   let queue: Promise<unknown> = Promise.resolve();
   const write = (run: () => Promise<unknown>) => (queue = queue.then(run).catch((e) => console.warn("Fishing:", e)));
 
+  /** A Keep is on its way. */
+  let keeping = false;
   const me = () => o.view()?.members.find((m) => m.isMe);
+  const nameOf = (kind: string) => fish[kind as FishKind]?.name.toLowerCase() ?? "catch";
+
+  /** A passing word over the scene, for what happens once the line's panel has gone. */
+  const note = h("p", { class: "stage-note frame", role: "status" });
+  let noteTimer: number | undefined;
+  const tell = (text: string) => {
+    clearTimeout(noteTimer);
+    o.stage.append(note);
+    note.textContent = text;
+    noteTimer = window.setTimeout(() => note.remove(), NOTE);
+  };
   const playing = () => game?.phase === "bite" || game?.phase === "reel";
   const casting = () => game?.phase === "wait" || playing();
 
@@ -63,7 +78,7 @@ export function fishingUi(o: FishingOptions) {
   const meter = h("div", { class: "fish-meter", role: "progressbar", "aria-label": "Catch", "aria-valuemin": "0", "aria-valuemax": "100" }, fill);
   const gauge = h("div", { class: "fish-gauge", hidden: true }, h("div", { class: "fish-bar", "aria-hidden": "true" }, marker, target), meter);
   const castBtn = h("button", { type: "button", class: "btn primary fish-cast", onclick: () => start() }, "Cast");
-  const holdBtn = h("button", { type: "button", class: "btn primary fish-hold" }, "Hold");
+  const holdBtn = h("button", { type: "button", class: "btn primary fish-hold", "aria-pressed": "false" }, "Hold");
   const card = h("div", { class: "fish-card", role: "group", "aria-label": "Your catch" });
   const panel = h("div", { class: "fishing-panel frame", role: "group", "aria-label": "Fishing" }, gauge, h("div", { class: "fish-side" }, status, card, castBtn, holdBtn));
 
@@ -80,15 +95,18 @@ export function fishingUi(o: FishingOptions) {
   let latched = false;
   let settleUntil = 0;
   const down = () => pointers.size > 0 || !!key || toggled;
-  const release = () => (pointers.clear(), (key = ""), (toggled = latched = false), holdBtn.classList.remove("down"));
+  const pressed = () => holdBtn.setAttribute("aria-pressed", String(toggled));
+  const release = () => (pointers.clear(), (key = ""), (toggled = latched = false), pressed(), holdBtn.classList.remove("down"));
   const press = () => ((latched = true), holdBtn.classList.add("down"));
   const lift = () => down() || (holdBtn.classList.remove("down"), (settleUntil = performance.now() + SETTLE));
+  /** The scene and the line's own panel, which on a phone is under it: the game takes nothing from anywhere else. */
+  const ours = (t: EventTarget | null) => !!t && (o.stage.contains(t as Node) || panel.contains(t as Node));
 
   const inPopup = (t: EventTarget | null) => !!(t as Element | null)?.closest?.(".popup");
   const onHold = (t: EventTarget | null) => !!(t as Element | null)?.closest?.(".fish-hold");
   const swallow = (e: Event) => (e.preventDefault(), e.stopPropagation());
   const onDown = (e: PointerEvent) => {
-    if (inPopup(e.target) || e.button !== 0) return;
+    if (!ours(e.target) || inPopup(e.target) || e.button !== 0) return;
     if (!playing() && !(casting() && onHold(e.target))) return;
     swallow(e);
     pointers.add(e.pointerId);
@@ -96,13 +114,13 @@ export function fishingUi(o: FishingOptions) {
   };
   const onUp = (e: PointerEvent) => pointers.delete(e.pointerId) && lift();
   const onClick = (e: MouseEvent) => {
-    if (inPopup(e.target)) return;
+    if (!ours(e.target) || inPopup(e.target)) return;
     // A screen reader's activation comes with no pointer: it holds and lets go by turns.
-    if (e.detail === 0 && casting() && onHold(e.target)) return ((toggled = !toggled), toggled ? press() : lift(), swallow(e));
+    if (e.detail === 0 && casting() && onHold(e.target)) return ((toggled = !toggled), pressed(), toggled ? press() : lift(), swallow(e));
     // Nothing under a finger that was playing gets pressed: not the Pond, a Character or the floor.
     if (playing() || (e.detail > 0 && performance.now() < settleUntil)) swallow(e);
   };
-  const onMenu = (e: Event) => (playing() || panel.contains(e.target as Node)) && e.preventDefault();
+  const onMenu = (e: Event) => ours(e.target) && (playing() || panel.contains(e.target as Node)) && e.preventDefault();
   const isKey = (e: KeyboardEvent) => e.key === " " || e.key === "Enter";
   const onKeyDown = (e: KeyboardEvent) => {
     const t = e.target as HTMLElement;
@@ -175,6 +193,7 @@ export function fishingUi(o: FishingOptions) {
   function choose(keep: boolean) {
     const mine = held;
     if (!mine || performance.now() < settleUntil) return;
+    if (keeping) return;
     const done = (text: string) => {
       if (held !== mine) return;
       held = game = undefined;
@@ -185,16 +204,44 @@ export function fishingUi(o: FishingOptions) {
     };
     if (!keep) return done("Back it goes.");
     if (rehearsal) return done("Held by ?edit: nothing kept.");
+    keeping = true;
+    say("Keeping…");
+    draw();
+    const slow = window.setTimeout(() => say("No connection yet. It's kept once you're back online."), SLOW);
+    const settle = () => (clearTimeout(slow), (keeping = false));
     write(async () => {
-      if ((await client.keepFish(o.roomId, mine.id, mine.kind, mine.size)) === "full") return say(`The Pantry is full (${PANTRY_CAP}).`);
-      done("Kept in the Pantry.");
+      try {
+        const got = await client.keepFish(o.roomId, mine.id, mine.kind, mine.size);
+        settle();
+        if (got === "kept") return done("Kept in the Pantry.");
+        say(`The Pantry is full (${PANTRY_CAP}).`);
+      } catch (e) {
+        settle();
+        say("That didn't save. Try again.");
+        console.warn("Fishing:", e);
+      }
+      draw();
+    });
+  }
+
+  /** Stopping with a catch still in hand: it goes to the Pantry if there is room. */
+  function keepHeld(mine: NonNullable<typeof held>, say_: boolean) {
+    const word = (text: string) => say_ && tell(text);
+    const slow = window.setTimeout(() => word("No connection yet. Your catch is kept once you're back online."), SLOW);
+    write(async () => {
+      try {
+        const got = await client.keepFish(o.roomId, mine.id, mine.kind, mine.size);
+        word(got === "kept" ? `Your ${nameOf(mine.kind)} went into the Pantry.` : `The Pantry is full: your ${nameOf(mine.kind)} swam off.`);
+      } finally {
+        clearTimeout(slow);
+      }
     });
   }
 
   let cardKey = "";
   function drawCard() {
     const full = (o.view()?.pantry.length ?? 0) >= PANTRY_CAP;
-    const next = held ? JSON.stringify([held, full]) : "";
+    const next = held ? JSON.stringify([held, full, keeping]) : "";
     if (next === cardKey) return;
     cardKey = next;
     const active = panel.ownerDocument.activeElement;
@@ -204,15 +251,18 @@ export function fishingUi(o: FishingOptions) {
     const art = h("span", { class: "item-art fish-art", "aria-hidden": "true" });
     art.append(svg(fishArt[held.kind as FishKind]));
     const keep = h("button", { type: "button", class: "btn primary fish-keep", onclick: () => choose(true) }, "Keep");
-    keep.disabled = full;
+    keep.disabled = full || keeping;
+    const release_ = h("button", { type: "button", class: "btn small fish-release", onclick: () => choose(false) }, "Let go");
+    release_.disabled = keeping;
+    const extra = full ? "Pantry full: let it go." : held.record?.first ? "First one found!" : held.record?.biggest ? "New biggest!" : "";
+    // Let go sits well away from Keep, which is where Hold was, so a thumb still pumping can't throw the catch back.
     card.replaceChildren(
       art,
-      h("p", {}, h("b", {}, fish[held.kind as FishKind].name), ` ${held.size} cm`),
-      ...(held.record?.first ? [h("p", { class: "fish-new" }, "First one found!")] : held.record?.biggest ? [h("p", { class: "fish-new" }, "New biggest!")] : []),
-      h("div", { class: "row" }, keep, h("button", { type: "button", class: "btn small fish-release", onclick: () => choose(false) }, "Let go")),
-      ...(full ? [h("p", { class: "muted" }, `The Pantry is full (${PANTRY_CAP}): let it go.`)] : []),
+      h("p", {}, h("b", {}, fish[held.kind as FishKind].name), ` ${held.size} cm`, ...(extra ? [h("br", {}), h("span", { class: "fish-new" }, extra)] : [])),
+      release_,
+      keep,
     );
-    if (had) (full ? card.querySelector<HTMLElement>(".fish-release")! : keep).focus({ preventScroll: true });
+    if (had && !keeping) (full ? release_ : keep).focus({ preventScroll: true });
   }
 
   function draw() {
@@ -225,6 +275,7 @@ export function fishingUi(o: FishingOptions) {
     castBtn.textContent = game ? "Cast again" : "Cast";
     holdBtn.hidden = !busy;
     o.stage.classList.toggle("reeling", playing());
+    panel.classList.toggle("reeling", playing());
     panel.dataset.phase = held ? "caught" : (game?.phase ?? "ready");
     // The keyboard stays with the button that's there.
     if (had && !held && (active !== panel.ownerDocument.activeElement || (active as HTMLElement).hidden)) (busy ? holdBtn : castBtn).focus({ preventScroll: true });
@@ -239,11 +290,20 @@ export function fishingUi(o: FishingOptions) {
     place();
   }
 
-  /** Beside my Character on a wide screen; narrow ones have it as a strip along the bottom (CSS). */
+  const narrow = () => (o.stage.ownerDocument.defaultView?.innerWidth ?? 0) < 600;
+  /** A strip of its own under the scene on a phone, so it covers nothing; in the scene on a wide screen. */
+  function mount() {
+    if (narrow()) {
+      if (panel.previousElementSibling !== o.stage) o.stage.after(panel);
+    } else if (panel.parentElement !== o.stage) o.stage.append(panel);
+  }
+
+  /** Beside my Character on a wide screen. */
   function place() {
     const win = panel.ownerDocument.defaultView;
+    if (on) mount();
     const mine = o.stage.querySelector(".character-btn.me");
-    if (!on || !mine || !win || win.innerWidth < 600) return void Object.assign(panel.style, { left: "", top: "" });
+    if (!on || !mine || !win || narrow()) return void Object.assign(panel.style, { left: "", top: "" });
     const s = o.stage.getBoundingClientRect(), c = mine.getBoundingClientRect(), w = panel.offsetWidth, hh = panel.offsetHeight;
     const clamp = (v: number, max: number) => Math.round(Math.max(4, Math.min(v, max - 4)));
     const left = c.left - s.left - w - c.width;
@@ -269,54 +329,78 @@ export function fishingUi(o: FishingOptions) {
     pose("wait");
     o.hear("cast");
     say("Waiting for a bite…");
-    last = 0;
-    view_ = panel.ownerDocument.defaultView ?? window;
     draw();
     holdBtn.focus({ preventScroll: true });
-    frame = view_.requestAnimationFrame(loop);
+    run();
   }
 
+  // The screen moves to another window on Pop out, and back.
   let doc: Document | undefined;
-  function show() {
-    on = true;
-    say("Cast when you like.");
-    o.stage.append(panel);
-    o.stage.addEventListener("pointerdown", onDown, true);
-    o.stage.addEventListener("click", onClick, true);
-    o.stage.addEventListener("contextmenu", onMenu, true);
-    // The screen moves to another window on Pop out.
+  function listen() {
     doc = o.stage.ownerDocument;
+    doc.addEventListener("pointerdown", onDown, true);
+    doc.addEventListener("click", onClick, true);
+    doc.addEventListener("contextmenu", onMenu, true);
     doc.addEventListener("keydown", onKeyDown, true);
     doc.addEventListener("keyup", onKeyUp, true);
     doc.addEventListener("pointerup", onUp, true);
     doc.addEventListener("pointercancel", onUp, true);
     doc.addEventListener("visibilitychange", release);
     doc.defaultView?.addEventListener("blur", release);
-    draw();
-    place();
-    const active = doc.activeElement;
-    if (!active || active === doc.body || active.closest(".scene, [data-go='pond']")) castBtn.focus({ preventScroll: true });
   }
-
-  /** The panel goes, with whatever was on the line. */
-  function hide() {
-    if (!on) return;
-    on = false;
-    stopLoop();
-    release();
-    game = held = undefined;
-    cardKey = "";
-    o.stage.classList.remove("reeling");
-    panel.remove();
-    o.stage.removeEventListener("pointerdown", onDown, true);
-    o.stage.removeEventListener("click", onClick, true);
-    o.stage.removeEventListener("contextmenu", onMenu, true);
+  function unlisten() {
+    doc?.removeEventListener("pointerdown", onDown, true);
+    doc?.removeEventListener("click", onClick, true);
+    doc?.removeEventListener("contextmenu", onMenu, true);
     doc?.removeEventListener("keydown", onKeyDown, true);
     doc?.removeEventListener("keyup", onKeyUp, true);
     doc?.removeEventListener("pointerup", onUp, true);
     doc?.removeEventListener("pointercancel", onUp, true);
     doc?.removeEventListener("visibilitychange", release);
     doc?.defaultView?.removeEventListener("blur", release);
+  }
+  /** Frames from the window the scene is in now. */
+  function run() {
+    stopLoop();
+    last = 0;
+    view_ = o.stage.ownerDocument.defaultView ?? window;
+    frame = view_.requestAnimationFrame(loop);
+  }
+
+  /** Off the screen for the moment (my Character is indoors): the line waits. */
+  let paused = false;
+  function pause(next: boolean) {
+    if (next === paused) return;
+    paused = next;
+    panel.style.visibility = next ? "hidden" : "";
+    if (next) (release(), stopLoop());
+    else if (casting()) run();
+  }
+
+  function show() {
+    on = true;
+    say("Cast when you like.");
+    mount();
+    listen();
+    draw();
+    place();
+    const at = o.stage.ownerDocument, active = at.activeElement;
+    if (!active || active === at.body || active.closest(".scene, [data-go='pond']")) castBtn.focus({ preventScroll: true });
+  }
+
+  /** The panel goes, with whatever was on the line. */
+  function hide() {
+    if (!on) return;
+    on = false;
+    pause(false);
+    stopLoop();
+    release();
+    game = held = undefined;
+    keeping = false;
+    cardKey = "";
+    o.stage.classList.remove("reeling");
+    panel.remove();
+    unlisten();
     if (rehearsal) ((rehearsal = undefined), o.changed());
   }
 
@@ -326,23 +410,28 @@ export function fishingUi(o: FishingOptions) {
     clearInterval(watching);
     watching = undefined;
     const was = on;
+    if (held && !rehearsal) keepHeld(held, clear);
     hide();
     if (was && clear) write(() => client.clearFishing(o.roomId));
     else if (sent !== "idle") write(() => client.setFishing(o.roomId, "idle"));
     sent = "idle";
   }
-  /** Shown once I'm at my spot and looking at the Garden. */
+  /** Shown once I'm at my spot and looking at the Garden. Only stopping (`update`) takes the line in again. */
   function check() {
-    // Popped out, or back: listen in the window the scene is in now.
-    if (on && o.stage.ownerDocument !== doc) hide();
-    const m = me();
-    if (!m) return;
-    const ready = m.where.pose === "fish" && !o.walking(m.uid) && o.shown() === "garden";
-    if (ready && !on) show();
-    else if (!ready && on) {
-      hide();
-      if (sent !== "idle") pose("idle");
+    if (!on) {
+      const m = me();
+      if (m?.where.pose === "fish" && !o.walking(m.uid) && o.shown() === "garden") show();
+      return;
     }
+    // Popped out, or back: the game goes on, listening to the window the scene is in now.
+    if (o.stage.ownerDocument !== doc) {
+      unlisten();
+      listen();
+      release();
+      if (casting() && !paused) run();
+      place();
+    }
+    pause(o.shown() !== "garden");
   }
 
   const forced = (e: Event) => start((e as CustomEvent<ForcedFish>).detail);

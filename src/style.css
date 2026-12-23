@@ -825,15 +825,24 @@ button.bubble { cursor: pointer; box-shadow: 0 0 0 1px var(--accent); }
 @keyframes splash { 0% { opacity: 1; scale: 0.6; } 100% { opacity: 0.2; scale: 1.1; } }
 @media (prefers-reduced-motion: reduce) { .rod-float, .rod-splash { animation: none !important; } }
 
-/* The line's panel: on a phone a strip just above the tabs, so the Pond stays in sight; beside the angler on a wide screen. */
-.fishing-panel { position: fixed; z-index: 5; left: 4px; right: 4px; bottom: calc(50px + env(safe-area-inset-bottom)); display: flex; gap: 10px; align-items: stretch; padding: 6px; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
-@media (min-width: 600px) { .fishing-panel { position: absolute; right: auto; bottom: auto; top: 4px; width: min(30ch, calc(100% - 8px)); } }
-.fish-side { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: flex-end; gap: 6px; }
+/* The line's panel: on a phone a strip of its own under the scene, at one height so nothing jumps under a thumb; on a
+   wide screen it is in the scene, beside the angler. */
+.fishing-panel { display: flex; gap: 10px; align-items: stretch; padding: 4px 6px; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+@media (max-width: 599.98px) {
+  .fishing-panel { order: 3; flex: none; height: max(132px, calc(6 * var(--fs) + 60px)); margin: 0 8px 4px; overflow: hidden; }
+  /* The sheet gives up some height, so the scene stays big enough to see the float. */
+  .room-screen:has(> .fishing-panel) > .side > .panel { max-height: 28dvh; }
+}
+@media (min-width: 600px) { .fishing-panel { position: absolute; z-index: 5; top: 4px; left: 4px; width: min(30ch, calc(100% - 8px)); } }
+.fish-side { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; justify-content: flex-end; gap: 4px; }
 .fish-status { margin: 0; }
+/* The card says the same and more; the status line is still read out. */
+.fishing-panel[data-phase="caught"] .fish-status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .fish-hold, .fish-cast { min-height: 48px; width: 100%; touch-action: none; }
 .fish-hold.down { translate: 0 2px; filter: brightness(1.15); }
 .fish-hold[hidden], .fish-cast[hidden], .fish-card[hidden], .fish-gauge[hidden] { display: none; }
-.fish-gauge { display: flex; gap: 4px; height: 132px; flex: none; }
+.fish-gauge { display: flex; gap: 4px; flex: none; }
+@media (min-width: 600px) { .fish-gauge { height: 132px; } }
 .fish-bar { position: relative; width: 34px; border: 2px solid var(--frame); background: linear-gradient(#86cfdd, #2f6c94); overflow: hidden; }
 .fish-marker { position: absolute; left: 2px; right: 2px; border: 2px solid #d8f5a0; background: #a8d86a80; border-radius: 3px; }
 .fish-marker.on { background: #d8f5a0c0; }
@@ -841,10 +850,13 @@ button.bubble { cursor: pointer; box-shadow: 0 0 0 1px var(--accent); }
 .fish-icon svg { width: 100%; height: auto; }
 .fish-meter { position: relative; width: 10px; border: 2px solid var(--frame); background: var(--paper-lo); }
 .fish-meter > i { position: absolute; left: 0; right: 0; bottom: 0; background: #ffb03a; }
-.fish-card { display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center; }
-.fish-card p { margin: 0; }
-.fish-card .row { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
-.fish-art { width: 72px; height: 48px; }
+/* The catch: what it is, Let go up in the corner, and Keep across the bottom. */
+.fish-card { display: grid; grid-template: "art name release" "keep keep keep" / auto 1fr auto; align-items: center; gap: 8px 6px; }
+.fish-card p { grid-area: name; margin: 0; min-width: 0; }
+.fish-art { grid-area: art; width: 48px; height: 32px; }
+.fish-release { grid-area: release; min-height: 44px; min-width: 64px; }
+.fish-keep { grid-area: keep; min-height: 48px; }
 .fish-new { color: var(--accent); }
-.stage.reeling, .stage.reeling * { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.stage.reeling, .stage.reeling *, .fishing-panel.reeling, .fishing-panel.reeling * { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.stage-note { position: absolute; z-index: 6; left: 8px; right: 8px; top: 8px; margin: 0 auto; max-width: 36ch; text-align: center; pointer-events: none; }
 .pond-sign p { margin: 0; }

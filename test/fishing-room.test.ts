@@ -54,6 +54,34 @@ describe("Two anglers", () => {
   });
 });
 
+describe("A dropped connection", () => {
+  /** Bob got to the Pond first (spot 0), Alice second (spot 1), though Alice comes first in the Room. */
+  async function bobThenAlice() {
+    const { roomId, alice, bob } = await anglers("couch");
+    await bob.client.setBreakActivity(roomId, "fish");
+    await alice.client.setBreakActivity(roomId, "fish");
+    return { roomId, alice, bob };
+  }
+  for (const dropped of ["alice", "bob"] as const)
+    it(`of ${dropped}'s moves nobody still fishing, gone, back and casting again`, async () => {
+      const { roomId, alice, bob } = await bobThenAlice();
+      const [who, other] = dropped === "alice" ? [alice, bob] : [bob, alice];
+      const at = async (viewer: Person, p: Person) => (await seen(viewer, roomId, p)).where.at;
+      expect([await at(bob, bob), await at(bob, alice)]).toEqual(FISHING_SPOTS.slice(0, 2));
+      const mine = await at(other, other);
+      who.store.goOffline();
+      expect((await seen(other, roomId, who)).fishing).toBeUndefined();
+      expect(await at(other, other)).toEqual(mine);
+      advance(1000);
+      who.store.goOnline();
+      expect(await at(other, other)).toEqual(mine);
+      await who.client.setFishing(roomId, "wait");
+      expect((await seen(other, roomId, who)).fishing?.pose).toBe("wait");
+      expect(await at(other, other)).toEqual(mine);
+      expect(await at(other, who)).not.toEqual(mine);
+    });
+});
+
 describe("A catch", () => {
   it("can be kept, once, and both see it in the Pantry", async () => {
     const { roomId, alice, bob } = await anglers();

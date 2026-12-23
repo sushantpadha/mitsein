@@ -77,17 +77,18 @@ function usual(m: MemberView, members: MemberView[], football: Pt, placed: Set<M
   const { atDesk, facing } = m.spot;
   const at = (at: Pt, pose: Where["pose"], face: Where["face"]): Where => ({ scene: "room", at, pose, face, placed: false });
   if (m.timer.phase !== "break" || m.activity === "desk") return at(atDesk, "desk", facing);
-  // Radio listeners sit on the Couch with the couch sitters. An Activity this build doesn't know stands.
-  // Anglers stand round the Pond, out in the Garden: at the spot they chose, or the next if two chose one at once.
+  // Anglers stand round the Pond, out in the Garden: at the spot they chose, or the next if two chose one at once. One
+  // with no stored spot (their connection dropped) fills in after, so never moves one who has a spot.
   if (m.activity === "fish") {
+    const anglers = members.filter((o) => o.timer.phase === "break" && o.activity === "fish" && !placed.has(o));
     const taken: number[] = [];
-    for (const o of members) {
-      if (o.timer.phase !== "break" || o.activity !== "fish" || placed.has(o)) continue;
+    for (const o of [...anglers.filter((o) => o.fishing), ...anglers.filter((o) => !o.fishing)]) {
       const i = spotFrom(o.fishing?.spot ?? 0, taken);
       if (o === m) return { scene: "garden", at: FISHING_SPOTS[i], pose: "fish", face: FISHING_FACES[i], placed: false };
       taken.push(i);
     }
   }
+  // Radio listeners sit on the Couch with the couch sitters. An Activity this build doesn't know stands.
   const seat = (a: string) => (a === "couch" || a === "radio" ? "couch" : a === "football" || a === "desk" || atArcade(a as never) ? a : "stand");
   const same = members.filter((o) => o.timer.phase === "break" && !placed.has(o) && seat(o.activity) === seat(m.activity));
   const k = same.indexOf(m);
