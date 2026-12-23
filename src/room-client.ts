@@ -15,6 +15,7 @@ import { fishingClient, type Found, type RawFishing } from "./garden/fishing-cli
 import { cookingClient } from "./garden/cooking-client";
 import type { PantryItem, RawCrop } from "./garden/growth";
 import { collectionClient } from "./collection-client";
+import { decorClient } from "./decor-client";
 
 export type Base = "cat" | "dog" | "octopus";
 export interface Character {
@@ -94,6 +95,11 @@ export interface RawRoom {
   fishing?: Record<string, RawFishing>;
   /** Everything ever found in the Room, by kind. */
   found?: Record<string, Found>;
+  /** The Decorations the Room owns, by kind. */
+  decorations?: Record<string, { at: number; by: string }>;
+  /** What stands in each shared place, and on each Member's Desk, by kind. */
+  decor?: Record<string, string>;
+  deskDecor?: Record<string, string>;
 }
 /**
  * The Tower, a stack of layers of three blocks each. `layers` has one digit per layer, bottom first:
@@ -188,7 +194,7 @@ export const reactionKey = (actionId: string) => `${actionId}_r`;
 export const defaultCharacter: Character = { base: "cat", tint: "#f2c48d", head: "", face: "", neck: "" };
 
 /** Per-Member branches of a Room, cleared when a Member leaves. */
-const memberParts = ["members", "connections", "mugs", "bottles", "timers", "focusLog", "places", "birthdays", "fishing"];
+const memberParts = ["members", "connections", "mugs", "bottles", "timers", "focusLog", "places", "birthdays", "fishing", "deskDecor"];
 
 export type RoomErrorCode = "full" | "invalid-link" | "already-member";
 export class RoomError extends Error {
@@ -279,6 +285,7 @@ export function roomClient(auth: SignedIn, store: Store, zone: () => string | un
     ...fishing,
     ...cookingClient(store, uid),
     ...collectionClient(store, uid),
+    ...decorClient(store, uid),
 
     /** Creates the profile on first sign-in. */
     async ensureProfile() {

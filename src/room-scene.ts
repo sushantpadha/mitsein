@@ -112,6 +112,8 @@ export interface SceneHandlers {
   onDrink(vessel: Vessel): void;
   /** Tapped a thing itself (a tap near one comes through the floor, see floor-tap.ts), or activated it from the keyboard. */
   onUse?(id: ThingId): void;
+  /** Pressed a Decoration. */
+  onDecor?(place: string): void;
   /** Tapped an Action bubble over my own Character. */
   onBubble(pending: MemberView["pending"][number]): void;
   /** A kick of the Football while my Break Activity is Football (see `kick`): its roll, bounce points then resting spot (Room px, its feet). */
@@ -502,6 +504,30 @@ export function createScene(handlers: SceneHandlers) {
       },
       (e) => (console.warn("The Garden didn't load:", e), setTimeout(() => (fetching = false), 10_000)),
     );
+  }
+  // The Decorations' drawing is a chunk too, fetched once the Room shows one.
+  let decor: import("./decor-scene").DecorScene | undefined;
+  let decorAsked = false;
+  function loadDecor() {
+    if (decorAsked) return;
+    decorAsked = true;
+    import("./decor-scene").then(
+      (m) => {
+        decor = m.decorScene((place) => handlers.onDecor?.(place));
+        el.append(...decor.els);
+        if (last) drawDecor(last);
+      },
+      (e) => (console.warn("The Decorations didn't load:", e), setTimeout(() => (decorAsked = false), 10_000)),
+    );
+  }
+  function drawDecor(view: RoomView) {
+    decor?.update(view);
+    for (const m of view.members) {
+      const p = parts.get(m.uid);
+      if (!p) continue;
+      const name = decor?.desk(p.deskTop, view.deskDecor[m.uid]);
+      p.deskTop.setAttribute("aria-label", `${m.isMe ? "Your Desk" : `${m.name}'s Desk, select ${m.name}`}${name ? `, with: ${name}` : ""}`);
+    }
   }
   /** A working motion at Plot `i`: once `uid`'s Character has walked there, it turns to the Plot and stoops; then `then`. */
   function chore(uid: string | undefined, i: number, then: () => void, tries = 0) {
@@ -1270,7 +1296,6 @@ export function createScene(handlers: SceneHandlers) {
           p.badgeKey = game;
           p.badge.replaceChildren(...(game ? [svg(gameBadges[game])] : []));
         }
-        p.deskTop.setAttribute("aria-label", m.isMe ? "Your Desk" : `${m.name}'s Desk, select ${m.name}`);
 
         // A fill under way: the drink is full in the data at once, but shows full only when the giver puts it down.
         const filling = (kind: string) =>
@@ -1320,6 +1345,8 @@ export function createScene(handlers: SceneHandlers) {
         p.trip?.();
         parts.delete(uid);
       }
+      if (Object.keys(view.decor).length || Object.keys(view.deskDecor).length) loadDecor();
+      drawDecor(view);
       for (const check of gestures) check(view);
       follow();
       // Who is outside, by the Door and in its name.

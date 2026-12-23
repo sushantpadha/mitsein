@@ -98,7 +98,7 @@ const LABEL: Record<string, string> = { FLOOR_EDGE: "footballFloor" };
 function applyValue(e: Entry, value: unknown, root: HTMLElement) {
   const before = structuredClone(e.get()) as any;
   e.set(value as never);
-  if (e.type === "desk") root.querySelectorAll<HTMLElement>(`[data-prop="${e.name}"]`).forEach((el) => onDesk(el, markupOf(e.name as PropName), e.get() as [number, number]));
+  if (e.type === "desk") root.querySelectorAll<HTMLElement>(`[data-prop="${e.name}"]`).forEach((el) => onDesk(el, markupOf(e.name as PropName) ?? el.innerHTML, e.get() as [number, number]));
   if (e.type !== "point") return;
   const now = e.get() as Pt, dx = now.x - before.x, dy = now.y - before.y;
   const selector = [e.el && `[data-name="${e.el}"]`, e.also].filter(Boolean).join();

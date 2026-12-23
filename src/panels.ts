@@ -520,7 +520,7 @@ export function timerPanel(ctx: RoomContext): Panel {
         const seen = ctx.scene?.() ?? me.where.scene;
         const label = id === "door" && seen === "garden" ? "Room" : named;
         const plot = id.startsWith("plot-") ? Number(id.slice(5)) - 1 : undefined;
-        b.hidden = !!outside && seen !== "garden";
+        b.hidden = (!!outside && seen !== "garden") || (id === "decorate" && !Object.keys(view.decorations).length);
         b.textContent = label;
         const said = plot === undefined ? label : plotName(plot, view.plots[plot]);
         const why = can === "offer" ? `${label}: start a Break` : can === "no" ? `${label}, not during a Focus` : said;
@@ -528,7 +528,7 @@ export function timerPanel(ctx: RoomContext): Panel {
         b.setAttribute("aria-label", why);
         b.title = why;
         // A Refill is something done, not somewhere to be.
-        if (t.phase === "break" && id !== "refill" && id !== "water") b.setAttribute("aria-pressed", String(b.dataset.go === here));
+        if (t.phase === "break" && id !== "refill" && id !== "water" && id !== "decorate") b.setAttribute("aria-pressed", String(b.dataset.go === here));
         else b.removeAttribute("aria-pressed");
       });
       goNote.textContent = t.phase === "focus" ? "In a Focus you can only refill." : "Couch, Football, Radio, Arcade, Pond and Campfire start a Break.";
