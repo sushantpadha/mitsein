@@ -100,6 +100,20 @@ describe("Cooking", () => {
 });
 
 describe("Cooks", () => {
+  it("don't move when another stops, and come back to their own spot", async () => {
+    const { roomId, alice, bob } = await two();
+    await alice.client.startBreak(roomId, "cook");
+    await bob.client.startBreak(roomId, "cook");
+    const at = async (who: Person) => of(await look(who, roomId), who).where.at;
+    await alice.client.setBreakActivity(roomId, "couch");
+    expect(await at(bob)).toEqual(CAMPFIRE_SPOTS[1]);
+    await alice.client.setBreakActivity(roomId, "cook");
+    expect([await at(alice), await at(bob)]).toEqual(CAMPFIRE_SPOTS.slice(0, 2));
+    await alice.client.leaveRoom(roomId);
+    expect(await at(bob)).toEqual(CAMPFIRE_SPOTS[1]);
+    expect(await bob.store.get(`rooms/${roomId}/cooking/${alice.uid}`)).toBeNull();
+  });
+
   it("stand at spots of their own round the Campfire, the same for both", async () => {
     const { roomId, alice, bob } = await two();
     await alice.client.startBreak(roomId, "cook");

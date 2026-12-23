@@ -10,6 +10,7 @@ import { focusSpans, type Span } from "./together";
 import { growCrop, PLOT_COUNT, type PantryItem, type PlotView, type RawCrop } from "./garden/growth";
 import type { RawRadio } from "./radio";
 import { lettersView, type LetterView } from "./letters";
+import type { RawCooking } from "./garden/cooking-client";
 import type { Found, RawFishing } from "./garden/fishing-client";
 import { newFinds, type NewFind } from "./finds";
 import { drinkOf, type DrinkKind } from "./drinks";
@@ -53,6 +54,8 @@ export interface MemberView {
   place?: Place;
   /** What they show at the Pond, while fishing. */
   fishing?: RawFishing;
+  /** Their spot at the Campfire, while cooking. */
+  cooking?: RawCooking;
   /** Where their Character is now, the same for every Member. */
   where: Where;
   /** Unreacted Actions waiting over this Member, as Bundles. */
@@ -231,6 +234,10 @@ export function roomView(state: RoomState, me: string, now: number): RoomView {
         fishing:
           timer.phase === "break" && room.timers?.[uid]?.activity === "fish" && p.presence !== "offline" && (room.fishing?.[uid]?.at ?? 0) >= timerChangedAt(room.timers?.[uid], now)
             ? room.fishing![uid]
+            : undefined,
+        cooking:
+          timer.phase === "break" && room.timers?.[uid]?.activity === "cook" && p.presence !== "offline" && (room.cooking?.[uid]?.at ?? 0) >= timerChangedAt(room.timers?.[uid], now)
+            ? room.cooking![uid]
             : undefined,
         where: undefined as unknown as Where,
         activity: timer.phase === "break" ? (room.timers?.[uid]?.activity ?? "couch") : "couch",

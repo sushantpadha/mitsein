@@ -45,6 +45,16 @@ export function makeFrom<T extends { kind: string; size?: number }>(kind: DishKi
   return fill([...of].sort((a, b) => Number(isGroup(a)) - Number(isGroup(b))), spare, (x) => x.kind);
 }
 
+/**
+ * Takes out of `chosen` what is no longer in `items`, and says whether it did. Not while my own cook is under way: what
+ * it uses is gone from my view before the server has answered, and comes back if refused.
+ */
+export function prune(chosen: Set<string>, items: { id: string }[], busy: boolean): boolean {
+  const gone = busy ? [] : [...chosen].filter((id) => !items.some((x) => x.id === id));
+  for (const id of gone) chosen.delete(id);
+  return gone.length > 0;
+}
+
 const slotName = (slot: Ingredient) => (slot === "any-fish" ? "Any fish" : slot === "any-flower" ? "Any flower" : (cropOf(slot)?.name ?? fishOf(slot)?.name ?? slot));
 /** What goes into `kind`, in words: "Carrot ×2, Sunflower". */
 export function goesIn(kind: DishKind): string {

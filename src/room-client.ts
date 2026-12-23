@@ -12,9 +12,9 @@ import { gardenClient } from "./garden/client";
 import type { Envelope } from "./letters";
 import { lettersClient, watchLetters } from "./letters-client";
 import { fishingClient, type Found, type RawFishing } from "./garden/fishing-client";
-import { cookingClient } from "./garden/cooking-client";
+import { cookingClient, type RawCooking } from "./garden/cooking-client";
 import type { PantryItem, RawCrop } from "./garden/growth";
-import { collectionClient } from "./collection-client";
+import { collectionClient, trackingFinds } from "./collection-client";
 import { decorClient } from "./decor-client";
 
 export type Base = "cat" | "dog" | "octopus";
@@ -93,6 +93,7 @@ export interface RawRoom {
   pantry?: Record<string, Omit<PantryItem, "id">>;
   /** What each angler shows at the Pond. */
   fishing?: Record<string, RawFishing>;
+  cooking?: Record<string, RawCooking>;
   /** Everything ever found in the Room, by kind. */
   found?: Record<string, Found>;
   /** The Decorations the Room owns, by kind. */
@@ -194,7 +195,7 @@ export const reactionKey = (actionId: string) => `${actionId}_r`;
 export const defaultCharacter: Character = { base: "cat", tint: "#f2c48d", head: "", face: "", neck: "" };
 
 /** Per-Member branches of a Room, cleared when a Member leaves. */
-const memberParts = ["members", "connections", "mugs", "bottles", "timers", "focusLog", "places", "birthdays", "fishing", "deskDecor"];
+const memberParts = ["members", "connections", "mugs", "bottles", "timers", "focusLog", "places", "birthdays", "fishing", "cooking", "deskDecor"];
 
 export type RoomErrorCode = "full" | "invalid-link" | "already-member";
 export class RoomError extends Error {
@@ -225,7 +226,8 @@ export interface SignedIn {
   currentUser: { uid: string; displayName: string | null; email: string | null } | null;
 }
 
-export function roomClient(auth: SignedIn, store: Store, zone: () => string | undefined = deviceZone) {
+export function roomClient(auth: SignedIn, raw: Store, zone: () => string | undefined = deviceZone) {
+  const { store, findPending } = trackingFinds(raw);
   const uid = () => {
     const u = auth.currentUser;
     if (!u) throw new Error("not signed in");
@@ -276,6 +278,9 @@ export function roomClient(auth: SignedIn, store: Store, zone: () => string | un
   };
 
   const fishing = fishingClient(store, uid);
+  const cooking = cookingClient(store, uid);
+  /** What a Break Activity with a spot of its own writes beside it. */
+  const spotEntry = async (roomId: string, activity?: BreakActivity) => (activity === "fish" ? fishing.fishingEntry(roomId) : activity === "cook" ? cooking.cookingEntry(roomId) : undefined);
 
   return {
     /** The server's clock, as best this client knows it. */
@@ -283,7 +288,8 @@ export function roomClient(auth: SignedIn, store: Store, zone: () => string | un
     ...gardenClient(store, uid),
     ...lettersClient(store, uid),
     ...fishing,
-    ...cookingClient(store, uid),
+    ...cooking,
+    findPending,
     ...collectionClient(store, uid),
     ...decorClient(store, uid),
 
@@ -477,8 +483,9 @@ export function roomClient(auth: SignedIn, store: Store, zone: () => string | un
     async setBreakActivity(roomId: string, activity: BreakActivity): Promise<void> {
       const { timer } = await myBreak(roomId);
       const next = { ...timer, activity };
-      if (activity !== "fish") return store.set(`rooms/${roomId}/timers/${uid()}`, next);
-      await store.update(within(`rooms/${roomId}`, { [`timers/${uid()}`]: next, ...(await fishing.fishingEntry(roomId)) }));
+      const entry = await spotEntry(roomId, activity);
+      if (!entry) return store.set(`rooms/${roomId}/timers/${uid()}`, next);
+      await store.update(within(`rooms/${roomId}`, { [`timers/${uid()}`]: next, ...entry }));
     },
     /** Moves the Football to x, y (Room px), rolling through the bounce points `via` (at most 2). Only while I'm on a Break. */
     /** Picks the track for everyone on my Radio Break. */
@@ -705,8 +712,9 @@ export function roomClient(auth: SignedIn, store: Store, zone: () => string | un
       const { focusMin, breakMin } = await myTimer(roomId);
       const t = now();
       const timer = { phase: "break", startedAt: t, endsAt: t + breakMin * 60_000, focusMin, breakMin, changedAt: serverTimestamp(), ...(activity ? { activity } : {}) };
-      if (activity !== "fish") return store.set(`rooms/${roomId}/timers/${uid()}`, timer);
-      await store.update(within(`rooms/${roomId}`, { [`timers/${uid()}`]: timer, ...(await fishing.fishingEntry(roomId)) }));
+      const entry = await spotEntry(roomId, activity);
+      if (!entry) return store.set(`rooms/${roomId}/timers/${uid()}`, timer);
+      await store.update(within(`rooms/${roomId}`, { [`timers/${uid()}`]: timer, ...entry }));
     },
 
     /** Joins another Member's Break, sharing its end time. */

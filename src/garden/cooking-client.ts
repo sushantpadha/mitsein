@@ -2,10 +2,30 @@
 // Dish's first find. Of two racing for one item, one lands whole and the other does nothing.
 import { isDish, type DishKind } from "../content/recipes";
 import { EXISTS, serverTimestamp, type Expect, type Store } from "../store";
+import { deriveTimer } from "../timers";
 import { cooked, POT_MAX, POT_MIN } from "./cooking";
+import { spotFrom } from "./fishing-client";
+import { CAMPFIRE_SPOTS } from "./layout";
+
+/** Stored at `rooms/$room/cooking/$uid`: where a cook stands, so nobody moves when another stops. Only counts while they cook. */
+export interface RawCooking {
+  spot: number;
+  at: number;
+}
 
 export function cookingClient(store: Store, uid: () => string) {
   return {
+    /** What a cook on this Break writes beside their Activity: the spot they had, else the first no other cook has. */
+    async cookingEntry(roomId: string) {
+      const room = `rooms/${roomId}`, mine = `${room}/cooking/${uid()}`;
+      const [all, timers] = await Promise.all([store.get(`${room}/cooking`), store.get(`${room}/timers`)]);
+      const taken = Object.entries((all ?? {}) as Record<string, RawCooking>)
+        .filter(([id]) => id !== uid() && deriveTimer(timers?.[id], store.now()).phase === "break" && timers[id].activity === "cook")
+        .map(([, c]) => c.spot);
+      // Gone with the connection, if it drops.
+      await store.onDisconnect(mine).remove();
+      return { [`cooking/${uid()}`]: { spot: spotFrom(all?.[uid()]?.spot ?? 0, taken, CAMPFIRE_SPOTS.length), at: serverTimestamp() } };
+    },
     /** Cooks Pantry items `ids` (two or three). "gone" if one has been used already, and then nothing changes. */
     async cook(roomId: string, ids: string[]): Promise<{ result: "cooked"; kind: DishKind; first: boolean } | { result: "gone" }> {
       if (new Set(ids).size !== ids.length || ids.length < POT_MIN || ids.length > POT_MAX) throw new Error(`cook with ${POT_MIN} or ${POT_MAX} items`);

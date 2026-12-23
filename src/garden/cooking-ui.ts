@@ -6,7 +6,7 @@ import { dishes, isDish, type Dish, type DishKind } from "../content/recipes";
 import { h, svg } from "../dom";
 import type { Popup, Popups } from "../popup";
 import type { RoomView } from "../view-model";
-import { goesIn, makeFrom, POT_MAX, POT_MIN } from "./cooking";
+import { goesIn, makeFrom, POT_MAX, POT_MIN, prune } from "./cooking";
 import { namer } from "./names";
 import { itemList } from "./ui";
 
@@ -104,18 +104,14 @@ export function cookingUi(o: CookingUiOptions) {
     function choosing(view: RoomView): Node[] {
       const items = view.pantry.filter((x) => !isDish(x.kind));
       // Picked, then used by someone else.
-      for (const id of chosen)
-        if (!items.some((x) => x.id === id)) {
-          chosen.delete(id);
-          if (!busy) note ||= "Someone used something you had picked.";
-        }
-      const picked = [...chosen].map((id) => items.find((x) => x.id === id)!);
+      if (prune(chosen, items, busy)) note ||= "Someone used something you had picked.";
+      const picked = [...chosen].flatMap((id) => items.find((x) => x.id === id) ?? []);
       const pick = { max: POT_MAX, chosen, onChange: () => ((note = ""), draw(true)) };
       const go = button("cook", busy ? "Cooking…" : "Cook", "btn primary cook-go", cook);
       go.disabled = busy || picked.length < POT_MIN;
       return [
         h("div", { class: "cook-pick" }, items.length ? itemList(items, { view, name, pick }) : h("p", {}, "Nothing to cook with yet. Harvest a crop or catch a fish.")),
-        h("p", { role: "status" }, note || (picked.length ? `In the pot: ${picked.map((x) => itemOf(x.kind, x.size).name).join(", ")}${picked.length === POT_MAX ? " (full)" : ""}` : "Pick two or three.")),
+        h("p", { role: "status" }, busy ? "Cooking…" : note || (picked.length ? `In the pot: ${picked.map((x) => itemOf(x.kind, x.size).name).join(", ")}${picked.length === POT_MAX ? " (full)" : ""}` : "Pick two or three.")),
         go,
         ...recipes(view, items),
       ];

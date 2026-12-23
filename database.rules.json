@@ -488,16 +488,31 @@
               ".validate": "newData.val() == now"
             },
             "size": {
-              ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 300 && newData.val() % 1 == 0 && newData.parent().child('kind').val().matches(/^[a-z][a-z-]{0,23}$/)"
+              ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 300 && newData.val() % 1 == 0 && newData.parent().child('kind').val().matches(/^[a-z][a-z-]{0,23}$/) && !newData.parent().child('kind').val().beginsWith('dish-')"
             },
             "used1": {
-              ".validate": "newData.isString() && newData.parent().child('kind').val().beginsWith('dish-') && !newData.parent().child('size').exists()"
+              ".validate": "newData.isString() && newData.val().matches(/^[A-Za-z0-9_-]{20}$/) && newData.parent().child('kind').val().beginsWith('dish-') && !newData.parent().child('size').exists()"
             },
             "used2": {
-              ".validate": "newData.isString() && newData.parent().child('kind').val().beginsWith('dish-') && !newData.parent().child('size').exists()"
+              ".validate": "newData.isString() && newData.val().matches(/^[A-Za-z0-9_-]{20}$/) && newData.parent().child('kind').val().beginsWith('dish-') && !newData.parent().child('size').exists()"
             },
             "used3": {
-              ".validate": "newData.isString() && newData.parent().child('kind').val().beginsWith('dish-') && !newData.parent().child('size').exists()"
+              ".validate": "newData.isString() && newData.val().matches(/^[A-Za-z0-9_-]{20}$/) && newData.parent().child('kind').val().beginsWith('dish-') && !newData.parent().child('size').exists()"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
+        "cooking": {
+          "$uid": {
+            ".write": "auth != null && auth.uid == $uid && (root.child('rooms').child($roomId).child('members').child(auth.uid).exists() || newData.parent().parent().child('members').child(auth.uid).exists()) && (!newData.exists() || newData.hasChildren(['spot', 'at']))",
+            ".validate": "$uid == auth.uid && newData.hasChildren(['spot', 'at'])",
+            "spot": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 3 && newData.val() % 1 == 0"
+            },
+            "at": {
+              ".validate": "newData.val() == now"
             },
             "$other": {
               ".validate": false

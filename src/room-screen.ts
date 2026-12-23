@@ -518,11 +518,13 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     const mine = v.members.find((m) => m.isMe);
     const covered = !sheet.hidden || !!tower || hopLauncher.isOpen();
     const present = !covered && (!document.hidden || !!pip) && mine?.presence === "online";
-    const { celebrate, waiting } = sortFinds(v.newFinds.filter((f) => !findsDone?.has(f.kind)), { now, present, first: !findsDone });
+    // One still on its way to the server may yet be refused.
+    const news = v.newFinds.filter((f) => !client.findPending(roomId, f.kind));
+    const { celebrate, waiting } = sortFinds(news.filter((f) => !findsDone?.has(f.kind)), { now, present, first: !findsDone });
     findsDone ??= new Set();
     // The card's own stay until dismissed, as Actions do.
     const carded = new Set(finds.map((f) => f.kind));
-    finds = [...v.newFinds.filter((f) => carded.has(f.kind)), ...waiting];
+    finds = [...news.filter((f) => carded.has(f.kind)), ...waiting];
     for (const f of [...celebrate, ...waiting]) findsDone.add(f.kind);
     if (celebrate.length) {
       for (const f of celebrate) hear("find", f.by);

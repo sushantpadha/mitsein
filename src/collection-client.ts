@@ -26,6 +26,20 @@ export async function findFromPantry(store: Store, roomId: string, id: string) {
   }
 }
 
+/**
+ * Firebase shows a write here before the server has taken it, and takes it back if refused. So a find isn't news until
+ * its write is in: every write that records one (cooking, a catch, a counted Pantry item) goes through this.
+ */
+export function trackingFinds(store: Store) {
+  const pending: string[] = [];
+  const update: Store["update"] = (changes, expect) => {
+    const finds = Object.keys(changes).flatMap((p) => p.match(/^rooms\/[^/]+\/found\/[^/]+/)?.[0] ?? []);
+    pending.push(...finds);
+    return store.update(changes, expect).finally(() => finds.forEach((f) => pending.splice(pending.indexOf(f), 1)));
+  };
+  return { store: { ...store, update } as Store, findPending: (roomId: string, kind: string) => pending.includes(`rooms/${roomId}/found/${kind}`) };
+}
+
 export function collectionClient(store: Store, uid: () => string) {
   /** Kinds already tried, by Room: one attempt each while this client is open, so a refusal is never retried. */
   const tried = new Set<string>();
