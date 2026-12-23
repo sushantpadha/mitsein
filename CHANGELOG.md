@@ -16,6 +16,7 @@ All notable changes to Mitsein are recorded here. The format follows [Keep a Cha
 - A Kiss or Hug walks to wherever the other person is: their Desk, the Couch or the open floor. You then go back to where you were.
 - Follow also walks you over to stand beside them when they tap the floor on a Break.
 - The Garden: tap the Door on the Room's back wall (or "Go to: Garden") to walk outside, with no timer or on a Break. Your view follows you, the Room shows who is out, and it has its own season, weather and Lighting. Starting a Focus brings you back. Actions, Kisses, Hugs and Fills work from either side of the Door.
+- Six Plots in the Garden. Plant carrot, tomato or sunflower seeds, free; they grow with the whole Room's Focus time. Water each once a day (it helps more on someone else's), or let the rain do it. A ripe crop waits until someone harvests it into the shared Pantry, a crate by the house, which holds 60 items and shows who grew each.
 
 ### Changed
 

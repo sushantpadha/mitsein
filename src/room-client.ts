@@ -8,6 +8,8 @@ import type { RawRadio } from "./radio";
 import { deriveTimer, timerChangedAt, type BreakActivity, type RawTimer } from "./timers";
 import { AWAY_AFTER, PLACE_MAX, type Place } from "./places";
 import { drinkOf, type DrinkKind } from "./drinks";
+import { gardenClient } from "./garden/client";
+import type { PantryItem, RawCrop } from "./garden/growth";
 
 export type Base = "cat" | "dog" | "octopus";
 export interface Character {
@@ -75,6 +77,10 @@ export interface RawRoom {
   /** The Room's radio: the last track picked on a Radio Break. */
   radio?: RawRadio;
   chat?: { group?: RawChat };
+  /** The Garden's six Plots, by index; an empty one is absent. */
+  plots?: Record<string, RawCrop> | (RawCrop | undefined)[];
+  /** The shared Pantry, by item id. */
+  pantry?: Record<string, Omit<PantryItem, "id">>;
 }
 /**
  * The Tower, a stack of layers of three blocks each. `layers` has one digit per layer, bottom first:
@@ -250,6 +256,7 @@ export function roomClient(auth: SignedIn, store: Store, zone: () => string | un
   return {
     /** The server's clock, as best this client knows it. */
     now,
+    ...gardenClient(store, uid),
 
     /** Creates the profile on first sign-in. */
     async ensureProfile() {

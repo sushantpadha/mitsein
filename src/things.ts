@@ -2,7 +2,7 @@
 // this one table. Pure; boxes come from the live layout values. A new thing is a new row.
 import { furniture, spriteSize } from "./assets";
 import { ARCADE, arcadeSpot, COUCH, couchSpot, DESK_H, deskLayout, DESK_W, footballSpot, RADIO, REFILL_MACHINE, REFILL_SPOT, WATER_SPOT, WATER_STATION, type Box, type DeskSpot } from "./desk-layout";
-import { GARDEN_DOOR, GARDEN_DOOR_SPOT, ROOM_DOOR, ROOM_DOOR_SPOT } from "./garden/layout";
+import { GARDEN_DOOR, GARDEN_DOOR_SPOT, PANTRY, PANTRY_SPOT, plotBox, plotSpot, PLOTS, ROOM_DOOR, ROOM_DOOR_SPOT } from "./garden/layout";
 import { register, type SceneId } from "./layout-registry";
 import type { Vessel } from "./room-client";
 import type { BreakActivity, Timer } from "./timers";
@@ -25,7 +25,7 @@ export interface ThingCtx {
   desk: DeskSpot;
   ball: Pt;
 }
-export type ThingId = "couch" | "football" | "radio" | "arcade" | "refill" | "water" | "desk" | "door" | "garden-door";
+export type ThingId = "couch" | "football" | "radio" | "arcade" | "refill" | "water" | "desk" | "door" | "garden-door" | "pantry" | `plot-${number}`;
 export interface Thing {
   id: ThingId;
   scene: SceneId;
@@ -37,6 +37,8 @@ export interface Thing {
   refill?: Vessel;
   /** Using it takes me to this scene, at its first spot. */
   go?: SceneId;
+  /** It is this Plot (0..5): using it walks there and opens its bubble. */
+  plot?: number;
   /** The tap box, in scene px. */
   box(c: ThingCtx): Box;
   /** Where a Character stands (its top-left) to use it. */
@@ -74,15 +76,23 @@ export const roomThings: Thing[] = [
 /** The Garden's things. Something with no use yet has no row, so it is only scenery. */
 export const gardenThings: Thing[] = [
   { id: "garden-door", scene: "garden", label: "Door to the Room", when: "walk", go: "room", box: () => onFeet(furniture.door, GARDEN_DOOR), spots: () => [GARDEN_DOOR_SPOT] },
+  { id: "pantry", scene: "garden", label: "Pantry", when: "walk", box: () => onFeet(furniture.pantryCrate, PANTRY), spots: () => [PANTRY_SPOT] },
+  ...PLOTS.map((p, i): Thing => ({ id: `plot-${i + 1}`, scene: "garden", label: `Plot ${i + 1}`, when: "walk", plot: i, box: () => plotBox(p), spots: () => [plotSpot(p)] })),
 ];
 export const sceneThings: Record<SceneId, Thing[]> = { room: roomThings, garden: gardenThings };
 export const allThings = () => [...roomThings, ...gardenThings];
 
-/** The "Go to" list, in order: the things, standing about, and the Door (named for where it leads from where I am). */
+/**
+ * The "Go to" list, in order: the things, standing about, and the Door (named for where it leads from where I am),
+ * then the Garden's things, listed only when I'm out there.
+ */
 export type GoId = ThingId | "stand";
-export const goTo: { id: GoId; label: string; when: When }[] = (["couch", "football", "stand", "radio", "arcade", "refill", "water", "desk", "door"] as const).map((id) =>
-  id === "door" ? { id, label: "Garden", when: "walk" } : (roomThings.find((t) => t.id === id) ?? { id: "stand", label: "Stand", when: "walk" }),
-);
+export const goTo: { id: GoId; label: string; when: When; outside?: boolean }[] = [
+  ...(["couch", "football", "stand", "radio", "arcade", "refill", "water", "desk", "door"] as const).map((id) =>
+    id === "door" ? { id, label: "Garden", when: "walk" as const } : (roomThings.find((t) => t.id === id) ?? { id: "stand" as const, label: "Stand", when: "walk" as const }),
+  ),
+  ...gardenThings.filter((t) => !t.go).map(({ id, label, when }) => ({ id, label, when, outside: true })),
+];
 
 /**
  * The thing a tap at `p` means: of those usable in `phase` within `reach` scene px, the nearest box, and of two it is

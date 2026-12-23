@@ -1,14 +1,19 @@
 // Dev-only World section of the Layout Editor: hold the date, season, weather and Lighting on this screen only
 // (applyHolds lays them over the view). A later control is one more row in `selects`, and a field of Holds.
+import { crops } from "./content/crops";
 import { seasonNames, weatherNames } from "./content/weather";
+import { PLOT_COUNT, STAGES } from "./garden/growth";
 import { h } from "./dom";
 import type { Holds } from "./effect-holds";
 
 const lights = { dawn: "Dawn", day: "Day", dusk: "Dusk", night: "Night" };
-const selects: { key: "season" | "weather" | "light"; label: string; options: Record<string, string> }[] = [
+const sown = { empty: "empty", ...Object.fromEntries(Object.entries(crops).flatMap(([k, c]) => STAGES.map((s) => [`${k}:${s}`, `${c.name}, ${s}`]))) };
+const selects: { key: "season" | "weather" | "light" | "pantry" | `plot${number}`; label: string; options: Record<string, string> }[] = [
   { key: "season", label: "Season", options: seasonNames },
   { key: "weather", label: "Weather", options: weatherNames },
   { key: "light", label: "Lighting", options: lights },
+  ...Array.from({ length: PLOT_COUNT }, (_, i) => ({ key: `plot${i}` as const, label: `Plot ${i + 1}`, options: sown })),
+  { key: "pantry", label: "Pantry", options: { empty: "empty", full: "full" } },
 ];
 
 export function worldSection(hold: (holds: Holds) => void, members: () => { uid: string; name: string }[]): HTMLElement {

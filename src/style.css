@@ -763,3 +763,46 @@ button.bubble { cursor: pointer; box-shadow: 0 0 0 1px var(--accent); }
 .light-dawn { background: var(--light-dawn); }
 .light-dusk { background: var(--light-dusk); mix-blend-mode: soft-light; }
 .light-night { background: var(--light-night); mix-blend-mode: multiply; }
+
+/* The Garden's Plots: a button over the soil, with its crop standing in it, and the Pantry's crate. */
+.plot, .pantry-crate { position: absolute; margin: 0; padding: 0; border: 0; border-radius: 2px; background: none; box-shadow: none; line-height: 0; cursor: pointer; overflow: visible; }
+.plot.wet { background: rgba(38, 22, 40, 0.42); }
+.plot-crop { position: absolute; left: 0; right: 0; bottom: 2px; display: flex; justify-content: center; align-items: flex-end; }
+.plot-crop svg { flex: none; }
+/* Ripe: two small glints that come and go, slowly. */
+.glint { position: absolute; left: 0; top: -1px; width: 1px; height: 1px; background: #fff; box-shadow: 1px 0 #fff3a8, -1px 0 #fff3a8, 0 1px #fff3a8, 0 -1px #fff3a8; animation: glint 3s steps(3) infinite; opacity: 0; }
+.glint + .glint { left: auto; right: 1px; top: 5px; animation-delay: 1.5s; }
+@keyframes glint { 15%, 35% { opacity: 1; } 55%, 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .glint { animation: none; opacity: 1; } }
+/* What was just done: water falls, earth puffs up, the harvest rises. */
+.plot-fx { position: absolute; left: 50%; bottom: 4px; pointer-events: none; }
+.plot-fx i { position: absolute; width: 2px; height: 2px; opacity: 0; }
+.plot-fx i:nth-child(1) { left: -5px; }
+.plot-fx i:nth-child(3) { left: 4px; }
+.fx-water i { bottom: 10px; height: 3px; background: #9fdcf5; animation: drop 0.6s ease-in 2; }
+.fx-plant i { bottom: 0; background: #d3a679; animation: puff 0.6s ease-out 2; }
+.fx-harvest { animation: rise 1.4s ease-out forwards; }
+.fx-harvest svg { position: absolute; left: -6px; bottom: 6px; }
+@keyframes drop { 0% { opacity: 1; translate: 0 0; } 100% { opacity: 1; translate: 0 9px; } }
+@keyframes puff { 0% { opacity: 1; translate: 0 0; } 100% { opacity: 0; translate: 0 -7px; } }
+@keyframes rise { 0% { translate: 0 0; } 70% { opacity: 1; translate: 0 -10px; } 100% { opacity: 0; translate: 0 -13px; } }
+@media (prefers-reduced-motion: reduce) { .plot-fx i { animation: none; opacity: 1; bottom: 6px; } .fx-harvest { animation: none; } }
+@keyframes stooping { 50% { translate: 0 2px; scale: 1 0.88; } }
+.character.stooping > .body { transform-origin: 50% 100%; animation: stooping 0.45s ease-in-out 2; }
+
+/* A Plot's bubble and the Pantry's list. */
+.item-art { flex: none; display: inline-flex; justify-content: center; align-items: center; width: 28px; height: 36px; line-height: 0; }
+.item-art svg { width: 100%; height: 100%; image-rendering: pixelated; }
+.plot-bubble { width: min(30ch, 100%); }
+.plot-bubble p { margin: 2px 0; }
+.plot-head, .plot-bubble .seed { display: flex; align-items: center; gap: 8px; text-align: left; }
+.plot-bubble .row { display: flex; flex-wrap: wrap; gap: 4px; }
+.pantry { width: min(34ch, 100%); }
+.pantry p { margin: 0 0 6px; color: var(--ink-soft); }
+.item-list h3 { margin: 8px 0 2px; font-size: inherit; }
+.item-list ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.item-list li, .item-list .item { display: flex; align-items: center; gap: 8px; text-align: left; }
+/* A long name wraps. */
+.item-list li > span:last-child, .item-list .item > span:last-child, .plot-head > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+.item-list .item { width: 100%; }
+.item-list .item[aria-pressed="true"] { outline: 2px solid var(--accent); }

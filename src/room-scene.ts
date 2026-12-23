@@ -21,7 +21,7 @@ import { applyLighting, memberColor, memberStyle } from "./theme";
 import { paintWeather, weatherSlot } from "./weather-view";
 import { drinkInfo, drinkName, drinkOf, type DrinkKind } from "./drinks";
 import { across, chosen, fillLegs, floorOf, frames, gestureCut, gestureReturn, gestureWalk, pace, walkUpMs, type From, type Leg } from "./physical-walk";
-import { doorSpot, GARDEN_DOOR, ROOM_DOOR } from "./garden/layout";
+import { doorSpot, GARDEN_DOOR, PLOTS, ROOM_DOOR } from "./garden/layout";
 import type { SceneId } from "./layout-registry";
 import { roomFloor, type Where } from "./places";
 import { allThings, canUse, type ThingId } from "./things";
@@ -181,7 +181,10 @@ const tappable = (el: HTMLElement, label: string, fn: () => void) => {
   el.tabIndex = 0;
   el.setAttribute("aria-label", label);
   el.onclick = fn;
-  el.onkeydown = (e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), fn());
+  // In braces: an `on…` handler that returns false would cancel every other key, Tab included.
+  el.onkeydown = (e) => {
+    if (e.key === "Enter" || e.key === " ") (e.preventDefault(), fn());
+  };
   return el;
 };
 /** A thing that can be used (see things.ts). */
@@ -488,12 +491,28 @@ export function createScene(handlers: SceneHandlers) {
     fetching = true;
     import("./garden/scene").then(
       (m) => {
-        garden = m.gardenScene();
+        garden = m.gardenScene({ use: (id) => handlers.onUse?.(id), chore });
         el.prepend(...garden.els);
         if (last) (garden.update(last), paintWeather(el, last));
       },
       (e) => (console.warn("The Garden didn't load:", e), setTimeout(() => (fetching = false), 10_000)),
     );
+  }
+  /** A working motion at Plot `i`: once `uid`'s Character has walked there, it turns to the Plot and stoops; then `then`. */
+  function chore(uid: string | undefined, i: number, then: () => void, tries = 0) {
+    // After this update has set them walking.
+    setTimeout(() => {
+      const p = uid ? parts.get(uid) : undefined;
+      if (p && p.walk !== undefined && tries < 100) return void setTimeout(() => chore(uid, i, then, tries + 1), 150);
+      // Only while the Garden is on screen: a class left on a hidden Character would play when I next came out.
+      if (p && p.scene === "garden" && shown() === "garden") {
+        const dx = PLOTS[i].x - (p.pos.x + 8);
+        p.face = Math.abs(dx) < 4 ? "front" : dx < 0 ? "left" : "right";
+        paint(p);
+        replay(p.sprite, "stooping");
+      }
+      then();
+    });
   }
   /** My uid, and the scene `?edit` holds on screen instead of my Character's. */
   let mine = "";

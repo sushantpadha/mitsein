@@ -365,6 +365,18 @@ export const gifts = pix([
 
 /** Lofi-night Room furniture. */
 export const furniture = {
+  /** The Pantry's crate, by the house wall in the Garden. */
+  pantryCrate: pix([
+    "..oroo.gg...",
+    ".orrroogGoo.",
+    "oooooooooooo",
+    "owwwwwwwwwwo",
+    "oWWWWWWWWWWo",
+    "owwwwoowwwwo",
+    "oWWWWWWWWWWo",
+    "owwwwwwwwwwo",
+    "oooooooooooo",
+  ], { r: "#e5484d", g: "#6fbf4a", G: "#f68a2b", w: "#c99a68", W: "#a8754a" }),
   /** The arcade cabinet in the lower-left: where Members off playing a game stand. */
   arcade: pix(
     [

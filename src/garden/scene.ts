@@ -1,7 +1,9 @@
 // Draws the Garden under the Characters: sky, house wall and fence, lawn and path by season, the empty Plots, the
 // Pond, the Campfire and the Mailbox, with the weather over it all. Its own chunk: import it with `import()`.
 // The Door is in room-scene.ts. A new prop is a sprite in garden-art.ts and a line in `draw`.
-import { spriteSize } from "../assets";
+// Over them, the six Plots as buttons with their crops, and the little effects of what is done to them.
+import { furniture, spriteSize } from "../assets";
+import { produce, stages, unknownItem } from "../content/crop-art";
 import { floorZ, ROOM_H, ROOM_W } from "../desk-layout";
 import { h, svg } from "../dom";
 import type { Season } from "../content/weather";
@@ -9,7 +11,16 @@ import type { RoomView } from "../view-model";
 import { weatherSlot } from "../weather-view";
 import { register, type Pt } from "../layout-registry";
 import { bushes, campfire, flowers, houseWindow, lilypad, mailbox, reeds, treeline, trees, tufts } from "./garden-art";
-import { BUSH, CAMPFIRE, DECOR, MAILBOX, plotBox, PLOTS, POND, TREE } from "./layout";
+import { choresBetween, type Chore } from "./chores";
+import { plotName, STAGES } from "./growth";
+import { BUSH, CAMPFIRE, DECOR, MAILBOX, PANTRY, plotBox, PLOTS, POND, TREE } from "./layout";
+
+export interface GardenHandlers {
+  /** A Plot or the Pantry's crate was pressed. */
+  use(id: `plot-${number}` | "pantry"): void;
+  /** Plays `uid`'s working motion at a Plot once their Character has walked there, then calls `then`. */
+  chore(uid: string | undefined, plot: number, then: () => void): void;
+}
 
 export interface Garden {
   /** To go into the scene; each is marked as the Garden's. */
@@ -177,22 +188,59 @@ function weather(): HTMLElement[] {
   return [sky, veil, ...air, weatherSlot("sill", { x: 0, y: ROOM_H - 5, w: ROOM_W, h: 5 }, "garden"), weatherSlot("label", { x: 0, y: 0, w: ROOM_W, h: LINE }, "garden")];
 }
 
-export function gardenScene(): Garden {
+/** A drop of water, a clod of earth, or the harvest, over a Plot for a moment. */
+function effect(plot: HTMLElement, chore: Chore) {
+  const bits =
+    chore.kind === "harvest"
+      ? [svg(produce[chore.crop as keyof typeof produce] ?? unknownItem)]
+      : [0, 1, 2].map((i) => h("i", { style: { animationDelay: `${i * 0.12}s` } }));
+  const el = h("span", { class: `plot-fx fx-${chore.kind}`, "aria-hidden": "true" }, ...bits);
+  plot.append(el);
+  setTimeout(() => el.remove(), 1500);
+}
+
+export function gardenScene(on: GardenHandlers): Garden {
   const layer = () => {
     const el = h("div", { class: "garden-layer", "data-in": "garden" });
     // No box of its own, so what stands in it stacks among the Characters by z-index.
     el.style.display = "contents";
     return el;
   };
-  const ground = layer(), sky = layer();
+  const ground = layer(), things = layer(), sky = layer();
   sky.append(...weather());
+  const named = (el: HTMLElement, thing: string, label: string) => ((el.dataset.thing = thing), el.setAttribute("aria-label", label), el);
+  const chest = named(h("button", { type: "button", class: "prop pantry-crate", "data-name": "pantry", onclick: () => on.use("pantry") }, svg(furniture.pantryCrate)), "pantry", "Pantry");
+  const plots = PLOTS.map((_, i) => named(h("button", { type: "button", class: "plot", "data-name": `plot ${i + 1}`, onclick: () => on.use(`plot-${i + 1}`) }, h("span", { class: "plot-crop" })), `plot-${i + 1}`, plotName(i)));
+  things.append(...plots, chest);
+  const keys: string[] = [];
   let season: Season | undefined;
+  let last: RoomView | undefined;
   return {
-    els: [ground, sky],
+    els: [ground, things, sky],
     update(view) {
-      if (view.season === season) return;
-      season = view.season;
-      ground.replaceChildren(...draw(season));
+      if (view.season !== season) {
+        season = view.season;
+        ground.replaceChildren(...draw(season));
+      }
+      const size = spriteSize(furniture.pantryCrate);
+      Object.assign(chest.style, { left: `${Math.round(PANTRY.x - size.w / 2)}px`, top: `${PANTRY.y - size.h}px`, zIndex: String(floorZ(PANTRY.y)) });
+      chest.setAttribute("aria-label", `Pantry, ${view.pantry.length} ${view.pantry.length === 1 ? "item" : "items"}`);
+      view.plots.forEach((p, i) => {
+        const el = plots[i], b = plotBox(PLOTS[i]);
+        // Where it is follows the layout, which `?edit` can move.
+        Object.assign(el.style, { left: `${b.x0}px`, top: `${b.y0}px`, width: `${b.x1 - b.x0}px`, height: `${b.y1 - b.y0}px`, zIndex: String(floorZ(b.y1)) });
+        const wet = view.weather === "rain" || p?.watered === "water";
+        const key = JSON.stringify([p?.kind, p?.stage, wet]);
+        if (key === keys[i]) return;
+        keys[i] = key;
+        el.setAttribute("aria-label", `${plotName(i, p)}${wet ? ", wet soil" : ""}`);
+        el.classList.toggle("wet", wet);
+        el.classList.toggle("ripe", p?.stage === "ripe");
+        const art = p && (stages[p.kind as keyof typeof stages]?.[STAGES.indexOf(p.stage)] ?? unknownItem);
+        el.querySelector(".plot-crop")!.replaceChildren(...(art ? [svg(art)] : []), ...(p?.stage === "ripe" ? [h("i", { class: "glint" }), h("i", { class: "glint" })] : []));
+      });
+      if (last) for (const chore of choresBetween(last, view)) on.chore(chore.uid, chore.plot, () => effect(plots[chore.plot], chore));
+      last = view;
     },
   };
 }

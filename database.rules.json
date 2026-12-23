@@ -355,6 +355,57 @@
             }
           }
         },
+        "plots": {
+          "$i": {
+            ".write": "auth != null && root.child('rooms').child($roomId).child('members').child(auth.uid).exists() && ((data.exists() && !newData.exists()) || (!data.exists() && newData.child('by').val() == auth.uid && newData.child('at').val() == now && newData.child('focus').val() == (root.child('rooms').child($roomId).child('focusTotal').exists() ? root.child('rooms').child($roomId).child('focusTotal').val() : 0) && !newData.child('boost').exists() && !newData.child('wateredOn').exists()))",
+            ".validate": "$i.matches(/^[0-5]$/) && newData.hasChildren(['id', 'kind', 'by', 'at', 'focus'])",
+            "id": {
+              ".write": "auth != null && root.child('rooms').child($roomId).child('members').child(auth.uid).exists() && data.exists() && newData.val() == data.val()",
+              ".validate": "newData.isString() && newData.val().matches(/^[A-Za-z0-9_-]{20}$/)"
+            },
+            "kind": {
+              ".validate": "newData.isString() && newData.val().matches(/^[a-z][a-z-]{0,23}$/)"
+            },
+            "by": {
+              ".validate": "newData.isString()"
+            },
+            "at": {
+              ".validate": "newData.isNumber()"
+            },
+            "focus": {
+              ".validate": "newData.isNumber() && newData.val() >= 0"
+            },
+            "boost": {
+              ".write": "auth != null && root.child('rooms').child($roomId).child('members').child(auth.uid).exists() && data.parent().exists() && newData.exists() && newData.parent().child('wateredOn').exists() && (!data.parent().child('wateredOn').exists() || newData.parent().child('wateredOn').val() > data.parent().child('wateredOn').val())",
+              ".validate": "newData.isNumber() && newData.val() > (data.exists() ? data.val() : 0) && newData.val() <= (data.exists() ? data.val() : 0) + (data.parent().child('by').val() == auth.uid ? 20 : 30)"
+            },
+            "wateredOn": {
+              ".write": "auth != null && root.child('rooms').child($roomId).child('members').child(auth.uid).exists() && data.parent().exists() && newData.exists() && (!data.exists() || newData.val() > data.val()) && (newData.parent().child('boost').exists() ? newData.parent().child('boost').val() : 0) > (data.parent().child('boost').exists() ? data.parent().child('boost').val() : 0)",
+              ".validate": "newData.isString() && newData.val().matches(/^20[0-9][0-9]-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$/)"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
+        "pantry": {
+          "$id": {
+            ".write": "auth != null && root.child('rooms').child($roomId).child('members').child(auth.uid).exists() && ((data.exists() && !newData.exists()) || (!data.exists() && newData.exists() && ((root.child('rooms').child($roomId).child('plots/0/id').val() == $id && !newData.parent().parent().child('plots/0').exists() && newData.child('kind').val() == root.child('rooms').child($roomId).child('plots/0/kind').val() && newData.child('by').val() == root.child('rooms').child($roomId).child('plots/0/by').val()) || (root.child('rooms').child($roomId).child('plots/1/id').val() == $id && !newData.parent().parent().child('plots/1').exists() && newData.child('kind').val() == root.child('rooms').child($roomId).child('plots/1/kind').val() && newData.child('by').val() == root.child('rooms').child($roomId).child('plots/1/by').val()) || (root.child('rooms').child($roomId).child('plots/2/id').val() == $id && !newData.parent().parent().child('plots/2').exists() && newData.child('kind').val() == root.child('rooms').child($roomId).child('plots/2/kind').val() && newData.child('by').val() == root.child('rooms').child($roomId).child('plots/2/by').val()) || (root.child('rooms').child($roomId).child('plots/3/id').val() == $id && !newData.parent().parent().child('plots/3').exists() && newData.child('kind').val() == root.child('rooms').child($roomId).child('plots/3/kind').val() && newData.child('by').val() == root.child('rooms').child($roomId).child('plots/3/by').val()) || (root.child('rooms').child($roomId).child('plots/4/id').val() == $id && !newData.parent().parent().child('plots/4').exists() && newData.child('kind').val() == root.child('rooms').child($roomId).child('plots/4/kind').val() && newData.child('by').val() == root.child('rooms').child($roomId).child('plots/4/by').val()) || (root.child('rooms').child($roomId).child('plots/5/id').val() == $id && !newData.parent().parent().child('plots/5').exists() && newData.child('kind').val() == root.child('rooms').child($roomId).child('plots/5/kind').val() && newData.child('by').val() == root.child('rooms').child($roomId).child('plots/5/by').val()))))",
+            ".validate": "newData.hasChildren(['kind', 'by', 'at'])",
+            "kind": {
+              ".validate": "newData.isString()"
+            },
+            "by": {
+              ".validate": "newData.isString()"
+            },
+            "at": {
+              ".validate": "newData.val() == now"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
         "focusTotal": {
           ".write": "auth != null && newData.exists() && root.child('rooms').child($roomId).child('members').child(auth.uid).exists()",
           ".validate": "newData.isNumber() && newData.val() > (data.exists() ? data.val() : 0) && newData.val() <= (data.exists() ? data.val() : 0) + 180"

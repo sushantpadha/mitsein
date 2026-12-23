@@ -1,0 +1,243 @@
+// The Garden's popups: a Plot's bubble and the Pantry. Its own chunk: import it with `import()`.
+import { dayOf, daysBetween } from "../calendar";
+import { client } from "../client";
+import { produce, stages } from "../content/crop-art";
+import { crops, cropOf, seedsIn } from "../content/crops";
+import { itemOf } from "../content/items";
+import { h, svg } from "../dom";
+import type { Popup, Popups } from "../popup";
+import type { Thing } from "../things";
+import type { RoomView } from "../view-model";
+import { standsAt } from "./chores";
+import { PANTRY_CAP, plotName, STAGES, type PantryItem, type PlotView } from "./growth";
+
+export interface GardenUiOptions {
+  roomId: string;
+  popups: Popups;
+  view(): RoomView | null;
+  /** Whether a Member's Character is on its way somewhere. */
+  walking(uid: string): boolean;
+  /** The thing's element in the scene, for a bubble to point at. */
+  target(id: Thing["id"]): HTMLElement;
+}
+export type GardenUi = ReturnType<typeof gardenUi>;
+
+const pic = (markup: string) => h("span", { class: "item-art", "aria-hidden": "true" }, svg(markup));
+
+/** "today", "yesterday", "3 Mar". */
+function when(at: number, view: RoomView) {
+  const day = dayOf(at, view.tz), ago = daysBetween(day, view.day);
+  return ago <= 0 ? "today" : ago === 1 ? "yesterday" : new Date(`${day}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+}
+
+/**
+ * Pantry items grouped by kind, with picture, name, who grew them and when; alike ones are folded into a row with a
+ * count. With `pick`, every item is its own toggle button and up to `pick.max` can be chosen: for anything that uses
+ * items up (see `client.consume`).
+ */
+export function itemList(
+  items: PantryItem[],
+  o: { view: RoomView; name(uid: string): string; pick?: { max: number; chosen: Set<string>; onChange(): void } },
+): HTMLElement {
+  const kinds = [...new Set(items.map((x) => x.kind))].sort((a, b) => itemOf(a).name.localeCompare(itemOf(b).name));
+  const list = h("div", { class: "item-list" });
+  for (const kind of kinds) {
+    const { name, art } = itemOf(kind), mine = items.filter((x) => x.kind === kind);
+    list.append(h("h3", {}, `${name} ×${mine.length}`));
+    const rows = h("ul", {});
+    const row = (item: PantryItem, count = 1) => [pic(art), h("span", {}, h("b", {}, count > 1 ? `${name} ×${count},` : name), ` grown by ${o.name(item.by)}, ${when(item.at, o.view)}`)];
+    const pick = o.pick;
+    if (!pick) {
+      // Alike items, one grower's on one day, share a row.
+      const alike = new Map<string, PantryItem[]>();
+      for (const item of mine) {
+        const key = `${item.by} ${dayOf(item.at, o.view.tz)}`;
+        alike.set(key, [...(alike.get(key) ?? []), item]);
+      }
+      for (const same of alike.values()) rows.append(h("li", {}, ...row(same[0], same.length)));
+    } else
+      for (const item of mine) {
+        const b = h("button", { type: "button", class: "btn small item", "aria-pressed": String(pick.chosen.has(item.id)) }, ...row(item));
+        b.addEventListener("click", () => {
+          if (!pick.chosen.delete(item.id) && pick.chosen.size < pick.max) pick.chosen.add(item.id);
+          b.setAttribute("aria-pressed", String(pick.chosen.has(item.id)));
+          pick.onChange();
+        });
+        rows.append(h("li", {}, b));
+      }
+    list.append(rows);
+  }
+  return list;
+}
+
+/** How long after "Clear" before "Dig it up" listens: longer than a double tap. */
+const CONFIRM_AFTER = 500;
+
+export function gardenUi(o: GardenUiOptions) {
+  let waiting: number | undefined;
+  /** The popup under way, redrawn when what it shows changes. */
+  let open: { popup: Popup; draw(): void } | undefined;
+  /** Names of people who have left, which the view doesn't have. */
+  const gone = new Map<string, string>();
+  const name = (uid: string) => {
+    const m = o.view()?.members.find((x) => x.uid === uid);
+    if (m) return m.isMe ? "you" : m.name;
+    const known = gone.get(uid);
+    if (known === undefined) {
+      gone.set(uid, "someone");
+      void client.profileName(uid).then((n) => (gone.set(uid, n), open?.draw()));
+    }
+    return known ?? "someone";
+  };
+
+  /** The action a button does: what keeps the keyboard on it across a redraw. */
+  const actOf = (el: Element | null) => (el as HTMLElement | null)?.dataset?.act;
+  /** Focuses the button doing `act`, else `body`: never a different action. */
+  const refocus = (body: HTMLElement, act: string | undefined) =>
+    ((act && body.querySelector<HTMLElement>(`[data-act="${act}"]:not(:disabled)`)) || body).focus({ preventScroll: true });
+
+  /** Redraws `body` only when `key` changes, keeping the keyboard in it. */
+  function live(body: HTMLElement, key: () => string, make: () => Node[]) {
+    let shown = "";
+    return (force = false) => {
+      const next = key();
+      if (next === shown && !force) return;
+      shown = next;
+      const held = body.ownerDocument.activeElement, inside = body.contains(held), act = actOf(held);
+      body.replaceChildren(...make());
+      if (inside) refocus(body, act);
+    };
+  }
+
+  function show(make: (onclose: () => void) => Popup, draw: () => void) {
+    let popup: Popup;
+    const onclose = () => open?.popup === popup && (open = undefined);
+    popup = make(onclose);
+    open = { popup, draw };
+  }
+
+  function plotBubble(i: number) {
+    const body = h("div", { class: "popup-list plot-bubble", tabindex: -1, role: "group", "aria-label": `Plot ${i + 1}` });
+    /** "Clear" was pressed on this crop: asking, since `asked`. */
+    let sure = "", asked = 0;
+    let note = "";
+    const crop = () => o.view()?.plots[i];
+    const popup = () => open?.popup;
+    /** Closes on success; otherwise says why not and shows what is there now. */
+    const act = (run: Promise<string>, done: string) => {
+      const mine = popup(), pressed = actOf(body.ownerDocument.activeElement);
+      /** Says why not, and hands the keyboard back: disabling the buttons dropped it. */
+      const refused = (why: string) => {
+        note = why;
+        draw(true);
+        const now = body.ownerDocument.activeElement;
+        if (body.isConnected && (!now || now === body.ownerDocument.body || body.contains(now))) refocus(body, pressed);
+      };
+      for (const b of body.querySelectorAll("button")) b.disabled = true;
+      run.then(
+        (result) => {
+          if (result === done) return mine?.close();
+          refused(result === "full" ? `The Pantry is full (${PANTRY_CAP}). This will wait.` : result === "unripe" ? "Not ripe yet." : "Someone got there first.");
+        },
+        (e) => (console.warn("Garden:", e), refused("That didn't save. Try again.")),
+      );
+    };
+    const button = (act: string, label: string, onclick: () => void, primary = false) => h("button", { type: "button", class: primary ? "btn primary" : "btn small", "data-act": act, onclick }, label);
+    const content = (view: RoomView, p: PlotView | undefined): Node[] => {
+      const said = note ? [h("p", { role: "status" }, note)] : [];
+      if (!p)
+        return [
+          h("p", {}, "Plant a seed. Seeds are free."),
+          ...seedsIn(view.season).map((kind) => {
+            const plant = () => act(client.plant(o.roomId, i, kind), "planted");
+            return h("button", { type: "button", class: "btn small seed", "data-act": `plant-${kind}`, onclick: plant }, pic(produce[kind]), h("span", {}, h("b", {}, crops[kind].name), ` ${crops[kind].minutes} min of Focus`));
+          }),
+          ...said,
+        ];
+      const kind = cropOf(p.kind), title = kind?.name ?? p.kind;
+      const head = h("div", { class: "plot-head" }, pic(stages[p.kind as keyof typeof stages]?.[STAGES.indexOf(p.stage)] ?? itemOf(p.kind).art),
+        h("span", {}, h("b", {}, title), ` · ${p.stage}`, h("br", {}), `Planted by ${name(p.by)}`));
+      if (p.stage === "ripe") {
+        const full = view.pantry.length >= PANTRY_CAP;
+        const harvest = button("harvest", "Harvest", () => act(client.harvest(o.roomId, i, p.id), "harvested"), true);
+        harvest.disabled = full;
+        return [head, harvest, ...(full ? [h("p", { role: "status" }, `The Pantry is full (${PANTRY_CAP}). This will wait.`)] : said)];
+      }
+      if (sure === p.id)
+        // Line for line and button for button what was there, so the bubble stays put and "Keep it" is where "Clear"
+        // was. "Dig it up" also ignores the second tap of a double tap.
+        return [
+          head,
+          h("p", {}, "Dig it up for good?"),
+          button("dig", "Dig it up", () => performance.now() - asked > CONFIRM_AFTER && act(client.clearPlot(o.roomId, i, p.id), "cleared"), true),
+          button("keep", "Keep it", () => ((sure = ""), draw(true), refocus(body, "clear"))),
+          ...said,
+        ];
+      const water = button("water", p.watered === "rain" ? "The rain watered it" : p.watered ? "Watered today" : "Water", () => act(client.water(o.roomId, i, p.id), "watered"), true);
+      water.disabled = !!p.watered;
+      const ask = () => ((sure = p.id), (asked = performance.now()), draw(true), refocus(body, "keep"));
+      const togo = kind ? `About ${p.left} min of Focus to go.` : "This version doesn't know this crop. Reload to see how it grows.";
+      return [head, h("p", {}, togo), water, button("clear", "Clear", ask), ...said];
+    };
+    const draw = live(body, () => {
+      const p = crop(), view = o.view()!;
+      return JSON.stringify([p?.id, p?.stage, p?.left, p?.watered, p ? name(p.by) : view.season, view.pantry.length >= PANTRY_CAP]);
+    }, () => content(o.view()!, crop()));
+    draw();
+    show((onclose) => o.popups.bubble({ target: o.target(`plot-${i + 1}`), label: `Plot ${i + 1}`, content: body, onclose, focus: body.querySelector<HTMLElement>("button:not(:disabled)") ?? body }), () => {
+      draw();
+      const el = body.closest(".popup");
+      el?.setAttribute("aria-label", plotName(i, crop()));
+    });
+  }
+
+  function pantry() {
+    const body = h("div", { class: "pantry", tabindex: -1, role: "group", "aria-label": "Pantry items" });
+    const draw = live(body, () => {
+      const view = o.view()!;
+      return JSON.stringify([view.day, view.pantry.map((x) => [x.id, name(x.by)])]);
+    }, () => {
+      const view = o.view()!, items = view.pantry;
+      return [
+        h("p", {}, `${items.length} of ${PANTRY_CAP}`),
+        items.length ? itemList(items, { view, name }) : h("p", {}, "Nothing yet. Harvest a ripe crop to fill it."),
+      ];
+    });
+    draw();
+    show((onclose) => o.popups.modal({ title: "Pantry", content: body, onclose }), () => draw());
+  }
+
+  const cancel = () => (clearInterval(waiting), (waiting = undefined));
+
+  return {
+    cancel,
+    /** Walks me to the Plot or the Pantry, then opens it. */
+    use(thing: Thing) {
+      cancel();
+      const me = () => o.view()?.members.find((m) => m.isMe);
+      // The Garden's spots are fixed: they need no Desk or Football to work out.
+      const spot = thing.spots(null!)[0];
+      const near = () => !!me() && standsAt(me()!, spot);
+      const arrive = () => (thing.plot === undefined ? pantry() : plotBubble(thing.plot));
+      if (!me()) return;
+      // Already there: no write. Appearing Away, I can't walk, so it opens where I am.
+      const away = me()!.manualAway;
+      if (!near() && !away) void client.walkTo(o.roomId, { scene: "garden", ...spot }).catch((e) => console.warn("Not there:", e));
+      const since = Date.now();
+      const check = () => {
+        const m = me();
+        if (!m || m.timer.phase === "focus" || Date.now() - since > 20_000) return cancel();
+        if (!away && (!near() || o.walking(m.uid))) return;
+        cancel();
+        arrive();
+      };
+      waiting = window.setInterval(check, 100);
+      check();
+    },
+    /** Call with each new view. */
+    update() {
+      open?.draw();
+    },
+    dispose: cancel,
+  };
+}

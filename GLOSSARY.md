@@ -113,6 +113,18 @@ _Avoid_: Yard, outside (as a name); the Focus Plant is not the Garden
 The way between the Room and the Garden: on the Room's back wall, and in the house wall from the Garden. Using it walks a Character through. The Room's Door says who is outside.
 _Avoid_: Gate (that is Desk Hop's), portal
 
+**Plot**:
+One of the Garden's six patches of soil. It is empty or holds one Crop.
+_Avoid_: Field, bed, tile
+
+**Crop**:
+What grows in a Plot, from a free seed through sprout and growing to ripe. It grows with the whole Room's Focus time; a watering a day (worth more on someone else's) and rainy days add to it. Nothing wilts, and a ripe Crop waits until someone harvests it. Harvesting puts it in the Pantry.
+_Avoid_: Plant (that is the Focus Plant), produce
+
+**Pantry**:
+The Room's shared store of what has been gathered, up to 60 items, each showing who grew it and when. Its crate stands by the house wall in the Garden.
+_Avoid_: Inventory, bag, chest
+
 ## Focus and breaks
 
 **Focus**:
