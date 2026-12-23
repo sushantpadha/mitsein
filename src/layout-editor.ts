@@ -3,7 +3,10 @@
 // Lazy-imported behind `import.meta.env.DEV`, so production builds drop it. State lives in localStorage
 // only; nothing goes to Firebase or files.
 import { deskProps, icons } from "./assets";
-import { DESK_H, propPlaces, ROOM_H, ROOM_W, WALL } from "./desk-layout";
+import { deskLayout, DESK_H, propPlaces, ROOM_H, ROOM_W, WALL } from "./desk-layout";
+import { findPath, TOP } from "./paths";
+import { roomFloor, spotAt } from "./places";
+import type { RoomTheme } from "./room-client";
 import { h } from "./dom";
 import { type Box, type Ctx, entries, type Entry, onRegister, type Pt, type SceneId, scenes, sections } from "./layout-registry";
 import { onDesk } from "./room-scene";
@@ -83,6 +86,7 @@ const SVGNS = "http://www.w3.org/2000/svg";
 const LAYERS = {
   furniture: "Furniture", spots: "Standing spots and cups",
   COUCH_BLOCK: "Couch block", FLOOR_EDGE: "Football floor", KICK: "Kick range", wall: "WALL", walkup: "Walk-up route",
+  blocked: "Blocked areas", path: "Path to pointer",
 } as Record<string, string>;
 const LABEL: Record<string, string> = { FLOOR_EDGE: "footballFloor" };
 
@@ -131,7 +135,7 @@ export function attachEditor(scene: HTMLElement, extra?: HTMLElement) {
     } catch {}
     render();
   };
-  const show = new Set(Object.keys(LAYERS).filter((l) => l !== "spots"));
+  const show = new Set(Object.keys(LAYERS).filter((l) => !["spots", "blocked", "path"].includes(l)));
   let noting = false;
   let dragging = false;
   const narrow = matchMedia("(max-width: 600px)").matches, coarse = matchMedia("(pointer: coarse)").matches;
@@ -297,12 +301,49 @@ export function attachEditor(scene: HTMLElement, extra?: HTMLElement) {
     }
   };
 
+  /** The floor as walks see it, for the Desks and theme on screen. */
+  const walkFloor = () => {
+    const desks = scene.querySelectorAll(".desk").length || 1;
+    return roomFloor(desks, (scene.dataset.theme ?? "lofi") as RoomTheme);
+  };
+  /** Red where a Character can't stand, around where its feet would be. */
+  const drawBlocked = () => {
+    const floor = walkFloor(), W = ROOM_W - 16 + 1;
+    let d = "";
+    for (let i = 0, run = 0; i < floor.main.length; i++) {
+      if (!floor.main[i]) run++;
+      // Each run of blocked cells in a row, drawn around the Character's feet (8 right, 15 down from its top-left).
+      if (run && (floor.main[i] || i % W === W - 1)) {
+        const end = (i % W) + (floor.main[i] ? 0 : 1);
+        d += `M${end - run + 7.5} ${TOP + ((i / W) | 0) + 14.5}h${run}v1h${-run}z`;
+        run = 0;
+      }
+    }
+    const path = document.createElementNS(SVGNS, "path");
+    path.setAttribute("d", d);
+    path.setAttribute("fill", "#f4405040");
+    overlay.append(path);
+  };
+  /** The walk from my Character's place on screen to under the pointer, drawn at its feet. */
+  const walkLine = document.createElementNS(SVGNS, "polyline");
+  for (const [k, v] of Object.entries({ fill: "none", stroke: "#4f8", "stroke-width": "0.8" })) walkLine.setAttribute(k, v);
+  scene.addEventListener("pointermove", (ev) => {
+    const me = scene.querySelector<HTMLElement>(".character-btn.me");
+    if (!show.has("path") || current !== "room" || dragging || !me?.style.left) return walkLine.setAttribute("points", "");
+    const floor = walkFloor(), from = placed(me)!;
+    // Where a tap here would end up.
+    const to = spotAt(floor, toRoom(ev), [...scene.querySelectorAll<HTMLElement>(".character-btn:not(.me)")].flatMap((el) => placed(el) ?? []));
+    walkLine.setAttribute("points", findPath(floor, from, to).map((p) => `${p.x + 8},${p.y + 15}`).join(" "));
+  });
+
   const render = () => (drawOverlay(), drawPanel());
   function drawOverlay() {
     overlay.replaceChildren();
     grabs.replaceChildren();
     const ctx = context(), db = ctx.desksBottom;
     if (current === "room") {
+      if (show.has("blocked")) drawBlocked();
+      if (show.has("path")) overlay.append(walkLine);
       if (show.has("wall")) overlay.append(line(0, WALL, ROOM_W, WALL, "#7cf"), text(2, WALL - 1, `WALL ${WALL}`, "#7cf"));
       if (show.has("walkup")) overlay.append(line(0, db - 12, ROOM_W, db - 12, "#fd6", { "stroke-dasharray": "2 1" }), text(2, db - 13, `walk-up front ${db - 12} (desksBottom - 12)`, "#fd6"));
       for (const n of saved.notes) {

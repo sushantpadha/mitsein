@@ -76,9 +76,13 @@ export async function openScene(scene: Scene, clock: Clock = createClock()) {
       await presences.get(name)?.disconnect();
       presences.delete(name);
     },
-    /** Keeps everyone still here Online. Call it after moving the clock. */
+    /** Keeps everyone still here Online, and where they stand. Call it after moving the clock. */
     async keepOnline() {
+      // Jumping the clock is not being Away, which would send them back to their Desks.
+      const store = people[scene.people[0]].store, path = `rooms/${roomId}/places`;
+      const places = await store.get(path);
       await Promise.all([...presences.values()].map((p) => p.markActive()));
+      if (places) await store.set(path, places);
     },
   };
   await scene.build?.(stage);
@@ -154,6 +158,27 @@ export const scenes: Scene[] = [
         await cara.client.sendPhysical(roomId, alice.uid, "fill-water");
         await cara.client.sendPhysical(roomId, alice.uid, "hug");
       });
+    },
+  },
+  {
+    name: "standing-about",
+    title: "Two people standing about, no timer",
+    people: ["alice", "bob"],
+    async build({ roomId, people: { alice, bob } }) {
+      await alice.client.walkTo(roomId, { scene: "room", x: 60, y: 76 });
+      // Sent to the same spot, so they stand side by side.
+      await bob.client.walkTo(roomId, { scene: "room", x: 60, y: 76 });
+    },
+  },
+  {
+    name: "walking-mix",
+    title: "A Focus, a Break standing at a Place, and someone with no timer",
+    people: ["alice", "bob", "cara"],
+    async build({ roomId, people: { alice, bob, cara } }) {
+      await alice.client.startFocus(roomId);
+      await bob.client.startBreak(roomId);
+      await bob.client.walkTo(roomId, { scene: "room", x: 138, y: 100 });
+      await cara.client.walkTo(roomId, { scene: "room", x: 20, y: 70 });
     },
   },
   { name: "three", title: "Three Members", people: ["alice", "bob", "cara"], build: ({ roomId, people }) => people.cara.client.startFocus(roomId) },

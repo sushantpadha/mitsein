@@ -64,6 +64,9 @@ async function show(root: HTMLElement, scene: Scene, as: string | null) {
     const person = stage.people[who];
     useClient(person.client);
     root.replaceChildren();
+    // Opening the Room connects, which forgets my Place; the scene's is put back below.
+    const places = `rooms/${stage.roomId}/places`;
+    const stood = await person.store.get(places);
     close = openRoom(root, stage.roomId, person.user as User, { gone: list, signOut: list });
     root.querySelector(".room-header")?.append(bar.button);
     // Shown once the Room's state has arrived and painted.
@@ -72,6 +75,7 @@ async function show(root: HTMLElement, scene: Scene, as: string | null) {
     });
     await frame();
     await frame();
+    if (stood) await person.store.set(places, stood);
   }
   await open();
   for (const selector of scene.clicks ?? []) (await found(selector)).click();
