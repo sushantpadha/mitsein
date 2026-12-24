@@ -77,9 +77,10 @@ export type Popups = ReturnType<typeof createPopups>;
 
 /**
  * The popups of one screen, drawn over all of `root`, quiet ones inside `area`. `scene` is the scaled scene that
- * scene-px targets refer to; `home` takes the focus when what opened a popup is gone.
+ * scene-px targets refer to; `home` takes the focus when what opened a popup is gone. `onopen` hears whether one is up (a quiet
+ * card doesn't count), before the focus goes back.
  */
-export function createPopups(root: HTMLElement, o: { scene: HTMLElement; area: HTMLElement; home(): HTMLElement | null }) {
+export function createPopups(root: HTMLElement, o: { scene: HTMLElement; area: HTMLElement; home(): HTMLElement | null; onopen?(open: boolean): void }) {
   const layer = h("div", { class: "popups" });
   root.append(layer);
   type Open = { popup: Popup; box: HTMLElement; from: HTMLElement | null; dispose(restore: boolean): void; place(): void };
@@ -173,6 +174,7 @@ export function createPopups(root: HTMLElement, o: { scene: HTMLElement; area: H
         box.remove();
         if (card) card.box.hidden = !!open;
         listen();
+        if (!quiet) o.onopen?.(false);
         if (back && held) restore([entry.from, target && "nodeType" in target ? target : null, o.home()]);
         c.onclose?.();
       },
@@ -185,6 +187,7 @@ export function createPopups(root: HTMLElement, o: { scene: HTMLElement; area: H
       open = entry;
       if (card) card.box.hidden = true;
       layer.append(backdrop!, box);
+      o.onopen?.(true);
     }
     listen();
     position();

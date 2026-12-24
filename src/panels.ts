@@ -197,7 +197,7 @@ function roomSettings(ctx: RoomContext): Panel {
 function fishingSection(): Panel {
   const box = h("input", { type: "checkbox", checked: easyCatch(), onchange: () => setEasyCatch(box.checked) });
   return {
-    el: section("Fishing", h("label", { class: "check" }, box, " Easy catch"), h("p", { class: "muted" }, "A bigger marker and slower fish, for the same fish. Saved on this device.")),
+    el: section("Fishing", h("label", { class: "check" }, box, " Easy catch"), h("p", { class: "muted" }, "A wider net, slower fish and more tries, for the same fish. Saved on this device.")),
     update: () => void (box.checked = easyCatch()),
   };
 }
@@ -249,7 +249,7 @@ function soundsSection(): Panel {
       h("div", { class: "row" }, h("span", { class: "label" }, "Volume"), volume),
       h("div", { class: "row", role: "group", "aria-label": "Sound groups" }, ...groupBtns),
       h("div", { class: "row", role: "group", "aria-label": "Focus music loop" }, h("span", { class: "label" }, "Focus music"), ...loopBtns),
-      h("div", { class: "row" }, next, h("span", { class: "muted" }, "Lofi and Focus music play during your Focus.")),
+      h("div", { class: "row" }, next, h("span", { class: "muted" }, "Both play by themselves during your Focus. Play or pause any time with the button on the Room.")),
       h("details", { class: "advanced" }, h("summary", {}, "Advanced: each effect"), h("div", { class: "sound-list" }, ...effects.map((e) => h("div", { class: "sound-row" }, e.toggle, e.play)))),
   );
   return {
@@ -534,7 +534,7 @@ export function timerPanel(ctx: RoomContext): Panel {
         if (t.phase === "break" && id !== "refill" && id !== "water" && id !== "decorate") b.setAttribute("aria-pressed", String(b.dataset.go === here));
         else b.removeAttribute("aria-pressed");
       });
-      goNote.textContent = t.phase === "focus" ? "In a Focus you can only refill." : "Couch, Football, Radio, Arcade, Pond and Campfire start a Break.";
+      goNote.textContent = t.phase === "focus" ? "In a Focus you can only refill and play music." : "Couch, Football, Arcade, Pond and Campfire start a Break.";
       goNote.hidden = t.phase === "break";
       if (workingOn.ownerDocument.activeElement !== workingOn) workingOn.value = me.workingOn ?? "";
       // Together time: my Focus overlapping the others', since Monday.

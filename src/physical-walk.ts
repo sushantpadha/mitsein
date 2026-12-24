@@ -2,6 +2,7 @@
 import { besideSpot, bodyAt, COUCH, DESK_H, lowRoute, machineSpot, REFILL_SPOT, ROOM_W, solidCounter, steps, WATER_SPOT, type Box } from "./desk-layout";
 import { doorPorch, doorSpot, gardenFloor } from "./garden/layout";
 import type { SceneId } from "./layout-registry";
+import { WALK_STEP } from "./motion";
 import { findPath, standable, nearest, type Floor } from "./paths";
 import { overlaps, roomFloor, sceneFloor, type Where } from "./places";
 import type { RoomTheme, Vessel } from "./room-client";
@@ -57,11 +58,11 @@ export function frames(legs: Leg[], step: number): (Leg & { fade?: boolean })[] 
 
 /** How long a Kiss or Hug takes to walk up: longer between scenes, which is much further, with the fades at the Door. */
 export const walkUpMs = (cross: boolean) => (cross ? 4500 : 2000);
-/** The step that walks `path` in `ms` (60 ms a frame), at least 3 px. */
+/** The step that walks `path` in `ms` (60 ms a frame), at least the usual WALK_STEP. */
 export function pace(path: Leg[], ms: number) {
-  if (!path.some((l) => l.scene)) return Math.max(3, frames(path, 1).length / 33);
+  if (!path.some((l) => l.scene)) return Math.max(WALK_STEP, frames(path, 1).length / 33);
   // The fades take their frames whatever the step, so what is left for walking decides it.
-  let step = 3;
+  let step = WALK_STEP;
   while (frames(path, step).length > ms / 60 - 1 && step < 40) step += 0.25;
   return step;
 }

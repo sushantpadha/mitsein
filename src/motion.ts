@@ -46,8 +46,8 @@ export function nextMotion(cur: Motion, awayMs: number, can: (m: Motion) => bool
 export const FILL_MS = 2880;
 /** How long topping up the gap after a sip takes. Matches .topping in style.css. */
 export const TOP_UP_MS = 1000;
-/** px per 60 ms walk frame on a trip: 30% slower than the usual 3, twice over. */
-export const TRIP_STEP = 3 / 1.3 / 1.3;
+/** px per 60 ms walk frame, on every walk. A Kiss or Hug goes faster if it would be late (see pace). */
+export const WALK_STEP = 2.4;
 
 /**
  * What happens at the Refill Machine or Water Station, in ms after arriving: put the drink down, `fill` it

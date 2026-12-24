@@ -340,7 +340,8 @@ async function served(s: Stage, to: Name) {
   await people.alice.client.serve(roomId, people[to].uid, dish);
 }
 
-const SERVE = ['.tab[data-tab="actions"]', '[aria-label="Physical"] [data-kind="serve"]'];
+// The Send tab is open from the start; pressing an open tab folds the panel on a phone.
+const SERVE = ['[aria-label="Physical"] [data-kind="serve"]'];
 
 /** `alice` on a Break at the Campfire with a Pantry to cook from, after `build`. */
 function atCampfire(name: string, title: string, clicks: string[], build?: (s: Stage) => Promise<void>): Scene {
@@ -369,7 +370,7 @@ async function onBreak({ roomId, people: { alice, bob } }: Stage, activity: Brea
 
 const ARCADE_GAME = ['.tab[data-tab="timer"]', '[data-go="arcade"]'];
 
-const HUG = ['.tab[data-tab="actions"]', '[aria-label="Physical"] [data-kind="hug"]'];
+const HUG = ['[aria-label="Physical"] [data-kind="hug"]'];
 
 /** One scene per Break Activity. A new Activity doesn't type-check until it has a row here. */
 const breaks: Record<BreakActivity, { title: string; build?: Scene["build"]; clicks?: string[] }> = {
@@ -519,7 +520,6 @@ export const scenes: Scene[] = [
       await cookDish(s, s.people.alice, ["carp", "trout"]);
       await s.keepOnline();
     },
-    clicks: ['.tab[data-tab="actions"]'],
   },
   {
     name: "serve-eaten-some",
@@ -782,6 +782,17 @@ export const scenes: Scene[] = [
     build: (s) => onBreak(s, "fish"),
     clicks: [".fishing-panel"],
     fire: { kind: "pike" },
+  },
+  { name: "guide", title: "The guide (detached modal)", people: ["alice", "bob"], clicks: ['[aria-label="How to use Mitsein"]', ".popup-modal"] },
+  { name: "panel-folded", title: "The panel folded away", people: ["alice", "bob"], clicks: [".tab.fold"] },
+  { name: "music", title: "Playing music with no timer (bubble at the radio)", people: ["alice", "bob"], clicks: ['[data-name="radio"]', ".popup-bubble"] },
+  {
+    name: "fishing-reeling",
+    title: "Fishing: a fish on the line",
+    people: ["alice", "bob"],
+    build: (s) => onBreak(s, "fish"),
+    clicks: [".fishing-panel"],
+    fire: { kind: "pike", hooked: true },
   },
   {
     name: "fishing-two",

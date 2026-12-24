@@ -7,7 +7,7 @@
 import { deskParty } from "./birthday-view";
 import { deskDish, foodColor, plate } from "./dish-view";
 import { accessoryArt, actionArt, bases, blushSprite, deskProps, furniture, gifts, icons, motionArt, profileArt, profiles, sideAccessoryArt, spriteSize, gameBadges, xmasTree, type AccessoryPlace } from "./assets";
-import { machinePlan, motions, nextMotion, TOP_UP_MS, TRIP_STEP, type MachinePlan, type Motion } from "./motion";
+import { machinePlan, motions, nextMotion, TOP_UP_MS, WALK_STEP, type MachinePlan, type Motion } from "./motion";
 import {
   besideSpot, type Box, COUCH, DESK_H, DESK_W, footballFloor, iso, kickTarget, propPlaces, REFILL_CUP, REFILL_MACHINE, REFILL_SPOT, ROOM_H, ROOM_W, roll, route, steps, ARCADE,
   WALL, WATER_CUP, WATER_SPOT, WATER_STATION, characterZ, floorZ, footballZ, lowRoute, machineSpot, sweep, DESK_SIGN, FOCUS_PLANT, RADIO, BOOK, GIFTS, TALL_PLANT_LEFT, TALL_PLANT_RIGHT, XMAS_TREE,
@@ -408,6 +408,8 @@ interface Parts {
   tripColor?: string;
   /** At the machine, waiting for the Drink choice: called with the refill's time and Drink once it is made. */
   choose?: (seed: number, drink: DrinkKind) => void;
+  /** On the way to the Desk for this drink: until it is picked up, the Desk shows it as it was. */
+  fetching?: Vessel;
   /** Cancels my own refill trip under way. */
   trip?: () => void;
   /** My Fill Mug ask for `to`, carrying their Mug at `level`; `held` once the Drink is chosen, until the Fill's walk takes over. `home` takes the Mug back. */
@@ -668,7 +670,7 @@ export function createScene(handlers: SceneHandlers) {
   }
 
   /** Walks along `waypoints` a few px per frame (or fades there), by the Door where one says, then calls `then`. */
-  function walk(p: Parts, waypoints: Leg[], then?: () => void, step = 3) {
+  function walk(p: Parts, waypoints: Leg[], then?: () => void, step = WALK_STEP) {
     clearInterval(p.walk);
     p.walk = undefined;
     const end = waypoints[waypoints.length - 1];
@@ -777,8 +779,8 @@ export function createScene(handlers: SceneHandlers) {
       let d = 18;
       while (d > 0 && hits(sweep(spot, { x: spot.x + (drink === "mug" ? d : -d), y: spot.y }))) d--;
       const look = { x: spot.x + (drink === "mug" ? d : -d), y: spot.y };
-      at(plan.look, () => ((p.act = ""), walk(p, [spot, look], () => ((p.act = "gazing"), paint(p)), TRIP_STEP)));
-      at(plan.lookBack!, () => ((p.act = ""), walk(p, [look, spot], sideOn, TRIP_STEP)));
+      at(plan.look, () => ((p.act = ""), walk(p, [spot, look], () => ((p.act = "gazing"), paint(p)), WALK_STEP)));
+      at(plan.lookBack!, () => ((p.act = ""), walk(p, [look, spot], sideOn, WALK_STEP)));
     }
     at(plan.tidy, () => {
       cup.remove();
@@ -911,7 +913,7 @@ export function createScene(handlers: SceneHandlers) {
   /**
    * A Fill Mug or Fill water from its event's `at`: the giver walks low to beside the receiver's chair and picks the drink
    * up, carries it to the Refill Machine or Water Station, fills it there (see visit), carries it back, puts it down (it
-   * shows full from then) and walks home. Every leg walks at TRIP_STEP. Not played for an Away receiver, or once it's over.
+   * shows full from then) and walks home. Every leg walks at WALK_STEP. Not played for an Away receiver, or once it's over.
    */
   function fillWalk(e: EventView, view: RoomView, now: () => number) {
     const giver = parts.get(e.from), recv = parts.get(e.to);
@@ -930,7 +932,7 @@ export function createScene(handlers: SceneHandlers) {
     if (!ask) giver.trip?.();
     const legs = fillLegs(drink, gm, rm, view.members, view.theme, fromOf(giver));
     const { spot, machine } = legs;
-    const ms = (path: Leg[]) => frames(path, TRIP_STEP).length * 60;
+    const ms = (path: Leg[]) => frames(path, WALK_STEP).length * 60;
     const plan = machinePlan(e.at);
     // After an ask the Mug is already in paw at the machine.
     const pick = ask ? 0 : ms(legs.there), atMachine = ask ? 0 : pick + 400 + ms(legs.toMachine), back = atMachine + plan.end;
@@ -977,7 +979,7 @@ export function createScene(handlers: SceneHandlers) {
       const inside = giver.scene === "room" && mine.scene === "room";
       const onTime = giver.scene === "room" && giver.pos.x === spot.x && giver.pos.y === spot.y && goalKey(mine) === goalKey(gm.where);
       const tuned = () => (onTime ? legs.home : inside && mine.pose === "desk" ? lowRoute(giver.pos, mine.at, floor.all, floor.all, floor.without(e.from)) : toward(giver, mine.at, mine.scene));
-      goHome(giver, mine, TRIP_STEP, tuned);
+      goHome(giver, mine, WALK_STEP, tuned);
     };
     gestures.add(check);
     // Each step runs at its time from `at`; a tab woken from the background past the end just goes home.
@@ -986,7 +988,7 @@ export function createScene(handlers: SceneHandlers) {
     else {
       step(0, () => {
         if (!legs.seated) (giver.free = true), (giver.pose = "stand");
-        walk(giver, legs.there, undefined, TRIP_STEP);
+        walk(giver, legs.there);
       });
       step(pick, () => {
         snap(spot, faceRecv);
@@ -995,13 +997,13 @@ export function createScene(handlers: SceneHandlers) {
         giver.tripColor = onDesk.style.getPropertyValue("--drink") || undefined;
         carry(giver, drink, level);
       });
-      step(pick + 400, () => walk(giver, legs.toMachine, undefined, TRIP_STEP));
+      step(pick + 400, () => walk(giver, legs.toMachine));
     }
     step(atMachine, () => {
       snap(machine, giver.face);
       undo = visit(giver, { uid: e.from, drink, spot: machine, level, plan, at: (t, f) => step(atMachine + t, f), hits: floor.all, newColor });
     });
-    step(back, () => walk(giver, legs.back, undefined, TRIP_STEP));
+    step(back, () => walk(giver, legs.back));
     step(putDownAt, () => {
       snap(spot, faceRecv);
       undo = () => {};
@@ -1025,7 +1027,7 @@ export function createScene(handlers: SceneHandlers) {
     const floor = floorOf(view.members, e.from);
     const legs = fillLegs("mug", gm, rm, view.members, view.theme, fromOf(giver));
     const { spot } = legs;
-    const putDownAt = frames(legs.there, TRIP_STEP).length * 60, homeAt = putDownAt + 500, endMs = homeAt + frames(legs.home, TRIP_STEP).length * 60;
+    const putDownAt = frames(legs.there, WALK_STEP).length * 60, homeAt = putDownAt + 500, endMs = homeAt + frames(legs.home, WALK_STEP).length * 60;
     if (now() - e.at > endMs) return skip();
     giver.phys = recv.phys = giver.giving = true;
     rest(giver, gm);
@@ -1051,12 +1053,12 @@ export function createScene(handlers: SceneHandlers) {
       const mine = giver.where!;
       const inside = giver.scene === "room" && mine.scene === "room";
       const onTime = giver.scene === "room" && giver.pos.x === spot.x && giver.pos.y === spot.y && goalKey(mine) === goalKey(gm.where);
-      goHome(giver, mine, TRIP_STEP, () => (onTime ? legs.home : inside && mine.pose === "desk" ? lowRoute(giver.pos, mine.at, floor.all, floor.all, floor.without(e.from)) : toward(giver, mine.at, mine.scene)));
+      goHome(giver, mine, WALK_STEP, () => (onTime ? legs.home : inside && mine.pose === "desk" ? lowRoute(giver.pos, mine.at, floor.all, floor.all, floor.without(e.from)) : toward(giver, mine.at, mine.scene)));
     };
     gestures.add(check);
     // Each step runs at its time from `at`; a tab woken from the background past the end just goes home.
     const step = (t: number, f: () => void) => setTimeout(() => !done && (now() - e.at > endMs ? finish() : f()), Math.max(0, e.at + t - now()));
-    step(0, () => walk(giver, legs.there, undefined, TRIP_STEP));
+    step(0, () => walk(giver, legs.there));
     step(putDownAt, () => {
       clearInterval(giver.walk);
       giver.walk = undefined;
@@ -1125,7 +1127,7 @@ export function createScene(handlers: SceneHandlers) {
       p.face = face;
       paint(p);
       then?.();
-    }, TRIP_STEP);
+    }, WALK_STEP);
   }
   /**
    * My Character's (or another's) trip to the Refill Machine or Water Station and back, on every client. With `refilledAt`
@@ -1146,15 +1148,17 @@ export function createScene(handlers: SceneHandlers) {
       timers.forEach(clearTimeout);
       undo();
       p.choose = undefined;
+      p.fetching = undefined;
       onDesk.classList.remove("carried");
       p.trip = undefined;
     };
     // Cut short (a Break, or a walk elsewhere): the drink goes back.
     const trip = () => (end(), carry(p, kind, null), (p.act = ""), paint(p));
     p.trip = trip;
-    // From the Desk by the tuned route, else (a Place, a Break spot, a walk under way) round the furniture.
+    // From the Desk by the tuned route. From anywhere else (a Place, a Break spot, a walk under way), to the Desk first:
+    // that is where the drink is.
     const seated = p.pose === "desk" && !p.free && p.walk === undefined && !m.where.placed && p.scene === "room";
-    const legs = seated ? lowRoute(m.spot.atDesk, spot, floor.all, floor.without(m.uid)) : toward(p, spot);
+    const toDesk = seated ? null : toward(p, m.spot.atDesk);
     if (!seated) p.free = true;
     if (p.pose !== "desk") p.pose = "stand";
     const home = (then?: () => void) => walkHome(p, m, floor, floor.all, end, then);
@@ -1163,9 +1167,13 @@ export function createScene(handlers: SceneHandlers) {
       undo = visit(p, { uid: m.uid, drink: kind, spot, level: old, plan, at, hits: floor.all, newColor: color });
       at(plan.end, () => home(() => kind === "mug" && drink(p)));
     };
-    onDesk.classList.add("carried");
-    carry(p, kind, old);
-    walk(p, legs, () => {
+    const toMachine = () => {
+      p.fetching = undefined;
+      onDesk.classList.add("carried");
+      carry(p, kind, old);
+      walk(p, lowRoute(m.spot.atDesk, spot, floor.all, floor.without(m.uid)), atMachine);
+    };
+    const atMachine = () => {
       if (refilledAt !== null) return go(refilledAt, kind === "mug" ? drinkInfo[m.mug.drink].color : undefined);
       askHere(p);
       // Before the choice, or after a refill write that failed once its local copy had started the pour: stop the
@@ -1184,7 +1192,10 @@ export function createScene(handlers: SceneHandlers) {
       };
       p.choose = (seed, d) => ((p.choose = undefined), go(seed, drinkInfo[d].color));
       handlers.onChoose?.(cancel);
-    }, TRIP_STEP);
+    };
+    if (!toDesk) return toMachine();
+    p.fetching = kind;
+    walk(p, toDesk, () => at(400, toMachine));
   }
 
   /** An icon popping up and fading over a Character at `to`. */
@@ -1251,7 +1262,7 @@ export function createScene(handlers: SceneHandlers) {
         live = false;
         free();
         if (!picked) return toDesk();
-        walk(p, lowRoute(p.pos, beside, floor.all, floor.all, floor.without(to)), () => ((p.face = faceRecv), drop(), paint(p), toDesk()), TRIP_STEP);
+        walk(p, lowRoute(p.pos, beside, floor.all, floor.all, floor.without(to)), () => ((p.face = faceRecv), drop(), paint(p), toDesk()), WALK_STEP);
       };
       // A goal change (a Break) cuts it short: the Mug goes back at once.
       p.trip = () => ((live = false), free(), drop(), (p.trip = undefined), paint(p));
@@ -1268,8 +1279,8 @@ export function createScene(handlers: SceneHandlers) {
         p.ask.level = parseFloat(r.mug.style.getPropertyValue("--level")) || 0;
         p.tripColor = r.mug.style.getPropertyValue("--drink") || undefined;
         carry(p, "mug", p.ask.level);
-        p.walk = window.setTimeout(() => walk(p, lowRoute(beside, machine, floor.all, floor.without(to), floor.all), () => (askHere(p), ask(home)), TRIP_STEP), 400);
-      }, TRIP_STEP);
+        p.walk = window.setTimeout(() => walk(p, lowRoute(beside, machine, floor.all, floor.without(to), floor.all), () => (askHere(p), ask(home)), WALK_STEP), 400);
+      }, WALK_STEP);
       return true;
     },
     /**
@@ -1406,7 +1417,7 @@ export function createScene(handlers: SceneHandlers) {
         // A fill under way: the drink is full in the data at once, but shows full only when the giver puts it down.
         const filling = (kind: string) =>
           m.presence !== "away" && view.events.some((e) => e.type === "physical" && e.kind === kind && e.to === m.uid && !shownFull.has(e.id) && now - e.at < FILL_HOLD_MAX);
-        if (!(filling("fill-mug") && p.mug.style.getPropertyValue("--level"))) setMug(p.mug, m.mug);
+        if (p.fetching !== "mug" && !(filling("fill-mug") && p.mug.style.getPropertyValue("--level"))) setMug(p.mug, m.mug);
         const pct = Math.round(m.mug.level * 100);
         const info = drinkInfo[m.mug.drink];
         // Steam on hot Drinks and condensation on cold ones, only while Online with sips left. A lifted Mug is hidden whole.
@@ -1420,7 +1431,7 @@ export function createScene(handlers: SceneHandlers) {
             : `${m.name}'s Mug of ${info.label}, ${m.mug.cooled ? "cooled" : `${info.hot ? "hot" : "cold"}, ${pct}% full`}`,
         );
         p.marshmallow.hidden = !m.mug.marshmallow;
-        if (!(filling("fill-water") && p.bottle.style.getPropertyValue("--level"))) setBottle(p.bottle, m.bottle);
+        if (p.fetching !== "bottle" && !(filling("fill-water") && p.bottle.style.getPropertyValue("--level"))) setBottle(p.bottle, m.bottle);
         p.bottle.setAttribute("aria-label", `${m.isMe ? "Your" : `${m.name}'s`} Water Bottle, ${Math.round(m.bottle.level * 100)}% full${m.isMe ? ". Take a sip" : ""}`);
 
         // Unreacted Actions stack over the receiver ("♥ ×3"). Mine are buttons.
@@ -1505,7 +1516,7 @@ export function createScene(handlers: SceneHandlers) {
       const me = view.members.find((m) => m.isMe);
       const hearing = me && radioFor(me, view.radio);
       radio.classList.toggle("playing", view.members.some((m) => m.timer.phase === "break" && m.activity === "radio"));
-      radio.setAttribute("aria-label", hearing ? `Radio: ${trackLabel(hearing.track)}. Choose track` : me?.timer.phase === "break" ? "Radio. Choose track" : "Radio");
+      radio.setAttribute("aria-label", hearing ? `Radio: ${trackLabel(hearing.track)}. Choose track` : "Radio. Choose track");
       radio.title = hearing ? `Radio: ${trackLabel(hearing.track)}` : "Radio";
       arcade.setAttribute("aria-label", myGamer() ? "Pick a minigame" : "Arcade");
       // What can't be used now says so.

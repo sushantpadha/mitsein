@@ -55,6 +55,8 @@ const recipes: Record<SoundId, Recipe> = {
   pickup: { tones: [note(988, 0, 0.06, "square", 0.18), note(1319, 0.06, 0.12, "square", 0.18)] },
   cast: { noise: [{ at: 0, dur: 0.25, f: [2600, 1200], gain: 0.2 }], tones: [{ f: [900, 500], at: 0.3, dur: 0.08, gain: 0.2 }] },
   bite: { tones: [{ f: [300, 180], at: 0, dur: 0.09, gain: 0.5 }, note(988, 0.12, 0.1, "triangle", 0.35)], noise: [{ at: 0, dur: 0.12, f: [1400], gain: 0.25 }] },
+  reel: { tones: [note(740, 0, 0.06, "triangle", 0.35), note(988, 0.06, 0.1, "triangle", 0.35)], noise: [{ at: 0, dur: 0.12, f: [1600, 2400], gain: 0.15 }] },
+  slip: { tones: [{ f: [420, 240], at: 0, dur: 0.14, type: "triangle", gain: 0.35 }] },
   catch: { tones: [note(659, 0, 0.1, "triangle", 0.35), note(880, 0.1, 0.1, "triangle", 0.35), note(1319, 0.2, 0.25, "triangle", 0.3)] },
   find: { tones: [note(784, 0, 0.09, "triangle", 0.3), note(1175, 0.09, 0.09, "triangle", 0.3), note(1568, 0.18, 0.09, "triangle", 0.3), note(2093, 0.27, 0.3, "sine", 0.25)] },
   // Only the preview button: the weather itself is a recorded loop (see bed).
@@ -182,6 +184,8 @@ let track = 0;
 let focusing = false;
 /** The Radio track I hear and when it was picked, or null off a Radio Break. */
 let radio: { track: number; at?: number } | null = null;
+/** The play/pause button: null until it is pressed, when the music looks after itself (see bedPlays). */
+let wanted: boolean | null = null;
 let musicEl: HTMLAudioElement | null = null;
 let ambientEl: HTMLAudioElement | null = null;
 /** The weather outside, while its Room is on screen. */
@@ -202,10 +206,15 @@ function weatherBed() {
   if (weatherEl.paused) void weatherEl.play().catch(() => {}); // refused before a gesture: the next tick retries
 }
 
+/** Skips to where the others on my Radio Break are, starting or after a pause. */
+function joinRadio() {
+  if (musicEl && radio?.at && isFinite(musicEl.duration)) musicEl.currentTime = ((now() - radio.at) / 1000) % musicEl.duration;
+}
+
 function bed() {
   weatherBed();
-  const music = bedPlays("music", settings, focusing, !!radio);
-  const ambient = bedPlays("ambient", settings, focusing);
+  const music = bedPlays("music", settings, focusing, !!radio, wanted);
+  const ambient = bedPlays("ambient", settings, focusing, false, wanted);
   if (music) {
     if (!musicEl) {
       musicEl = new Audio();
@@ -217,11 +226,10 @@ function bed() {
     musicEl.loop = !!radio;
     if (musicEl.src !== src) {
       musicEl.src = src;
-      const at = radio?.at;
-      if (at) musicEl.addEventListener("loadedmetadata", () => musicEl && isFinite(musicEl.duration) && (musicEl.currentTime = ((now() - at) / 1000) % musicEl.duration), { once: true });
+      musicEl.addEventListener("loadedmetadata", joinRadio, { once: true });
     }
     musicEl.volume = settings.volume;
-    if (musicEl.paused) void musicEl.play().catch(() => {}); // refused before a gesture: the next tick retries
+    if (musicEl.paused) (joinRadio(), void musicEl.play().catch(() => {})); // refused before a gesture: the next tick retries
   } else musicEl?.pause();
   if (ambient) {
     if (!ambientEl) {
@@ -259,6 +267,30 @@ export const sounds = {
     listeners.forEach((l) => l());
   },
   trackName: () => tracks[track],
+  /** The Lofi track that plays, or would: the Radio's on a Radio Break, else my own. */
+  track: () => radio?.track ?? track,
+  playing: () => bedPlays("music", settings, focusing, !!radio, wanted),
+  /** The play button. Turns up whatever kept the music silent. Works at any time, for this device only. */
+  play(next = track) {
+    wanted = true;
+    track = next;
+    if (!settings.groups.music || settings.volume <= 0)
+      return sounds.set({ ...settings, volume: settings.volume || defaultSettings().volume, groups: { ...settings.groups, music: true } });
+    bed();
+    listeners.forEach((l) => l());
+  },
+  /** The pause button: the music and the Focus loop stay off until play. */
+  pause() {
+    wanted = false;
+    bed();
+    listeners.forEach((l) => l());
+  },
+  /** The Room has closed: everything stops, and the next one starts afresh. */
+  stop() {
+    wanted = radio = outside = null;
+    focusing = false;
+    bed();
+  },
   loop: () => loop,
   setLoop(l: Loop) {
     loop = l;

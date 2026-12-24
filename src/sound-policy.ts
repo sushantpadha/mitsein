@@ -2,7 +2,7 @@
 import type { Weather } from "./content/weather";
 import type { Timer } from "./timers";
 
-export const soundIds = ["sip", "pour", "fill", "actionSent", "actionReceived", "reaction", "kiss", "hug", "kick", "block", "crash", "focusStart", "focusEnd", "breakStart", "breakEnd", "chat", "join", "leave", "hop", "bonk", "pickup", "revive", "cast", "bite", "catch", "find", "weather"] as const;
+export const soundIds = ["sip", "pour", "fill", "actionSent", "actionReceived", "reaction", "kiss", "hug", "kick", "block", "crash", "focusStart", "focusEnd", "breakStart", "breakEnd", "chat", "join", "leave", "hop", "bonk", "pickup", "revive", "cast", "bite", "reel", "slip", "catch", "find", "weather"] as const;
 export type SoundId = (typeof soundIds)[number];
 export const soundLabels: Record<SoundId, string> = {
   sip: "Sip",
@@ -29,6 +29,8 @@ export const soundLabels: Record<SoundId, string> = {
   revive: "Desk Hop: revive",
   cast: "Fishing: cast",
   bite: "Fishing: a bite",
+  reel: "Fishing: a good pull",
+  slip: "Fishing: a missed pull",
   catch: "Fishing: catch",
   find: "New in the Collection",
   weather: "Rain and wind outside",
@@ -48,9 +50,13 @@ export interface SoundSettings {
 }
 export const defaultSettings = (): SoundSettings => ({ volume: 0.3, groups: { effects: true, music: true, ambient: true }, off: [] });
 
-/** Music and ambient loops play only during my own Focus, on this device, when their toggle is on and the volume is up. */
-/** Music plays in my Focus or on my Radio Break; the ambient loop only in my Focus. */
-export const bedPlays = (group: "music" | "ambient", s: SoundSettings, myFocus: boolean, radio = false) => (myFocus || (radio && group === "music")) && s.groups[group] && s.volume > 0;
+/**
+ * Whether a bed plays on this device: its toggle is on, the volume is up, and it has a reason to. `wanted` is the play/pause
+ * button's last press: play brings the music on at any time, pause silences both beds. Until a press (null), music plays by
+ * itself in my Focus or on my Radio Break. The ambient loop only ever plays in my Focus.
+ */
+export const bedPlays = (group: "music" | "ambient", s: SoundSettings, myFocus: boolean, radio = false, wanted: boolean | null = null) =>
+  (group === "music" ? (wanted ?? (myFocus || radio)) : myFocus && wanted !== false) && s.groups[group] && s.volume > 0;
 
 /** The weather you can hear, by its loop in public/audio; snow and the rest are silent. */
 const weatherLoops: Partial<Record<Weather, "rain" | "wind">> = { rain: "rain", wind: "wind" };

@@ -2,7 +2,7 @@
 // Pond, the Campfire and the Mailbox, with the weather over it all. Its own chunk: import it with `import()`.
 // The Door is in room-scene.ts. A new prop is a sprite in garden-art.ts and a line in `draw`.
 // Over them, the six Plots as buttons with their crops, and the little effects of what is done to them.
-import { furniture, spriteSize } from "../assets";
+import { pix, furniture, spriteSize } from "../assets";
 import { fishArt } from "../content/fish-art";
 import { fishOf, type FishKind } from "../content/fish";
 import { produce, stages, unknownItem } from "../content/crop-art";
@@ -73,12 +73,33 @@ if (import.meta.env.DEV) {
     list.forEach((p, i) => point(`${group}_${i + 1}`, p, `${one} ${i + 1}`, [6, 5], () => `  [${p.x}, ${p.y}], // ${i + 1}`, group));
 }
 
-const looks: Record<Season, { sky: string; grass: string; speck: [string, string]; path: string; stone: string; soil: [string, string] }> = {
-  spring: { sky: "linear-gradient(#8ecdf0,#d9f1f7)", grass: "#86bb55", speck: ["#79ad4b", "#98ca63"], path: "#d8bd8c", stone: "#c4a576", soil: ["#8a5c3c", "#6d452d"] },
-  summer: { sky: "linear-gradient(#6fbdee,#c4e8f8)", grass: "#72a843", speck: ["#66993b", "#83b84e"], path: "#dcc08a", stone: "#c7a872", soil: ["#875738", "#68402a"] },
-  autumn: { sky: "linear-gradient(#f2c28e,#f8e2bd)", grass: "#b39a4a", speck: ["#a48a3f", "#c4ab57"], path: "#d3b184", stone: "#ba976b", soil: ["#7d5036", "#613b28"] },
-  winter: { sky: "linear-gradient(#aebfdc,#e3eaf5)", grass: "#e8eef7", speck: ["#d5dfee", "#ffffff"], path: "#c9c4c6", stone: "#aaa7b0", soil: ["#80624f", "#654b3e"] },
+const looks: Record<Season, { sky: string; grass: string; speck: [string, string]; path: string; stone: string; soil: [string, string, string] }> = {
+  spring: { sky: "linear-gradient(#8ecdf0,#d9f1f7)", grass: "#86bb55", speck: ["#79ad4b", "#98ca63"], path: "#d8bd8c", stone: "#c4a576", soil: ["#a2804f", "#8f6e43", "#87985a"] },
+  summer: { sky: "linear-gradient(#6fbdee,#c4e8f8)", grass: "#72a843", speck: ["#66993b", "#83b84e"], path: "#dcc08a", stone: "#c7a872", soil: ["#9a7a4a", "#87683e", "#7a8b45"] },
+  autumn: { sky: "linear-gradient(#f2c28e,#f8e2bd)", grass: "#b39a4a", speck: ["#a48a3f", "#c4ab57"], path: "#d3b184", stone: "#ba976b", soil: ["#94703f", "#7f5e36", "#a38845"] },
+  winter: { sky: "linear-gradient(#aebfdc,#e3eaf5)", grass: "#e8eef7", speck: ["#d5dfee", "#ffffff"], path: "#c9c4c6", stone: "#aaa7b0", soil: ["#b3a9a6", "#9e9493", "#cfd2da"] },
 };
+
+/** A Plot's soil, a pixel bigger than its box all round: earth `s`, furrow `f`, and `e` where it wears into the grass. */
+const EARTH = [
+  "..ee.eeeee..eee...",
+  ".esssssssssssssee.",
+  "essssssssssssssse.",
+  ".effffffffffffffse",
+  "esssssssssssssssse",
+  "essssssssssssssse.",
+  ".sfffffffffffffffe",
+  "essssssssssssssss.",
+  "esssssssssssssssse",
+  ".efffffffffffffff.",
+  "essssssssssssssse.",
+  "esssssssssssssssse",
+  ".eessssssssssssee.",
+  "...eee.eeee.eee...",
+];
+const soil = Object.fromEntries(
+  Object.entries(looks).map(([season, { soil: [s, f, e] }]) => [season, [EARTH, EARTH.map((r) => [...r].reverse().join(""))].map((rows) => pix(rows, { s, f, e }))]),
+) as Record<Season, string[]>;
 
 const box = (x: number, y: number, w: number, hh: number, style: Partial<CSSStyleDeclaration> = {}) =>
   h("div", { class: "bg", style: { left: `${x}px`, top: `${y}px`, width: `${w}px`, height: `${hh}px`, ...style } });
@@ -129,16 +150,10 @@ function draw(season: Season): HTMLElement[] {
   ].map((el) => named(el, "house"));
   const pane = named(sprite(houseWindow, GARDEN_WINDOW.x, GARDEN_WINDOW.y), "house window");
 
-  // The Plots: turned soil with furrows, empty until something is planted.
+  // The Plots: turned soil with furrows, worn into the lawn: ragged edges, no frame. Empty until something is planted.
   const plots = PLOTS.map((p, i) => {
     const b = plotBox(p);
-    const el = box(b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0, {
-      background: `repeating-linear-gradient(${look.soil[0]} 0 2px,${look.soil[1]} 2px 3px)`,
-      border: `1px solid ${look.soil[1]}`,
-      borderRadius: "2px",
-      boxShadow: `0 0 0 1px ${snow ? "#fff" : "#b48a5a"}, 0 2px 0 0 #0002`,
-    });
-    return named(el, `plot ${i + 1}`);
+    return named(sprite(soil[season][i % 2], b.x0 - 1, b.y0 - 1), `plot ${i + 1}`);
   });
 
   // The Pond: a stony bank, water, and a lighter shallow; iced at the edges in winter.

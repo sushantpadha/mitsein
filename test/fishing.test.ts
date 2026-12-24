@@ -3,31 +3,29 @@ import { biting, fish, type FishKind } from "../src/content/fish";
 import { fishArt } from "../src/content/fish-art";
 import { cropOf } from "../src/content/crops";
 import { seasons, weatherWeights } from "../src/content/weather";
-import { cast, MODES, step, STEP, tuning, type Game } from "../src/garden/fishing";
+import { cast, modeOf, MODES, overNet, step, STEP, tuning, type Game } from "../src/garden/fishing";
 import type { LightPhase } from "../src/lighting";
 
 const phases: LightPhase[] = ["dawn", "day", "dusk", "night"];
 const water = { season: "autumn", weather: "rain", phase: "night" } as const;
 const kinds = Object.keys(fish) as FishKind[];
 
-/** Whether to hold, seeing the game. */
+/** Whether the button is down, seeing the game. */
 type Player = (g: Game, ms: number) => boolean;
-/** Presses on the bite, then keeps the fish inside the marker, looking where it is heading. */
-const careful: Player = (g) => {
-  if (g.phase !== "reel") return g.phase === "bite";
-  return g.fish > g.bar + (g.easy ? MODES.easy : MODES.normal).marker / 2 + g.v * 0.2;
-};
+/** Taps on the bite, then once the fish is well over the net, letting go between taps. */
+const careful: Player = (g) => !g.held && (g.phase === "bite" || (g.phase === "reel" && g.settle <= 0 && Math.abs(g.fish - g.net - modeOf(g).net / 2) < modeOf(g).net * 0.4));
 const idle: Player = () => false;
 const holds: Player = () => true;
 /** Hooks, then does nothing. */
 const lazy: Player = (g) => g.phase === "bite";
-const always: Player = (g) => g.phase === "bite" || g.phase === "reel";
-/** The careful player with a slow hand: it acts on what it saw 300 ms ago. */
-function slow(): Player {
+/** Taps as fast as it can, never looking. */
+const masher: Player = (g) => !g.held;
+/** The careful player with a slow hand: it acts on what it saw `late` frames ago, one press at a time. */
+function slow(late = 15): Player {
   const seen: boolean[] = [];
   return (g) => {
-    seen.push(careful(g, 0));
-    return g.phase === "bite" ? true : g.phase === "reel" && (seen[seen.length - 18] ?? false);
+    seen.push(g.phase === "reel" && overNet(g));
+    return g.phase === "bite" ? !g.held : g.phase === "reel" && !g.held && g.settle <= 0 && (seen[seen.length - late] ?? false);
   };
 }
 
@@ -46,7 +44,7 @@ const rate = (player: () => Player, easy = false) =>
   kinds.flatMap((k) => seeds.slice(0, 20).map((s) => play(s, player(), easy, STEP, k))).filter((g) => g.phase === "caught").length / (kinds.length * 20);
 
 describe("Fishing", () => {
-  it("waits 3 to 10 s for a bite", () => {
+  it("waits 2 to 6 s for a bite", () => {
     for (const seed of seeds) {
       let g = cast(seed, water, false), ms = 0;
       while (g.phase === "wait") ((g = step(g, false, STEP)), (ms += STEP));
@@ -55,19 +53,42 @@ describe("Fishing", () => {
     }
   });
 
-  it("is won by a careful player and lost by an idle one, or one who holds all the time", () => {
-    expect(rate(() => careful)).toBeGreaterThan(0.95);
-    for (const easy of [false, true]) {
-      expect(rate(() => idle, easy)).toBe(0);
-      expect(rate(() => holds, easy)).toBe(0);
-      // Hooked, then nothing or a stuck button.
-      expect(rate(() => lazy, easy)).toBeLessThan(0.05);
-      expect(rate(() => always, easy)).toBeLessThan(0.05);
+  it("is won by looking, even with a slow hand, and lost by doing nothing or holding on", () => {
+    expect(rate(() => careful)).toBe(1);
+    expect(rate(() => slow())).toBeGreaterThan(0.8);
+    for (const easy of [false, true]) for (const player of [idle, holds, lazy]) expect(rate(() => player, easy)).toBe(0);
+    // Tapping blindly is a poor plan.
+    expect(rate(() => masher)).toBeLessThan(0.4);
+  });
+
+  it("takes three pulls, four for a strong fish, and a perfect one counts twice", () => {
+    for (const [kind, need] of [["minnow", 3], ["pike", 4]] as const) {
+      const g = play(3, careful, false, STEP, kind);
+      expect([g.phase, g.need, g.pulls]).toEqual(["caught", need, need]);
+      expect(g.taps).toBeLessThanOrEqual(need);
     }
+    let g = cast(3, water, false, "pike");
+    while (g.phase !== "reel") g = step(g, g.phase === "bite", STEP);
+    while (Math.abs(g.fish - g.net - MODES.normal.net / 2) > 0.02 || g.settle > 0) g = step(g, false, STEP);
+    g = step(g, true, STEP);
+    expect([g.last, g.pulls, g.taps]).toEqual(["perfect", 2, 1]);
+  });
+
+  it("forgives misses until the tries run out, and never moves the net onto the fish", () => {
+    let g = cast(9, water, false, "carp");
+    const tries: number[] = [];
+    while (g.phase !== "caught" && g.phase !== "missed") {
+      const was = g;
+      g = step(g, !g.held && (g.phase === "bite" || (g.phase === "reel" && g.settle <= 0 && Math.abs(g.fish - g.net - modeOf(g).net / 2) > 0.25)), STEP);
+      if (g.taps > was.taps) tries.push(g.tries);
+      if (g.net !== was.net) expect(overNet(g)).toBe(false);
+    }
+    expect([g.phase, tries]).toEqual(["missed", [2, 1, 0]]);
   });
 
   it("is easier on Easy catch, for the same fish", () => {
-    expect(rate(slow, true)).toBeGreaterThan(rate(slow) + 0.1);
+    // Half a second behind.
+    expect(rate(() => slow(30), true)).toBeGreaterThan(rate(() => slow(30)) + 0.1);
     for (const seed of seeds) {
       const a = cast(seed, water, false), b = cast(seed, water, true);
       expect([b.kind, b.size, b.left]).toEqual([a.kind, a.size, a.left]);
@@ -77,9 +98,9 @@ describe("Fishing", () => {
   it("plays the same at any frame rate", () => {
     const at = (frame: number) => {
       let g = cast(5, water, false);
-      // A button held for the second half of every 400 ms, after the bite.
+      // The button down for the second half of every 400 ms, after the bite.
       for (let ms = 0; ms < 20_000; ms += frame) g = step(g, ms % 400 >= 200, frame);
-      return [g.phase, g.kind, +g.meter.toFixed(2)];
+      return [g.phase, g.kind, g.pulls, g.taps, +g.fish.toFixed(2)];
     };
     expect(at(50)).toEqual(at(100));
     expect(at(STEP)[0]).toBe(at(50)[0]);

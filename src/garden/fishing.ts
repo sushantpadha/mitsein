@@ -1,10 +1,11 @@
-// The fishing game's rules. Pure: a seed, whether the button is held and the time gone by in, the state out. It runs in
-// fixed steps, so every frame rate plays the same game. The bar is 0 (bottom) to 1 (top).
+// The fishing game's rules. Pure: a seed, whether the button is down and the time gone by in, the state out. It runs in
+// fixed steps, so every frame rate plays the same game. The fish swims to and fro along a bar from 0 (left) to 1; each tap
+// while it is over the net pulls it in, and a tap that misses costs one of a few tries.
 import { biting, fish, fishOf, type FishKind, type Water } from "../content/fish";
 import { register } from "../layout-registry";
 
-/** Seconds of waiting for a bite, and how fast every fish moves. */
-export const tuning = { waitMin: 3, waitMax: 10, difficulty: 1 };
+/** Seconds of waiting for a bite, and how fast every fish swims. */
+export const tuning = { waitMin: 2, waitMax: 6, difficulty: 1 };
 if (import.meta.env.DEV)
   for (const [key, name, min, max, step] of [["waitMin", "bite wait min", 0, 30, 0.5], ["waitMax", "bite wait max", 0, 60, 0.5], ["difficulty", "fishing difficulty", 0.3, 2, 0.1]] as const)
     register<number>({
@@ -15,17 +16,24 @@ if (import.meta.env.DEV)
     });
 
 export const STEP = 1000 / 60;
-/** The marker's height, the milliseconds to press in once something bites, and how much slower the fish is. */
-export const MODES = { normal: { marker: 0.28, window: 2000, speed: 1 }, easy: { marker: 0.42, window: 3000, speed: 0.6 } };
-const PHYSICS = { lift: 2.2, fall: 1.7, max: 0.9, bounce: 0.3 };
-/** The catch meter: where it starts, and what a second on or off the fish adds or takes. */
-const METER = { start: 0.35, gain: 0.3, drain: 0.28 };
-/** Where a fish swims to, and how long before it picks again (ms). */
-const ROAM = { low: 0.1, high: 0.95, min: 500, max: 1600 };
-/** A marker left this long (ms) against an end is no longer being worked, and the fish keeps clear of it. */
-const SHY = 400;
+/** The net's width, the milliseconds to tap in once something bites, how fast the fish is, and how many taps may miss. */
+export const MODES = { normal: { net: 0.3, window: 4000, speed: 1, tries: 3 }, easy: { net: 0.42, window: 8000, speed: 0.6, tries: 5 } };
+/** The middle of the net, as a share of it: a tap there is perfect and pulls twice. */
+export const PERFECT = 0.36;
+/** How far outside the net still counts, for a thumb a moment late. */
+const GRACE = 0.02;
+/** Pulls to land a fish, and from which difficulty on it takes one more. */
+const PULLS = 3, STRONG = 0.7;
+/** Bars a second for the most placid fish, what the wildest adds, and how much faster each pull makes it. */
+const SWIM = { base: 0.32, wild: 0.38, pull: 0.07 };
+const EDGE = 0.05;
+/** Taps this soon (ms) after hooking or a pull are the same press, still. */
+const SETTLE = { hook: 450, tap: 220 };
+/** With no tap for this long (ms), the fish slips away. */
+const BORED = 20_000;
 
 export type Phase = "wait" | "bite" | "reel" | "caught" | "missed";
+export type Pull = "good" | "perfect" | "miss";
 export interface Game {
   phase: Phase;
   /** What is on the line, and its size in cm; settled at the cast, shown once caught. */
@@ -33,21 +41,32 @@ export interface Game {
   size: number;
   easy: boolean;
   seed: number;
-  /** Milliseconds left to wait, to press, or until the fish turns. */
+  /** Milliseconds left to wait, to tap once it bites, or until a wild fish may turn. */
   left: number;
+  /** Where the fish is, and which way it swims. */
   fish: number;
-  target: number;
-  /** The marker's bottom edge and speed. */
-  bar: number;
-  v: number;
-  meter: number;
+  dir: 1 | -1;
+  /** The net's left edge. */
+  net: number;
+  /** Pulls so far and needed, and tries left. */
+  pulls: number;
+  need: number;
+  tries: number;
+  /** The last tap, and how many there have been. */
+  last?: Pull;
+  taps: number;
+  /** Milliseconds before a tap counts, and since the last one that did. */
+  settle: number;
+  idle: number;
   /** Time not yet stepped. */
   spare: number;
-  /** How long the marker has lain against an end (ms). */
-  rest: number;
-  /** Whether it was held at the last step: a bite takes a fresh press. */
+  /** Whether it was held at the last step: only a fresh press counts. */
   held: boolean;
 }
+
+export const modeOf = (g: Game) => (g.easy ? MODES.easy : MODES.normal);
+/** Whether a tap now would pull. */
+export const overNet = (g: Game) => g.fish >= g.net - GRACE && g.fish <= g.net + modeOf(g).net + GRACE;
 
 /** A number 0..1 and the next seed (mulberry32). */
 function roll(g: { seed: number }) {
@@ -60,7 +79,7 @@ function roll(g: { seed: number }) {
 
 /** Casts into `water`; `kind` forces what bites (`?edit`). */
 export function cast(seed: number, water: Water, easy: boolean, kind?: FishKind): Game {
-  const g: Game = { phase: "wait", kind: "minnow", size: 0, easy, seed: seed >>> 0, left: 0, fish: 0.7, target: 0.75, bar: 0.1, v: 0, meter: METER.start, rest: 0, spare: 0, held: false };
+  const g: Game = { phase: "wait", kind: "minnow", size: 0, easy, seed: seed >>> 0, left: 0, fish: EDGE, dir: 1, net: 0.5, pulls: 0, need: PULLS, tries: 0, taps: 0, settle: 0, idle: 0, spare: 0, held: false };
   const can = biting(water);
   let n = roll(g) * can.reduce((sum, k) => sum + fish[k].weight, 0);
   g.kind = fishOf(kind ?? "") ? kind! : (can.find((k) => (n -= fish[k].weight) < 0) ?? "minnow");
@@ -68,38 +87,56 @@ export function cast(seed: number, water: Water, easy: boolean, kind?: FishKind)
   // Big ones are rarer.
   g.size = Math.round(small + (big - small) * roll(g) ** 2);
   g.left = 1000 * (tuning.waitMin + Math.max(0, tuning.waitMax - tuning.waitMin) * roll(g));
+  g.need = PULLS + (fish[g.kind].difficulty >= STRONG ? 1 : 0);
+  g.tries = modeOf(g).tries;
   return g;
 }
 
+/** Puts the net somewhere the fish isn't, so there is always a moment to see it coming. */
+function moveNet(g: Game) {
+  const w = modeOf(g).net, room = 1 - 2 * EDGE - w, clear = w / 2 + 0.16;
+  for (let i = 0; i < 8; i++) {
+    g.net = EDGE + room * roll(g);
+    if (Math.abs(g.net + w / 2 - g.fish) >= clear) return;
+  }
+  g.net = g.fish < 0.5 ? 1 - EDGE - w : EDGE;
+}
+
 function tick(g: Game, held: boolean) {
-  const mode = g.easy ? MODES.easy : MODES.normal, s = STEP / 1000;
+  const mode = modeOf(g), s = STEP / 1000, wild = fish[g.kind].difficulty;
   const pressed = held && !g.held;
   g.held = held;
   if (g.phase === "wait") {
     if ((g.left -= STEP) <= 0) ((g.phase = "bite"), (g.left = mode.window));
   } else if (g.phase === "bite") {
-    if (pressed) ((g.phase = "reel"), (g.left = 0));
+    if (pressed) ((g.phase = "reel"), (g.settle = SETTLE.hook), (g.left = 1200), moveNet(g));
     else if ((g.left -= STEP) <= 0) g.phase = "missed";
   } else if (g.phase === "reel") {
-    const low = g.rest >= SHY && g.bar === 0 ? mode.marker + 0.1 : ROAM.low;
-    const high = g.rest >= SHY && g.bar > 0 ? 1 - mode.marker - 0.1 : ROAM.high;
-    // The moment it notices, it bolts.
-    if ((g.left -= STEP) <= 0 || (g.rest >= SHY && g.rest < SHY + STEP)) {
-      g.target = low + (high - low) * roll(g);
-      g.left = ROAM.min + (ROAM.max - ROAM.min) * roll(g);
+    const speed = (SWIM.base + SWIM.wild * wild) * (1 + SWIM.pull * g.pulls) * tuning.difficulty * mode.speed;
+    g.fish += g.dir * speed * s;
+    if (g.fish <= EDGE) ((g.fish = EDGE), (g.dir = 1));
+    if (g.fish >= 1 - EDGE) ((g.fish = 1 - EDGE), (g.dir = -1));
+    // A wild one sometimes doubles back, but never at the net's edge or over it.
+    if ((g.left -= STEP) <= 0) {
+      const far = g.fish < g.net - 0.15 || g.fish > g.net + mode.net + 0.15;
+      if (far && roll(g) < wild - 0.4) g.dir = g.dir === 1 ? -1 : 1;
+      g.left = 700 + 900 * roll(g);
     }
-    const speed = (0.15 + 0.4 * fish[g.kind].difficulty) * tuning.difficulty * mode.speed * s;
-    g.fish += Math.max(-speed, Math.min(speed, g.target - g.fish));
-    g.v = Math.max(-PHYSICS.max, Math.min(PHYSICS.max, g.v + (held ? PHYSICS.lift : -PHYSICS.fall) * s));
-    g.bar += g.v * s;
-    const top = 1 - mode.marker;
-    if (g.bar < 0) ((g.bar = 0), (g.v = -g.v * PHYSICS.bounce));
-    if (g.bar > top) ((g.bar = top), (g.v = 0));
-    g.rest = g.bar === top || (g.bar === 0 && !held) ? g.rest + STEP : 0;
-    const on = g.fish >= g.bar && g.fish <= g.bar + mode.marker;
-    g.meter = Math.max(0, Math.min(1, g.meter + (on ? METER.gain : -METER.drain) * s));
-    if (g.meter >= 1) g.phase = "caught";
-    else if (g.meter <= 0) g.phase = "missed";
+    if ((g.idle += STEP) >= BORED) return void (g.phase = "missed");
+    if (g.settle > 0) return void (g.settle -= STEP);
+    if (!pressed) return;
+    g.taps++;
+    g.idle = 0;
+    g.settle = SETTLE.tap;
+    if (!overNet(g)) {
+      g.last = "miss";
+      if (--g.tries <= 0) g.phase = "missed";
+      return;
+    }
+    g.last = Math.abs(g.fish - g.net - mode.net / 2) <= (mode.net * PERFECT) / 2 ? "perfect" : "good";
+    g.pulls = Math.min(g.need, g.pulls + (g.last === "perfect" ? 2 : 1));
+    if (g.pulls >= g.need) g.phase = "caught";
+    else moveNet(g);
   }
 }
 

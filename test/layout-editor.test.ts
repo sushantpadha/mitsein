@@ -79,7 +79,7 @@ const DEFAULTS = {
   PANTRY: { x: 6, y: 47 }, PANTRY_SPOT: { x: 0, y: 46 },
   // Crop growth (content/crops.ts and garden/growth.ts).
   SIGN: { x: 170, y: 98 }, SIGN_SPOT: { x: 160, y: 100 },
-  "bite wait min": 3, "bite wait max": 10, "fishing difficulty": 1,
+  "bite wait min": 2, "bite wait max": 6, "fishing difficulty": 1,
   "carrot minutes": 100, "tomato minutes": 300, "sunflower minutes": 600, "strawberry minutes": 200, "tulip minutes": 150, "corn minutes": 400, "blueberry minutes": 240, "pumpkin minutes": 500, "grape minutes": 360, "snowdrop minutes": 80, "leek minutes": 180, "water my own": 20, "water another's": 30, "rain boost": 20,
   MERCHANT: { x: 17, y: 100 }, MERCHANT_SPOT: { x: 10, y: 100 }, FESTIVAL: { x: 68, y: 132 }, ROOM_BUNTING: { x: 37, y: 0 },
   LANTERNS_1: { x: 52, y: 6 }, LANTERNS_2: { x: 70, y: 13 }, LANTERNS_3: { x: 108, y: 5 }, LANTERNS_4: { x: 124, y: 13 }, LANTERNS_5: { x: 140, y: 4 }, LANTERNS_6: { x: 158, y: 12 }, LANTERNS_7: { x: 82, y: 2 }, LANTERNS_8: { x: 46, y: 14 },

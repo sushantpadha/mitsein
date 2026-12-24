@@ -59,8 +59,8 @@ export const roomThings: Thing[] = [
     box: ({ ball }) => ({ x0: Math.round(ball.x - 3), y0: ball.y - 7, x1: Math.round(ball.x - 3) + 7, y1: ball.y }),
     spots: ({ ball }) => [footballSpot(ball, 0)],
   },
-  // Radio listeners sit on the Couch.
-  { id: "radio", scene: "room", label: "Radio", when: "break", activity: "radio", box: () => onFeet(furniture.radio, RADIO), spots: couchSeat },
+  // Music any time; on a Break its listeners sit on the Couch and hear the same track.
+  { id: "radio", scene: "room", label: "Radio", when: "always", activity: "radio", box: () => onFeet(furniture.radio, RADIO), spots: couchSeat },
   { id: "arcade", scene: "room", label: "Arcade", when: "break", activity: "arcade", box: () => onFeet(furniture.arcade, ARCADE), spots: () => [arcadeSpot(0)] },
   { id: "refill", scene: "room", label: "Refill Machine", when: "always", refill: "mug", box: () => onFeet(furniture.refillMachine, REFILL_MACHINE), spots: () => [REFILL_SPOT] },
   { id: "water", scene: "room", label: "Water Station", when: "always", refill: "bottle", box: () => onFeet(furniture.waterStation, WATER_STATION), spots: () => [WATER_SPOT] },

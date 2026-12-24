@@ -97,7 +97,7 @@ A Member's water on their Desk. Like the Mug it empties only when their Characte
 _Avoid_: Bottle, flask
 
 **Refill**:
-Filling a Mug or Water Bottle back to full. A Member refills their own, or fills someone else's with a Physical Action.
+Filling a Mug or Water Bottle back to full. A Member refills their own (the Character fetches it from the Desk first), or fills someone else's with a Physical Action.
 
 **Refill Machine**:
 The machine in the Room where Mugs are refilled.
@@ -122,7 +122,7 @@ One of the Garden's six patches of soil. It is empty or holds one Crop.
 _Avoid_: Field, bed, tile
 
 **Pond**:
-The water in the Garden, where Members fish on a Break. Cast, wait for a bite, then hold and let go to keep the marker on the fish until it is caught; a miss costs nothing. A catch can be kept in the Pantry or let go. The Pond's sign shows the biggest catch and who made it. Easy catch, a setting on each device, makes it gentler for the same fish.
+The water in the Garden, where Members fish on a Break. Cast, wait for a bite, tap to hook it, then tap each time the fish swims over the net until it is pulled in; losing one costs nothing. A catch can be kept in the Pantry or let go. The Pond's sign shows the biggest catch and who made it. Easy catch, a setting on each device, makes it gentler for the same fish.
 _Avoid_: Lake, fishing game (as a name); it is not an Arcade minigame
 
 **Crop**:
@@ -234,7 +234,7 @@ A barrier across the floor of Desk Hop, every 12 rows from row 10. It opens for 
 _Avoid_: Door, checkpoint, barrier
 
 **Radio**:
-The radio in front of the Couch, and the Break Activity of listening to it. Everyone on one Break who listens hears the same Lofi track, and any of them can tap the radio to change it for all.
+The radio in front of the Couch, and the Break Activity of listening to it. Everyone on one Break who listens hears the same Lofi track, and any of them can tap the radio to change it for all. With any other timer, or none, the radio plays Lofi for that Member alone.
 _Avoid_: Music Break, stereo, jukebox
 
 **Follow**:

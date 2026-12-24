@@ -66,6 +66,15 @@ describe("music and ambient", () => {
     expect(bedPlays("ambient", { ...s, groups: { ...s.groups, ambient: false } }, true)).toBe(false);
     expect(bedPlays("music", { ...s, volume: 0 }, true)).toBe(false);
   });
+  it("the play and pause buttons beat the timer", () => {
+    const s = settings();
+    expect(bedPlays("music", s, false, false, true)).toBe(true);
+    expect(bedPlays("music", s, true, false, false)).toBe(false);
+    expect(bedPlays("music", s, false, true, false)).toBe(false);
+    // Pause silences the Focus loop too, and play doesn't start it outside a Focus.
+    expect(bedPlays("ambient", s, true, false, false)).toBe(false);
+    expect(bedPlays("ambient", s, false, false, true)).toBe(false);
+  });
 });
 
 describe("weather sound", () => {

@@ -30,11 +30,11 @@ describe("Picking a thing", () => {
     expect(pickThing(roomThings, ctx, "break", { x: 60, y: 109 }, 11)?.id).toBe("football");
   });
 
-  it("on a Focus only the Refill Machine and Water Station are there to pick", () => {
+  it("on a Focus only the Refill Machine, Water Station and Radio are there to pick", () => {
     for (const { ctx } of layouts)
       for (const t of roomThings) {
         const got = pickThing(roomThings, ctx, "focus", centre(t.box(ctx)), REACH / K)?.id;
-        expect(got === t.id, t.id).toBe(t.id === "refill" || t.id === "water");
+        expect(got === t.id, t.id).toBe(t.id === "refill" || t.id === "water" || t.id === "radio");
       }
   });
 
@@ -61,7 +61,7 @@ describe("What is allowed when", () => {
 
   it("puts each thing in its row", () => {
     expect(Object.fromEntries(goTo.map((g) => [g.id, g.when]))).toEqual({
-      couch: "break", football: "break", radio: "break", arcade: "break", refill: "always", water: "always", desk: "walk", book: "walk", stand: "walk", door: "walk",
+      couch: "break", football: "break", radio: "always", arcade: "break", refill: "always", water: "always", desk: "walk", book: "walk", stand: "walk", door: "walk",
       decorate: "walk",
       // The Garden's: listed only out there, but for the Pond.
       pantry: "walk", mailbox: "walk", merchant: "walk", festival: "walk", pond: "break", campfire: "break", "plot-1": "walk", "plot-2": "walk", "plot-3": "walk", "plot-4": "walk", "plot-5": "walk", "plot-6": "walk",

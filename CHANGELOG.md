@@ -11,13 +11,13 @@ All notable changes to Mitsein are recorded here. The format follows [Keep a Cha
 - **Reset look** button in Settings, Appearance: back to the default font, size and panels.
 - Birthdays: set a day and month in Settings, which only Members of that Room can see. On the day, your Desk gets a cake and a banner. 29 February is celebrated on the 28th in other years.
 - Walking: with no timer or on a Break, tap the floor and your Character walks there, around the furniture. Everyone in the Room sees it. Starting or ending a timer, or going Away, sends it back.
-- Tap a thing to walk over and use it: the Couch, Football, Radio, Arcade, Refill Machine, Water Station or your own Desk. A tap close to one counts. With no timer, the Couch, Football, Radio and Arcade offer to start a Break there.
+- Tap a thing to walk over and use it: the Couch, Football, Radio, Arcade, Refill Machine, Water Station or your own Desk. A tap close to one counts. With no timer, the Couch, Football and Arcade offer to start a Break there; the Radio plays music, and can start one to listen together.
 - Sit at your own Desk on a Break.
 - A Kiss or Hug walks to wherever the other person is: their Desk, the Couch or the open floor. You then go back to where you were.
 - Follow also walks you over to stand beside them when they tap the floor on a Break.
 - The Garden: tap the Door on the Room's back wall (or "Go to: Garden") to walk outside, with no timer or on a Break. Your view follows you, the Room shows who is out, and it has its own season, weather and Lighting. Starting a Focus brings you back. Actions, Kisses, Hugs and Fills work from either side of the Door.
 - Six Plots in the Garden. Plant carrot, tomato or sunflower seeds, free; they grow with the whole Room's Focus time. Water each once a day (it helps more on someone else's), or let the rain do it. A ripe crop waits until someone harvests it into the shared Pantry, a crate by the house, which holds 60 items and shows who grew each.
-- Fishing at the Pond, on a Break: cast, wait for a bite, then hold and let go (thumb, mouse, Space or Enter) to reel it in. Sixteen kinds, which depend on the season, weather and time of day. Keep a catch in the Pantry or let it go; a miss costs nothing, and a catch still in hand when you stop goes to the Pantry if there is room. Others see you waiting, getting a bite and holding up the catch, and the Pond's sign shows the biggest one and who caught it. **Easy catch** (Settings, saved on the device) makes it gentler, for the same fish.
+- Fishing at the Pond, on a Break: cast, wait for a bite, tap to hook it, then tap (thumb, mouse, Space or Enter) whenever it swims over the net. Three good taps land most fish, a perfect one counts twice, and three misses lose it. Sixteen kinds, which depend on the season, weather and time of day. Keep a catch in the Pantry or let it go; a miss costs nothing, and a catch still in hand when you stop goes to the Pantry if there is room. Others see you waiting, getting a bite and holding up the catch, and the Pond's sign shows the biggest one and who caught it. **Easy catch** (Settings, saved on the device) makes it gentler, for the same fish.
 - Letters: write up to 500 characters to another Member at the Garden's Mailbox, and tuck in one thing from the Pantry. It opens at their next 06:00 that is at least four hours away; they see it coming and from whom, and nobody can read it early or in their place. Arrival raises the Mailbox flag, shows by the Door and in the Inbox, and can alert you (Settings). Letters can be kept or deleted.
 - The Collection: a book in the Room (walk to it, or "Go to: Collection") with every crop and fish anyone in the Room has found, who found it first and when, and the biggest fish. The rest are shapes with a hint. A first find is celebrated for those there, and waits in "While you were away" for the others. What was already in the Pantry is counted.
 - Decorations: nine places in the Room and the Garden, and one on each Desk, for pieces the Room owns (wall pieces, rugs, lamps, Garden and Desk pieces). Use "Go to: Decorate", or tap a wall, lamp or Garden piece, to choose or take down; taking down keeps the piece. Pieces come from the Merchant, and four from the festivals.
@@ -27,10 +27,15 @@ All notable changes to Mitsein are recorded here. The format follows [Keep a Cha
 - Cooking at the Campfire, on a Break: put two or three things from the Pantry in the pot, in any order, and get a Dish. Twelve recipes, and a Mystery Stew for any other mix. Recipes the Room has found are listed, with the ones you can make now marked; Dishes have their own part of the Collection. Others see you stirring.
 - Serve a Dish: carry one from the Pantry to someone's Desk (Send, "Serve"), whether they are Online, Away or Offline, or serve yourself. They eat it in three bites, on their own as they sit there or by tapping it, and a Desk takes the next one when it is gone.
 
+- How to use Mitsein: a **?** button in the Room. It starts with the little you need to hang out, then has a part for each side quest and minigame.
+- A play and pause button for the music, always in the corner of the Room, with or without a timer. It is for you alone. The Radio has it too, with the track list.
+- The side panel folds away: tap its arrow, or on a phone the open tab. On a phone it also makes room by itself while a popup or the fishing line is up, and comes back after.
+
 ### Changed
 
-- The Break Activity buttons are now a "Go to" list, there with or without a timer, and it works from the keyboard. During a Focus only the Refill Machine and Water Station can be used.
-- A Refill walks to the machine from wherever you are, the Couch included.
+- All walking has one speed, between the old floor walks and the slower trips to the machines.
+- The Break Activity buttons are now a "Go to" list, there with or without a timer, and it works from the keyboard. During a Focus only the Refill Machine, Water Station and Radio can be used.
+- A Refill works from wherever you are, the Couch included: your Character goes to your Desk for the Mug or Water Bottle, then to the machine.
 - Kiss, Hug and Fill work on a Break too, and a Fill Mug walks from wherever you are.
 - With no timer, tapping the Arcade shows the high scores together with the offer to start a Break.
 - Popups share two looks: a bubble pointing at the coffee machine, the radio or your Character, and a titled box for the Arcade. A ✕ button, Escape or a tap outside closes them, and that tap does nothing else. "While you were away" is a titled box at the top of the Room that blocks nothing; ✕ or Escape closes it.

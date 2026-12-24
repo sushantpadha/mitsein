@@ -68,7 +68,8 @@ export function chatPanel(roomId: string, me: string, onUnread: (on: boolean) =>
       const last = t.messages[t.messages.length - 1];
       if (before !== undefined && t.seq > before && last) onMessage(last.from);
     }
-    const visible = el.isConnected && !el.ownerDocument.hidden;
+    // Not in another tab, nor in a folded panel.
+    const visible = el.getClientRects().length > 0 && !el.ownerDocument.hidden;
     if (!tabs.some((t) => t.id === selected)) selected = tabs[0]?.id ?? null;
     const current = tabs.find((t) => t.id === selected);
     // Every live pair gets a lastRead, so the chat is still found once archived.

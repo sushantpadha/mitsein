@@ -11,6 +11,7 @@ import { namer } from "./garden/names";
 import { notifier } from "./notifier";
 import { loadAlertPrefs, roomAlerts } from "./room-alerts";
 import { radioFor, trackLabel, tracks } from "./radio";
+import { playButton } from "./play-button";
 import { arcadeLines } from "./arcade-scores";
 import { timerSound, type SoundId } from "./sound-policy";
 import type { Timer } from "./timers";
@@ -205,6 +206,8 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     if (uid === me.uid) return;
     picked = uid;
     store.set(TARGET_KEY, uid);
+    // Folded away, the panel comes back to send them something.
+    if (isFolded()) return setFold(false), selectTab("actions");
     refresh();
   };
 
@@ -214,11 +217,23 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
   const panel = h("div", { class: "panel frame", role: "tabpanel" });
   panel.id = "room-panel";
   const tabButtons = (Object.keys(panels) as Tab[]).map((t) =>
-    h("button", { class: "tab", role: "tab", id: `tab-${t}`, "aria-controls": "room-panel", "data-tab": t, onclick: () => selectTab(t) }, t === "actions" ? "Send" : t[0].toUpperCase() + t.slice(1), h("span", { class: "dot", "aria-hidden": "true" })),
+    h("button", { class: "tab", role: "tab", id: `tab-${t}`, "aria-controls": "room-panel", "data-tab": t, onclick: () => pressTab(t) }, t === "actions" ? "Send" : t[0].toUpperCase() + t.slice(1), h("span", { class: "dot", "aria-hidden": "true" })),
   );
-  const tabbar = h("nav", { class: "tabbar", role: "tablist", "aria-label": "Panels" }, ...tabButtons);
+  const foldButton = h("button", { type: "button", class: "tab fold", "aria-controls": "room-panel", onclick: () => toggleFold() }, h("i", { class: "chevron", "aria-hidden": "true" }));
+  const tabbar = h("nav", { class: "tabbar", "aria-label": "Panels" }, h("div", { class: "tabs", role: "tablist" }, ...tabButtons), foldButton);
   // The ⚙ sheet: everything set once (You, Sounds, Character, Room), out of the way of the panels.
   const gear = h("button", { class: "btn small", "aria-label": "Settings", "aria-haspopup": "dialog", onclick: () => openSheet() }, "⚙");
+  const help = h("button", { class: "btn small", "aria-label": "How to use Mitsein", title: "How to use Mitsein", "aria-haspopup": "dialog", onclick: () => openGuide() }, "?");
+  function openGuide() {
+    void import("./guide-ui").then(
+      (m) => {
+        if (closed) return;
+        const content = m.guide();
+        popups.modal({ title: "How to use Mitsein", content, focus: content });
+      },
+      (e) => console.warn("The guide didn't load:", e),
+    );
+  }
   const sheetBody = h("div", { class: "sheet-body" }, settings.el);
   const sheet = h(
     "div",
@@ -309,25 +324,49 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     const popup = popups.modal({ title: "Choose a minigame", content });
     phased = { popup, phase: "break" };
   }
-  /** Pops the Lofi tracks beside the radio, the one I hear marked; picking one tunes me in and plays it for the Room. */
+  /**
+   * Pops the Lofi tracks beside the radio, with play and pause. On a Break it tunes me in, and a pick plays for everyone
+   * listening; otherwise it is only for me, and with no timer it offers a Break to listen on together.
+   */
   function popRadio() {
     const mine = view?.members.find((m) => m.isMe);
-    if (!mine || mine.timer.phase !== "break") return;
+    if (!mine) return;
+    if (mine.timer.phase !== "break") return popMyMusic(mine.timer.phase);
     const hearing = radioFor(mine, view!.radio);
+    if (!hearing) sounds.play();
     if (!hearing) client.setBreakActivity(roomId, "radio").catch((e) => console.warn("Radio:", e));
     const now = hearing?.track ?? 0;
+    const control = playButton(true);
     const play = (t: number) => () => {
       popup.close();
+      sounds.play();
       if (t === now) return;
       (hearing ? Promise.resolve() : client.setBreakActivity(roomId, "radio")).then(() => client.setRadio(roomId, t)).catch((e) => console.warn("Radio:", e));
     };
     const content = h(
       "div",
       { class: "popup-list" },
-      ...tracks.map((_, t) => h("button", { class: `btn small radio-track${t === now ? " now" : ""}`, "aria-pressed": String(t === now), onclick: play(t) }, `${t === now ? "▶ " : ""}${trackLabel(t)}`)),
+      control,
+      ...tracks.map((_, t) => trackButton(t, t === now, play(t))),
     );
-    const popup = popups.bubble({ target: thing("radio"), label: "Choose a track", content, focus: content.querySelector<HTMLElement>(".now") });
+    const popup = popups.bubble({ target: thing("radio"), label: "Choose a track", content, focus: content.querySelector<HTMLElement>(".now"), onclose: control.dispose });
     phased = { popup, phase: "break" };
+  }
+  const trackButton = (t: number, now: boolean, onclick: () => void) =>
+    h("button", { class: `btn small radio-track${now ? " now" : ""}`, "aria-pressed": String(now), onclick }, `${now ? "♪ " : ""}${trackLabel(t)}`);
+  function popMyMusic(phase: Timer["phase"]) {
+    const now = sounds.track(), control = playButton(true);
+    const content = h(
+      "div",
+      { class: "popup-list" },
+      control,
+      ...tracks.map((_, t) => trackButton(t, t === now, () => (popup.close(), sounds.play(t)))),
+      phase === "none"
+        ? h("button", { class: "btn small", onclick: () => (popup.close(), sounds.play(), client.startBreak(roomId, "radio").catch((e) => console.warn("Radio:", e))) }, "Listen together on a Break")
+        : null,
+    );
+    const popup = popups.bubble({ target: thing("radio"), label: "Music", content, onclose: control.dispose });
+    phased = { popup, phase };
   }
   /** The last popup that only makes sense in one timer phase: it closes when mine leaves it. */
   let phased: { popup: Popup; phase: Timer["phase"] } | undefined;
@@ -460,7 +499,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     void import("./garden/fishing-ui").then(
       (m) => {
         if (closed) return;
-        angler = m.fishingUi({ roomId, stage, view: () => view, walking: (uid) => scene.walking(uid), shown: () => scene.shown(), hear: (s) => hear(s, me.uid), dropTap: () => taps.drop(), changed: refresh });
+        angler = m.fishingUi({ roomId, stage, view: () => view, walking: (uid) => scene.walking(uid), shown: () => scene.shown(), hear: (s) => hear(s, me.uid), dropTap: () => taps.drop(), mounted: crowd, changed: refresh });
         angler.update();
       },
       (e) => (console.warn("Fishing didn't load:", e), (anglerAsked = false)),
@@ -608,17 +647,53 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
   // "Join X's Break" offers float over the top of the stage.
   const banner = h("div", { class: "break-banner", role: "group", "aria-label": "Break invitations" });
   let bannerKey = "";
-  stage.append(h("div", { class: "scene-scroll" }, sceneBox), banner);
+  const music = playButton();
+  stage.append(h("div", { class: "scene-scroll" }, sceneBox), banner, music);
   const screen = h(
     "div",
     { class: "room-screen" },
-    h("header", { class: "room-header" }, h("a", { class: "btn small", href: "#/", "aria-label": "My Rooms" }, "◂"), title, jamChip, zoomReset, gear),
+    h("header", { class: "room-header" }, h("a", { class: "btn small", href: "#/", "aria-label": "My Rooms" }, "◂"), title, jamChip, zoomReset, help, gear),
     stage,
     h("aside", { class: "side" }, stripEl, panel, tabbar),
     sheet,
   );
   root.append(screen);
-  const popups = createPopups(screen, { scene: scene.el, area: stage, home: () => tabButtons.find((b) => b.dataset.tab === tab) ?? gear });
+  // The panel folds away: when I say so (kept on this device), and by itself on a phone while a popup or the fishing line
+  // is up. Then it comes back, unless I opened it meanwhile.
+  const FOLD_KEY = "mitsein:panel-folded";
+  let foldedByMe = store.get(FOLD_KEY) === "1", crowded = false, overruled = false, popped = false;
+  const phone = () => (stage.ownerDocument.defaultView?.innerWidth ?? innerWidth) < 600;
+  const isFolded = () => foldedByMe || (crowded && !overruled);
+  function drawFold() {
+    const on = isFolded();
+    screen.classList.toggle("folded", on);
+    // Only for a popup: the scene keeps its place, so nothing moves under the bubble or the finger.
+    screen.classList.toggle("steady", on && !foldedByMe && popped);
+    foldButton.setAttribute("aria-expanded", String(!on));
+    foldButton.setAttribute("aria-label", on ? "Show the panel" : "Hide the panel");
+    foldButton.title = on ? "Show the panel" : "Hide the panel";
+  }
+  function setFold(fold: boolean) {
+    foldedByMe = fold;
+    overruled = !fold && crowded;
+    store.set(FOLD_KEY, fold ? "1" : "");
+    drawFold();
+  }
+  const toggleFold = () => setFold(!isFolded());
+  /** Something on the Room wants the space: a popup, or the line at the Pond. */
+  function crowd() {
+    const next = phone() && (popped || !!screen.querySelector(":scope > .fishing-panel"));
+    if (next !== crowded) (crowded = next), (overruled = false);
+    drawFold();
+  }
+  /** A tab opens its panel; on a phone, the open one's tab closes it. */
+  function pressTab(t: Tab) {
+    if (isFolded()) setFold(false);
+    else if (t === tab && phone()) return setFold(true);
+    selectTab(t);
+  }
+  drawFold();
+  const popups = createPopups(screen, { scene: scene.el, area: stage, onopen: (open) => ((popped = open), crowd()), home: () => tabButtons.find((b) => b.dataset.tab === tab) ?? gear });
 
   function selectTab(t: Tab) {
     tab = t;
@@ -685,6 +760,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     if (phased && mine?.timer.phase !== phased.phase) (phased.popup.close(), (phased = undefined));
     sounds.focus(mine?.timer.phase === "focus");
     sounds.radio(mine ? radioFor(mine, view.radio) : null);
+    music.sync();
     let shown = devHolds ? devHolds(view) : view;
     if (import.meta.env.DEV) shown = angler?.overlay(shown) ?? shown;
     onScreen = shown;
@@ -875,7 +951,8 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     hopLauncher.dispose();
     closeTower();
     chat.dispose();
-    (clearInterval(tick), sounds.weather(null), sounds.focus(false), sounds.radio(null));
+    (clearInterval(tick), sounds.stop());
+    music.dispose();
     ro.disconnect();
     taps.dispose();
     for (const e of activity) removeEventListener(e, active);

@@ -116,6 +116,13 @@ h1, h2 { font-size: var(--fs); margin: 0.6em 0; }
 .scene-scroll { display: grid; overflow: auto; }
 .scene-box { width: var(--scene-w); height: var(--scene-h); margin: auto; }
 .panel { order: 3; max-height: 42dvh; overflow-y: auto; margin: 0 8px 6px; }
+.folded .panel { display: none; }
+.folded.steady .scene-box { margin-top: 0; }
+.tabs { flex: 1; display: flex; }
+.tab.fold { flex: none; min-width: 44px; display: grid; place-items: center; }
+/* A pixel chevron: down to fold, up to open. */
+.chevron { width: 10px; height: 6px; background: currentColor; clip-path: polygon(0 0, 20% 0, 20% 20%, 40% 20%, 40% 50%, 60% 50%, 60% 20%, 80% 20%, 80% 0, 100% 0, 100% 40%, 80% 40%, 80% 70%, 60% 70%, 60% 100%, 40% 100%, 40% 70%, 20% 70%, 20% 40%, 0 40%); }
+.folded .chevron { rotate: 180deg; }
 .tabbar { order: 4; display: flex; border-top: var(--px) solid var(--frame); padding-bottom: env(safe-area-inset-bottom); }
 .tab {
   flex: 1;
@@ -140,6 +147,14 @@ h1, h2 { font-size: var(--fs); margin: 0.6em 0; }
   .strip { order: 0; flex-direction: column; overflow: visible; padding: 0; }
   .tabbar { order: 1; border: var(--px) solid var(--frame); }
   .panel { order: 2; flex: 1; max-height: none; margin: 0; }
+  /* Folded on a wide screen: only the tabs are left, down the side. */
+  .chevron { rotate: -90deg; }
+  .folded .chevron { rotate: 90deg; }
+  .room-screen.folded { grid-template-columns: minmax(0, 1fr) auto; }
+  .folded .strip { display: none; }
+  .folded .tabbar, .folded .tabs { flex-direction: column; flex: none; }
+  .folded .tab { padding: 12px 8px; }
+  .folded .tab.fold { order: -1; min-height: 44px; }
 }
 
 /* Panels */
@@ -766,6 +781,22 @@ button.bubble { cursor: pointer; box-shadow: 0 0 0 1px var(--accent); }
 .alert-choices legend { padding: 0; margin-bottom: 4px; color: var(--ink-soft); }
 .alert-choices .check { display: flex; gap: 6px; align-items: center; }
 
+/* The "?" guide. */
+.guide { max-width: 56ch; }
+.guide h3 { font-size: var(--fs); margin: 14px 0 4px; }
+.guide p { margin: 0 0 6px; }
+.guide ul { margin: 0 0 8px; padding-left: 18px; display: grid; gap: 6px; }
+.guide details { border-top: var(--px) solid var(--frame); }
+.guide summary { padding: 10px 2px; cursor: pointer; }
+
+/* Play or pause the music, in the corner of the Room and in the radio's bubble. */
+.play-music { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.play-music:not(.wide) { position: absolute; right: 6px; bottom: 6px; z-index: 4; width: 40px; height: 40px; }
+.play-music.on { color: var(--accent); }
+.icon-play, .icon-pause { width: 12px; height: 12px; background: currentColor; }
+.icon-play { clip-path: polygon(0 0, 33% 0, 33% 17%, 67% 17%, 67% 33%, 100% 33%, 100% 67%, 67% 67%, 67% 83%, 33% 83%, 33% 100%, 0 100%); }
+.icon-pause { clip-path: polygon(0 0, 33% 0, 33% 100%, 67% 100%, 67% 0, 100% 0, 100% 100%, 0 100%); }
+
 /* The radio bobs to the beat while anyone listens. */
 [data-name="radio"].playing > svg { animation: radio-bob 0.6s steps(2) infinite; }
 @keyframes radio-bob { 50% { transform: translateY(-1px); } }
@@ -814,7 +845,7 @@ button.bubble { cursor: pointer; box-shadow: 0 0 0 1px var(--accent); }
 .letters textarea { resize: vertical; }
 .letter-text { white-space: pre-wrap; overflow-wrap: anywhere; }
 .letter-item { display: flex; align-items: center; gap: 8px; }
-.plot.wet { background: rgba(38, 22, 40, 0.42); }
+.plot.wet { background: rgba(38, 22, 40, 0.24); border-radius: 4px; }
 .plot-crop { position: absolute; left: 0; right: 0; bottom: 2px; display: flex; justify-content: center; align-items: flex-end; }
 .plot-crop svg { flex: none; }
 /* Ripe: two small glints that come and go, slowly. */
@@ -907,29 +938,41 @@ button.bubble { cursor: pointer; box-shadow: 0 0 0 1px var(--accent); }
 
 /* The line's panel: on a phone a strip of its own under the scene, at one height so nothing jumps under a thumb; on a
    wide screen it is in the scene, beside the angler. */
-.fishing-panel { display: flex; gap: 10px; align-items: stretch; padding: 4px 6px; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
-@media (max-width: 599.98px) {
-  .fishing-panel { order: 3; flex: none; height: max(132px, calc(6 * var(--fs) + 60px)); margin: 0 8px 4px; overflow: hidden; }
-  /* The sheet gives up some height, so the scene stays big enough to see the float. */
-  .room-screen:has(> .fishing-panel) > .side > .panel { max-height: 28dvh; }
-}
-@media (min-width: 600px) { .fishing-panel { position: absolute; z-index: 5; top: 4px; left: 4px; width: min(30ch, calc(100% - 8px)); } }
-.fish-side { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; justify-content: flex-end; gap: 4px; }
+.fishing-panel { display: flex; flex-direction: column; justify-content: flex-end; gap: 6px; padding: 4px 6px; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+@media (max-width: 599.98px) { .fishing-panel { order: 3; flex: none; height: max(196px, calc(5 * var(--fs) + 136px)); margin: 0 8px 4px; overflow: hidden; } }
+@media (min-width: 600px) { .fishing-panel { position: absolute; z-index: 5; top: 4px; left: 4px; width: min(max(30ch, 340px), calc(100% - 8px)); } }
+.fish-side { min-width: 0; min-height: 0; display: flex; flex-direction: column; justify-content: flex-end; gap: 6px; }
 .fish-status { margin: 0; }
 /* The card says the same and more; the status line is still read out. */
 .fishing-panel[data-phase="caught"] .fish-status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-.fish-hold, .fish-cast { min-height: 48px; width: 100%; touch-action: none; }
-.fish-hold.down { translate: 0 2px; filter: brightness(1.15); }
-.fish-hold[hidden], .fish-cast[hidden], .fish-card[hidden], .fish-gauge[hidden] { display: none; }
-.fish-gauge { display: flex; gap: 4px; flex: none; }
-@media (min-width: 600px) { .fish-gauge { height: 132px; } }
-.fish-bar { position: relative; width: 34px; border: 2px solid var(--frame); background: linear-gradient(#86cfdd, #2f6c94); overflow: hidden; }
-.fish-marker { position: absolute; left: 2px; right: 2px; border: 2px solid #d8f5a0; background: #a8d86a80; border-radius: 3px; }
-.fish-marker.on { background: #d8f5a0c0; }
-.fish-icon { position: absolute; left: 5px; width: 24px; translate: 0 50%; line-height: 0; }
-.fish-icon svg { width: 100%; height: auto; }
-.fish-meter { position: relative; width: 10px; border: 2px solid var(--frame); background: var(--paper-lo); }
-.fish-meter > i { position: absolute; left: 0; right: 0; bottom: 0; background: #ffb03a; }
+.fish-pull, .fish-cast { min-height: 56px; width: 100%; touch-action: none; }
+.fish-pull.down { translate: 0 2px; filter: brightness(1.15); }
+.fish-pull[hidden], .fish-cast[hidden], .fish-card[hidden], .fish-gauge[hidden] { display: none; }
+/* The water, side to side: the net is the light patch, its middle the perfect one, and the fish a shadow. */
+.fish-gauge { display: grid; gap: 4px; }
+.fish-bar { position: relative; height: 52px; border: 2px solid var(--frame); background: linear-gradient(#86cfdd, #57a8c8 45%, #2f6c94); overflow: hidden; }
+.fish-net { position: absolute; top: 0; bottom: 0; background: #f4f0a070; box-shadow: inset 0 0 0 2px #fbf5c8; display: flex; justify-content: center; }
+.fish-net > i { background: #ffd34d90; }
+.fish-net.on { background: #d8f5a0b0; }
+.fish-net[hidden], .fish-shadow[hidden] { display: none; }
+.fish-shadow { position: absolute; top: 50%; width: 44px; translate: -50% -50%; line-height: 0; filter: brightness(0) opacity(0.75); }
+.fish-shadow svg { width: 100%; height: auto; }
+/* The sprites face left. */
+.fish-shadow:not(.left) svg { transform: scaleX(-1); }
+.fish-word { position: absolute; inset: 2px 0 auto; text-align: center; color: #fff; text-shadow: 1px 0 #1c2f45, -1px 0 #1c2f45, 0 1px #1c2f45, 0 -1px #1c2f45; }
+.fish-word.go { animation: fish-word 0.8s steps(6) forwards; }
+@keyframes fish-word { 0% { translate: 0 8px; } 25%, 70% { translate: 0 0; opacity: 1; } 100% { opacity: 0; } }
+.fish-bar.go[data-pull="good"], .fish-bar.go[data-pull="perfect"] { animation: fish-good 0.3s steps(3); }
+.fish-bar.go[data-pull="miss"] { animation: fish-miss 0.3s steps(3); }
+@keyframes fish-good { 0% { border-color: #ffd34d; } }
+@keyframes fish-miss { 0%, 66% { translate: -3px 0; border-color: #e5484d; } 33% { translate: 3px 0; } }
+.fish-score { display: flex; justify-content: space-between; }
+.fish-pips { display: flex; gap: 4px; }
+.fish-pips i { width: 14px; height: 10px; border: 2px solid var(--frame); background: var(--paper-lo); }
+.fish-pips i.full { background: #ffb03a; }
+.fish-tries i { width: 10px; border-radius: 50%; }
+.fish-tries i.full { background: #e5484d; }
+@media (prefers-reduced-motion: reduce) { .fish-bar.go { animation: none !important; } .fish-word.go { animation-timing-function: step-end; } }
 /* The catch: what it is, Let go up in the corner, and Keep across the bottom. */
 .fish-card { display: grid; grid-template: "art name release" "keep keep keep" / auto 1fr auto; align-items: center; gap: 8px 6px; }
 .fish-card p { grid-area: name; margin: 0; min-width: 0; }

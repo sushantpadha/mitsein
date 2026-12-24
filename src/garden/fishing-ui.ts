@@ -1,5 +1,5 @@
 // The line: while I fish and have reached my spot, a small panel in the Garden with the game, the catch card and a wide
-// Hold button. Hold that, the scene, Space or Enter. Its own chunk: import it with `import()`.
+// Pull button. Tap that, the scene, Space or Enter. Its own chunk: import it with `import()`.
 import { client } from "../client";
 import { fish, type FishKind } from "../content/fish";
 import { fishArt } from "../content/fish-art";
@@ -9,7 +9,7 @@ import { lightPhase } from "../lighting";
 import type { SoundId } from "../sound-policy";
 import type { RoomView } from "../view-model";
 import { easyCatch } from "./easy";
-import { cast, MODES, step, type Game } from "./fishing";
+import { cast, modeOf, overNet, PERFECT, step, type Game } from "./fishing";
 import type { FishingPose } from "./fishing-client";
 import { PANTRY_CAP } from "./growth";
 
@@ -21,6 +21,8 @@ export interface FishingOptions {
   /** The scene on screen. */
   shown(): SceneId;
   hear(sound: SoundId): void;
+  /** The panel came or went. */
+  mounted(): void;
   /** The game has the pointer: a floor tap under way is off. */
   dropTap(): void;
   /** The `?edit` rehearsal changed: draw again. */
@@ -30,6 +32,8 @@ export type FishingUi = ReturnType<typeof fishingUi>;
 /** `?edit` and the sandbox force a catch by sending this on `window`. It shows on this screen only. */
 export interface ForcedFish {
   kind: FishKind;
+  /** Already hooked. */
+  hooked?: boolean;
   /** Straight to the catch card, at this size; else a bite comes at once. */
   size?: number;
 }
@@ -72,15 +76,16 @@ export function fishingUi(o: FishingOptions) {
   // What's on screen.
   const status = h("p", { class: "fish-status", role: "status" });
   const say = (text: string) => status.textContent !== text && (status.textContent = text);
-  const marker = h("i", { class: "fish-marker" }), target = h("span", { class: "fish-icon" });
-  target.append(svg(fishArt.minnow));
-  const fill = h("i", {});
-  const meter = h("div", { class: "fish-meter", role: "progressbar", "aria-label": "Catch", "aria-valuemin": "0", "aria-valuemax": "100" }, fill);
-  const gauge = h("div", { class: "fish-gauge", hidden: true }, h("div", { class: "fish-bar", "aria-hidden": "true" }, marker, target), meter);
+  const net = h("i", { class: "fish-net" }, h("i", { style: { width: `${PERFECT * 100}%` } })), shadow = h("span", { class: "fish-shadow" });
+  const word = h("b", { class: "fish-word" });
+  const bar = h("div", { class: "fish-bar", "aria-hidden": "true" }, net, shadow, word);
+  const pulls = h("span", { class: "fish-pips", role: "progressbar", "aria-label": "Pulled in", "aria-valuemin": "0" });
+  const tries = h("span", { class: "fish-pips fish-tries", role: "img" });
+  const gauge = h("div", { class: "fish-gauge", hidden: true }, bar, h("div", { class: "fish-score" }, pulls, tries));
   const castBtn = h("button", { type: "button", class: "btn primary fish-cast", onclick: () => start() }, "Cast");
-  const holdBtn = h("button", { type: "button", class: "btn primary fish-hold", "aria-pressed": "false" }, "Hold");
+  const pullBtn = h("button", { type: "button", class: "btn primary fish-pull", }, "Pull");
   const card = h("div", { class: "fish-card", role: "group", "aria-label": "Your catch" });
-  const panel = h("div", { class: "fishing-panel frame", role: "group", "aria-label": "Fishing" }, gauge, h("div", { class: "fish-side" }, status, card, castBtn, holdBtn));
+  const panel = h("div", { class: "fishing-panel frame", role: "group", "aria-label": "Fishing" }, gauge, h("div", { class: "fish-side" }, status, card, castBtn, pullBtn));
 
   function pose(next: FishingPose, kind?: string) {
     if (rehearsal) return ((rehearsal = { pose: next, kind }), o.changed());
@@ -90,24 +95,23 @@ export function fishingUi(o: FishingOptions) {
 
   // The button, however it's held: pointers, and keys.
   const pointers = new Set<number>();
-  let key = "", toggled = false;
+  let key = "";
   /** A press shorter than a frame still counts. */
   let latched = false;
   let settleUntil = 0;
-  const down = () => pointers.size > 0 || !!key || toggled;
-  const pressed = () => holdBtn.setAttribute("aria-pressed", String(toggled));
-  const release = () => (pointers.clear(), (key = ""), (toggled = latched = false), pressed(), holdBtn.classList.remove("down"));
-  const press = () => ((latched = true), holdBtn.classList.add("down"));
-  const lift = () => down() || (holdBtn.classList.remove("down"), (settleUntil = performance.now() + SETTLE));
+  const down = () => pointers.size > 0 || !!key;
+  const release = () => (pointers.clear(), (key = ""), (latched = false), pullBtn.classList.remove("down"));
+  const press = () => ((latched = true), pullBtn.classList.add("down"));
+  const lift = () => down() || (pullBtn.classList.remove("down"), (settleUntil = performance.now() + SETTLE));
   /** The scene and the line's own panel, which on a phone is under it: the game takes nothing from anywhere else. */
   const ours = (t: EventTarget | null) => !!t && (o.stage.contains(t as Node) || panel.contains(t as Node));
 
   const inPopup = (t: EventTarget | null) => !!(t as Element | null)?.closest?.(".popup");
-  const onHold = (t: EventTarget | null) => !!(t as Element | null)?.closest?.(".fish-hold");
+  const onPull = (t: EventTarget | null) => !!(t as Element | null)?.closest?.(".fish-pull");
   const swallow = (e: Event) => (e.preventDefault(), e.stopPropagation());
   const onDown = (e: PointerEvent) => {
     if (!ours(e.target) || inPopup(e.target) || e.button !== 0) return;
-    if (!playing() && !(casting() && onHold(e.target))) return;
+    if (!playing() && !(casting() && onPull(e.target))) return;
     swallow(e);
     pointers.add(e.pointerId);
     press();
@@ -115,8 +119,8 @@ export function fishingUi(o: FishingOptions) {
   const onUp = (e: PointerEvent) => pointers.delete(e.pointerId) && lift();
   const onClick = (e: MouseEvent) => {
     if (!ours(e.target) || inPopup(e.target)) return;
-    // A screen reader's activation comes with no pointer: it holds and lets go by turns.
-    if (e.detail === 0 && casting() && onHold(e.target)) return ((toggled = !toggled), pressed(), toggled ? press() : lift(), swallow(e));
+    // A screen reader's activation comes with no pointer.
+    if (e.detail === 0 && casting() && onPull(e.target)) return (press(), lift(), swallow(e));
     // Nothing under a finger that was playing gets pressed: not the Pond, a Character or the floor.
     if (playing() || (e.detail > 0 && performance.now() < settleUntil)) swallow(e);
   };
@@ -145,14 +149,28 @@ export function fishingUi(o: FishingOptions) {
   function loop(t: number) {
     frame = 0;
     if (!game) return;
-    const was = game.phase;
+    const was = game.phase, taps = game.taps;
     // A hidden tab gets no frames, and coming back takes up where it was.
     game = step(game, down() || latched, last ? Math.min(100, t - last) : 0);
     last = t;
     if (game.held) latched = false;
+    if (game.taps !== taps) tapped(game);
     if (game.phase !== was) turn(game, was);
     draw();
     if (casting()) frame = view_.requestAnimationFrame(loop);
+  }
+
+  /** Says how a tap went, on the bar and in the line below it. */
+  function tapped(g: Game) {
+    const good = g.last !== "miss";
+    word.textContent = g.last === "perfect" ? "Perfect!" : good ? "Nice!" : "Missed!";
+    word.dataset.pull = g.last;
+    // Restarts the animations.
+    for (const el of [word, bar]) (el.classList.remove("go"), void el.offsetWidth, el.classList.add("go"));
+    bar.dataset.pull = g.last;
+    o.hear(good ? "reel" : "slip");
+    if (g.phase !== "reel") return;
+    say(good ? (g.last === "perfect" ? "Perfect: worth two pulls! Again." : "Got a pull in. Again!") : `Tap while it's over the net. ${g.tries} ${g.tries === 1 ? "try" : "tries"} left.`);
   }
 
   function turn(g: Game, was: Game["phase"]) {
@@ -160,8 +178,8 @@ export function fishingUi(o: FishingOptions) {
       o.dropTap();
       pose("bite");
       o.hear("bite");
-      say("A bite! Hold!");
-    } else if (g.phase === "reel") say("Reeling. Hold to rise, let go to fall.");
+      say("A bite! Tap now!");
+    } else if (g.phase === "reel") ((word.textContent = ""), say("Hooked! Tap when it swims over the net."));
     else if (g.phase === "caught") {
       settleUntil = performance.now() + SETTLE;
       o.hear("catch");
@@ -255,7 +273,7 @@ export function fishingUi(o: FishingOptions) {
     const release_ = h("button", { type: "button", class: "btn small fish-release", onclick: () => choose(false) }, "Let go");
     release_.disabled = keeping;
     const extra = full ? "Pantry full: let it go." : held.record?.first ? "First one found!" : held.record?.biggest ? "New biggest!" : "";
-    // Let go sits well away from Keep, which is where Hold was, so a thumb still pumping can't throw the catch back.
+    // Let go sits well away from Keep, which is where Pull was, so a thumb still tapping can't throw the catch back.
     card.replaceChildren(
       art,
       h("p", {}, h("b", {}, fish[held.kind as FishKind].name), ` ${held.size} cm`, ...(extra ? [h("br", {}), h("span", { class: "fish-new" }, extra)] : [])),
@@ -273,21 +291,40 @@ export function fishingUi(o: FishingOptions) {
     gauge.hidden = !playing();
     castBtn.hidden = busy || !!held;
     castBtn.textContent = game ? "Cast again" : "Cast";
-    holdBtn.hidden = !busy;
+    pullBtn.hidden = !busy;
+    pullBtn.textContent = game?.phase === "bite" ? "Hook it!" : game?.phase === "reel" ? "Pull!" : "Wait…";
     o.stage.classList.toggle("reeling", playing());
     panel.classList.toggle("reeling", playing());
     panel.dataset.phase = held ? "caught" : (game?.phase ?? "ready");
     // The keyboard stays with the button that's there.
-    if (had && !held && (active !== panel.ownerDocument.activeElement || (active as HTMLElement).hidden)) (busy ? holdBtn : castBtn).focus({ preventScroll: true });
+    if (had && !held && (active !== panel.ownerDocument.activeElement || (active as HTMLElement).hidden)) (busy ? pullBtn : castBtn).focus({ preventScroll: true });
     if (!game) return;
-    const size = (game.easy ? MODES.easy : MODES.normal).marker;
-    marker.style.height = `${size * 100}%`;
-    marker.style.bottom = `${game.bar * 100}%`;
-    marker.classList.toggle("on", game.fish >= game.bar && game.fish <= game.bar + size);
-    target.style.bottom = `${game.fish * 100}%`;
-    fill.style.height = `${game.meter * 100}%`;
-    meter.setAttribute("aria-valuenow", String(Math.round(game.meter * 100)));
+    if (game.phase === "bite" || game.phase === "reel") {
+      net.hidden = shadow.hidden = game.phase === "bite";
+      net.style.width = `${modeOf(game).net * 100}%`;
+      net.style.left = `${game.net * 100}%`;
+      net.classList.toggle("on", overNet(game));
+      shadow.style.left = `${game.fish * 100}%`;
+      shadow.classList.toggle("left", game.dir === -1);
+      if (game.phase === "bite") word.textContent = "!";
+      score(game);
+    }
     place();
+  }
+
+  let scored = "";
+  /** The pulls made and still to make, the tries left, and the shape of what is on the line. */
+  function score(g: Game) {
+    const key = [g.kind, g.pulls, g.need, g.tries].join();
+    if (key === scored) return;
+    scored = key;
+    shadow.replaceChildren(svg(fishArt[g.kind]));
+    const pips = (n: number, of: number) => Array.from({ length: of }, (_, i) => h("i", { class: i < n ? "full" : "" }));
+    pulls.replaceChildren(...pips(g.pulls, g.need));
+    pulls.setAttribute("aria-valuemax", String(g.need));
+    pulls.setAttribute("aria-valuenow", String(g.pulls));
+    tries.replaceChildren(...pips(g.tries, modeOf(g).tries));
+    tries.setAttribute("aria-label", `${g.tries} ${g.tries === 1 ? "try" : "tries"} left`);
   }
 
   const narrow = () => (o.stage.ownerDocument.defaultView?.innerWidth ?? 0) < 600;
@@ -326,11 +363,12 @@ export function fishingUi(o: FishingOptions) {
       return draw();
     }
     if (forced) game.left = 1;
+    if (forced?.hooked) game = step(step(game, false, 20), true, 20);
     pose("wait");
     o.hear("cast");
-    say("Waiting for a bite…");
+    say(game.phase === "reel" ? "Hooked! Tap when it swims over the net." : "Waiting for a bite…");
     draw();
-    holdBtn.focus({ preventScroll: true });
+    pullBtn.focus({ preventScroll: true });
     run();
   }
 
@@ -381,6 +419,7 @@ export function fishingUi(o: FishingOptions) {
     on = true;
     say("Cast when you like.");
     mount();
+    o.mounted();
     listen();
     draw();
     place();
@@ -400,6 +439,7 @@ export function fishingUi(o: FishingOptions) {
     cardKey = "";
     o.stage.classList.remove("reeling");
     panel.remove();
+    o.mounted();
     unlisten();
     if (rehearsal) ((rehearsal = undefined), o.changed());
   }
@@ -448,7 +488,7 @@ export function fishingUi(o: FishingOptions) {
       if (on) (draw(), place());
     },
     /** To the line, from the Pond or "Go to". */
-    focus: () => on && (casting() ? holdBtn : held ? card.querySelector("button")! : castBtn).focus({ preventScroll: true }),
+    focus: () => on && (casting() ? pullBtn : held ? card.querySelector("button")! : castBtn).focus({ preventScroll: true }),
     /** For `?edit`: what a forced game shows of me. */
     overlay(view: RoomView): RoomView {
       if (!rehearsal) return view;

@@ -19,7 +19,7 @@ export function thingUser(o: {
   /** Offers to start a Break at `thing`, by it; `start` takes it up. */
   offer(thing: Thing, start: () => void): void;
   refill: Record<Vessel, () => void>;
-  /** On a Break: listen to the Radio and pick a track; go to the Arcade and pick a minigame; kick the Football. */
+  /** The Radio: play, pause and pick a track (on a Break, for everyone listening). On a Break: pick a minigame at the Arcade; kick the Football. */
   radio(): void;
   arcade(): void;
   kick(): void;
@@ -59,6 +59,7 @@ export function thingUser(o: {
     }
     if (row.refill) return o.refill[row.refill]();
     if (row.id === "book") return o.book?.(row);
+    if (row.id === "radio" && phase !== "break") return o.radio();
     if (can === "offer") return offer(row);
     // With no timer only the Desk is left: a Place is all that keeps me from it.
     if (phase === "none") return void (me.place && client.sitDown(o.roomId).catch(warn));

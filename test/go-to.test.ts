@@ -80,17 +80,17 @@ describe("Using things", () => {
   it("taking the offer starts the Break at that thing", async () => {
     const { roomId, alice, bob } = await two();
     const a = await using(alice, roomId);
-    await a.use("radio");
+    await a.use("football");
     a.take();
-    await bob.see(roomId, (v) => of(v, alice).activity === "radio");
-    expect(await seen(bob, roomId, alice)).toMatchObject({ timer: { phase: "break" }, where: { pose: "couch" } });
+    await bob.see(roomId, (v) => of(v, alice).activity === "football");
+    expect(await seen(bob, roomId, alice)).toMatchObject({ timer: { phase: "break" }, where: { pose: "play" } });
   });
 
-  it("offers a Break, works on one, and on a Focus only refills", async () => {
+  it("offers a Break, works on one, and on a Focus only refills and plays music", async () => {
     const { roomId, alice, bob } = await two();
     const a = await using(alice, roomId);
     for (const id of ["couch", "football", "radio", "arcade", "refill", "water"] as const) await a.use(id);
-    expect(a.did.splice(0)).toEqual(["offer Couch", "offer Football", "offer Radio", "offer Arcade", "mug", "bottle"]);
+    expect(a.did.splice(0)).toEqual(["offer Couch", "offer Football", "radio", "offer Arcade", "mug", "bottle"]);
 
     await alice.client.startBreak(roomId);
     await a.use("couch"); // Already there: nothing.
@@ -108,7 +108,7 @@ describe("Using things", () => {
     await alice.client.startFocus(roomId);
     advance(1);
     for (const id of ["couch", "football", "radio", "arcade", "desk", "stand", "refill", "water"] as const) await a.use(id);
-    expect(a.did).toEqual(["mug", "bottle"]);
+    expect(a.did).toEqual(["radio", "mug", "bottle"]);
     expect(await seen(bob, roomId, alice)).toMatchObject({ timer: { phase: "focus" }, where: { pose: "desk" } });
   });
 });
