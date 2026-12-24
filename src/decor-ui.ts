@@ -9,6 +9,7 @@ import { h, svg } from "./dom";
 import type { Popup, Popups } from "./popup";
 import type { SceneId } from "./layout-registry";
 import type { RoomView } from "./view-model";
+import { untilThere } from "./walk-end";
 
 export interface DecorUiOptions {
   roomId: string;
@@ -28,9 +29,9 @@ const DESK = "desk";
 const art = (kind: string) => h("span", { class: "item-art", "aria-hidden": "true" }, decorArt[kind] ? svg(decorArt[kind]) : null);
 
 export function decorUi(o: DecorUiOptions) {
-  let waiting: number | undefined;
+  let waiting: (() => void) | undefined;
   let open: { popup: Popup; draw(): void } | undefined;
-  const cancel = () => (clearInterval(waiting), (waiting = undefined));
+  const cancel = () => (waiting?.(), (waiting = undefined));
   const me = () => o.view()?.members.find((m) => m.isMe);
 
   /** What stands in place `id` now. */
@@ -177,7 +178,7 @@ export function decorUi(o: DecorUiOptions) {
       cancel();
       picker(id);
     };
-    waiting = window.setInterval(check, 100);
+    waiting = untilThere(check);
     check();
   }
 

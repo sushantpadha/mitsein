@@ -18,6 +18,7 @@ import { merchantShop } from "./merchant-ui";
 import { visitDay } from "../merchant";
 import { namer, signText } from "./names";
 import { PANTRY_CAP, plotName, STAGES, type PantryItem, type PlotView } from "./growth";
+import { untilThere } from "../walk-end";
 
 export interface GardenUiOptions {
   roomId: string;
@@ -100,7 +101,7 @@ export function itemList(
 const CONFIRM_AFTER = 500;
 
 export function gardenUi(o: GardenUiOptions) {
-  let waiting: number | undefined;
+  let waiting: (() => void) | undefined;
   /** The popup under way, redrawn when what it shows changes. */
   let open: { popup: Popup; draw(): void } | undefined;
   const name = namer(o.view, () => open?.draw());
@@ -251,7 +252,7 @@ export function gardenUi(o: GardenUiOptions) {
     show((onclose) => o.popups.modal({ title: o.view()!.festival?.name ?? "Festival", content: panel.el, onclose }), panel.draw);
   }
 
-  const cancel = () => (clearInterval(waiting), (waiting = undefined));
+  const cancel = () => (waiting?.(), (waiting = undefined));
 
   return {
     cancel,
@@ -293,7 +294,7 @@ export function gardenUi(o: GardenUiOptions) {
         cancel();
         arrive();
       };
-      waiting = window.setInterval(check, 100);
+      waiting = untilThere(check);
       check();
     },
     /** Call with each new view. */

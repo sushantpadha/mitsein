@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FILL_MS, machinePlan, motions, nextMotion, type Motion } from "../src/motion";
+import { FILL_MS, machinePlan, motions, nextMotion, startsNow, type Motion } from "../src/motion";
 
 /** A seeded random, so a failure repeats. */
 function seeded(seed: number) {
@@ -64,5 +64,27 @@ describe("A trip to the Refill Machine or Water Station", () => {
     }
     expect(Math.abs(look / n - 0.2)).toBeLessThan(0.02);
     expect(Math.abs(sip / n - 0.5)).toBeLessThan(0.02);
+  });
+});
+
+describe("A drink that is asked for", () => {
+  it("starts at once for my own drink with a sip left, over typing, a notebook, the plant or standing still", () => {
+    for (const cur of ["typing", "notebook", "plant", "still"] as const) {
+      expect(startsNow(cur, "mug", true, 3)).toBe(true);
+      expect(startsNow(cur, "bottle", true, 1)).toBe(true);
+    }
+  });
+
+  it("waits its turn behind another drink or a bite, or when it is empty, someone else's, or no one is seated", () => {
+    expect(startsNow("mug", "bottle", true, 3)).toBe(false);
+    expect(startsNow("bottle", "mug", true, 3)).toBe(false);
+    expect(startsNow("dish", "mug", true, 3)).toBe(false);
+    expect(startsNow("typing", "mug", true, 0)).toBe(false);
+    expect(startsNow("typing", "mug", false, 3)).toBe(false);
+    expect(startsNow(undefined, "mug", true, 3)).toBe(false);
+  });
+
+  it("is only a drink: a bite or a working motion is no business of it", () => {
+    for (const wanted of ["typing", "notebook", "plant", "still", "dish"] as const) expect(startsNow("typing", wanted, true, 3)).toBe(false);
   });
 });

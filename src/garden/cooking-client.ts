@@ -22,8 +22,8 @@ export function cookingClient(store: Store, uid: () => string) {
       const taken = Object.entries((all ?? {}) as Record<string, RawCooking>)
         .filter(([id]) => id !== uid() && deriveTimer(timers?.[id], store.now()).phase === "break" && timers[id].activity === "cook")
         .map(([, c]) => c.spot);
-      // Gone with the connection, if it drops.
-      await store.onDisconnect(mine).remove();
+      // Gone with the connection, if it drops. Sent ahead of the write, not waited for: the tap shows at once.
+      store.onDisconnect(mine).remove().catch((e) => console.warn("Not cleared if I drop:", e));
       return { [`cooking/${uid()}`]: { spot: spotFrom(all?.[uid()]?.spot ?? 0, taken, CAMPFIRE_SPOTS.length), at: serverTimestamp() } };
     },
     /** Cooks Pantry items `ids` (two or three). "gone" if one has been used already, and then nothing changes. */

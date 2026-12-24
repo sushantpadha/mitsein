@@ -9,7 +9,8 @@ import type { SoundId } from "./sound-policy";
 import { deskParty } from "./birthday-view";
 import { deskDish, foodColor, plate } from "./dish-view";
 import { accessoryArt, actionArt, bases, blushSprite, deskProps, furniture, gifts, icons, motionArt, profileArt, profiles, sideAccessoryArt, spriteSize, gameBadges, xmasTree, type AccessoryPlace } from "./assets";
-import { machinePlan, motions, nextMotion, TOP_UP_MS, WALK_STEP, type MachinePlan, type Motion } from "./motion";
+import { machinePlan, motions, nextMotion, startsNow, TOP_UP_MS, WALK_STEP, type MachinePlan, type Motion } from "./motion";
+import { afterWalk, walkEnded } from "./walk-end";
 import {
   besideSpot, type Box, COUCH, DESK_H, DESK_W, footballFloor, iso, kickTarget, propPlaces, REFILL_CUP, REFILL_MACHINE, REFILL_SPOT, ROOM_H, ROOM_W, roll, route, ARCADE,
   WALL, WATER_CUP, WATER_SPOT, WATER_STATION, characterZ, floorZ, footballZ, lowRoute, machineSpot, sweep, DESK_SIGN, RADIO, BOOK, GIFTS, TALL_PLANT_LEFT, TALL_PLANT_RIGHT, XMAS_TREE,
@@ -374,6 +375,7 @@ interface Visit {
 
 type Pose = "desk" | "couch" | "stand" | "play" | "fish" | "cook";
 interface Parts {
+  uid: string;
   desk: HTMLElement;
   /** The "Working on" sign above the Desk; not inside `desk`, which mirrors. */
   sign: HTMLElement;
@@ -613,13 +615,9 @@ export function createScene(handlers: SceneHandlers) {
     }
   }
   /** Calls `then` once `uid`'s Character, if there is one, has stopped walking. */
-  function arrived(uid: string | undefined, then: (p: Parts | undefined) => void, tries = 0) {
-    // After this update has set them walking.
-    setTimeout(() => {
-      const p = uid ? parts.get(uid) : undefined;
-      if (p && p.walk !== undefined && tries < 100) return void setTimeout(() => arrived(uid, then, tries + 1), 150);
-      then(p);
-    });
+  function arrived(uid: string | undefined, then: (p: Parts | undefined) => void) {
+    // After this update has set them walking, and as the walk ends.
+    afterWalk(uid ?? "", () => !!uid && parts.get(uid)?.walk !== undefined, () => then(uid ? parts.get(uid) : undefined));
   }
   /** When each Farm sound was last heard, by whom. */
   const heardAt: Record<string, number> = {};
@@ -715,7 +713,7 @@ export function createScene(handlers: SceneHandlers) {
     }
     const bubbles = h("div", { class: "bubbles" });
     p = {
-      desk, sign, party, dish, deskTop, chair, character, sprite: h("span"), tag, badge, badgeKey: "", mug, bottle, bubbles, marshmallow, paws, held, carry,
+      uid: m.uid, desk, sign, party, dish, deskTop, chair, character, sprite: h("span"), tag, badge, badgeKey: "", mug, bottle, bubbles, marshmallow, paws, held, carry,
       deskKey: "", spriteKey: "", bubbleKey: "", pose: "desk", face: "front", state: "", act: "", phys: false, pos: m.spot.atDesk,
       walking: false, stride: 0, fading: false, seen: false, awayMs: 0, scene: "room", rod,
     };
@@ -757,6 +755,7 @@ export function createScene(handlers: SceneHandlers) {
       paint(p);
       if (trail.length && isAtDesk(end)) replay(p.sprite, "tilting");
       then?.();
+      walkEnded(p.uid);
     };
     if (trail.length && isAtDesk(p.pos)) replay(p.sprite, "tilting");
     if (!trail.length) return arrive();
@@ -992,6 +991,11 @@ export function createScene(handlers: SceneHandlers) {
       if (next === "mug" || next === "bottle") handlers.onSip?.(next);
       play(p, uid, next);
     }, motions[motion].ms);
+  }
+  /** My next sip, as a tap or a "drink water" asks for it. The motion comes first, so the sip's own update doesn't start it again. */
+  function sip(p: Parts, uid: string, drink: Vessel) {
+    play(p, uid, drink);
+    handlers.onSip?.(drink);
   }
   /** My next bite. The motion comes first, so the bite's own update doesn't start it again. */
   function bite(p: Parts, uid: string) {
@@ -1638,8 +1642,10 @@ export function createScene(handlers: SceneHandlers) {
     queueMotion(uid: string, motion: Motion) {
       const p = parts.get(uid);
       if (!p?.motion) return;
-      // A bite starts at once; one more waits for this one to end.
+      // A bite or a sip of mine starts at once; one more waits for this one to end.
+      const m = last?.members.find((x) => x.uid === uid);
       if (motion === "dish" && p.motion !== "dish" && !p.dish.el.hidden) bite(p, uid);
+      else if (m && (motion === "mug" || motion === "bottle") && startsNow(p.motion, motion, m.isMe, m[motion].sips)) sip(p, uid, motion);
       else p.queued = motion;
     },
     busy(uid: string) {

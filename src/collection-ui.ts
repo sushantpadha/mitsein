@@ -10,6 +10,7 @@ import type { NewFind } from "./finds";
 import { namer } from "./garden/names";
 import type { Popups } from "./popup";
 import type { RoomView } from "./view-model";
+import { untilThere } from "./walk-end";
 
 export interface CollectionUiOptions {
   roomId: string;
@@ -60,10 +61,10 @@ export function bookContent(view: RoomView, name: (uid: string) => string): HTML
 const SHOWN_FOR = 4000;
 
 export function collectionUi(o: CollectionUiOptions) {
-  let waiting: number | undefined;
+  let waiting: (() => void) | undefined;
   let draw: (() => void) | undefined;
   const name = namer(o.view, () => draw?.());
-  const cancel = () => (clearInterval(waiting), (waiting = undefined));
+  const cancel = () => (waiting?.(), (waiting = undefined));
 
   function book() {
     const body = h("div", { class: "collection", tabindex: -1, role: "group", "aria-label": "Collection entries" });
@@ -122,7 +123,7 @@ export function collectionUi(o: CollectionUiOptions) {
         cancel();
         book();
       };
-      waiting = window.setInterval(check, 100);
+      waiting = untilThere(check);
       check();
     },
     celebrate(finds: NewFind[]) {
