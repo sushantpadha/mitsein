@@ -43,6 +43,8 @@ Ways to say hi without talking.
 Tap a thing to start a Break there, with whoever joins.
 
 - Couch: sit down together. Football: tap the ball to kick it.
+- Football, Shootout: two teams, Red and Blue, take penalties. Join a team in the lobby, then start. The kicker taps where to aim and stops the power meter in the green, and a keeper from the other team taps where to dive. Both show at the same moment. Each team kicks 3 a round, a level round gets one more kick each, and the first to win 2 rounds wins. Anyone else on a Break at the Football can watch. Arrow keys and Space work too.
+- Shootout sounds (whistle, goal, save, over the bar, full time) are in Effects, under Sounds in Settings.
 - Radio: tap it to choose a track. On a Break, everyone listening hears the same one.
 - Arcade, Tower: take turns pulling blocks out and stacking them on top.
 - Arcade, Desk Hop: hop across the office floor, alone or together, ahead of the Roomba.

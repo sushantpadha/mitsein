@@ -115,10 +115,10 @@ export const allThings = () => Object.values(sceneThings).flat();
  * The "Go to" list, in order: the things, standing about, and the other two scenes (see `leadsTo`),
  * then the Garden's and the Farm's things, each listed only when I'm there (the Pond and Campfire always: they can be gone to from inside).
  */
-export type GoId = ThingId | "stand" | "decorate" | "gate";
+export type GoId = ThingId | "stand" | "decorate" | "gate" | "shootout";
 export const goTo: { id: GoId; label: string; when: When; /** Listed only in this scene. */ only?: SceneId }[] = [
-  ...(["couch", "football", "stand", "radio", "arcade", "refill", "water", "desk", "book", "door"] as const).map((id) =>
-    id === "door" ? { id, label: "Garden", when: "walk" as const } : (roomThings.find((t) => t.id === id) ?? { id: "stand" as const, label: "Stand", when: "walk" as const }),
+  ...(["couch", "football", "shootout", "stand", "radio", "arcade", "refill", "water", "desk", "book", "door"] as const).map((id) =>
+    id === "door" ? { id, label: "Garden", when: "walk" as const } : id === "shootout" ? { id, label: "Shootout", when: "break" as const } : (roomThings.find((t) => t.id === id) ?? { id: "stand" as const, label: "Stand", when: "walk" as const }),
   ),
   { id: "gate", label: "Farm", when: "walk" },
   // The sign is only read, so it isn't somewhere to go.

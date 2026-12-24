@@ -4,6 +4,10 @@ All notable changes to Mitsein are recorded here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Added
+
+- **Football:** a penalty shootout between two teams, started from the Football's popup (or "Go to: Shootout"). Pick Red or Blue in the lobby, with at least one Member each (uneven teams are fine). The kicker picks where to aim and stops a power meter; a keeper from the other team picks where to dive, and both show at once. Each team kicks 3 a round, a level round gets one more kick each, and the first to win 2 rounds wins. Anyone else on a Break at the Football can watch. A Member who starts a Focus or goes Offline is skipped, and a team left with nobody ends the match with no winner. Works with touch and with the arrow keys and Space, and has its own sounds in Effects.
+
 ### Changed
 
 - The Layout Editor button is now named "Copy for Agent".

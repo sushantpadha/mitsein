@@ -23,6 +23,7 @@ import { servingClient, type RawDish } from "./garden/serving-client";
 import type { PantryItem, RawCrop } from "./garden/growth";
 import { collectionClient, trackingFinds } from "./collection-client";
 import { decorClient } from "./decor-client";
+import { shootoutClient } from "./shootout/client";
 
 export type Base = "cat" | "dog" | "octopus";
 export interface Character {
@@ -314,6 +315,7 @@ export function roomClient(auth: SignedIn, raw: Store, zone: () => string | unde
     findPending,
     ...collectionClient(store, uid),
     ...decorClient(store, uid),
+    ...shootoutClient(store, uid),
 
     /** Creates the profile on first sign-in. */
     async ensureProfile() {
@@ -433,6 +435,7 @@ export function roomClient(auth: SignedIn, raw: Store, zone: () => string | unde
           changes[`rooms/${roomId}`] = null;
           changes[`pairChats/${roomId}`] = null;
           changes[`hop/${roomId}`] = null;
+          changes[`shootout/${roomId}`] = null;
           changes[`letters/${roomId}`] = null;
           changes[`joinKeys/${room.meta.joinKey}`] = null;
           // Someone who just joined keeps the Room.

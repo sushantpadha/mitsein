@@ -30,6 +30,7 @@ import { createScene, fitScale, ROOM_H, ROOM_W } from "./room-scene";
 import { atArcade } from "./timers";
 import { createStrip } from "./status-strip";
 import { createHopLauncher } from "./hop/launcher";
+import { createShootoutLauncher } from "./shootout/launcher";
 import { roomView, type RoomView } from "./view-model";
 import { follower } from "./follow";
 import { floorTaps } from "./floor-tap";
@@ -127,6 +128,8 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
   }
   // Desk Hop plays over the Room stage (declared below), and asks for it as its game screen opens.
   const hopLauncher = createHopLauncher({ roomId, me: me.uid, host: () => (cover(), stage), hear, onLeave: () => leaveGame() });
+  // The penalty shootout, from the Football's popup, plays over the Room stage too.
+  const shootout = createShootoutLauncher({ roomId, me: me.uid, host: () => (cover(), stage), hear, onBack: () => {} });
   const ctx = {
     use: (id: GoId) => things.go(id),
     scene: () => scene.shown(),
@@ -448,7 +451,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
   /** Pops the Drink choice out at the coffee machine; `pick` gets the choice, `same` is what the Mug holds now (a big button refills it). Closing it without a pick runs `cancel`. */
   function pickDrink(pick: (d: DrinkKind) => void, same: DrinkKind, cancel?: () => void) {
     // The Room screen has closed, or something is over it: no choice to offer.
-    if (closed || covered || !sheet.hidden || tower || hopLauncher.isOpen()) return cancel?.();
+    if (closed || covered || !sheet.hidden || tower || hopLauncher.isOpen() || shootout.isOpen()) return cancel?.();
     // Opening closes any popup already there, which cancels its trip so it doesn't stay stuck at the machine.
     let popCancel = cancel;
     const choose = (d: DrinkKind) => () => ((popCancel = undefined), popup.close(), pick(d));
@@ -465,12 +468,26 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     for (const ev of ["pointerdown", "pointermove", "keydown", "wheel"]) popup.el.addEventListener(ev, () => autoRefill && armAutoRefill(autoRefill.pick));
     armAutoRefill(choose(same));
   }
+  /** The Football, taken up: tapping it again kicks it; this starts or joins a penalty shootout. */
+  function popFootball() {
+    if (view?.members.find((m) => m.isMe)?.activity !== "football") return;
+    const content = h("div", { class: "popup-list" }, h("button", { class: "btn small", onclick: () => (popup.close(), openShootout()) }, shootout.label()), h("p", { class: "muted" }, "Or tap the ball to kick it about."));
+    const popup: Popup = popups.bubble({ target: thing("football"), label: "Football", content });
+    phased = { popup, phase: "break" };
+  }
+  /** Opens the shootout's screen at the Football, taking it up first if I'm elsewhere. */
+  function openShootout() {
+    const mine = view?.members.find((m) => m.isMe);
+    if (mine?.timer.phase !== "break") return;
+    (mine.activity === "football" ? Promise.resolve() : client.setBreakActivity(roomId, "football")).then(() => shootout.open()).catch((e) => console.warn("Shootout not opened:", e));
+  }
   /** "Start a Break here", in a bubble by the thing; the Arcade's also has the high scores. */
   function offerBreak(t: Thing, start: () => void) {
     const content = h(
       "div",
       { class: "popup-list" },
       h("button", { class: "btn small", onclick: () => (popup.close(), start()) }, "Start a Break here"),
+      t.id === "football" ? h("button", { class: "btn small", onclick: () => (popup.close(), void client.startBreak(roomId, "football").then(openShootout).catch((e) => console.warn("Break not started:", e))) }, "Penalty shootout") : null,
       t.id === "arcade" ? arcadeScores() : null,
     );
     const popup: Popup = popups.bubble({ target: thing(t.id), label: t.label, content });
@@ -573,7 +590,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
   /** Celebrates what is found before my eyes, and keeps the rest for the card. */
   function newInCollection(v: RoomView, now: number) {
     const mine = v.members.find((m) => m.isMe);
-    const covered = !sheet.hidden || !!tower || hopLauncher.isOpen();
+    const covered = !sheet.hidden || !!tower || hopLauncher.isOpen() || shootout.isOpen();
     const present = !covered && (!document.hidden || !!pip) && mine?.presence === "online";
     // One still on its way to the server may yet be refused.
     const news = v.newFinds.filter((f) => !client.findPending(roomId, f.kind));
@@ -602,6 +619,8 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     radio: popRadio,
     arcade: openArcade,
     kick: () => scene.kick(),
+    football: popFootball,
+    shootout: openShootout,
     garden: useGarden,
     book: useBook,
     decorate: useDecor,
@@ -783,6 +802,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     scene.update(shown, sel, now);
     strip.update(view, sel, now);
     hopLauncher.update(view);
+    shootout.update(view);
     if (following) followUp(view);
     for (const p of [...Object.values(panels), settings]) p.update(view);
     garden?.update();
@@ -814,6 +834,8 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     }
     // A Desk Hop run outlasts the Break it started in; it closes only when I pick another Activity.
     if (playing && playing !== "hop") hopLauncher.close();
+    // The shootout's screen stays open only while I'm at the Football.
+    if (playing !== "football") shootout.close();
     // Kept while the "arcade" write is still landing; dropped only when my Break ends.
     // The list pops only while I'm at the Arcade still picking; another pick (mine or Follow's) drops the ask.
     if (!playing) arcadeAsked = false;
@@ -963,6 +985,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     pip?.close();
     stop();
     hopLauncher.dispose();
+    shootout.dispose();
     closeTower();
     chat.dispose();
     (clearInterval(tick), sounds.stop());

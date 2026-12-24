@@ -230,8 +230,20 @@ Where a Member last sent their Character, in the Room, the Garden or the Farm, b
 _Avoid_: Position, location, waypoint
 
 **Football**:
-The one ball in the Room, near the Couch, that Members on a Break can kick around.
+The one ball in the Room, near the Couch, that Members on a Break can kick around, or start a Shootout from.
 _Avoid_: Ball, soccer ball, toy
+
+**Shootout**:
+A penalty minigame between two Teams, started from the Football's popup. Red and Blue each have at least one Member; uneven sides are fine. The kicker picks where to aim and stops a power meter, a keeper from the other Team picks where to dive, and both are revealed together. Kickers and keepers rotate within their Team. Each Team kicks 3 times a Round, a tied Round goes to one more kick each, and the first Team to win 2 of 3 Rounds wins. Members who aren't playing can watch. A Member who starts a Focus or goes Offline is skipped; a Team left empty ends it with no winner.
+_Avoid_: Penalty game, shoot-out (as a name), Football minigame
+
+**Team**:
+Red or Blue, in a Shootout. A Member picks one in the lobby before it starts, and keeps it until the match ends. The pool minigame to come will use the same Teams, Rounds and winner screen.
+_Avoid_: Side, party (that is Desk Hop's Chain)
+
+**Round**:
+A Shootout's unit of scoring: each Team takes 3 kicks, and the Team that scored more wins the Round. A level Round goes on one kick each at a time until one Team is ahead.
+_Avoid_: Set, half
 
 **Arcade**:
 The cabinet in the Room's lower-left corner. Members whose Break Activity is minigames stand beside it, with their game's icon overhead once they pick one. Tapping it pops the list of minigames; while the game itself plays in its own game screen.
