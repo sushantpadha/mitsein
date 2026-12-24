@@ -108,12 +108,10 @@ export const ARCADE_QUEUE: Pt = { x: 8, y: -17 };
 export const arcadeSpot = (k: number): Pt => ({ x: ARCADE.x + ARCADE_QUEUE.x + (k >> 1) * 14, y: ARCADE.y + ARCADE_QUEUE.y - (k % 2) * 11 });
 /** The radio's feet (bottom-centre): on the rug in front of the Couch's right end. Tunable. */
 export const RADIO: Pt = { x: 130, y: 138 };
-/** The Collection's book on its stand, by its feet, and where a Character stands to read it. Tunable. */
-export const BOOK: Pt = { x: 46, y: 143 };
-export const BOOK_SPOT: Pt = { x: 54, y: 127 };
+/** The Collection's tome, floating on the back wall right of the window: the foot of its rune circle, and where a Character stands to read it. Tunable. */
+export const BOOK: Pt = { x: 141, y: 30 };
+export const BOOK_SPOT: Pt = { x: 144, y: 52 };
 /** Fixed furniture feet, and where a Character stands to use the machines. */
-/** The Focus Plant's shelf on the back wall, right of the window: its bottom centre. Tunable. */
-export const FOCUS_PLANT = { x: 141, y: 30 };
 export const REFILL_MACHINE = { x: 13, y: 46 };
 export const WATER_STATION = { x: 163, y: 46 };
 /** Right beside each machine, side-on to it, a step in front. Tunable. */
@@ -125,7 +123,8 @@ export const WATER_CUP: Pt = { x: 161, y: 39 };
 /** The floor's corner props, by their feet: the tall plants, and Cold Christmas's tree and gifts. Tunable. */
 export const TALL_PLANT_LEFT: Pt = { x: 9, y: ROOM_H - 4 };
 export const TALL_PLANT_RIGHT: Pt = { x: ROOM_W - 9, y: ROOM_H - 4 };
-export const XMAS_TREE: Pt = { x: 17, y: ROOM_H - 2 };
+/** In the right corner, clear of the Arcade; the gifts lie in front of its pot. */
+export const XMAS_TREE: Pt = { x: ROOM_W - 16, y: ROOM_H - 3 };
 export const GIFTS: Pt = { x: ROOM_W - 14, y: ROOM_H - 2 };
 
 const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
@@ -382,7 +381,6 @@ if (import.meta.env.DEV) {
 
   const pt = (decl: string) => (v: Pt) => `export const ${decl} = { x: ${v.x}, y: ${v.y} };`;
   registerPoint("DESK_SIGN", DESK_SIGN, { anchor: "feet", el: "desk sign", size: [20, 7], origin: (c) => c.desk, code: pt("DESK_SIGN: Pt") });
-  registerPoint("FOCUS_PLANT", FOCUS_PLANT, { anchor: "feet", el: "focus plant" });
   registerPoint("RADIO", RADIO, { anchor: "feet", el: "radio", code: pt("RADIO: Pt") });
   registerPoint("ARCADE", ARCADE, { anchor: "feet", el: "arcade", code: pt("ARCADE: Pt") });
   registerPoint("BOOK", BOOK, { anchor: "feet", el: "book", code: pt("BOOK: Pt") });
@@ -392,7 +390,7 @@ if (import.meta.env.DEV) {
     registerPoint(name, v, { anchor: "feet", el, code: (p) => `export const ${name}: Pt = { x: ${x(p.x)}, y: ${signed("ROOM_H", p.y - ROOM_H)} };` });
   corner("TALL_PLANT_LEFT", TALL_PLANT_LEFT, "tall plant (left)", String);
   corner("TALL_PLANT_RIGHT", TALL_PLANT_RIGHT, "tall plant (right)", (x) => signed("ROOM_W", x - ROOM_W));
-  corner("XMAS_TREE", XMAS_TREE, "christmas tree", String);
+  corner("XMAS_TREE", XMAS_TREE, "christmas tree", (x) => signed("ROOM_W", x - ROOM_W));
   corner("GIFTS", GIFTS, "gifts", (x) => signed("ROOM_W", x - ROOM_W));
 
   // Standing spots, seats and cups: Character or drink top-lefts, shown as boxes on the overlay.

@@ -51,7 +51,6 @@ const DEFAULTS = {
   FLOOR_EDGE: { side: 1, underDesks: -2, bottom: 2 },
   KICK: { x: 65, y: 32 },
   DESK_SIGN: { x: 35, y: -5 },
-  FOCUS_PLANT: { x: 141, y: 30 },
   REACH: 22,
   RADIO: { x: 130, y: 138 },
   ARCADE: { x: 26, y: 137 },
@@ -59,7 +58,7 @@ const DEFAULTS = {
   WATER_STATION: { x: 163, y: 46 },
   TALL_PLANT_LEFT: { x: 9, y: 140 },
   TALL_PLANT_RIGHT: { x: 167, y: 140 },
-  XMAS_TREE: { x: 17, y: 142 },
+  XMAS_TREE: { x: 160, y: 141 },
   GIFTS: { x: 162, y: 142 },
   REFILL_SPOT: { x: 18, y: 32 },
   WATER_SPOT: { x: 144, y: 32 },
@@ -69,8 +68,8 @@ const DEFAULTS = {
   STAND_LEFT: { x: -21, y: -2 },
   STAND_RIGHT: { x: 2, y: -2 },
   ARCADE_QUEUE: { x: 8, y: -17 },
-  BOOK: { x: 46, y: 143 },
-  BOOK_SPOT: { x: 54, y: 127 },
+  BOOK: { x: 141, y: 30 },
+  BOOK_SPOT: { x: 144, y: 52 },
   // The Door and the Garden (src/garden/layout.ts).
   ROOM_DOOR: { x: 29, y: 39 }, ROOM_DOOR_SPOT: { x: 18, y: 28 }, GARDEN_DOOR: { x: 20, y: 41 }, GARDEN_DOOR_SPOT: { x: 12, y: 30 },
   ROOM_DOOR_PORCH: { x: 16, y: 56 }, GARDEN_DOOR_PORCH: { x: 12, y: 40 },
@@ -140,9 +139,9 @@ describe("copy block by value type", () => {
     expect(changed({ KICK: { x: 70, y: 30 } })).toContain("export const KICK = { x: 70, y: 30 };");
   });
   it("writes points as the code declares them", () => {
-    const t = changed({ RADIO: { x: 100, y: 130 }, FOCUS_PLANT: { x: 140, y: 31 }, TALL_PLANT_RIGHT: { x: 160, y: 140 }, STAND_LEFT: { x: -23, y: -2 } });
+    const t = changed({ RADIO: { x: 100, y: 130 }, WATER_STATION: { x: 162, y: 47 }, TALL_PLANT_RIGHT: { x: 160, y: 140 }, STAND_LEFT: { x: -23, y: -2 } });
     expect(t).toContain("export const RADIO: Pt = { x: 100, y: 130 };");
-    expect(t).toContain("export const FOCUS_PLANT = { x: 140, y: 31 };");
+    expect(t).toContain("export const WATER_STATION = { x: 162, y: 47 };");
     expect(t).toContain("export const TALL_PLANT_RIGHT: Pt = { x: ROOM_W - 16, y: ROOM_H - 4 };");
     expect(t).toContain("export const STAND_LEFT: Pt = { x: -23, y: -2 };");
     expect(t).not.toContain("COUCH_BLOCK");

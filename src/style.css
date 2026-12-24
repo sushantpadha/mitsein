@@ -197,6 +197,21 @@ h1, h2 { font-size: var(--fs); margin: 0.6em 0; }
   font-size: 4px;
 }
 .scene svg { display: block; }
+/* The vivid look (things-look.ts): what can be used, a touch brighter. The filter sits on the svg alone, which holds no positioned children, so nothing stacks differently. */
+.scene.vivid :is([data-thing]:not(.plot, .desk-top), .desk-art, .festival-use, .animal-gift) svg:not(.animal-paw svg, .animal-fx svg, .tome > i svg, .glow-copy) { filter: saturate(1.2) brightness(1.06); }
+/* "Highlight things you can use" (things-look.ts, glow-copy.ts): what can be used now is `.lit`. Its art gets a copy of its svg behind it (`.glow-copy`)
+   with a static drop-shadow in the warm colours; only the copy's opacity pulses, so the compositor does it and no filter or shadow is animated.
+   The copy takes no taps and no room (absolute, at the svg's own place). A thing with no svg of its own (Plots, the Pond) gets a soft shape instead. */
+.glow-copy { display: none; }
+.scene.glow .glow-copy { display: block; position: absolute; z-index: -1; pointer-events: none; filter: drop-shadow(0 0 1px #fff6c0) drop-shadow(0 0 2px #ffb300) drop-shadow(0 0 4px #ffc933); animation: glow-pulse 2.4s ease-in-out infinite alternate; }
+.scene.glow .glow-copy * { pointer-events: none; }
+.scene.glow .lit[data-glow="copy"] { isolation: isolate; }
+.scene.glow .lit:not([data-glow="copy"])::after { content: ""; position: absolute; inset: -2px; border-radius: 3px; pointer-events: none; box-shadow: 0 0 0 1px #fff6c0, 0 0 0 2px #d98e00, 0 0 5px 3px #ffc933; opacity: 0.9; animation: glow-pulse 2.4s ease-in-out infinite alternate; }
+.scene.glow .pond-thing.lit::after { inset: -4px; border-radius: 50%; }
+/* The bobbing radio's copy bobs with it. */
+.scene.glow [data-name="radio"].playing > .glow-copy { animation: radio-bob 0.6s steps(2) infinite, glow-pulse 2.4s ease-in-out infinite alternate; }
+@keyframes glow-pulse { from { opacity: 0.6; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .scene.glow .glow-copy, .scene.glow [data-name="radio"].playing > .glow-copy, .scene.glow .lit::after { animation: none; } }
 /* One scene shows at a time: what is in the other one is gone, for screen readers and the keyboard too. */
 .scene[data-view="garden"] > :not([data-in="garden"], [data-in="both"], .floor-mark),
 .scene[data-view="farm"] > :not([data-in="farm"], [data-in="both"], .floor-mark),
@@ -785,8 +800,6 @@ button.bubble { cursor: pointer; box-shadow: 0 0 0 1px var(--accent); }
 .week-total { margin: 0; }
 .week-each { margin: 4px 0 0; padding: 0; list-style: none; color: var(--ink-soft); }
 
-.focus-plant { position: absolute; }
-
 /* Opt-in Room alerts in the Account group. */
 .alert-choices { border: 0; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; }
 .alert-choices legend { padding: 0; margin-bottom: 4px; color: var(--ink-soft); }
@@ -813,6 +826,31 @@ button.bubble { cursor: pointer; box-shadow: 0 0 0 1px var(--accent); }
 @keyframes notes-pulse { 50% { opacity: 0.35; } }
 @media (prefers-reduced-motion: reduce) { .play-music.loading .notes { animation: none; } }
 
+/* The Collection's tome (22x24): it bobs over a faint rune circle, with sparks drifting up. A new find brightens all three. Only transform and opacity move. */
+.tome { position: absolute; width: 22px; height: 24px; }
+.tome > i, .tome-book { position: absolute; display: block; }
+.tome svg { display: block; }
+.tome-glow { left: -4px; top: -2px; width: 30px; height: 26px; background: radial-gradient(closest-side, #9d7bff, transparent); opacity: 0.22; }
+.tome.new .tome-glow { background: radial-gradient(closest-side, #ffd95a, transparent); opacity: 0.65; animation: tome-pulse 2.4s ease-in-out infinite; }
+.tome-runes { left: 0; bottom: 0; }
+.tome-runes-new, .tome.new .tome-runes:not(.tome-runes-new) { opacity: 0; }
+.tome.new .tome-runes-new { opacity: 1; }
+.tome-book { left: 5px; bottom: 6px; animation: tome-bob 2.4s steps(3) infinite; }
+.tome-spark { opacity: 0; animation: tome-drift 2.6s linear infinite; }
+.tome-spark.s1 { left: 4px; bottom: 12px; }
+.tome-spark.s2 { left: 15px; bottom: 10px; animation-delay: 0.9s; }
+.tome-spark.s3 { left: 10px; bottom: 14px; animation-delay: 1.7s; }
+.tome-spark.s4 { left: 2px; bottom: 9px; animation-delay: 1.3s; }
+.tome-spark.s5, .tome-spark.s6 { display: none; left: 17px; bottom: 14px; animation-delay: 0.4s; }
+.tome-spark.s6 { left: 7px; bottom: 11px; animation-delay: 2.1s; }
+.tome.new .tome-spark.s5, .tome.new .tome-spark.s6 { display: block; }
+@keyframes tome-bob { 50% { transform: translateY(-2px); } }
+@keyframes tome-drift { 0% { opacity: 0; transform: translateY(0); } 20% { opacity: 1; } 100% { opacity: 0; transform: translateY(-12px); } }
+@keyframes tome-pulse { 50% { opacity: 0.4; } }
+@media (prefers-reduced-motion: reduce) {
+  .tome-book, .tome-glow { animation: none; }
+  .tome-spark { animation: none; opacity: 0.7; transform: translateY(-6px); }
+}
 /* The radio bobs to the beat while anyone listens. */
 [data-name="radio"].playing > svg { animation: radio-bob 0.6s steps(2) infinite; }
 @keyframes radio-bob { 50% { transform: translateY(-1px); } }

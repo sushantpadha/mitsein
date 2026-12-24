@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { arcadeSpot, bodyAt, couchSpot, deskLayout, REFILL_SPOT, solidCounter, standSpot, WATER_SPOT } from "../src/desk-layout";
+import { ARCADE, arcadeSpot, bodyAt, couchSpot, deskLayout, REFILL_SPOT, RADIO, solidCounter, standSpot, WATER_SPOT, XMAS_TREE } from "../src/desk-layout";
+import { furniture, spriteSize, xmasTree } from "../src/assets";
+import { FOOTBALL_HOME } from "../src/view-model";
 import { findPath, nearest } from "../src/paths";
 import { overlaps, roomFloor, spotAt } from "../src/places";
 import { timerChangedAt, type RawTimer } from "../src/timers";
@@ -73,6 +75,20 @@ describe("Pathfinding", () => {
     expect(overlaps(first, second)).toBe(false);
     expect(second.y).toBe(first.y);
     expect(Math.abs(second.x - first.x)).toBe(14);
+  });
+});
+
+describe("Cold Christmas", () => {
+  const box = (art: string, feet: { x: number; y: number }) => {
+    const { w, h } = spriteSize(art), x = Math.round(feet.x - w / 2);
+    return { x, y: feet.y - h, r: x + w, b: feet.y };
+  };
+  it("keeps the tree clear of the Arcade, the radio and the Football", () => {
+    const tree = box(xmasTree, XMAS_TREE);
+    for (const o of [box(furniture.arcade, ARCADE), box(furniture.radio, RADIO)])
+      expect(tree.x >= o.r || o.x >= tree.r || tree.y >= o.b || o.y >= tree.b).toBe(true);
+    // The Football rests beside the tree's upper boughs, which are narrower than its box.
+    expect(FOOTBALL_HOME.x).toBeLessThan(XMAS_TREE.x - 10);
   });
 });
 

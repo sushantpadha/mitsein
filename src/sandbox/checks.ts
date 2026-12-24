@@ -9,6 +9,7 @@ import type { SceneId } from "../layout-registry";
 import { nearest } from "../paths";
 import { sceneFloor } from "../places";
 import type { RoomTheme } from "../room-client";
+import { isDark } from "../outline";
 import { pickThing, REACH, sceneThings, thingsOnScreen } from "../things";
 
 const CONTROLS = 'button, a[href], input:not([type="hidden"]), select, textarea, summary, [role="button"], [tabindex]';
@@ -116,4 +117,36 @@ function decorations() {
   });
 }
 
-export const pageChecks: (() => string[])[] = [unlabelled, popupsOffScreen, things, decorations];
+/** What may have a bold outline besides the usable things: Characters, Desks and what is on them, Plots, Decorations and effects. */
+const BOLD_OK = '[data-thing], [data-decor], .character-btn, .desk, .plot, .plot-fx, .animal-fx, .animal-paw, .animal-ball, .animal-gift, .cooking-pot, .sky-lantern, .festival-use, .festival-item, .door-letter, .rod, .football, .chair, .paws, .held, .door-sign, .game-badge, .sticker, .icon';
+/** The first colour in a computed CSS colour list, last layer first: whether it is near-black. */
+const darkCss = (value: string) => {
+  const m = [...value.matchAll(/rgb\((\d+), (\d+), (\d+)\)/g)].at(-1);
+  return !!m && isDark(`#${[1, 2, 3].map((i) => (+m[i]).toString(16).padStart(2, "0")).join("")}`);
+};
+
+/** The outline rule: what is usable has the bold edge, and no other object in the scene does. */
+function outlines() {
+  const scene = document.querySelector<HTMLElement>(".room-screen .scene");
+  if (!scene) return [];
+  const shown = (el: Element) => el.getClientRects().length > 0;
+  const out: string[] = [];
+  for (const el of scene.querySelectorAll<HTMLElement>("[data-thing]")) {
+    const id = el.dataset.thing!;
+    if (!shown(el) || id.startsWith("plot-") || id === "festival" || (id === "merchant" && !el.classList.contains("here"))) continue;
+    if (id === "pond") {
+      const water = scene.querySelector<HTMLElement>('.bg[data-name="pond"]');
+      if (!water || !darkCss(getComputedStyle(water).boxShadow)) out.push("the Pond's bank has no bold outline");
+    } else if (!el.querySelector('svg[data-edge="bold"]')) out.push(`no bold outline on ${el.getAttribute("aria-label") ?? id}`);
+  }
+  for (const el of scene.querySelectorAll<HTMLElement>(".festival-use")) {
+    if (!shown(el)) continue;
+    const css = getComputedStyle(el);
+    if (!(el.querySelector('svg[data-edge="bold"]') || darkCss(css.borderTopColor) || darkCss(css.boxShadow))) out.push(`no bold outline on the festival's ${el.dataset.name ?? "art"}`);
+  }
+  for (const svg of scene.querySelectorAll<SVGElement>('svg[data-edge="bold"]'))
+    if (shown(svg) && !svg.closest(BOLD_OK)) out.push(`bold outline on scenery: ${svg.closest("[data-name]")?.getAttribute("data-name") ?? svg.parentElement?.className ?? "?"}`);
+  return [...new Set(out)];
+}
+
+export const pageChecks: (() => string[])[] = [unlabelled, popupsOffScreen, things, decorations, outlines];

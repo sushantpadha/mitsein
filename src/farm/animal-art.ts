@@ -6,22 +6,22 @@ import type { AnimalId, Species } from "../content/animals";
 const O = { o: "#2a1c12", e: "#2a1c12" };
 
 const hen = [
-  "........rr..",
+  "........oo..",
   ".......orro.",
   "......owwwo.",
-  "oo....owewyy",
-  "owo..oowwwr.",
+  "oo....owewyo",
+  "owo..oowwwro",
   "owwooowwwwo.",
   "owwwwwwwwwo.",
   ".owwWWWwwwo.",
   ".owwWWWwwo..",
   "..owwwwwo...",
   "...ooooo....",
-  "....y.y.....",
+  "....o.o.....",
 ];
-const chick = ["...ooo..", "..owwwo.", "..owewyy", ".oowwwo.", "owwWwwo.", ".owwwo..", "..ooo...", "..y.y..."];
+const chick = ["...ooo..", "..owwwo.", "..owewyo", ".oowwwo.", "owwWwwo.", ".owwwo..", "..ooo...", "..o.o..."];
 const cow = [
-  ".............oo.y....y.",
+  ".............oo.o...oo.",
   ".............owoyoooyoo",
   "..............owwwwbbo.",
   ".oooooooooooooowwwwbbo.",
@@ -29,7 +29,7 @@ const cow = [
   "oowwbbbbbbwwwwowwwwwwo.",
   "o.owbbbbbwwwwwopppppppo",
   "o.owwbbbwwwwwwopnppnpo.",
-  "b.owwwwwwwwbbwwooooooo.",
+  "o.owwwwwwwwbbwwooooooo.",
   "..owwwwwwwbbbbwwwo.....",
   "..owwwwwwwwbbwwwwo.....",
   "..oWWWWwwwwwwwWWWo.....",
@@ -126,7 +126,7 @@ export function animalArt(id: AnimalId, species: Species, look: Look) {
 }
 
 /** A straw nest, with the egg the hen has left; and a pail of milk. They wait by an animal that is ready. */
-export const nest = pix(["....oo....", "...oWwo...", "...owwo...", "yYywwwwyYy", "YyYyyYyyYy", ".YyYyYyYy."], { o: "#a8845f", w: "#fdf3e0", W: "#fff", y: "#e6bd55", Y: "#b9852f" });
-export const pail = pix(["..oooo..", ".o....o.", "oooooooo", "owwwwwwo", "osSSSSso", ".osSSso.", ".osSSso.", "..oooo.."], { o: "#4a5568", w: "#fff", s: "#c4d0dc", S: "#9fb0c0" });
+export const nest = pix(["....oo....", "...oWwo...", "...owwo...", "ooowwwwooo", "oyYyyYyyYo", ".oooooooo."], { o: "#2a1c12", w: "#fdf3e0", W: "#fff", y: "#e6bd55", Y: "#b9852f" });
+export const pail = pix(["..oooo..", ".o....o.", "oooooooo", "owwwwwwo", "osSSSSso", ".osSSso.", ".osSSso.", "..oooo.."], { o: "#2a1c12", w: "#fff", s: "#c4d0dc", S: "#9fb0c0" });
 export const heart = pix([".rr.rr.", "rwrrrrr", "rrrrrrr", ".rrrrr.", "..rrr..", "...r..."], { r: "#e5484d", w: "#ffc4cc" });
 export const ball = pix([".ooo.", "orwro", "owrwo", "orwro", ".ooo."], { o: "#2a1c12", r: "#e5484d", w: "#fbf5ef" });

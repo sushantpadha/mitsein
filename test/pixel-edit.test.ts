@@ -7,10 +7,10 @@ import { current, idOf, original, setEdit, type Sprite } from "../src/sprites";
 
 const s: Sprite = { rows: ["o.", ".o"], colors: {} };
 
-/** Reads a printed `pix()` call back into its rows and colours. */
+/** Reads a printed `pix()` or `scenic()` call back into its rows and colours. */
 function parse(printed: string): Sprite {
-  const [, rows, colors = ""] = printed.match(/pix\(\[\n([\s\S]*?)\n\](?:, \{ (.*) \})?\)/)!;
-  return { rows: JSON.parse(`[${rows.replace(/,$/, "")}]`), colors: Object.fromEntries([...colors.matchAll(/(\w+): "([^"]*)"/g)].map((m) => [m[1], m[2]])) };
+  const [, call, rows, colors = ""] = printed.match(/(pix|scenic)\(\[\n([\s\S]*?)\n\](?:, \{ (.*) \})?\)/)!;
+  return { ...(call === "scenic" && { scenic: true }), rows: JSON.parse(`[${rows.replace(/,$/, "")}]`), colors: Object.fromEntries([...colors.matchAll(/(\w+): "([^"]*)"/g)].map((m) => [m[1], m[2]])) };
 }
 
 describe("editing", () => {
@@ -52,7 +52,7 @@ describe("editing", () => {
 describe("names", () => {
   const names = manifest();
   it("says where each sprite lives", () => {
-    for (const name of ["bases.cat", "furniture.radio", "furniture.focusPlant.3", "accessories.head.crown", "actionArt.smile", "sideAccessories.head.crown", "motionArt.can.1", "icons.mug", "gifts"])
+    for (const name of ["bases.cat", "furniture.radio", "tufts.spring", "accessories.head.crown", "actionArt.smile", "sideAccessories.head.crown", "motionArt.can.1", "icons.mug", "gifts"])
       expect(names.has(name), name).toBe(true);
   });
   it("leaves out what code draws", () => {
@@ -92,9 +92,9 @@ describe("copy block", () => {
     expect(t.indexOf("crown")).toBeLessThan(t.indexOf("Art notes"));
   });
   it("warns when one pix() call draws several sprites", () => {
-    const [block] = spriteBlocks({ "furniture.focusPlant.3": s, "furniture.radio": s }, names);
-    expect(block).toContain("furniture.focusPlant.3 (one pix() call also draws furniture.focusPlant.0, ");
-    expect(block).toContain("furniture.radio:\n");
+    const [garden, assets] = spriteBlocks({ "tufts.spring": s, "furniture.radio": s }, names);
+    expect(garden).toContain("tufts.spring (also tufts.summer) (one pix() call also draws tufts.autumn, ");
+    expect(assets).toContain("furniture.radio:\n");
   });
   it("keeps edits through a save and load, and reads states from before the painter", () => {
     const saved = { values: {}, notes: [], sprites: { "icons.mug": s } };

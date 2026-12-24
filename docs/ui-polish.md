@@ -30,6 +30,21 @@ When a change touches what other Members see, open the same Room as two people, 
 
 `npm run check:sandbox` loads every scene at desktop and phone size and fails on console errors and warnings, uncaught exceptions, requests leaving localhost and unlabelled controls. `npm run check:sandbox -- <name>` checks one. It runs its own server, so `dev:emu` may be up or not.
 
+## Outlines
+
+A bold, dark outline (one scene pixel of the art's near-black `o`, all round the silhouette) means "you can use this". Scenery gets a thinner, greyer one, or none when it is flat ground or never had an edge (paths, grass, hills, sky). Unchanged: Characters, Plots, Decorations and where they go, what stands on a Desk, effects (hearts, ball, paw) and items in lists and popups.
+
+For new art:
+
+- **Usable** (a row in `src/things.ts`, or part of one): draw it with `pix()` and an `o` edge with no gap and no pale or mid colour on the silhouette. Add its sprites to the `art` table in `test/outlines.test.ts`; a new `ThingId` without a row is a type error, and a gap fails the test.
+- **Scenery**: draw it with `scenic()` (same rows, same size; each `o` becomes a half-pixel strip in `THIN` from `src/outline.ts`). For CSS-drawn scenery use `THIN` at 0.5px. The Pond is CSS: its bank's outer ring is `INK`, checked on the page by `check:sandbox`.
+- `check:sandbox` marks each svg `data-edge="bold"` or `"thin"`. Every shown `[data-thing]` must hold a bold one, and no bold one may sit outside the usable things, Characters, Desks, Plots, Decorations and effects (the list is `BOLD_OK` in `src/sandbox/checks.ts`).
+- The painter works on `scenic()` sprites, and "Copy for Claude" prints a `scenic()` call for them.
+
+**Brighter usable things.** `VIVID` in `src/things-look.ts` puts a `vivid` class on `.scene` (saturate 1.2, brightness 1.06 on usable things' art, not Characters or Plots). It is on. On the dev server `?vivid` and `?vivid=0` override it, with `?sandbox=...` too.
+
+**The glow.** Settings, Accessibility, "Highlight things you can use" (`glowOn`/`setGlow` in `src/things-look.ts`, key `mitsein:glow`, off by default). On, `.scene` gets `glow`, and every `[data-thing]` that `canUse` allows gets `lit` (set beside `aria-disabled` in `room-scene.ts`, so a Focus starting or ending moves it with no reload). Plots glow, Characters aren't things. `src/glow-copy.ts` puts an `aria-hidden` copy of each lit thing's svg behind the real one (`.glow-copy`, absolute, no taps, `z-index: -1`), kept right by a MutationObserver; its static `drop-shadow` is the halo and only its opacity pulses, so the compositor does it and no filter is animated. Plots and the Pond have no svg, so they get a soft box and an ellipse (`::after`). Reduced motion holds it steady. Look at `?sandbox=glow-room`, `glow-office`, `glow-garden` and `glow-farm`; a sandbox scene sets it with `glow: true`.
+
 ## Tune the layout with the Layout Editor
 
 The Layout Editor is a dev-only overlay on the live Room. Use it for "move the Mug a bit" and "where can the Football actually roll" questions instead of going back and forth in chat.
@@ -47,7 +62,7 @@ A panel appears in the bottom-right corner and outlines appear over the Room. Th
 Drag things by mouse or finger. On a phone the panel starts collapsed; tap "Layout Editor" to open it.
 
 - **Desk props** on the **left-hand** Desk: the plant, Water Bottle, monitor, keyboard, mouse, notebook and Mug. The right-hand Desk mirrors them live. Positions are Desk-local `(u, v)`: `u` runs along the Desk's long edge from its upper-left end, and `v` runs from the back edge toward the viewer. They snap to 0.5 steps, and a prop with a larger `v` draws on top. The panel lists every prop's current `(u, v)`.
-- **Furniture** (yellow dashed boxes): the Couch, the "Working on" sign, the Focus Plant, radio, Arcade, both machines, the corner plants, and Cold Christmas's tree and gifts. A tap without a drag still uses the thing.
+- **Furniture** (yellow dashed boxes): the Couch, the "Working on" sign, radio, Arcade, both machines, the corner plants, and Cold Christmas's tree and gifts. A tap without a drag still uses the thing.
 - **Standing spots and cups** (off by default): where a Character stands at each machine, where a filling drink stands, the middle Couch seat, the first Stand spot on each side of the Couch and the head of the Arcade queue.
 
 The `SIT_IN` slider sets how far up the Desk's near edge the Character and chair sit. They move at the Room's next refresh, about a second later.

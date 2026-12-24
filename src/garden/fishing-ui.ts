@@ -8,7 +8,7 @@ import type { SceneId } from "../layout-registry";
 import { lightPhase } from "../lighting";
 import type { SoundId } from "../sound-policy";
 import type { RoomView } from "../view-model";
-import { easyCatch } from "./easy";
+import { EASY_HINT, easyCatch } from "./easy";
 import { cast, MISS_COST, modeOf, overNet, PERFECT, step, type Game } from "./fishing";
 import type { FishingPose } from "./fishing-client";
 import { PANTRY_CAP } from "./growth";
@@ -192,7 +192,7 @@ export function fishingUi(o: FishingOptions) {
       pose("idle");
       let hint = "";
       try {
-        if (!g.easy && !localStorage.getItem(HINT_KEY)) hint = " Easy catch in Settings makes this gentler.";
+        if (!g.easy && !localStorage.getItem(HINT_KEY)) hint = EASY_HINT;
         localStorage.setItem(HINT_KEY, "1");
       } catch {}
       say(`${was === "bite" ? "It swam off." : "It got away."} Nothing lost.${hint}`);

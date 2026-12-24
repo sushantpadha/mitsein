@@ -111,7 +111,7 @@ _Avoid_: Water cooler, tap
 
 **Garden**:
 The second scene, outdoors through the Door, the same size as the Room. It has six plots of soil, a pond, a campfire and a mailbox, and shows the season, weather and Lighting. A Member is in the Room, the Garden or the Farm, and sees whichever their own Character is in. Starting or ending a timer brings them back in, and so does going Away or Offline.
-_Avoid_: Yard, outside (as a name); the Focus Plant is not the Garden
+_Avoid_: Yard, outside (as a name)
 
 **Door**:
 The way between the Room and the Garden: on the Room's back wall, and in the house wall from the Garden. Using it walks a Character through. The Room's Door says who is outside.
@@ -127,7 +127,7 @@ _Avoid_: Lake, fishing game (as a name); it is not an Arcade minigame
 
 **Crop**:
 What grows in a Plot, from a free seed through sprout and growing to ripe. It grows with the whole Room's Focus time; a watering a day (worth more on someone else's) and rainy days add to it. Nothing wilts, and a ripe Crop waits until someone harvests it. Harvesting puts it in the Pantry. Carrot, tomato and sunflower can be planted all year, and each Season has two Crops of its own; a season limits what can be planted, never what keeps growing.
-_Avoid_: Plant (that is the Focus Plant), produce
+_Avoid_: produce
 
 **Campfire**:
 The fire in the Garden, where Members cook on a Break. Two or three things from the Pantry go in, in any order, and come out as a Dish; a mix no recipe knows makes a Mystery Stew. Anyone cooking stands round it, stirring. Recipes anyone in the Room has found are listed there.
@@ -173,7 +173,7 @@ _Avoid_: Message (that is Chat's), mail, note
 The post by the house wall in the Garden, where a Member writes and reads Letters. Its flag is up while one has arrived unread, and a small envelope shows by the Room's Door. An arrived Letter is also in the Inbox.
 
 **Collection**:
-The Room's shared album of every kind of crop, fish, Dish and Farm Good ever found, opened from the book in the Room. A found entry shows who found it first and when, and a fish's biggest size and whose it was; the others are shapes with a hint. Whoever grew a crop, caught a fish, cooked a Dish or collected a Farm Good found it, whoever harvested it. A first find never changes.
+The Room's shared album of every kind of crop, fish, Dish and Farm Good ever found, opened from the floating tome in the Room, which glows when there is a new find. A found entry shows who found it first and when, and a fish's biggest size and whose it was; the others are shapes with a hint. Whoever grew a crop, caught a fish, cooked a Dish or collected a Farm Good found it, whoever harvested it. A first find never changes.
 _Avoid_: Album, encyclopedia, achievements
 
 **Decoration**:
@@ -201,10 +201,6 @@ _Avoid_: Pause
 **Together time**:
 How long a Member focused while at least one other Member of the Room was also on a Focus, this week (from Monday, local time). Shown in the Timer tab, in total and per Member.
 _Avoid_: Co-working time, shared time, stats
-
-**Focus Plant**:
-The plant on a shelf on the Room's back wall. It grows through six stages, from a sprout to flowering, as the Room's Members add up Focus time.
-_Avoid_: Room plant, tree, garden
 
 **Season**:
 Spring, summer, autumn or winter. Each lasts one week, Monday to Sunday in the Room's time zone, and they come round every four weeks. Every Room has the same Season. A Room's days, weeks and Seasons follow its time zone, which any Member can change in Settings.
@@ -270,7 +266,7 @@ A barrier across the floor of Desk Hop, every 12 rows from row 10. It opens for 
 _Avoid_: Door, checkpoint, barrier
 
 **Radio**:
-The radio in front of the Couch, and the Break Activity of listening to it. Everyone on one Break who listens hears the same Lofi track, and any of them can tap the radio to change it for all. With any other timer, or none, the radio plays Lofi for that Member alone.
+The radio in front of the Couch, and the Break Activity of listening to it. Everyone on one Break who listens hears the same track, and any of them can tap the radio to change it for all. With any other timer, or none, the radio plays music for that Member alone.
 _Avoid_: Music Break, stereo, jukebox
 
 **Follow**:

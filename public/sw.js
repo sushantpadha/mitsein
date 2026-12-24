@@ -37,7 +37,7 @@ self.addEventListener("notificationclick", (e) => {
 self.addEventListener("fetch", (e) => {
   const req = e.request;
   if (req.method !== "GET" || new URL(req.url).origin !== location.origin) return;
-  // Music and ambient audio: never cached, always from the network.
+  // Music: never cached, always from the network.
   if (new URL(req.url).pathname.includes("/audio/")) return;
   if (req.mode === "navigate") {
     e.respondWith(

@@ -6,13 +6,24 @@ All notable changes to Mitsein are recorded here. The format follows [Keep a Cha
 
 ### Added
 
+- **Accessibility** in Settings, with a new switch, "Highlight things you can use": what you can use right now glows with a slow pulse (steady with reduced motion), Plots too, and it follows a Focus starting or ending. Off by default, saved on this device. Easy catch moved there and keeps its setting.
 - **Football:** a penalty shootout between two teams, started from the Football's popup (or "Go to: Shootout"). Pick Red or Blue in the lobby, with at least one Member each (uneven teams are fine). The kicker picks where to aim and stops a power meter; a keeper from the other team picks where to dive, and both show at once. Each team kicks 3 a round, a level round gets one more kick each, and the first to win 2 rounds wins. Anyone else on a Break at the Football can watch. A Member who starts a Focus or goes Offline is skipped, and a team left with nobody ends the match with no winner. Works with touch and with the arrow keys and Space, and has its own sounds in Effects.
 
 ### Changed
 
+- Sounds are now Effects and Music only. The Music (before "Lofi") starts by itself when your Focus starts and stops when it ends, whatever you pressed before. The Focus loops (Rain, Café, Fireplace, Wind) and the rain and wind heard outside are gone; the weather you see stays.
+- **Outlines now say what you can use:** a bold dark outline round everything usable (machines, Couch, Radio, Arcade, Door and Gates, Desks, Pond, Campfire, Pantry, Mailbox, Merchant, festival things and every animal, chicks too), and a thinner grey one on scenery you can't use, in all three scenes.
+- Things you can use are also a touch brighter than the scenery.
+- The radio is now a classic boombox.
+- In Cold Christmas, the tree stands in the right corner with the gifts under it, and no longer covers the Arcade.
+- The Collection is now a floating tome over a rune circle, high on the back wall right of the window, in place of the book on a stand. It glows when there is a new find.
 - The Layout Editor button is now named "Copy for Agent".
 
 - **Farm:** Pet shows a paw stroking the animal's head. Play throws a ball that the animal fetches and brings back, the same on every screen. Pet and Play wait until it is back.
+
+### Removed
+
+- The Focus Plant on the shelf by the window. Crops and animals still grow with the Room's Focus time.
 
 ## [v0.2.0] - 2026-12-24
 

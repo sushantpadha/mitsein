@@ -336,7 +336,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     phased = { popup, phase: "break" };
   }
   /**
-   * Pops the Lofi tracks beside the radio, with play and pause. On a Break it tunes me in, and a pick plays for everyone
+   * Pops the music tracks beside the radio, with play and pause. On a Break it tunes me in, and a pick plays for everyone
    * listening; otherwise it is only for me, and with no timer it offers a Break to listen on together.
    */
   function popRadio() {
@@ -798,7 +798,6 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     onScreen = shown;
     // So "Go to" and taps near it know a Merchant or festival `?edit` holds.
     if (import.meta.env.DEV) (view.merchant = shown.merchant), (view.festival = shown.festival);
-    sounds.weather(!document.hidden || pip ? shown.weather : null);
     scene.update(shown, sel, now);
     strip.update(view, sel, now);
     hopLauncher.update(view);
@@ -930,7 +929,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     presence.markActive();
   };
   const onVisible = () => {
-    if (document.hidden) return void (pip || sounds.weather(null));
+    if (document.hidden) return;
     lastActive = Date.now();
     presence.markActive();
   };
@@ -976,6 +975,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
   return () => {
     closed = true;
     calls.stop();
+    scene.dispose();
     garden?.dispose();
     cooking?.dispose();
     collection?.dispose();

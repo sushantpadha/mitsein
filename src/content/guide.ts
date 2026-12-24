@@ -42,7 +42,7 @@ export const quests: Topic[] = [
       "Set your own Focus and Break lengths in Timer. Joining someone shares their end time.",
       "\"Working on\" puts a short line on your chip and a sign on your Desk.",
       "Follow (tap a friend, then Send) joins their Focus and Breaks and goes where they go.",
-      "This week, in Timer, adds up the time you focused together. The plant by the window grows with everyone's Focus, and so do the crops in the Garden.",
+      "This week, in Timer, adds up the time you focused together. Crops in the Garden grow with everyone's Focus.",
       "In a Focus you can still refill, sip, play music and chat. Walking and games wait for the Break.",
     ],
   },
@@ -98,7 +98,7 @@ export const quests: Topic[] = [
       "The fish swims from side to side. Tap when it is over the net, the light patch. Each good tap pulls it in; the gold middle counts twice.",
       "Three pulls land most fish, four a strong one. Time is short, and a miss costs some of it. If the fish gets away, you lose nothing.",
       `There are ${Object.keys(fish).length} kinds. Which ones bite depends on the season, the weather and the time of day.`,
-      "Easy catch, in Settings, gives a wider net, slower fish and more time.",
+      "Easy catch, under Accessibility in Settings, gives a wider net, slower fish and more time.",
     ],
   },
   {
@@ -132,13 +132,13 @@ export const quests: Topic[] = [
   },
   {
     title: "The Collection",
-    about: "The book in the Room.",
+    about: "The floating tome in the Room.",
     points: ["It shows every crop, fish and Dish the Room has found and what the Farm gave, who found each first, and hints for the rest."],
   },
   {
     title: "Making it yours",
     about: "In Settings, the gear at the top.",
-    points: ["Change your Character, the Room's theme, sounds, fonts and text size.", "Add your birthday and your Desk gets a cake on the day.", "Turn on alerts to hear when someone comes online or starts a Break. They only arrive while Mitsein is open."],
+    points: ["Change your Character, the Room's theme, sounds, fonts and text size.", "Add your birthday and your Desk gets a cake on the day.", "Under Accessibility, \"Highlight things you can use\" makes what you can use right now glow, and Easy catch makes fishing gentler. Both stay on this device.", "Turn on alerts to hear when someone comes online or starts a Break. They only arrive while Mitsein is open."],
   },
 ];
 

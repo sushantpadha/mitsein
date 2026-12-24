@@ -17,7 +17,8 @@ import { actionKinds, BOTTLE_FULL, physicalKinds, type Character, type Vessel } 
 import { serveControls } from "./serve-ui";
 import { groups, soundIds, soundLabels, type SoundGroup } from "./sound-policy";
 import { easyCatch, setEasyCatch } from "./garden/easy";
-import { loopLabels, loops, sounds } from "./sounds";
+import { glowOn, setGlow } from "./things-look";
+import { sounds } from "./sounds";
 import { atArcade } from "./timers";
 import type { SceneId } from "./layout-registry";
 import { canUse, goTo, leadsTo, type GoId } from "./things";
@@ -218,12 +219,19 @@ function roomSettings(ctx: RoomContext): Panel {
   };
 }
 
-/** Easy catch, saved on this device. */
-function fishingSection(): Panel {
-  const box = h("input", { type: "checkbox", checked: easyCatch(), onchange: () => setEasyCatch(box.checked) });
+/** Accessibility: Easy catch and the glow on what can be used. Both saved on this device. */
+function accessibilitySection(): Panel {
+  const easy = h("input", { type: "checkbox", checked: easyCatch(), onchange: () => setEasyCatch(easy.checked) });
+  const glow = h("input", { type: "checkbox", checked: glowOn(), onchange: () => setGlow(glow.checked) });
   return {
-    el: section("Fishing", h("label", { class: "check" }, box, " Easy catch"), h("p", { class: "muted" }, "A wider net, slower fish and more time, for the same fish. Saved on this device.")),
-    update: () => void (box.checked = easyCatch()),
+    el: section(
+      "Accessibility",
+      h("label", { class: "check" }, glow, " Highlight things you can use"),
+      h("p", { class: "muted" }, "What you can use right now glows, with a slow pulse (steady if your device asks for less motion). Saved on this device."),
+      h("label", { class: "check" }, easy, " Easy catch"),
+      h("p", { class: "muted" }, "A wider net, slower fish and more time, for the same fish. Saved on this device."),
+    ),
+    update: () => void ((easy.checked = easyCatch()), (glow.checked = glowOn())),
   };
 }
 
@@ -236,7 +244,7 @@ function soundsSection(): Panel {
     "aria-label": "Master volume",
     oninput: () => sounds.set({ ...sounds.settings(), volume: Number(volume.value) / 100 }),
   });
-  const groupLabel: Record<SoundGroup, string> = { effects: "Effects", music: "Lofi", ambient: "Focus music" };
+  const groupLabel: Record<SoundGroup, string> = { effects: "Effects", music: "Music" };
   const groupBtns = groups.map((g) =>
     h("button", { class: "btn small", "data-group": g, onclick: () => sounds.set({ ...sounds.settings(), groups: { ...sounds.settings().groups, [g]: !sounds.settings().groups[g] } }) }, groupLabel[g]),
   );
@@ -256,11 +264,9 @@ function soundsSection(): Panel {
     ),
     play: h("button", { class: "btn small", "aria-label": `Play ${soundLabels[id]}`, title: `Play ${soundLabels[id]}`, onclick: () => sounds.preview(id) }, "▶"),
   }));
-  const loopBtns = loops.map((l) => h("button", { class: "btn small choice", "data-loop": l, onclick: () => sounds.setLoop(l) }, loopLabels[l]));
   const next = h("button", { class: "btn small", onclick: () => sounds.nextTrack() }, "Next track");
   const sync = () => {
     const s = sounds.settings();
-    for (const b of loopBtns) b.setAttribute("aria-pressed", String(sounds.loop() === b.dataset.loop));
     next.title = `Now: ${sounds.trackName()}`;
     volume.value = String(Math.round(s.volume * 100));
     for (const b of groupBtns) b.setAttribute("aria-pressed", String(s.groups[b.dataset.group as SoundGroup]));
@@ -273,8 +279,7 @@ function soundsSection(): Panel {
       "Sounds",
       h("div", { class: "row" }, h("span", { class: "label" }, "Volume"), volume),
       h("div", { class: "row", role: "group", "aria-label": "Sound groups" }, ...groupBtns),
-      h("div", { class: "row", role: "group", "aria-label": "Focus music loop" }, h("span", { class: "label" }, "Focus music"), ...loopBtns),
-      h("div", { class: "row" }, next, h("span", { class: "muted" }, "Both play by themselves during your Focus. Play or pause any time with the button on the Room.")),
+      h("div", { class: "row" }, next, h("span", { class: "muted" }, "The music plays by itself during your Focus. Play or pause any time with the button on the Room.")),
       h("details", { class: "advanced" }, h("summary", {}, "Advanced: each effect"), h("div", { class: "sound-list" }, ...effects.map((e) => h("div", { class: "sound-row" }, e.toggle, e.play)))),
   );
   return {
@@ -458,7 +463,7 @@ export function actionsPanel(ctx: RoomContext): Panel {
 }
 
 export function mePanel(ctx: RoomContext): Panel {
-  return stack(characterEditor(), soundsSection(), fishingSection(), appearanceSection(), roomSettings(ctx), birthdayPanel(ctx), account(ctx));
+  return stack(characterEditor(), soundsSection(), accessibilitySection(), appearanceSection(), roomSettings(ctx), birthdayPanel(ctx), account(ctx));
 }
 
 

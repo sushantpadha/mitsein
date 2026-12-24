@@ -46,7 +46,7 @@ const footing = (markup: string, feet: Pt): Box => {
 
 /**
  * The Room's solid map for `count` Desks: the Desks and their seats, the floor props of `theme`, and the Couch, which can
- * be passed behind. The Collection's book is left out, so it moves no walk: a Character passes in front of it or behind.
+ * be passed behind. The Collection's tome is left out, so it moves no walk: a Character passes in front of it or behind.
  */
 export function roomFloor(count: number, theme: RoomTheme): Floor {
   const desks = deskLayout(count);
