@@ -20,6 +20,8 @@ const P = TUNING.pitch;
 /** The drawing's margin round the pitch: stands, goals and nets. */
 const MX = 22, MY = 18;
 const W = P.w + 2 * MX, H = P.h + 2 * MY;
+/** The most of a roll one drawn frame may cover, in ms: 25 frames a second at full speed. */
+const SLOWEST_FRAME = 40;
 /** A touch target round each of my players, in CSS px (at least 40 across). */
 const TOUCH = 20;
 
@@ -540,9 +542,14 @@ export function flickScreen(o: { me: string; actions: FlickActions }): FlickScre
       draw();
     } else {
       draw();
+      let last = t0;
       const tick = () => {
         if (!reveal) return;
         const now = performance.now();
+        // On a slow screen the roll plays slower instead of skipping ahead, down to half speed. A gap over 2 s is a hidden tab: catch up.
+        const late = Math.min(now - last - SLOWEST_FRAME, (now - last) / 2);
+        last = now;
+        if (late > 0 && late < 2000) (reveal.from += late, reveal.until += late, reveal.settled &&= reveal.settled + late);
         const frame = Math.floor((now - reveal.from) / (FRAME_EVERY * TUNING.step * 1000));
         while (reveal.heard < reveal.rolled.events.length && reveal.rolled.events[reveal.heard].at <= frame) {
           const ev = reveal.rolled.events[reveal.heard++];
