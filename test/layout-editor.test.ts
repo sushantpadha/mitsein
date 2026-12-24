@@ -58,7 +58,7 @@ const DEFAULTS = {
   WATER_STATION: { x: 163, y: 46 },
   TALL_PLANT_LEFT: { x: 9, y: 140 },
   TALL_PLANT_RIGHT: { x: 167, y: 140 },
-  XMAS_TREE: { x: 17, y: 142 },
+  XMAS_TREE: { x: 160, y: 141 },
   GIFTS: { x: 162, y: 142 },
   REFILL_SPOT: { x: 18, y: 32 },
   WATER_SPOT: { x: 144, y: 32 },
