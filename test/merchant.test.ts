@@ -3,7 +3,7 @@ import { addDays, dayOf, seasonOf, weekday, weekKey } from "../src/calendar";
 import { cropOf, crops, seedsIn } from "../src/content/crops";
 import { decorations, merchantKinds } from "../src/content/decorations";
 import { asks } from "../src/content/offers";
-import { fits, gives, merchantOn, yearRound } from "../src/merchant";
+import { fits, gives, merchantOn, picks, visitDay, yearRound } from "../src/merchant";
 
 const tz = "Europe/London";
 /** A Wednesday. */
@@ -32,6 +32,8 @@ describe("the Merchant's table", () => {
     expect(fits(["dish"], [{ kind: "carrot" }])).toBe(false);
     expect(fits(["flower"], [{ kind: "carrot" }])).toBe(false);
     expect(fits(["flower"], [{ kind: "tulip" }])).toBe(true);
+    // As in the pot, the old boot is no fish.
+    expect(fits(["fish"], [{ kind: "old-boot", size: 30 }])).toBe(false);
   });
 });
 
@@ -120,4 +122,31 @@ describe("what the Room owns", () => {
     expect(merchantOn("r", monday, tz, { [before[0].kind]: got(monday) }, true).offers[0]).toMatchObject({ kind: before[0].kind, owner: "alice" });
     expect(weekKey(monday)).toBe(weekKey(wed));
   });
+});
+
+describe("what would be given", () => {
+  const three = [{ id: "a" }, { id: "b" }, { id: "c" }];
+  const given = (fitting: { id: string }[], picked: string[] | undefined, n = 2) => [...picks(fitting, picked && new Set(picked), n)].sort();
+
+  it("is the default until something is picked, and then what was picked", () => {
+    expect(given(three, undefined)).toEqual(["a", "b"]);
+    expect(given(three, ["b", "c"])).toEqual(["b", "c"]);
+    // Let go of on purpose, it stays let go of while there is a choice.
+    expect(given(three, ["c"])).toEqual(["c"]);
+  });
+
+  it("fills up again once a pick is used by someone, so the trade can't dead-end", () => {
+    expect(given(three.filter((x) => x.id !== "b"), ["a", "b"])).toEqual(["a", "c"]);
+    expect(given(three.slice(0, 2), ["c", "b"])).toEqual(["a", "b"]);
+    expect(given(three.slice(0, 2), ["a"])).toEqual(["a", "b"]);
+    expect(given([{ id: "a" }], ["b", "c"])).toEqual(["a"]);
+  });
+});
+
+it("says the day is the Room's only to a reader whose clock differs", () => {
+  const now = Date.parse("2026-03-04T12:00:00Z");
+  const mine = new Intl.DateTimeFormat().resolvedOptions().timeZone;
+  expect(visitDay("2026-03-11", mine, now)).toBe("Wednesday 11 March");
+  const other = ["Pacific/Kiritimati", "Pacific/Niue"].find((z) => z !== mine)!;
+  expect(visitDay("2026-03-11", other, now)).toBe("Wednesday 11 March (Room time)");
 });

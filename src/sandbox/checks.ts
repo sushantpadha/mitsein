@@ -69,7 +69,13 @@ function things() {
       if (Math.hypot(q.x - s.x, q.y - s.y) > STEP_OFF) out.push(`can't be reached on foot: ${t.label}`);
     }
     // Away, the Merchant's spot holds only its trail, which a floor tap ignores.
-    if (t.id === "merchant" && !el.classList.contains("here")) return out;
+    if (t.id === "merchant" && !el.classList.contains("here")) {
+      const r = el.getBoundingClientRect();
+      if (r.height < 22) out.push(`the Merchant's trail is too small to press: ${Math.round(r.height)} px`);
+      const hit = document.elementsFromPoint(r.x + r.width / 2, r.y + r.height / 2).find((e) => scene.contains(e));
+      if (!el.contains(hit ?? null)) out.push("a press on the Merchant's trail misses it");
+      return out;
+    }
     const b = t.box(c), mid = { x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2 };
     // What a tap there lands on, under any popup. A Character there is selected, which is meant.
     const hit = document.elementsFromPoint(frame.x + mid.x * k, frame.y + mid.y * k).find((e) => scene.contains(e));

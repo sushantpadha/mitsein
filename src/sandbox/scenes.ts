@@ -513,6 +513,11 @@ export const scenes: Scene[] = [
     ...market("merchant-away", "A day the Merchant is away: its trail, and when it comes back", async () => {}, ['[data-thing="merchant"]', ".popup-bubble"]),
     at: "2026-03-06T14:00:00",
   },
+  {
+    // A winter Friday: the trail on snow.
+    ...market("merchant-away-winter", "The Merchant's trail on snow", async () => {}),
+    at: "2026-03-20T14:00:00",
+  },
   { name: "decor-empty", title: "Decorations owned, none placed, and the list of places", people: ["alice", "bob"], build: everyPiece, clicks: ['.tab[data-tab="timer"]', '[data-go="decorate"]', ".popup-modal"] },
   { name: "decor-full", title: "Every Decoration place filled", people: ["alice", "bob"], build: everyPlace },
   {

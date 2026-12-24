@@ -3,9 +3,13 @@
 import { furniture, spriteSize } from "../assets";
 import { floorZ } from "../desk-layout";
 import { h, svg } from "../dom";
-import { longDay } from "../merchant";
+import { client } from "../client";
+import { visitDay } from "../merchant";
 import type { RoomView } from "../view-model";
 import { MERCHANT } from "./layout";
+
+/** The trail's press height in scene px: about 24 CSS px on a 360px phone. */
+const TRAIL_PRESS = 13;
 
 export function merchantSpot(use: () => void) {
   const part = (cls: string, art: string) => h("span", { class: cls }, svg(art));
@@ -21,9 +25,12 @@ export function merchantSpot(use: () => void) {
       const { here, next } = view.merchant;
       const { w, h: hh } = spriteSize(here ? furniture.merchant : furniture.snailTrail);
       const wide = spriteSize(furniture.merchant).w;
-      Object.assign(el.style, { left: `${Math.round(MERCHANT.x - wide / 2)}px`, top: `${MERCHANT.y - hh}px`, width: `${w}px`, height: `${hh}px`, zIndex: String(here ? floorZ(MERCHANT.y) : 1) });
+      // The trail alone would be too small to press; taller, it still ends above where its customer stands.
+      const tall = here ? hh : TRAIL_PRESS;
+      Object.assign(el.style, { left: `${Math.round(MERCHANT.x - wide / 2)}px`, top: `${MERCHANT.y - tall}px`, width: `${w}px`, height: `${tall}px`, zIndex: String(here ? floorZ(MERCHANT.y) : 1) });
       el.classList.toggle("here", here);
-      el.setAttribute("aria-label", here ? "The Merchant, a snail with a shop on its shell" : `A snail's trail. The Merchant comes back ${longDay(next)}`);
+      el.classList.toggle("snow", view.season === "winter");
+      el.setAttribute("aria-label", here ? "The Merchant, a snail with a shop on its shell" : `A snail's trail. The Merchant comes back ${visitDay(next, view.tz, client.now())}`);
     },
   };
 }

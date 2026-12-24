@@ -7,7 +7,7 @@ import { cropOf } from "../content/crops";
 import { itemOf } from "../content/items";
 import type { Want } from "../content/offers";
 import { h, svg } from "../dom";
-import { gives, longDay, type Offer } from "../merchant";
+import { gives, picks, visitDay, type Offer } from "../merchant";
 import type { RoomView } from "../view-model";
 import type { PantryItem } from "./growth";
 import type { Trade } from "./merchant-client";
@@ -33,11 +33,6 @@ export function merchantShop(o: { roomId: string; view(): RoomView | null; name(
 
   /** What fits `want`: oldest first, fish the smallest first. */
   const fitting = (pantry: PantryItem[], want: Want) => pantry.filter((x) => gives(want, x)).sort((a, b) => (a.size ?? 0) - (b.size ?? 0) || a.at - b.at || a.id.localeCompare(b.id));
-  /** What would be given for `want`: what was picked and is still there, else the first `n` that fit. */
-  const chosen = (kind: string, want: Want, n: number, cands: PantryItem[]) => {
-    const mine = picked.get(`${kind} ${want}`);
-    return new Set(mine ? cands.filter((x) => mine.has(x.id)).map((x) => x.id) : cands.slice(0, n).map((x) => x.id));
-  };
 
   const button = (act: string, label: string, onclick: () => void, cls = "btn small", more: Record<string, string> = {}) =>
     h("button", { type: "button", class: cls, "data-act": act, onclick, ...more }, label);
@@ -82,7 +77,7 @@ export function merchantShop(o: { roomId: string; view(): RoomView | null; name(
     const note = notes.get(kind);
     const rows = counted(wants).map(({ want, n }) => {
       const cands = fitting(view.pantry, want);
-      return { want, n, cands, ids: chosen(kind, want, n, cands) };
+      return { want, n, cands, ids: picks(cands, picked.get(`${kind} ${want}`), n) };
     });
     const ids = rows.flatMap((r) => [...r.ids]);
     const missing = rows.filter((r) => r.cands.length < r.n).map((r) => `${r.n - r.cands.length} more ${noun(r.want)}`);
@@ -108,14 +103,15 @@ export function merchantShop(o: { roomId: string; view(): RoomView | null; name(
     const parts: HTMLElement[] = [head, h("p", {}, state)];
     if (note) parts.push(h("p", { role: "status" }, note));
     if (!sold) {
-      const choice = rows.some((r) => r.cands.length > r.n);
+      // Also while picks fall short, so there is always a way to make them up.
+      const choice = rows.some((r) => r.cands.length > r.n || (r.ids.size < r.n && r.ids.size < r.cands.length));
       const open = choice && choosing.has(kind);
       const actions = h("div", { class: "offer-actions" });
       const go = button(`trade-${kind}`, "Trade", () => void trade(kind, ids), ready ? "btn small primary" : "btn small", { "aria-label": `Trade for the ${piece.name}` });
       go.disabled = busy || !ready || !!pending;
       actions.append(go);
       if (choice) {
-        const toggle = () => (choosing.delete(kind) || choosing.add(kind), draw());
+        const toggle = () => (notes.delete(kind), choosing.delete(kind) || choosing.add(kind), draw());
         const more = button(`choose-${kind}`, open ? "Done choosing" : "Choose what to give", toggle, "btn small quiet", { "aria-expanded": String(open) });
         more.disabled = busy;
         actions.append(more);
@@ -124,7 +120,7 @@ export function merchantShop(o: { roomId: string; view(): RoomView | null; name(
       if (open)
         for (const r of rows) {
           const set = new Set(r.ids);
-          const list = itemList(r.cands, { view, name: o.name, pick: { max: r.n, chosen: set, swap: true, onChange: () => (picked.set(`${kind} ${r.want}`, set), draw()) } });
+          const list = itemList(r.cands, { view, name: o.name, pick: { max: r.n, chosen: set, swap: true, onChange: () => (notes.delete(kind), picked.set(`${kind} ${r.want}`, set), draw()) } });
           for (const b of list.querySelectorAll<HTMLElement>("button.item")) b.dataset.act = `${kind}-${b.dataset.act}`;
           parts.push(h("div", { class: "offer-choice", role: "group", "aria-label": `${wantName(r.want)} for the ${piece.name}, choose ${r.n}` }, list));
         }
@@ -144,10 +140,10 @@ export function merchantShop(o: { roomId: string; view(): RoomView | null; name(
     el.replaceChildren(
       ...(here
         ? [
-            h("p", {}, `Here Wednesday and Thursday, then back ${longDay(next)}. Trades come from the Room's Pantry.`),
+            h("p", {}, `Here Wednesday and Thursday, then back ${visitDay(next, view.tz, client.now())}. Trades come from the Room's Pantry.`),
             ...(offers.length ? offers.map((x) => offer(view, x)) : [h("p", {}, "The Room already has everything I carry. See you next week.")]),
           ]
-        : [h("p", {}, `The Merchant has moved on. It comes back ${longDay(next)}.`)]),
+        : [h("p", {}, `The Merchant has moved on. It comes back ${visitDay(next, view.tz, client.now())}.`)]),
       ...(offers.some((x) => x.owner) && !pending ? [button("decorate", "Decorate", o.decorate, "btn small primary")] : []),
     );
     if (inside) focus(held!.dataset.act ?? "");

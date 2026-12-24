@@ -1,9 +1,10 @@
 // The Merchant: when it visits and what it offers, worked out from the Room, the date and what the Room owned before
 // the visit, so every Member sees the same and nothing is stored. Pure, and in the main bundle (the view model).
-import { addDays, dayOf, hash, seasonOf, weekday, weekKey, type Season, type Weekday } from "./calendar";
+import { addDays, dayOf, hash, seasonOf, weekday, weekKey, zoneOr, type Season, type Weekday } from "./calendar";
 import { cropOf, seedsIn } from "./content/crops";
 import { merchantKinds } from "./content/decorations";
 import { asks, type Want } from "./content/offers";
+import { countsAsFish } from "./content/fish";
 import { isDish } from "./content/recipes";
 
 export const VISIT_DAYS: Weekday[] = ["wed", "thu"];
@@ -29,7 +30,7 @@ export interface MerchantView {
 type Item = { kind: string; size?: number };
 /** Whether `item` is what `want` asks for. A fish has a size; a crop or a Dish never does. */
 export function gives(want: Want, { kind, size }: Item): boolean {
-  if (want === "fish" || size !== undefined) return want === "fish" && size !== undefined;
+  if (want === "fish" || size !== undefined) return want === "fish" && size !== undefined && countsAsFish(kind);
   if (want === "dish") return isDish(kind);
   const crop = cropOf(kind);
   return !!crop && (want === "crop" || (want === "flower" ? !!crop.flower : want === kind));
@@ -76,6 +77,22 @@ export function merchantOn(roomId: string, day: string, tz: string, owned: Recor
   return { here, next, offers: offersFor(roomId, week, free).map((o) => (owned[o.kind] ? { ...o, owner: owned[o.kind].by } : o)) };
 }
 
+/**
+ * The ids to give for a want of `n`, out of `fitting` (the default first): what was `picked` and is still there. Unset,
+ * or once a pick has been used by someone, or with nothing to choose between, the default fills up to `n`.
+ */
+export function picks(fitting: { id: string }[], picked: Set<string> | undefined, n: number): Set<string> {
+  const ids = fitting.map((x) => x.id);
+  const kept = ids.filter((id) => picked?.has(id));
+  const fill = !picked || kept.length < picked.size || ids.length <= n;
+  return new Set(fill ? [...kept, ...ids.filter((id) => !picked?.has(id))].slice(0, n) : kept);
+}
+
 /** "Wednesday 30 December". */
 export const longDay = (day: string) =>
   new Date(`${day}T00:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).replace(",", "");
+/** `longDay`, saying whose time it is when the reader's clock differs from the Room's (zone `tz`). */
+export function visitDay(day: string, tz: string, now: number) {
+  const clock = (timeZone?: string) => new Date(now).toLocaleString("en-US", { timeZone });
+  return `${longDay(day)}${clock(zoneOr(tz)) === clock() ? "" : " (Room time)"}`;
+}

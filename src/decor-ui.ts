@@ -3,7 +3,7 @@
 import { client } from "./client";
 import { decorArt } from "./content/decor-art";
 import { decorationOf, type Slot } from "./content/decorations";
-import { longDay } from "./merchant";
+import { visitDay } from "./merchant";
 import { decorPlaces, fitting, inSight, placeBox, standsAtPlace } from "./decor";
 import { h, svg } from "./dom";
 import type { Popup, Popups } from "./popup";
@@ -151,7 +151,7 @@ export function decorUi(o: DecorUiOptions) {
               }),
             ),
           ]),
-          h("p", {}, view.merchant.here ? "The Merchant is in the Garden today." : `The Merchant next comes on ${longDay(view.merchant.next)}.`),
+          h("p", {}, view.merchant.here ? "The Merchant is in the Garden today." : `The Merchant next comes on ${visitDay(view.merchant.next, view.tz, client.now())}.`),
         ],
       }),
     );

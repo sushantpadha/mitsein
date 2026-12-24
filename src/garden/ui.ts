@@ -11,7 +11,7 @@ import type { Thing } from "../things";
 import type { RoomView } from "../view-model";
 import { standsAt } from "./chores";
 import { merchantShop } from "./merchant-ui";
-import { longDay } from "../merchant";
+import { visitDay } from "../merchant";
 import { namer, signText } from "./names";
 import { PANTRY_CAP, plotName, STAGES, type PantryItem, type PlotView } from "./growth";
 
@@ -225,7 +225,7 @@ export function gardenUi(o: GardenUiOptions) {
       return show((onclose) => o.popups.modal({ title: "Merchant", content: shop.el, onclose }), shop.draw);
     }
     const body = h("div", { class: "popup-list pond-sign", tabindex: -1, role: "group", "aria-label": "Snail's trail" });
-    const text = () => (o.view()!.merchant.here ? "The Merchant has arrived." : `A snail's trail. The Merchant comes Wednesday and Thursday: next on ${longDay(o.view()!.merchant.next)}.`);
+    const text = () => (o.view()!.merchant.here ? "The Merchant has arrived." : `A snail's trail. The Merchant comes Wednesday and Thursday: next on ${visitDay(o.view()!.merchant.next, o.view()!.tz, client.now())}.`);
     const draw = live(body, text, () => [h("p", {}, text())]);
     draw();
     show((onclose) => o.popups.bubble({ target: o.target("merchant"), label: "The Merchant", content: body, onclose, focus: body }), () => draw());

@@ -776,6 +776,7 @@ button.bubble { cursor: pointer; box-shadow: 0 0 0 1px var(--accent); }
 .merchant-snail { opacity: 0; visibility: hidden; translate: -8px 0; pointer-events: none; }
 .merchant.here .merchant-snail { opacity: 1; visibility: visible; translate: none; pointer-events: auto; }
 .merchant.here .merchant-trail { opacity: 0; }
+.merchant.snow .merchant-trail { filter: brightness(.6) saturate(1.6); }
 .merchant-eyes { position: absolute; right: 0; top: 4px; animation: merchant-nod 4s steps(1) infinite; }
 @keyframes merchant-nod { 0%, 70% { translate: 0 0; } 75%, 90% { translate: 0 1px; } }
 @media (prefers-reduced-motion: no-preference) {
@@ -783,7 +784,7 @@ button.bubble { cursor: pointer; box-shadow: 0 0 0 1px var(--accent); }
   .merchant-trail { transition: opacity 1s; }
 }
 @media (prefers-reduced-motion: reduce) { .merchant-eyes { animation: none; } }
-.merchant-shop { width: min(44ch, 100%); }
+.merchant-shop { width: 100vw; max-width: 100%; }
 .merchant-shop p { margin: 4px 0; }
 .offer { border-top: 2px solid var(--ink-soft); padding: 6px 0; }
 .offer .plot-head { display: flex; align-items: center; gap: 8px; }

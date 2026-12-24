@@ -40,6 +40,8 @@ export type FishKind = keyof typeof fish;
 
 /** Undefined for a kind this build doesn't know. */
 export const fishOf = (kind: string): Fish | undefined => (Object.hasOwn(fish, kind) ? (fish as Record<string, Fish>)[kind] : undefined);
+/** Whether `kind` does for "any fish", in the pot and with the Merchant: the old boot doesn't. */
+export const countsAsFish = (kind: string) => !!fishOf(kind) && kind !== "old-boot";
 
 export interface Water {
   season: Season;

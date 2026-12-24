@@ -683,6 +683,8 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     let shown = devHolds ? devHolds(view) : view;
     if (import.meta.env.DEV) shown = angler?.overlay(shown) ?? shown;
     onScreen = shown;
+    // So "Go to" and taps near it know a Merchant `?edit` holds.
+    if (import.meta.env.DEV) view.merchant = shown.merchant;
     sounds.weather(!document.hidden || pip ? shown.weather : null);
     scene.update(shown, sel, now);
     strip.update(view, sel, now);
