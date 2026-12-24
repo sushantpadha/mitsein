@@ -11,12 +11,13 @@ All notable changes to Mitsein are recorded here. The format follows [Keep a Cha
 - **Arcade:** a penalty shootout between two teams, from the Arcade's "Choose a minigame" list. Pick Red or Blue in the lobby, with at least one Member each (uneven teams are fine). The kicker picks where to aim and stops a power meter; a keeper from the other team picks where to dive, and both show at once. Each team kicks 3 a round, a level round gets one more kick each, and the first to win 2 rounds wins. Anyone else on a Break can pick it to watch. A Member who starts a Focus or goes Offline for about 20 seconds is skipped, and a team left with nobody ends the match with no winner. Works with touch and with the arrow keys and Space, and has its own sounds in Effects.
 - **Arcade:** Pool, eight ball for two teams on one table, from the Arcade's "Choose a minigame" list. Red and Blue have solids and stripes, a foul gives the other team the white ball anywhere, and clearing your group then potting the 8 ball wins. One game is the match. Aim with the mouse or a finger, then hold the strength slider and let go at the right moment: it swings fast. Keys work too (arrows, Space). The table is bigger, and stands upright on a phone. The shooter's screen works out the roll and every screen shows that result. Sounds are in Effects.
 
-- **A bell in the top bar** lists the last 20 things sent to you this session (who, what, when), and any Action still waiting for your Reaction, with a React button. A dot on the bell shows something new and clears when you open it. In a Focus there is only the dot.
+- **A bell in the top bar** lists the last 20 things sent to you this session (who, what, when), and any Action still waiting for your Reaction, with a React button. The bell turns gold with a red count when something is new, and clears when you open it. In a Focus there is only the dot.
 - **Tap a friend's Character** to open the send menu on them, with everything the Send tab can send them. The side panel folds away while the menu is open. It starts no walk, works by keyboard and on a phone, and closes with Escape.
 
 ### Changed
 
 - The side panel is about 10% wider on desktop.
+- The Send tab has the same small icons and tight rows as the menu on a friend's Character.
 - The Press Start 2P font is gone. Anyone who had picked it gets m6x11, and so does the logo.
 - The text bubble that floated over a Character with an unreacted Action is gone; the bell has it. The heart, hug or drink still flies and pops on the Characters.
 - The shootout and Pool share the lobby, scoreboard, winner screen and the code that keeps a stuck turn moving. The shootout looks and plays the same.

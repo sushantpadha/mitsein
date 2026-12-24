@@ -1115,8 +1115,12 @@ html.page-hidden .wx-cloud { animation: none; }
 
 
 /* The bell in the top bar, and what it lists (inbox.ts `sentCard`). */
-.bell { position: relative; }
-.bell > .dot { position: absolute; top: 1px; right: 1px; margin: 0; width: 7px; height: 7px; border: 1px solid var(--frame); }
+.bell { position: relative; overflow: visible; }
+.bell > svg { display: block; }
+.bell:not(.unread) > svg + svg, .bell.unread > svg:first-child { display: none; }
+/* A count in a red badge; in a Focus it is empty, so only a dot. */
+.bell > .dot { position: absolute; top: -7px; right: -9px; margin: 0; width: auto; min-width: 16px; height: 16px; padding: 0 3px; background: #c8232c; color: #fff; border: 1px solid var(--frame); font-size: 16px; line-height: 18px; text-align: center; }
+.bell > .dot:empty { top: -4px; right: -4px; min-width: 10px; height: 10px; padding: 0; }
 .bell.unread > .dot { display: block; }
 .sent { width: min(280px, 100%); }
 .sent-list { max-height: 220px; overflow-y: auto; margin-bottom: 0; }
@@ -1128,12 +1132,13 @@ html.page-hidden .wx-cloud { animation: none; }
 .send-menu { width: min(300px, calc(100vw - 32px)); }
 /* Short, so it fits above or below a Character even on a phone. The title says who it is for. */
 .send-menu .panel-section > h2, .send-menu .panel-section > h2 + p, .send-menu .divider { display: none; }
-.send-menu .action-grid { gap: 2px; margin-bottom: 6px; }
-.send-menu .btn.action { padding: 3px 2px; gap: 3px; }
-.send-menu .btn.action .icon svg { width: 16px; height: 16px; }
-.send-menu .row { gap: 4px; margin-bottom: 4px; }
-.send-menu .panel-section .row.row.row:not(:has(> :not(.btn.small, .label))) { grid-template-columns: repeat(3, 1fr); }
-.send-menu .row > .btn { min-width: 0; padding-inline: 2px; }
+/* The same compact buttons in the menu and in the Send tab. */
+.send-panel .action-grid { gap: 2px; margin-bottom: 6px; }
+.send-panel .btn.action { padding: 3px 2px; gap: 3px; }
+.send-panel .btn.action .icon svg { width: 16px; height: 16px; }
+.send-panel .row { gap: 4px; margin-bottom: 4px; }
+.send-panel .row.row.row:not(:has(> :not(.btn.small, .label))) { grid-template-columns: repeat(3, 1fr); }
+.send-panel .row > .btn { min-width: 0; padding-inline: 2px; }
 .send-menu .muted { margin: 2px 0; }
 /* That one is about me, not them; the Send tab has it. */
 .send-menu [data-serve="self"] { display: none; }
