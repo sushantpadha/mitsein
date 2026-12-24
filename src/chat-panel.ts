@@ -22,7 +22,7 @@ export function chatPanel(roomId: string, me: string, onUnread: (on: boolean) =>
   let selectorKey = "";
   let listKey = "";
 
-  const empty = h("p", { class: "muted" }, "Chat opens when someone joins.");
+  const empty = h("p", { class: "muted" }, "You can chat here as soon as a friend joins.");
   const selector = h("div", { class: "chat-tabs", role: "tablist", "aria-label": "Chats" });
   const list = h("ol", { class: "chat-list", "aria-live": "polite" });
   const input = h("input", { class: "input", maxLength: CHAT_MAX, "aria-label": "Message", autocomplete: "off" });

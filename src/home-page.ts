@@ -3,16 +3,12 @@ import { h } from "./dom";
 import { demoRoom } from "./demo-room";
 
 const FEATURES = [
-  "Leave it open while you work: being there is enough. The rest is optional.",
-  "Make a Room and invite up to three people with a link.",
-  "Pick a cat, a dog or an octopus, with a colour and a few accessories.",
-  "See who's around, who's focusing and who's taking a break.",
-  "Send a smile or a heart, or walk over for a hug.",
-  "Refill each other's Mugs and Water Bottles.",
-  "Take breaks together on the Couch, or kick a ball around.",
-  "Chat one to one, or all together.",
-  "Keep your own focus timer.",
-  "Switch between a few cozy themes.",
+  "Make a room and invite up to three friends with a link.",
+  "Pick a cat, a dog or an octopus, and dress it up a little.",
+  "Work side by side with a shared Focus timer, and see who's around.",
+  "Take your breaks together: play at the Arcade, sit on the Couch or go fishing.",
+  "Grow a garden, look after a small farm and cook over the campfire.",
+  "Send a friend a heart, bring them a coffee or walk over for a hug.",
 ];
 
 export function homePage(start: () => void) {
@@ -26,13 +22,14 @@ export function homePage(start: () => void) {
       "section",
       { class: "home-list frame", "aria-labelledby": "home-what" },
       h("h2", { id: "home-what" }, "What you can do here"),
+      h("p", {}, "Spend the day with your friends, even when you're all in different cities. Up to four of you share a cozy room where you can get your work done and take your breaks together."),
       h("ul", {}, ...FEATURES.map((f) => h("li", {}, f))),
     ),
     h(
       "div",
       { class: "home-end" },
       h("button", { class: "btn primary home-cta", onclick: start }, "Sign in with Google"),
-      h("p", { class: "muted" }, "You're very welcome to come in. It's free, and it installs on your phone too."),
+      h("p", { class: "muted" }, "Come on in. It's free, and you can install it on your phone too."),
     ),
   );
   return { el, stop: demo.stop };

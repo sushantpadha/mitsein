@@ -109,6 +109,6 @@ export function sentCard(items: readonly SentItem[], waiting: Bundle[], members:
         )
       : waiting.length
         ? null
-        : h("p", { class: "muted" }, "Nothing sent to you yet this session."),
+        : h("p", { class: "muted" }, "Nothing here yet. Whatever your friends send you will show up here."),
   );
 }

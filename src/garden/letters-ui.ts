@@ -76,7 +76,7 @@ export function lettersUi(o: LettersUiOptions) {
         const write = h("button", { type: "button", class: "btn primary", "data-act": "write", disabled: alone, onclick: () => compose() }, "Write a Letter");
         return [
           write,
-          ...(alone ? [h("p", {}, "There's nobody else here to write to yet.")] : []),
+          ...(alone ? [h("p", {}, "There's nobody to write to yet. Invite a friend and you can send them a Letter.")] : []),
           ...(coming.length ? [h("h3", {}, "On the way"), h("ul", {}, ...coming.map((l) => h("li", {}, `From ${name(l.from)}, opens ${time(l.opensAt)}`)))] : []),
           ...(arrived.length
             ? [

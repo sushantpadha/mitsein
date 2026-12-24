@@ -227,9 +227,9 @@ function accessibilitySection(): Panel {
     el: section(
       "Accessibility",
       h("label", { class: "check" }, glow, " Highlight things you can use"),
-      h("p", { class: "muted" }, "What you can use right now glows, with a slow pulse (steady if your device asks for less motion). Saved on this device."),
+      h("p", { class: "muted" }, "Adds a soft, slow glow to everything you can use right now. This setting stays on this device."),
       h("label", { class: "check" }, easy, " Easy catch"),
-      h("p", { class: "muted" }, "A wider net, slower fish and more time, for the same fish. Saved on this device."),
+      h("p", { class: "muted" }, "Gives you a wider net, slower fish and more time. You can still catch all the same fish. This setting stays on this device."),
     ),
     update: () => void ((easy.checked = easyCatch()), (glow.checked = glowOn())),
   };
@@ -279,7 +279,7 @@ function soundsSection(): Panel {
       "Sounds",
       h("div", { class: "row" }, h("span", { class: "label" }, "Volume"), volume),
       h("div", { class: "row", role: "group", "aria-label": "Sound groups" }, ...groupBtns),
-      h("div", { class: "row" }, next, h("span", { class: "muted" }, "The music plays by itself during your Focus. Play or pause any time with the button on the Room.")),
+      h("div", { class: "row" }, next, h("span", { class: "muted" }, "Music starts by itself when your Focus does. You can play or pause it any time with the button in the Room.")),
       h("details", { class: "advanced" }, h("summary", {}, "Advanced: each effect"), h("div", { class: "sound-list" }, ...effects.map((e) => h("div", { class: "sound-row" }, e.toggle, e.play)))),
   );
   return {
@@ -429,7 +429,7 @@ export function sendPanel(ctx: RoomContext): Panel {
       to = ctx.target();
       sameDrink = view.members.find((m) => m.uid === to)?.mug.drink ?? "coffee";
       const name = view.members.find((m) => m.uid === to)?.name;
-      heading.textContent = name ? `To ${name}` : view.members.length < 2 ? "Invite someone to send them Actions." : "Tap a Member to choose who to send to.";
+      heading.textContent = name ? `To ${name}` : view.members.length < 2 ? "Invite a friend, and you can send them things from here." : "Tap a friend to choose who to send something to.";
       for (const b of buttons) {
         b.disabled = !name;
         b.setAttribute("aria-label", name ? `Send ${actionArt[b.dataset.kind!].label} to ${name}` : actionArt[b.dataset.kind!].label);
@@ -566,7 +566,7 @@ export function timerPanel(ctx: RoomContext): Panel {
         if (t.phase === "break" && id !== "refill" && id !== "water" && id !== "decorate") b.setAttribute("aria-pressed", String(b.dataset.go === here));
         else b.removeAttribute("aria-pressed");
       });
-      goNote.textContent = t.phase === "focus" ? "In a Focus you can only refill and play music." : "Couch, Football, Arcade, Pond and Campfire start a Break.";
+      goNote.textContent = t.phase === "focus" ? "During a Focus you can refill your drink and play music. The rest opens up on your Break." : "Going to the Couch, Football, Arcade, Pond or Campfire starts your Break.";
       goNote.hidden = t.phase === "break";
       if (workingOn.ownerDocument.activeElement !== workingOn) workingOn.value = me.workingOn ?? "";
       // Together time: my Focus overlapping the others', since Monday.
@@ -574,7 +574,7 @@ export function timerPanel(ctx: RoomContext): Panel {
       week.hidden = !others.length;
       const now = client.now();
       const together = togetherTime(view.focusSpans[me.uid] ?? [], Object.fromEntries(others.map((m) => [m.uid, view.focusSpans[m.uid] ?? []])), weekStart(now), now);
-      weekTotal.textContent = together.total ? `Focused together: ${hoursText(together.total)}` : "No Focus together yet this week.";
+      weekTotal.textContent = together.total ? `Focused together: ${hoursText(together.total)}` : "You haven't focused together yet this week.";
       const lines = together.total ? others.map((m) => `with ${m.name}: ${hoursText(together.withEach[m.uid] ?? 0)}`) : [];
       if (lines.join("|") !== [...weekEach.children].map((li) => li.textContent).join("|")) weekEach.replaceChildren(...lines.map((l) => h("li", {}, l)));
       for (const [input, v] of [[focusLen, t.focusMin], [breakLen, t.breakMin]] as const) if (input.ownerDocument.activeElement !== input) input.value = String(v);

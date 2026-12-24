@@ -31,15 +31,15 @@ export const welcome = {
 
 /** The basics, about a minute. */
 export const basicsSteps: Step[] = [
-  { target: "desk", text: "This is you, at your Desk. Leaving the page open already counts as being here." },
-  { target: "tab-timer", text: "To work together, open Timer and press Start Focus, or join someone's. It's quiet until the time is up, then your Break starts." },
-  { target: "couch", text: "On a Break, tap the floor to walk there. Tap a thing, like the Couch, to use it." },
+  { target: "desk", text: "This is you, at your own Desk. Keep the page open while you get on with your day, and your friends will see you're around." },
+  { target: "tab-timer", text: "When you're ready to work, open Timer and start a Focus, or join a friend's. Things stay quiet until the time is up, and then your Break begins." },
+  { target: "couch", text: "On a Break you're free to wander. Tap the floor to walk there, or tap something, like the Couch, to use it." },
   {
     target: "strip",
-    text: "Tap a friend's Character to open a menu: a Heart, a Hug or a fresh drink.",
-    alone: { target: "gear", text: "Nobody else is here yet. Your invite link is in Settings, under Room. Send it to a friend." },
+    text: "Tap a friend's Character to send them a Heart, a Hug or a fresh drink.",
+    alone: { target: "gear", text: "It's just you for now. You'll find your invite link in Settings, under Room. Send it to a friend and they can come and join you." },
   },
-  { target: "music", text: "Music plays or pauses here, just for you. The ? at the top has everything else." },
+  { target: "music", text: "Play or pause the music here. It only changes what you hear. And if you ever wonder how something works, the ? at the top has the answer." },
 ];
 
 const hen = animals.find((a) => a.species === "hen")!.id;
@@ -47,38 +47,38 @@ const hen = animals.find((a) => a.species === "hen")!.id;
 /** One walkthrough for each section of the guide, by its title. */
 export const walkthroughs: Record<string, Step[]> = {
   "Focus together": [
-    { target: "tab-timer", text: "Set your own Focus and Break lengths here. Joining someone shares their end time." },
-    { target: "strip", text: "Tap a friend's Character, then Follow, to join their Focus and Breaks and go where they go." },
+    { target: "tab-timer", text: "Choose how long your Focus and Break last. If you join a friend, you'll both finish at the same time." },
+    { target: "strip", text: "Want to do whatever a friend is doing? Tap their Character and choose Follow. You'll join their Focus and Breaks, and go where they go." },
   ],
   "Small gestures": [
-    { target: "tab-send", text: "Tap a friend's Character, or pick one here, then send a Smile, a Heart or a Marshmallow. For a Kiss, a Hug or a fresh drink, your Character walks over." },
-    { target: "bell", text: "The bell lists what friends sent you this session, and anything waiting for your Reaction. It turns gold when there's something new." },
-    { target: "refill", text: "Tap your Mug or Water Bottle to sip. The Refill Machine and the Water Station fill them up." },
+    { target: "tab-send", text: "Pick a friend and send them a Smile, a Heart or a Marshmallow. For a Kiss, a Hug or a fresh drink, your Character walks over to them." },
+    { target: "bell", text: "Whatever your friends send you is kept here, so you can look when you have a moment. The bell turns gold when there's something new." },
+    { target: "refill", text: "Tap your Mug or Water Bottle to take a sip. When it runs low, fill it up here or at the water station." },
   ],
   "Breaks and minigames": [
-    { target: "couch", text: "Tap a thing in the Room to spend your Break there. The Couch is for sitting down together." },
-    { target: "football", text: "Tap the Football to kick it." },
-    { target: "arcade", text: "The Arcade has four minigames: the Tower, Desk Hop, Pool and a penalty shootout. Play alone or with whoever joins." },
+    { target: "couch", text: "Tap a thing in the Room to spend your Break there. The Couch is a nice place to sit down together." },
+    { target: "football", text: "Give the Football a tap to kick it around the Room." },
+    { target: "arcade", text: "The Arcade has four minigames: the Tower, Desk Hop, Pool and a penalty shootout. Your friends can join in or watch." },
   ],
   Growing: [
-    { target: "plot-1", text: "Tap an empty Plot and pick a seed. Seeds are free, and nothing ever wilts." },
-    { target: "pantry", text: "Crops grow while everyone focuses. Ripe ones wait to be harvested into the Pantry, which you all share." },
+    { target: "plot-1", text: "Tap an empty Plot and pick a seed to plant. Seeds are free, and nothing you grow will ever wilt." },
+    { target: "pantry", text: "Your crops grow while anyone in the Room focuses. Once they're ripe, harvest them into the Pantry, which you all share." },
   ],
   "The Farm": [
-    { target: `animal-${hen}`, text: "Walk near and the animals come over. Tap one to Pet it, or throw it a ball." },
-    { target: "garden-gate", text: "They grow while the Room focuses, then bring eggs, milk or wool for the Pantry. This Gate leads back to the Garden." },
+    { target: `animal-${hen}`, text: "Walk close and the animals will come over to see you. Tap one to Pet it, or throw it a ball." },
+    { target: "garden-gate", text: "The animals grow up as your Room focuses, and then they give you eggs, milk and wool. When you're done visiting, this Gate takes you back to the Garden." },
   ],
-  Fishing: [{ target: "pond", text: "On a Break, press Cast and wait. When something bites, tap while the fish is over the light patch. If it gets away, you lose nothing." }],
+  Fishing: [{ target: "pond", text: "Press Cast and wait for a bite. Then tap whenever the fish swims over the light patch to pull it in. If it gets away, you can always cast again." }],
   Cooking: [
-    { target: "campfire", text: "Put two or three things from the Pantry in the pot. The order doesn't matter, and any other mix makes a Mystery stew." },
-    { target: "pantry", text: "Serve a Dish to a friend's Desk from Send, or eat it yourself." },
+    { target: "campfire", text: "Put two or three things from the Pantry into the pot and see what you get. Try different mixes to discover new recipes." },
+    { target: "pantry", text: "Your finished Dish is kept in here. Serve it at a friend's Desk from Send, or enjoy it yourself." },
   ],
-  Letters: [{ target: "mailbox", text: "Write to someone here, and tuck in something from the Pantry if you like. Only they can read it, and it opens later." }],
+  Letters: [{ target: "mailbox", text: "Write a friend a Letter, and tuck in something from the Pantry if you like. They can open it in the morning, and only they can read it." }],
   "The Merchant and Decorations": [
-    { target: "merchant", text: "The Merchant visits on Wednesdays and Thursdays. Trade things from the Pantry for pieces to decorate with." },
-    { target: "tab-timer", text: "Once the Room owns a piece, Go to: Decorate in Timer puts it up or takes it down. Pieces are never lost." },
+    { target: "merchant", text: "The Merchant is a snail with a shop on its shell. It visits on Wednesdays and Thursdays and trades decorations for things from your Pantry." },
+    { target: "tab-timer", text: "To put your decorations up, open Timer and choose Go to: Decorate. The Room keeps every piece, so you can change your mind any time." },
   ],
-  "Seasons and festivals": [{ target: "festival", text: "Each weekend is a festival. Each of you can take part once, any time that weekend, and the Room gets a keepsake." }],
-  "The Collection": [{ target: "book", text: "The tome shows every crop, fish and Dish the Room has found, who found each first, and hints for the rest." }],
-  "Making it yours": [{ target: "gear", text: "Settings: your Character, the Room's theme, sounds, fonts and text size, your birthday, and alerts." }],
+  "Seasons and festivals": [{ target: "festival", text: "There's a festival in the Garden every weekend. Come by whenever suits you and take part, and the Room gets a keepsake to remember it by." }],
+  "The Collection": [{ target: "book", text: "This tome remembers every crop, fish and Dish you've found together, and who found each one first. It has hints for the ones still out there." }],
+  "Making it yours": [{ target: "gear", text: "Make yourself at home. In Settings you can change your Character, the Room's theme, the sounds and the text, and add your birthday." }],
 };

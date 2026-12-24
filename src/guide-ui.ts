@@ -19,6 +19,6 @@ export const guide = (show?: Show) =>
     h("h3", {}, basics.title),
     ...points(basics, show),
     h("h3", {}, "Side quests"),
-    h("p", {}, "All optional, in any order. Open what sounds fun."),
+    h("p", {}, "There's plenty more to do here. Try whatever sounds fun, in any order you like."),
     ...quests.map((t) => h("details", {}, h("summary", {}, t.title), ...points(t, show))),
   );

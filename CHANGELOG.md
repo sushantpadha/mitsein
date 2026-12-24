@@ -16,6 +16,7 @@ All notable changes to Mitsein are recorded here. The format follows [Keep a Cha
 
 ### Changed
 
+- The guide, the walkthroughs, the home page and many notes are rewritten in a friendlier, plainer voice.
 - **Easier to read:** cream paper with darker text by day and a deeper night, one more pixel between letters, and more room between lines.
 - The side panel is about 10% wider on desktop.
 - The Send tab has the same small icons and tight rows as the menu on a friend's Character.
