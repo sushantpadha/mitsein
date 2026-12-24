@@ -19,7 +19,8 @@ import type { RawTurn } from "../shootout/play";
 import type { BreakActivity } from "../timers";
 import type { ForcedFish } from "../garden/fishing-ui";
 import { playOut, redScores } from "../shootout/sim";
-import { act as poolAct, playOut as poolPlayOut, redPots } from "../pool/sim";
+import { groupLeft, type Standing as StandingNow } from "../pool/play";
+import { bothPlay, playOut as poolPlayOut, playUntil as poolPlayUntil, redPots } from "../pool/sim";
 
 /** Marks sandbox code, so `scripts/doctor.sh` can check it isn't in a production build. */
 export const SANDBOX_MARKER = "mitsein-sandbox";
@@ -944,7 +945,7 @@ export const scenes: Scene[] = [
   { name: "pool-lobby", title: "Pool: the lobby, Red and Blue with one watching", people: ["alice", "bob", "cara", "dev"], build: (s) => poolTeams(s, ["alice", "cara"], ["bob"]), clicks: POOL_GO },
   {
     name: "pool-aim",
-    title: "Pool: your shot, aimed with the arrow keys, the guide line showing the first ball",
+    title: "Pool: the table is open and it is your shot, aimed with the arrow keys; no line shows where it hits",
     people: ["alice", "bob", "cara"],
     async build(s) {
       await poolTeams(s, ["alice", "cara"], ["bob"]);
@@ -953,19 +954,23 @@ export const scenes: Scene[] = [
     clicks: POOL_GO,
     keys: ["ArrowRight", "ArrowRight", "ArrowUp", "ArrowUp"],
   },
-  {
-    name: "pool-potted",
-    title: "Pool: three shots in, balls potted and the table spread, Bob to shoot",
-    people: ["alice", "bob", "cara"],
-    async build(s) {
+  ...(
+    [
+      ["pool-groups", "Pool: mid-game, each team has a group and balls left", (st: StandingNow, n: number) => !st.open && n >= 8],
+      ["pool-in-hand", "Pool: after a foul, the white ball in hand", (st: StandingNow, n: number) => !st.open && n >= 5 && st.inHand],
+      ["pool-eight", "Pool: one team is down to the 8 ball", (st: StandingNow) => !st.open && (groupLeft(st, "red")?.length === 0 || groupLeft(st, "blue")?.length === 0)],
+    ] as const
+  ).map(([name, title, done]) => ({
+    name,
+    title,
+    people: ["alice", "bob", "cara"] as Name[],
+    async build(s: Stage) {
       await poolTeams(s, ["alice", "cara"], ["bob"]);
       await s.people.alice.client.startPool(s.roomId, allHere);
-      const all = Object.values(s.people);
-      // Red pots what it can, blue creeps; two red shots and one blue one.
-      for (let i = 0; i < 3; i++) for (const p of all) if (await poolAct(p, s.roomId, allHere, redPots)) break;
+      await poolPlayUntil(Object.values(s.people), s.roomId, allHere, bothPlay, done);
     },
     clicks: POOL_GO,
-  },
+  })),
   {
     name: "pool-winner",
     title: "Pool: the winner screen, Red over Blue",

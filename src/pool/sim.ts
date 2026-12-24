@@ -78,6 +78,8 @@ export const wobbly = (skill: Skill): Choose => (s, me) => bestPlan(s, me, skill
 /** A creeping shot at nothing: it hits no ball, so it is a foul every time. */
 export const creeps: Choose = (s) => ({ aim: { ang: 1800, pw: 1 }, ...(standingOf(s).inHand ? { cue: { ...TUNING.cue } } : {}) });
 /** Red plays properly (a little off); blue creeps and fouls. */
+/** Both teams play the same careful way. */
+export const bothPlay: Choose = (s, me) => bestPlan(s, me, { ang: 12, pw: 8, seed: 11 + shotsOf(s).length });
 export const redPots: Choose = (s, me) => (s.teams?.[me] === "red" ? bestPlan(s, me, { ang: 12, pw: 8, seed: 3 }) : creeps(s, me));
 export const bluePots: Choose = (s, me) => (s.teams?.[me] === "blue" ? bestPlan(s, me, { ang: 12, pw: 8, seed: 5 }) : creeps(s, me));
 
@@ -119,4 +121,16 @@ export function simulate(teams: Record<string, "red" | "blue">, choose: Choose):
     if (winner) return { state: s, winner, shots: k + 1 };
   }
   return { state: s, winner: null, shots: shotsOf(s).length };
+}
+
+/** Everyone takes turns until `done` says the table looks as wanted (or the match ends first). */
+export async function playUntil(people: Player[], roomId: string, available: Available, choose: Choose, done: (st: ReturnType<typeof standingOf>, shots: number) => boolean, max = 300): Promise<RawPool> {
+  for (let i = 0; i < max; i++) {
+    const s = await stateOf(people[0], roomId);
+    if (s.phase === "over" || done(standingOf(s), shotsOf(s).length)) return s;
+    let did = false;
+    for (const p of people) if (!did) did = await act(p, roomId, available, choose);
+    if (!did) throw new Error("stuck");
+  }
+  throw new Error("never got there");
 }
