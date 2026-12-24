@@ -23,6 +23,7 @@ All notable changes to Mitsein are recorded here. The format follows [Keep a Cha
 - Decorations: nine places in the Room and the Garden, and one on each Desk, for pieces the Room owns (wall pieces, rugs, lamps, Garden and Desk pieces). Use "Go to: Decorate", or tap a wall, lamp or Garden piece, to choose or take down; taking down keeps the piece. A Room gets pieces in a later update.
 - Eight seasonal crops, two each season beside carrot, tomato and sunflower: strawberry and tulip in spring, corn and blueberry in summer, pumpkin and grapes in autumn, snowdrop and leek in winter. What is planted keeps growing when the season turns.
 - Cooking at the Campfire, on a Break: put two or three things from the Pantry in the pot, in any order, and get a Dish. Twelve recipes, and a Mystery Stew for any other mix. Recipes the Room has found are listed, with the ones you can make now marked; Dishes have their own part of the Collection. Others see you stirring.
+- Serve a Dish: carry one from the Pantry to someone's Desk (Send, "Serve"), whether they are Online, Away or Offline, or serve yourself. They eat it in three bites, on their own as they sit there or by tapping it, and a Desk takes the next one when it is gone.
 
 ### Changed
 

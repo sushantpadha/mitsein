@@ -330,7 +330,7 @@
           ],
           "$eventId": {
             ".write": "auth != null && root.child('rooms').child($roomId).child('members').child(auth.uid).exists() && ((!data.exists() && newData.child('from').val() == auth.uid) || (!newData.exists() && data.child('at').val() < now - 604800000))",
-            ".validate": "newData.child('from').val() == auth.uid && ($eventId.length != 22 || !$eventId.endsWith('_r') || newData.child('type').val() == 'reaction') && newData.hasChildren(['type', 'from', 'to', 'kind', 'at']) && newData.child('to').val() != auth.uid && newData.parent().parent().child('members').child(newData.child('to').val()).exists() && (newData.child('type').val() == 'action' ? !newData.hasChild('replyTo') : newData.child('type').val() == 'physical' ? (!newData.hasChild('replyTo') && (newData.child('kind').val().beginsWith('fill-') || newData.parent().parent().child('connections').child(newData.child('to').val()).exists())) : (newData.child('type').val() == 'reaction' && $eventId == newData.child('replyTo').val() + '_r' && root.child('rooms').child($roomId).child('events').child(newData.child('replyTo').val()).child('type').val() == 'action' && root.child('rooms').child($roomId).child('events').child(newData.child('replyTo').val()).child('to').val() == auth.uid && root.child('rooms').child($roomId).child('events').child(newData.child('replyTo').val()).child('from').val() == newData.child('to').val()))",
+            ".validate": "newData.child('from').val() == auth.uid && ($eventId.length != 22 || !$eventId.endsWith('_r') || newData.child('type').val() == 'reaction') && newData.hasChildren(['type', 'from', 'to', 'kind', 'at']) && newData.child('to').val() != auth.uid && newData.parent().parent().child('members').child(newData.child('to').val()).exists() && (newData.child('type').val() == 'action' ? !newData.hasChild('replyTo') : newData.child('type').val() == 'physical' ? (!newData.hasChild('replyTo') && (newData.child('kind').val().beginsWith('fill-') || (newData.child('kind').val() == 'serve' && newData.hasChild('dish') && newData.parent().parent().child('dishes').child(newData.child('to').val()).child('at').val() == now) || newData.child('kind').val() != 'serve' && newData.parent().parent().child('connections').child(newData.child('to').val()).exists())) : (newData.child('type').val() == 'reaction' && $eventId == newData.child('replyTo').val() + '_r' && root.child('rooms').child($roomId).child('events').child(newData.child('replyTo').val()).child('type').val() == 'action' && root.child('rooms').child($roomId).child('events').child(newData.child('replyTo').val()).child('to').val() == auth.uid && root.child('rooms').child($roomId).child('events').child(newData.child('replyTo').val()).child('from').val() == newData.child('to').val()))",
             "type": {
               ".validate": "newData.val() == 'action' || newData.val() == 'physical' || newData.val() == 'reaction'"
             },
@@ -341,7 +341,7 @@
               ".validate": "newData.isString()"
             },
             "kind": {
-              ".validate": "newData.parent().child('type').val() == 'action' ? newData.val().matches(/^(smile|heart|hug|kiss|drink-water|marshmallow)$/) : newData.parent().child('type').val() == 'physical' ? newData.val().matches(/^(kiss|hug|fill-mug|fill-water)$/) : newData.val().matches(/^(aww|haha|thanks|return-it)$/)"
+              ".validate": "newData.parent().child('type').val() == 'action' ? newData.val().matches(/^(smile|heart|hug|kiss|drink-water|marshmallow)$/) : newData.parent().child('type').val() == 'physical' ? newData.val().matches(/^(kiss|hug|fill-mug|fill-water|serve)$/) : newData.val().matches(/^(aww|haha|thanks|return-it)$/)"
             },
             "at": {
               ".validate": "newData.val() == now"
@@ -351,6 +351,9 @@
             },
             "drink": {
               ".validate": "newData.parent().child('kind').val() == 'fill-mug' && newData.val().matches(/^(coffee|tea|cocoa|matcha|lemonade|berry-juice|milk|iced-tea)$/)"
+            },
+            "dish": {
+              ".validate": "newData.parent().child('type').val() == 'physical' && newData.parent().child('kind').val() == 'serve' && newData.val() == newData.parent().parent().parent().child('dishes').child(newData.parent().child('to').val()).child('kind').val()"
             },
             "$other": {
               ".validate": false
@@ -498,6 +501,30 @@
             },
             "used3": {
               ".validate": "newData.isString() && newData.val().matches(/^[A-Za-z0-9_-]{20}$/) && newData.parent().child('kind').val().beginsWith('dish-') && !newData.parent().child('size').exists()"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
+        "dishes": {
+          "$uid": {
+            ".write": "auth != null && (root.child('rooms').child($roomId).child('members').child(auth.uid).exists() || newData.parent().parent().child('members').child(auth.uid).exists()) && ((!data.exists() && newData.exists() && newData.child('from').val() == auth.uid && newData.child('at').val() == now && newData.child('bites').val() == 3 && newData.parent().parent().child('members').child($uid).exists() && root.child('rooms').child($roomId).child('pantry').child(newData.child('id').val()).exists() && !newData.parent().parent().child('pantry').child(newData.child('id').val()).exists() && newData.child('kind').val() == root.child('rooms').child($roomId).child('pantry').child(newData.child('id').val()).child('kind').val()) || (auth.uid == $uid && (!newData.exists() || (data.exists() && newData.child('bites').val() == data.child('bites').val() - 1 && newData.child('id').val() == data.child('id').val() && newData.child('kind').val() == data.child('kind').val() && newData.child('from').val() == data.child('from').val() && newData.child('at').val() == data.child('at').val()))))",
+            ".validate": "newData.hasChildren(['id', 'kind', 'from', 'at', 'bites'])",
+            "id": {
+              ".validate": "newData.isString() && newData.val().matches(/^[A-Za-z0-9_-]{20}$/)"
+            },
+            "kind": {
+              ".validate": "newData.isString() && newData.val().matches(/^dish-[a-z-]{1,19}$/)"
+            },
+            "from": {
+              ".validate": "newData.isString()"
+            },
+            "at": {
+              ".validate": "newData.isNumber()"
+            },
+            "bites": {
+              ".validate": "newData.val() == 1 || newData.val() == 2 || newData.val() == 3"
             },
             "$other": {
               ".validate": false

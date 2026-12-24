@@ -28,6 +28,11 @@ describe("working motions", () => {
     for (const [m, t] of Object.entries(target)) expect(Math.abs(share[m as Motion] - t), m).toBeLessThan(m === "mug" || m === "bottle" ? 0.003 : 0.03);
   });
 
+  it("eat a served Dish about as often as they sip, and leave the other odds alone without one", () => {
+    expect(Math.abs(run(100_000).dish - 0.016)).toBeLessThan(0.003);
+    expect(run(100_000, (m) => m !== "dish").dish).toBe(0);
+  });
+
   it("never pick an empty drink, and its share goes to Typing", () => {
     const share = run(100_000, (m) => m !== "mug");
     expect(share.mug).toBe(0);

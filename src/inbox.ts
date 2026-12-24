@@ -8,6 +8,7 @@ import { memberStyle } from "./theme";
 import type { Bundle, MemberView, PhysicalLine } from "./view-model";
 import type { LetterView } from "./letters";
 import { findName } from "./content/collection";
+import { dishName } from "./dish-view";
 import type { NewFind } from "./finds";
 
 const art = (kind: string) => actionArt[kind] ?? { label: kind };
@@ -31,12 +32,12 @@ export function reactionPopover(kind: string, count: number, onReact: (k: Reacti
 }
 
 /** "Alice got up to give you a hug", "Alice filled your Mug with cocoa" */
-export const physicalSentence = (from: string, kind: PhysicalKind, drink?: DrinkKind) =>
-  kind === "fill-mug" ? `${from} filled your Mug with ${drinkInfo[drinkOf(drink)].label}` : kind === "fill-water" ? `${from} refilled your Water Bottle` : `${from} got up to give you a ${kind}`;
+export const physicalSentence = (from: string, kind: PhysicalKind, drink?: DrinkKind, dish?: string) =>
+  kind === "serve" ? `${from} served you ${dishName(dish)}` : kind === "fill-mug" ? `${from} filled your Mug with ${drinkInfo[drinkOf(drink)].label}` : kind === "fill-water" ? `${from} refilled your Water Bottle` : `${from} got up to give you a ${kind}`;
 
 /** "Alice got up to give you a hug (x3) · 2m" */
 export const physicalText = (l: PhysicalLine, now: number) =>
-  `${physicalSentence(l.fromName, l.kind, l.drink)}${l.count > 1 ? ` (x${l.count})` : ""} · ${ago(now - l.latestAt).replace(" ago", "")}`;
+  `${physicalSentence(l.fromName, l.kind, l.drink, l.dish)}${l.count > 1 ? ` (x${l.count})` : ""} · ${ago(now - l.latestAt).replace(" ago", "")}`;
 
 /** "New in the Collection: Carrot, first found by Alice · 2h" */
 export const findText = (f: NewFind, name: (uid: string) => string, now: number) =>

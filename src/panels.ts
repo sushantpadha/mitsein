@@ -13,6 +13,7 @@ import { draftKey } from "./letters";
 import { alertLabels, loadAlertPrefs, saveAlertPrefs, type AlertKind } from "./room-alerts";
 import { drinkInfo, drinkName, type DrinkKind } from "./drinks";
 import { actionKinds, BOTTLE_FULL, physicalKinds, type Character, type Vessel } from "./room-client";
+import { serveControls } from "./serve-ui";
 import { groups, soundIds, soundLabels, type SoundGroup } from "./sound-policy";
 import { easyCatch, setEasyCatch } from "./garden/easy";
 import { loopLabels, loops, sounds } from "./sounds";
@@ -380,17 +381,18 @@ export function sendPanel(ctx: RoomContext): Panel {
     ),
   );
   const physLabel = { kiss: "Kiss", hug: "Hug", "fill-mug": "Fill Mug", "fill-water": "Fill water" };
-  const physButtons = physicalKinds.map((kind) =>
+  const serve = serveControls(ctx);
+  const physButtons = physicalKinds.filter((k) => k !== "serve").map((kind) =>
     h("button", { class: "btn small", "data-kind": kind, onclick: () => {
       if (!to) return;
       if (kind === "fill-mug") ctx.fillMug(to, sameDrink);
       else client.sendPhysical(ctx.roomId, to, kind).catch((err) => console.warn("Not sent:", err));
     } }, physLabel[kind]),
   );
-  const physRow = h("div", { class: "row", role: "group", "aria-label": "Physical" }, ...physButtons);
+  const physRow = h("div", { class: "row", role: "group", "aria-label": "Physical" }, ...physButtons, serve.button);
   const followBtn = h("button", { class: "btn small follow", onclick: () => ctx.follow?.(ctx.following?.() === to ? null : to) });
   return {
-    el: section("Send", heading, h("div", { class: "action-grid" }, ...buttons), h("hr", { class: "divider" }), physRow, h("div", { class: "row" }, followBtn)),
+    el: section("Send", heading, h("div", { class: "action-grid" }, ...buttons), h("hr", { class: "divider" }), physRow, ...serve.els, h("div", { class: "row" }, followBtn, serve.self)),
     update(view) {
       to = ctx.target();
       sameDrink = view.members.find((m) => m.uid === to)?.mug.drink ?? "coffee";
@@ -411,6 +413,7 @@ export function sendPanel(ctx: RoomContext): Panel {
       followBtn.textContent = followed && (!name || ctx.following?.() === to) ? `Following ${followed} · Stop` : `Follow ${name}`;
       followBtn.setAttribute("aria-pressed", String(!!followed && ctx.following?.() === to));
       followBtn.title = "Join their Focus or Break, and go where they go on it";
+      serve.update(view, to);
       const meFree = free(view.members.find((m) => m.isMe)?.uid);
       for (const b of physButtons) {
         const kind = b.dataset.kind as keyof typeof physLabel;

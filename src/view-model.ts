@@ -14,6 +14,7 @@ import type { RawCooking } from "./garden/cooking-client";
 import type { Found, RawFishing } from "./garden/fishing-client";
 import { newFinds, type NewFind } from "./finds";
 import { drinkOf, type DrinkKind } from "./drinks";
+import type { RawDish } from "./garden/serving-client";
 import { BOTTLE_FULL, CHAT_SIZE, EVENT_TTL, FRESH_TOWER, GROUP_CHAT, MUG_FULL, pairId, reactionKey, type ActionKind, type Character, type PhysicalKind, type ChatMessage, type Device, type RawChat, type RawEvent, type RawRoom, type RawTower, type RoomState, type RoomTheme } from "./room-client";
 
 export { AWAY_AFTER };
@@ -59,6 +60,8 @@ export interface MemberView {
   /** Where their Character is now, the same for every Member. */
   where: Where;
   /** Unreacted Actions waiting over this Member, as Bundles. */
+  /** The Dish on their Desk, until it is eaten. */
+  dish?: RawDish;
   pending: Bundle[];
 }
 
@@ -79,6 +82,8 @@ export interface PhysicalLine {
   from: string;
   fromName: string;
   kind: PhysicalKind;
+  /** The kind of Dish a serve carried. */
+  dish?: string;
   /** The Drink a Fill Mug carried; coffee when the event has none. */
   drink?: DrinkKind;
   count: number;
@@ -239,6 +244,7 @@ export function roomView(state: RoomState, me: string, now: number): RoomView {
           timer.phase === "break" && room.timers?.[uid]?.activity === "cook" && p.presence !== "offline" && (room.cooking?.[uid]?.at ?? 0) >= timerChangedAt(room.timers?.[uid], now)
             ? room.cooking![uid]
             : undefined,
+        dish: room.dishes?.[uid],
         where: undefined as unknown as Where,
         activity: timer.phase === "break" ? (room.timers?.[uid]?.activity ?? "couch") : "couch",
         pending: waiting(uid),
@@ -256,10 +262,10 @@ export function roomView(state: RoomState, me: string, now: number): RoomView {
   for (const e of [...events].reverse()) {
     if (e.type !== "physical" || e.to !== me || e.at <= clearedAt || now - e.at >= EVENT_TTL || !room.members[e.from]) continue;
     const drink = e.kind === "fill-mug" ? drinkOf(e.drink) : undefined;
-    const key = `${e.from} ${e.kind} ${drink ?? ""}`;
+    const key = `${e.from} ${e.kind} ${drink ?? e.dish ?? ""}`;
     const line = lines.get(key);
     if (line) line.count++;
-    else lines.set(key, { from: e.from, fromName: state.profiles[e.from]?.name ?? "Someone", kind: e.kind, drink, count: 1, latestAt: e.at });
+    else lines.set(key, { from: e.from, fromName: state.profiles[e.from]?.name ?? "Someone", kind: e.kind, drink, dish: e.dish, count: 1, latestAt: e.at });
   }
   const physical = [...lines.values()];
   const myTimer = members.find((m) => m.isMe)?.timer;

@@ -554,7 +554,14 @@ function bannerRows() {
  * Working motions at the Desk (C1): one paw overlay shared by every Base (b is the Base colour), as a 2-frame
  * loop, plus prop frames. Drawn for the left-hand Desk; a right-hand Desk's overlay is mirrored.
  */
+// A Dish on a Desk, by the portions left (1 to 3). The food takes the Dish's own colour.
+export const plateArt = [
+  pix([".oo........", "obwo.......", "wbbwwwwwwww", "owwwwwwwwwo", ".ooooooooo."]),
+  pix([".oo.ooo....", "obwobwbo...", "wbbwbbbwwww", "owwwwwwwwwo", ".ooooooooo."]),
+  pix([".oo.ooo.oo.", "obwobwbobwo", "wbbwbbbwbbw", "owwwwwwwwwo", ".ooooooooo."]),
+];
 export const motionArt = {
+  spoon: pix([".obbo.", "obwbbo", "osssso", ".osso.", ".so...", "so...."], { s: "#dfe8f0" }),
   // Facing right, toward the Desk (mirrored on a right-hand Desk): one paw forward, then the other.
   /** One paw, wrist on the left. The scene draws two (far and near) in a 5x4 box; CSS bobs them out of step (see .wrist in style.css). */
   paw: pix(["bbbo", "ooo."]),

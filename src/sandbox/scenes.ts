@@ -287,6 +287,28 @@ async function larder(s: Stage) {
   await alice.client.seenFinds(roomId, ["carrot", "tomato", "sunflower", "minnow", "perch"]);
 }
 
+/** Two fish of `who`'s own, cooked into a Dish. */
+async function cookDish({ roomId, people: { alice, bob } }: Stage, who: typeof alice, kinds = ["minnow", "perch"]) {
+  const ids: string[] = [];
+  for (const kind of kinds) {
+    const id = who.client.newItemId(roomId);
+    await who.client.keepFish(roomId, id, kind, 20);
+    ids.push(id);
+  }
+  await who.client.cook(roomId, ids);
+  for (const p of [alice, bob]) await p.client.seenFinds(roomId, ["dish-skewers", "dish-mystery-stew"]);
+}
+
+/** `alice` cooks and serves `to`. */
+async function served(s: Stage, to: Name) {
+  const { roomId, people } = s;
+  await cookDish(s, people.alice);
+  const dish = Object.entries((await people.alice.store.get(`rooms/${roomId}/pantry`)) as Record<string, { kind: string }>).find(([, x]) => x.kind === "dish-skewers")![0];
+  await people.alice.client.serve(roomId, people[to].uid, dish);
+}
+
+const SERVE = ['.tab[data-tab="actions"]', '[aria-label="Physical"] [data-kind="serve"]'];
+
 /** `alice` on a Break at the Campfire with a Pantry to cook from, after `build`. */
 function atCampfire(name: string, title: string, clicks: string[], build?: (s: Stage) => Promise<void>): Scene {
   return {
@@ -367,6 +389,58 @@ export const scenes: Scene[] = [
     title: "A Member who is Offline",
     people: ["alice", "bob"],
     build: ({ ago, leave }) => ago(2 * HOUR, () => leave("bob")),
+  },
+  {
+    name: "serve-carrying",
+    title: "Carrying a Dish to someone's Desk",
+    people: ["alice", "bob"],
+    build: (s) => cookDish(s, s.people.alice),
+    clicks: SERVE,
+  },
+  {
+    name: "serve-picking",
+    title: "Choosing which Dish to serve",
+    people: ["alice", "bob"],
+    async build(s) {
+      await cookDish(s, s.people.alice);
+      await cookDish(s, s.people.alice, ["minnow", "carp", "trout"]);
+    },
+    clicks: [...SERVE, ".serve-pick button"],
+  },
+  {
+    name: "serve-full",
+    title: "Serving waits: their Desk has a Dish",
+    people: ["alice", "bob"],
+    async build(s) {
+      await s.ago(HOUR, () => served(s, "bob"));
+      await s.ago(HOUR, () => served(s, "alice"));
+      await cookDish(s, s.people.alice, ["carp", "trout"]);
+      await s.keepOnline();
+    },
+    clicks: ['.tab[data-tab="actions"]'],
+  },
+  {
+    name: "serve-eaten-some",
+    title: "Dishes part eaten, two left and one",
+    people: ["alice", "bob"],
+    async build(s) {
+      await s.ago(HOUR, () => served(s, "bob"));
+      await s.ago(HOUR, () => served(s, "alice"));
+      await s.people.alice.client.bite(s.roomId);
+      await s.people.bob.client.bite(s.roomId);
+      await s.people.bob.client.bite(s.roomId);
+      await s.keepOnline();
+    },
+  },
+  {
+    name: "serve-offline",
+    title: "A Dish on the Desk of someone Offline",
+    people: ["alice", "bob"],
+    async build(s) {
+      await s.ago(2 * HOUR, () => s.leave("bob"));
+      await s.ago(HOUR, () => served(s, "bob"));
+      await s.keepOnline();
+    },
   },
   {
     name: "full-inbox",
