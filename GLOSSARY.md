@@ -183,7 +183,7 @@ The plant on a shelf on the Room's back wall. It grows through six stages, from 
 _Avoid_: Room plant, tree, garden
 
 **Season**:
-Spring, summer, autumn or winter. Each lasts one week, Monday to Sunday in the Room's time zone, and they come round every four weeks. Every Room has the same Season.
+Spring, summer, autumn or winter. Each lasts one week, Monday to Sunday in the Room's time zone, and they come round every four weeks. Every Room has the same Season. A Room's days, weeks and Seasons follow its time zone, which any Member can change in Settings.
 
 **Weather**:
 What it is like outside a Room for one day: clear, cloudy, rain or wind, with snow instead of rain in winter. Everyone in the Room sees the same, through the window.

@@ -70,7 +70,7 @@ export function collectionUi(o: CollectionUiOptions) {
     let shown = "";
     const mine = () => {
       const view = o.view()!;
-      const key = JSON.stringify([view.day, view.found, Object.values(view.found).map((f) => [name(f.by), f.sizeBy && name(f.sizeBy)])]);
+      const key = JSON.stringify([view.day, view.tz, view.found, Object.values(view.found).map((f) => [name(f.by), f.sizeBy && name(f.sizeBy)])]);
       if (key !== shown) ((shown = key), body.replaceChildren(...bookContent(view, name)));
     };
     mine();

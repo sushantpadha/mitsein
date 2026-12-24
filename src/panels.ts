@@ -7,6 +7,7 @@ import { hoursText, togetherTime, weekStart } from "./together";
 import { birthdayPanel } from "./birthday-view";
 import { accessories, actionArt, baseNames, tints, type AccessoryPlace } from "./assets";
 import { h } from "./dom";
+import { deviceZone } from "./calendar";
 import { client } from "./client";
 import { notifier } from "./notifier";
 import { draftKey } from "./letters";
@@ -131,6 +132,13 @@ function roomSettings(ctx: RoomContext): Panel {
   const themes = ([["lofi", "Lofi night"], ["office", "Punder Meowfflin"], ["christmas", "Christmas"], ["beach", "Beach"]] as const).map(
     ([t, label]) => [t, h("button", { class: "btn small choice", onclick: () => client.setTheme(ctx.roomId, t).catch((e) => console.warn("Theme not set:", e)) }, label)] as const,
   );
+  const zone = h("select", { class: "input", "aria-label": "Time zone" });
+  let seenZone = "";
+  /** The zones this device knows, plus UTC, its own and the Room's. */
+  const zones = (now: string) => {
+    const known: string[] = (Intl as { supportedValuesOf?: (k: string) => string[] }).supportedValuesOf?.("timeZone") ?? [];
+    return [...new Set(["UTC", ...known, ...[deviceZone(), now].filter((z): z is string => !!z)])].sort();
+  };
   const say = (msg: string) => {
     status.textContent = msg;
     setTimeout(() => status.textContent === msg && (status.textContent = ""), 2500);
@@ -168,6 +176,20 @@ function roomSettings(ctx: RoomContext): Panel {
       h("button", { class: "btn small", type: "button", onclick: () => ((jam.value = ""), client.setJamLink(ctx.roomId, null).then(() => say("Jam link cleared."))) }, "Clear"),
     ),
     h("div", { class: "row" }, jamHost, joinJam),
+    h(
+      "form",
+      {
+        class: "row",
+        onsubmit: async (e: Event) => {
+          e.preventDefault();
+          await client.setTimeZone(ctx.roomId, zone.value).then(() => say("Time zone saved."), () => say("Time zone not saved."));
+        },
+      },
+      h("span", { class: "label" }, "Time zone"),
+      zone,
+      h("button", { class: "btn small", type: "submit" }, "Save"),
+    ),
+    h("p", { class: "muted" }, "Changing the time zone can change today's garden, visitors and festival."),
     h("div", { class: "row", role: "group", "aria-label": "Room theme" }, h("span", { class: "label" }, "Theme"), ...themes.map(([, b]) => b)),
     h(
       "div",
@@ -183,6 +205,12 @@ function roomSettings(ctx: RoomContext): Panel {
       if (name.ownerDocument.activeElement !== name) name.value = v.name;
       for (const [t, b] of themes) b.setAttribute("aria-pressed", String(v.theme === t));
       link.value = ctx.shareLink(v.joinKey);
+      // An unsaved pick stays until the Room's own zone changes.
+      if (v.tz !== seenZone) {
+        seenZone = v.tz;
+        zone.replaceChildren(...zones(v.tz).map((z) => h("option", { value: z }, z)));
+        zone.value = v.tz;
+      }
       if (name.ownerDocument.activeElement !== jam) jam.value = v.jamLink ?? "";
       joinJam.hidden = jamHost.hidden = !v.jamLink;
       if (v.jamLink) {

@@ -133,7 +133,7 @@ export function merchantShop(o: { roomId: string; view(): RoomView | null; name(
     if (!view) return;
     const { here, next, offers } = view.merchant;
     // While trading, hold the offers as they are.
-    const key = JSON.stringify([here, next, pending || [offers, view.pantry.map((x) => [x.id, o.name(x.by)])], [...picked].map(([k, v]) => [k, ...v]), [...choosing], [...notes], offers.map((x) => x.owner && o.name(x.owner))]);
+    const key = JSON.stringify([here, next, view.tz, pending || [offers, view.pantry.map((x) => [x.id, o.name(x.by)])], [...picked].map(([k, v]) => [k, ...v]), [...choosing], [...notes], offers.map((x) => x.owner && o.name(x.owner))]);
     if (key === shown) return;
     shown = key;
     const held = el.ownerDocument.activeElement as HTMLElement | null, inside = el.contains(held);

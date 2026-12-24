@@ -198,7 +198,7 @@ export function gardenUi(o: GardenUiOptions) {
     const body = h("div", { class: "pantry", tabindex: -1, role: "group", "aria-label": "Pantry items" });
     const draw = live(body, () => {
       const view = o.view()!;
-      return JSON.stringify([view.day, view.pantry.map((x) => [x.id, name(x.by)])]);
+      return JSON.stringify([view.day, view.tz, view.pantry.map((x) => [x.id, name(x.by)])]);
     }, () => {
       const view = o.view()!, items = view.pantry;
       return [

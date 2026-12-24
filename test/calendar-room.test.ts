@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dayOf } from "../src/calendar";
+import { dayOf, weatherOn } from "../src/calendar";
 import { createClock } from "../src/clock";
 import { memoryServer } from "../src/memory-store";
 import { roomClient } from "../src/room-client";
@@ -71,5 +71,74 @@ describe("a Room's calendar", () => {
     const { roomId } = await ana.client.createRoom("r");
     await ana.store.set(`rooms/${roomId}/meta/tz`, "Mars/Olympus");
     expect((await ana.see(roomId)).tz).toBe("UTC");
+  });
+
+  it("can be changed by a Member, and everyone's view follows; opening the Room never undoes it", async () => {
+    const { clock, signIn } = world();
+    const ana = await signIn("ana", "Asia/Tokyo"), kai = await signIn("kai", "America/Lima"), bo = await signIn("bo", "Asia/Tokyo");
+    const { roomId, joinKey } = await ana.client.createRoom("r");
+    await kai.client.joinRoom(joinKey);
+    await bo.client.joinRoom(joinKey);
+    kai.client.connect(roomId, "phone");
+    await kai.client.setTimeZone(roomId, "Pacific/Auckland");
+    expect(await kai.client.setTimeZone(roomId, "Mars/Olympus").catch(() => "refused")).toBe("refused");
+    const a = await ana.see(roomId, (v) => v.tz === "Pacific/Auckland");
+    expect(a.day).toBe(dayOf(clock.now(), "Pacific/Auckland"));
+    // A device in another zone, and the one that chose it, open the Room again.
+    bo.client.connect(roomId, "desktop");
+    ana.client.connect(roomId, "desktop");
+    await new Promise((r) => setTimeout(r, 0));
+    expect((await bo.see(roomId)).tz).toBe("Pacific/Auckland");
+    expect(await ana.store.get(`rooms/${roomId}/meta/tz`)).toBe("Pacific/Auckland");
+  });
+
+  describe("when it changes", () => {
+    /** A Room in `zone` with one watered carrot, on days it doesn't rain. */
+    async function watered(zone: string) {
+      const { clock, signIn } = world();
+      const ana = await signIn("ana", zone);
+      for (;;) {
+        const { roomId } = await ana.client.createRoom("r");
+        if (["2026-12-27", "2026-12-28", "2026-12-29"].some((d) => weatherOn(roomId, d) === "rain")) continue;
+        await ana.client.plant(roomId, 0, "carrot");
+        const id = (await ana.see(roomId)).plots[0]!.id;
+        expect(await ana.client.water(roomId, 0, id)).toBe("watered");
+        const water = async () => ana.client.water(roomId, 0, id);
+        const seen = async (tz: string) => (await ana.client.setTimeZone(roomId, tz), (await ana.see(roomId, (v) => v.tz === tz)).plots[0]!.watered);
+        return { clock, water, seen };
+      }
+    }
+
+    it("a Plot watered today can be watered once more if the day moves forward, and no more on the way back", async () => {
+      const { water, seen } = await watered("UTC");
+      expect(await seen("Pacific/Kiritimati")).toBeUndefined();
+      expect(await water()).toBe("watered");
+      expect(await water()).toBe("done");
+      expect(await seen("UTC")).toBe("water");
+      expect(await water()).toBe("done");
+      expect(await seen("Pacific/Kiritimati")).toBe("water");
+      expect(await water()).toBe("done");
+    });
+
+    it("a Plot stays watered if the day moves back, until the Room's day passes the one it was watered", async () => {
+      const { clock, water, seen } = await watered("Pacific/Kiritimati");
+      expect(await seen("UTC")).toBe("water");
+      expect(await water()).toBe("done");
+      clock.set(Date.parse("2026-12-29T00:30:00Z"));
+      expect(await seen("UTC")).toBeUndefined();
+    });
+  });
+
+  it("a Letter on its way keeps its opening time", async () => {
+    const { signIn } = world();
+    const ana = await signIn("ana", "Asia/Tokyo"), kai = await signIn("kai", "America/Lima");
+    const { roomId, joinKey } = await ana.client.createRoom("r");
+    await kai.client.joinRoom(joinKey);
+    kai.client.connect(roomId, "phone");
+    expect(await ana.client.sendLetter(roomId, kai.uid, "hi")).toBe("sent");
+    const [before] = (await kai.see(roomId, (v) => v.letters.length === 1)).letters;
+    await ana.client.setTimeZone(roomId, "Pacific/Auckland");
+    const after = await kai.see(roomId, (v) => v.tz === "Pacific/Auckland");
+    expect(after.letters[0]).toMatchObject({ id: before.id, opensAt: before.opensAt, arrived: false });
   });
 });

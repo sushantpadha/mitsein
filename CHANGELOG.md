@@ -7,7 +7,7 @@ All notable changes to Mitsein are recorded here. The format follows [Keep a Cha
 ### Added
 
 - Seasons and weather: each week is a new season and each day has its own weather, the same for everyone in the Room, shown through the window in every theme. Rain and wind can be heard outside your own Focus (Settings, Sounds, Advanced: "Rain and wind outside").
-- A Room now has a time zone for its dates: its creator's, or for an older Room that of the first Member to open it.
+- A Room now has a time zone for its dates: its creator's, or for an older Room that of the first Member to open it. Any Member can change it in Settings, which can change today's garden, visitors and festival. A watered Plot can be watered again if the day moves forward.
 - **Reset look** button in Settings, Appearance: back to the default font, size and panels.
 - Birthdays: set a day and month in Settings, which only Members of that Room can see. On the day, your Desk gets a cake and a banner. 29 February is celebrated on the 28th in other years.
 - Walking: with no timer or on a Break, tap the floor and your Character walks there, around the furniture. Everyone in the Room sees it. Starting or ending a timer, or going Away, sends it back.
