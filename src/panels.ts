@@ -190,7 +190,7 @@ function roomSettings(ctx: RoomContext): Panel {
       zone,
       h("button", { class: "btn small", type: "submit" }, "Save"),
     ),
-    h("p", { class: "muted" }, "Changing the time zone can change today's garden, visitors and festival."),
+    h("p", { class: "muted" }, "Changing the time zone can change today's garden, farm, visitors and festival."),
     h("div", { class: "row", role: "group", "aria-label": "Room theme" }, h("span", { class: "label" }, "Theme"), ...themes.map(([, b]) => b)),
     h(
       "div",
