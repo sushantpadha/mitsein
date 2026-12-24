@@ -4,7 +4,7 @@ All notable changes to Mitsein are recorded here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
-## [v0.2.0] - TBD
+## [v0.2.0] - 2026-12-24
 
 The Room opens up: you can walk around it, out to a Garden, and on to a Farm.
 
