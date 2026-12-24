@@ -60,9 +60,9 @@ export interface MemberView {
   cooking?: RawCooking;
   /** Where their Character is now, the same for every Member. */
   where: Where;
-  /** Unreacted Actions waiting over this Member, as Bundles. */
   /** The Dish on their Desk, until it is eaten. */
   dish?: RawDish;
+  /** Unreacted Actions waiting over this Member, as Bundles. */
   pending: Bundle[];
 }
 

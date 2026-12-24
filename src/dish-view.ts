@@ -24,6 +24,13 @@ export function deskDish(press: () => void) {
   let shown = "";
   return {
     el,
+    /** As with the Mug, a tap on mine only does something while I sit at the Desk (`canBite`): the label says so only then. */
+    label(m: MemberView, canBite: boolean) {
+      const d = m.dish;
+      if (!d) return;
+      const what = `${dishName(d.kind)}, ${d.bites} ${d.bites === 1 ? "bite" : "bites"} left`;
+      el.setAttribute("aria-label", m.isMe ? `Your Dish: ${what}${canBite ? ". Take a bite" : ""}` : `${m.name}'s Dish: ${what}`);
+    },
     /** `coming`: still being carried over. */
     update(m: MemberView, coming: boolean) {
       const d = m.dish;
@@ -31,8 +38,6 @@ export function deskDish(press: () => void) {
       if (!d) return;
       const key = `${d.kind} ${d.bites}`;
       if (key !== shown) ((shown = key), el.replaceChildren(plate(d.kind, d.bites)));
-      const left = `${d.bites} ${d.bites === 1 ? "bite" : "bites"} left`;
-      el.setAttribute("aria-label", m.isMe ? `Your Dish: ${dishName(d.kind)}, ${left}. Take a bite` : `${m.name}'s Dish: ${dishName(d.kind)}, ${left}`);
     },
   };
 }

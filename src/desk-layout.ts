@@ -32,7 +32,7 @@ export const propPlaces: Record<"plant" | "bottle" | "monitor" | "keyboard" | "m
   // A Decoration, if its Member chose one: behind the seat, between the plant and the monitor.
   decor: [10, 1],
   // A served Dish, until eaten: the front right corner.
-  dish: [35.5, 8],
+  dish: [36, 8],
 };
 
 type Pt = { x: number; y: number };

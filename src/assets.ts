@@ -600,9 +600,9 @@ function bannerRows() {
  */
 // A Dish on a Desk, by the portions left (1 to 3). The food takes the Dish's own colour.
 export const plateArt = [
-  pix([".oo........", "obwo.......", "wbbwwwwwwww", "owwwwwwwwwo", ".ooooooooo."]),
-  pix([".oo.ooo....", "obwobwbo...", "wbbwbbbwwww", "owwwwwwwwwo", ".ooooooooo."]),
-  pix([".oo.ooo.oo.", "obwobwbobwo", "wbbwbbbwbbw", "owwwwwwwwwo", ".ooooooooo."]),
+  pix([".oo.......", "obbo......", "owwwwwwwwo", ".oooooooo."]),
+  pix([".oo.oo....", "obbobbo...", "owwwwwwwwo", ".oooooooo."]),
+  pix([".oo.oo.oo.", "obbobbobbo", "owwwwwwwwo", ".oooooooo."]),
 ];
 export const motionArt = {
   spoon: pix([".obbo.", "obwbbo", "osssso", ".osso.", ".so...", "so...."], { s: "#dfe8f0" }),

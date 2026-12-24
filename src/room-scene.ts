@@ -1361,6 +1361,7 @@ export function createScene(handlers: SceneHandlers) {
         else if (dropped) play(p, m.uid, dropped);
         else if (bitten) play(p, m.uid, "dish");
         else if (!p.motion) play(p, m.uid, "typing");
+        p.dish.label(m, !!p.motion);
 
         p.state = `presence-${m.presence}${m.timer.phase === "break" ? " on-break" : ""}${m.isMe ? " me" : ""}${selected === m.uid ? " selected" : ""}`;
         paint(p);

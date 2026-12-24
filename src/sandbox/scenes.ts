@@ -436,7 +436,7 @@ export const scenes: Scene[] = [
       await cookDish(s, s.people.alice);
       await cookDish(s, s.people.alice, ["minnow", "carp", "trout"]);
     },
-    clicks: [...SERVE, ".serve-pick button"],
+    clicks: [...SERVE, ".serve-pick"],
   },
   {
     name: "serve-full",

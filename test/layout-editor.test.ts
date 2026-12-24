@@ -85,7 +85,7 @@ const DEFAULTS = {
   // The Decoration places and where to stand at them; on a Desk, `propPlaces.decor`.
   decor: [10, 1],
   // Where a served Dish sits.
-  dish: [35.5, 8],
+  dish: [36, 8],
   PLACE_WALL_LEFT: { x: 10, y: 25 }, PLACE_WALL_RIGHT: { x: 161, y: 25 }, PLACE_RUG_LEFT: { x: 16, y: 96 }, PLACE_RUG_RIGHT: { x: 160, y: 96 }, PLACE_LAMP_LEFT: { x: 7, y: 74 }, PLACE_LAMP_RIGHT: { x: 169, y: 74 },
   SPOT_WALL_LEFT: { x: 3, y: 44 }, SPOT_WALL_RIGHT: { x: 157, y: 44 }, SPOT_RUG_LEFT: { x: 8, y: 73 }, SPOT_RUG_RIGHT: { x: 152, y: 73 }, SPOT_LAMP_LEFT: { x: 13, y: 58 }, SPOT_LAMP_RIGHT: { x: 147, y: 58 },
   SPOT_GARDEN_PATH: { x: 23, y: 68 }, SPOT_GARDEN_LAWN: { x: 24, y: 118 }, SPOT_GARDEN_FENCE: { x: 84, y: 36 },
