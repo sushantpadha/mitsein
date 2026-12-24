@@ -23,7 +23,7 @@ import { lightPhase } from "./lighting";
 import { applyLighting, memberColor, memberStyle } from "./theme";
 import { paintWeather, weatherSlot } from "./weather-view";
 import { drinkInfo, drinkName, drinkOf, type DrinkKind } from "./drinks";
-import { across, chosen, fillLegs, floorOf, frames, gestureCut, gestureReturn, gestureWalk, pace, walkUpMs, type From, type Leg } from "./physical-walk";
+import { across, chosen, fillLegs, floorOf, footfall, frames, gestureCut, gestureReturn, gestureWalk, pace, walkUpMs, type From, type Leg, type Surface } from "./physical-walk";
 import { doorSpot, GARDEN_DOOR, PLOTS, ROOM_DOOR } from "./garden/layout";
 import type { SceneId } from "./layout-registry";
 import { roomFloor, type Where } from "./places";
@@ -131,6 +131,8 @@ export interface SceneHandlers {
   onPour?(by: string, drink: Vessel): void;
   /** Something in the Garden to be heard, as I see it happen. */
   onHear?(sound: SoundId, by: string): void;
+  /** My Character's foot comes down, mid walk. */
+  onStep?(surface: Surface): void;
   /** Another scene came on screen. */
   onView?(scene: SceneId): void;
   /** My Character stopped at the coffee machine and needs the Drink choice; `cancel` sends it home. */
@@ -426,6 +428,8 @@ interface Parts {
   /** A running walk interval or trip pause timeout. */
   walk?: number;
   walking: boolean;
+  /** Frames walked without stopping, for the footsteps. */
+  stride: number;
   fading: boolean;
   mugAt?: number;
   bottleAt?: number;
@@ -658,7 +662,7 @@ export function createScene(handlers: SceneHandlers) {
     p = {
       desk, sign, party, dish, deskTop, chair, character, sprite: h("span"), tag, badge, badgeKey: "", mug, bottle, bubbles, marshmallow, paws, held, carry,
       deskKey: "", spriteKey: "", bubbleKey: "", pose: "desk", face: "front", state: "", act: "", phys: false, pos: m.spot.atDesk,
-      walking: false, fading: false, seen: false, awayMs: 0, scene: "room", rod,
+      walking: false, stride: 0, fading: false, seen: false, awayMs: 0, scene: "room", rod,
     };
     character.dataset.in = bubbles.dataset.in = "room";
     character.prepend(p.sprite);
@@ -707,6 +711,8 @@ export function createScene(handlers: SceneHandlers) {
       p.walk = window.setTimeout(arrive, 400);
       return;
     }
+    // A walk that replaces one under way keeps its step.
+    if (!p.walking) p.stride = 0;
     p.walking = true;
     let i = 0;
     p.walk = window.setInterval(() => {
@@ -718,6 +724,8 @@ export function createScene(handlers: SceneHandlers) {
       }
       p.fading = !!f.fade;
       if (f.scene && f.scene !== p.scene) setScene(p, f.scene);
+      const step = footfall(p.stride++, p.pos, f, p.scene);
+      if (step && p === parts.get(mine)) handlers.onStep?.(step);
       put(p, f);
       paint(p);
     }, 60);

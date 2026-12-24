@@ -50,6 +50,8 @@ const recipes: Record<SoundId, Recipe> = {
   chat: { tones: [note(1200, 0, 0.05, "sine", 0.4), note(1500, 0.06, 0.07, "sine", 0.3)] },
   join: { tones: [note(440, 0, 0.1, "triangle"), note(587, 0.1, 0.1, "triangle"), note(740, 0.2, 0.2, "triangle")] },
   leave: { tones: [note(740, 0, 0.1, "triangle"), note(587, 0.1, 0.1, "triangle"), note(440, 0.2, 0.25, "triangle")] },
+  // Low and short: it repeats for as long as I walk.
+  footsteps: { tones: [{ f: [170, 90], at: 0, dur: 0.05, gain: 0.14 }], noise: [{ at: 0, dur: 0.035, f: [650], gain: 0.12 }] },
   hop: { tones: [{ f: [320, 560], at: 0, dur: 0.07, type: "square", gain: 0.18 }] },
   bonk: { tones: [{ f: [220, 70], at: 0, dur: 0.18, type: "triangle", gain: 0.6 }], noise: [{ at: 0, dur: 0.06, f: [700], gain: 0.3 }] },
   pickup: { tones: [note(988, 0, 0.06, "square", 0.18), note(1319, 0.06, 0.12, "square", 0.18)] },

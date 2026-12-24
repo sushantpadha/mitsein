@@ -7,6 +7,7 @@ All notable changes to Mitsein are recorded here. The format follows [Keep a Cha
 ### Added
 
 - Sounds for planting, watering and harvesting, and for filling the pot, stirring and a finished Dish.
+- Quiet footsteps while your Character walks, softer on the Garden's grass (Settings, Sounds: "Footsteps").
 - Seasons and weather: each week is a new season and each day has its own weather, the same for everyone in the Room, shown through the window in every theme. Rain and wind can be heard outside your own Focus (Settings, Sounds, Advanced: "Rain and wind outside").
 - A Room now has a time zone for its dates: its creator's, or for an older Room that of the first Member to open it. Any Member can change it in Settings, which can change today's garden, visitors and festival. A watered Plot can be watered again if the day moves forward.
 - **Reset look** button in Settings, Appearance: back to the default font, size and panels.

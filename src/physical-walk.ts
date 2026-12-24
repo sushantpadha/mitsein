@@ -56,6 +56,15 @@ export function frames(legs: Leg[], step: number): (Leg & { fade?: boolean })[] 
   return out;
 }
 
+/** Walk frames (60 ms each) from one footstep to the next: one bob of the walk animation (`.pose-walk` in style.css). */
+export const STEP_FRAMES = 5;
+export type Surface = "floor" | "grass";
+/** The footstep, if one falls on frame `n` of a walk, moving from `from` to `to` in `scene`: none while fading at a Door or standing. */
+export function footfall(n: number, from: Pt, to: Pt & { fade?: boolean }, scene: SceneId): Surface | null {
+  if (n % STEP_FRAMES || to.fade || (from.x === to.x && from.y === to.y)) return null;
+  return scene === "garden" ? "grass" : "floor";
+}
+
 /** How long a Kiss or Hug takes to walk up: longer between scenes, which is much further, with the fades at the Door. */
 export const walkUpMs = (cross: boolean) => (cross ? 4500 : 2000);
 /** The step that walks `path` in `ms` (60 ms a frame), at least the usual WALK_STEP. */
