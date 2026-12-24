@@ -10,15 +10,18 @@ export const emulatorConfig = {
   databaseURL: "https://demo-mitsein-default-rtdb.firebaseio.com",
 };
 
+/** `npm run dev:play` has emulators of its own, so that another checkout loading its rules can't break a playtest. */
+const AUTH_PORT = Number(import.meta.env.VITE_AUTH_PORT ?? 9099), DB_PORT = Number(import.meta.env.VITE_DB_PORT ?? 9000);
+
 export function connectEmulators(auth: Auth, db: Database, host = "127.0.0.1") {
-  connectAuthEmulator(auth, `http://${host}:9099`, { disableWarnings: true });
-  connectDatabaseEmulator(db, host, 9000);
+  connectAuthEmulator(auth, `http://${host}:${AUTH_PORT}`, { disableWarnings: true });
+  connectDatabaseEmulator(db, host, DB_PORT);
 }
 
 /** True when both emulators answer. The database path is one that gives a 200, so the console stays clean. */
 export async function emulatorsUp(host: string) {
   const ping = (port: number, path = "") => fetch(`http://${host}:${port}/${path}`, { mode: "no-cors", signal: AbortSignal.timeout(5000) }).then(() => true, () => false);
-  return (await Promise.all([ping(9099), ping(9000, `.json?ns=${emulatorConfig.projectId}&shallow=true`)])).every(Boolean);
+  return (await Promise.all([ping(AUTH_PORT), ping(DB_PORT, `.json?ns=${emulatorConfig.projectId}&shallow=true`)])).every(Boolean);
 }
 
 /** Signs in a fake Google account through the Auth emulator, no popup. */

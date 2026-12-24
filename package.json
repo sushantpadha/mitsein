@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:play": "VITE_AUTH_PORT=9299 VITE_DB_PORT=9200 firebase --config firebase.play.json emulators:exec --project demo-mitsein --only auth,database \"vite --port 5173 --strictPort\"",
     "dev:emu": "firebase emulators:exec --project demo-mitsein --only auth,database \"vite --port 5173 --strictPort\"",
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
