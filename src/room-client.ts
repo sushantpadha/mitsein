@@ -173,8 +173,8 @@ export interface RawHop {
 export const RITUAL_WINDOW = 30_000;
 /** Who tapped first and when, then who joined and when it started. Kept until the theme changes, so the Room stays gold. */
 export type Ritual = { first: string; at: number; second?: string; started?: number };
-/** The Room's backdrop: Lofi night (the default), the Punder Meowfflin office, Cold Christmas, Beach or Doom Castle. */
-export type RoomTheme = "court" | "lofi" | "office" | "christmas" | "beach";
+/** The Room's backdrop: Lofi night (the default), the Punder Meowfflin office, Cold Christmas, Beach, Doom Castle or the Rooftop. */
+export type RoomTheme = "court" | "rooftop" | "lofi" | "office" | "christmas" | "beach";
 
 export interface RoomState {
   /** Which Room; the client sets it, and the weather is seeded by it. */

@@ -577,6 +577,13 @@ export const scenes: Scene[] = [
   ...activities.map((a): Scene => ({ name: `tour-${a.id}`, title: `The menu's ${a.name} demo`, people: ["alice", "bob"], tour: true, clicks: [HELP, TOUR(basics.title), ...Array(5).fill(".tour .btn.primary"), `[data-activity="${a.id}"]`] })),
   { name: "tour-breaks", title: "A feature's walkthrough: Breaks and minigames", people: ["alice", "bob"], tour: true, clicks: [HELP, TOUR("Breaks and minigames")], build: (s) => onBreak(s, "couch") },
   {
+    name: "rooftop", title: "Rooftop at dusk", people: ["alice", "bob"], at: "2026-03-04T18:30:00",
+    async build({ roomId, people: { alice } }) {
+      await alice.client.setTheme(roomId, "rooftop");
+      await alice.client.startFocus(roomId);
+    },
+  },
+  {
     name: "working",
     title: "Two people working",
     people: ["alice", "bob"],
@@ -892,7 +899,7 @@ export const scenes: Scene[] = [
     clicks: ['[data-thing="book"]', ".popup-modal"],
   },
   // The tome's secret, three quick taps, in each theme.
-  ...(["lofi", "office", "christmas", "beach"] as const).map((theme): Scene => ({
+  ...(["lofi", "office", "christmas", "beach", "rooftop"] as const).map((theme): Scene => ({
     name: `party-${theme}`,
     title: `The tome's secret in ${theme}`,
     people: ["alice", "bob", "cara"],

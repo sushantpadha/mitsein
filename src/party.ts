@@ -9,6 +9,7 @@ import { ROOM_DOOR_SPOT } from "./garden/layout";
 import type { PartyTheme } from "./party-start";
 import type { Character } from "./room-client";
 import { characterSprite } from "./room-scene";
+import { SHELL_TIMES } from "./sounds";
 
 /** A Character in the Room now: who, its element, and where that is drawn. */
 export interface Actor {
@@ -516,7 +517,71 @@ const beach: Show = {
   },
 };
 
-const shows: Record<PartyTheme, Show> = { lofi, office, christmas, beach };
+const sparkler = pix(["y.w.y", ".yYy.", "wYwYw", ".yYy.", "y.b.y", "..b..", "..b.."], { y: "#ffd34d", Y: "#fff0ae", w: "#fff", b: "#8a6a5a" });
+const flock = [pix(["g...g", ".g.g.", "..g.."], { g: "#584a68" }), pix([".....", "ggggg", "..g.."], { g: "#584a68" })];
+const SPARKS = 18, GRAVITY = 7;
+/** Each firework: when it bursts, where in the Room, how far its sparks go, and its colour. The last five are the finale. */
+const shells = SHELL_TIMES.map((at, i) => {
+  const finale = i >= SHELL_TIMES.length - 5;
+  return { at, x: finale ? 24 + (i - SHELL_TIMES.length + 5) * 32 : 26 + scatter(i + 3) * 124, y: 14 + scatter(i + 40) * 22, r: finale ? 34 : 22 + scatter(i + 80) * 10, c: ["#ff7a9c", "#ffd34d", "#7fd3f5", "#b89bff", "#8fe08a"][i % 5] };
+});
+const rooftop: Show = {
+  secs: 24,
+  still: 9.5,
+  build(cast) {
+    const n = Math.min(cast.length, 4), night = wash("#141a40"), flash = wash("#ffe9c4", 1);
+    const mates = cast.map((a) => dub(a, h("span", { class: "party-sparkler" }, svg(sparkler))));
+    const fire = shells.map((s) => ({
+      ...s,
+      rocket: at(h("i", { class: "party-spark", style: { background: "#fff0ae" } }), 5),
+      sparks: Array.from({ length: SPARKS }, (_, i) => at(h("i", { class: "party-spark", style: { background: i % 3 ? s.c : "#fff" } }), 5)),
+    }));
+    // The first whistle sends the pigeons up off the parapet.
+    const birds = Array.from({ length: 7 }, (_, i) => ({ el: at(h("span", {}, svg(flock[0]), svg(flock[1])), 6), x: 50 + i * 11, from: 3 + scatter(i) * 0.5, dx: (i % 2 ? 1 : -1) * (40 + scatter(i + 9) * 60) }));
+    return {
+      els: [night, flash, ...fire.flatMap((f) => [f.rocket, ...f.sparks]), ...birds.map((b) => b.el), ...mates.map((d) => d.el)],
+      draw(t) {
+        night.style.opacity = String(0.5 * fade(t, 0, 2.5, 22, 24));
+        flash.style.opacity = String(0.14 * Math.max(...shells.map((s) => (t < s.at ? 0 : 1 - seg(t, s.at, s.at + 0.4)))));
+        for (const f of fire) {
+          const up = seg(t, f.at - 1, f.at), s = t - f.at;
+          f.rocket.hidden = up <= 0 || up >= 1;
+          move(f.rocket, f.x, mix(36, f.y, 1 - (1 - up) ** 2));
+          const out = f.r * (1 - Math.exp(-3 * Math.max(0, s)));
+          f.sparks.forEach((el, i) => {
+            el.hidden = s < 0 || s > 1.8;
+            if (el.hidden) return;
+            const a = (i / SPARKS) * Math.PI * 2, far = out * (i % 3 ? 1 : 0.55);
+            move(el, f.x + Math.cos(a) * far, f.y + Math.sin(a) * far + GRAVITY * s * s);
+            el.style.opacity = String((1 - seg(s, 0.9, 1.8)) * (s > 0.8 && Math.floor(t * 12 + i) % 3 === 0 ? 0.3 : 1));
+          });
+        }
+        for (const b of birds) {
+          const k = seg(t, b.from, b.from + 2.6);
+          b.el.hidden = k <= 0 || k >= 1;
+          move(b.el, b.x + b.dx * k, 26 - 40 * k);
+          const wings = b.el.firstElementChild!.children, open = Math.floor(t * 9 + b.x) % 2;
+          for (const [i, w] of [...wings].entries()) (w as SVGElement).style.display = i === open ? "block" : "none";
+        }
+        // They come out to the front, light a sparkler each, hop at every burst, wave them about in the finale, and go home.
+        mates.forEach((d, i) => {
+          const from: Pt = { x: d.a.x, y: d.a.y }, spot = row(n, i % 4, 118 + Math.floor(i / 4) * 8), stick = d.rig.lastElementChild as HTMLElement;
+          const go = seg(t, 0.6 + i * 0.2, 2.6 + i * 0.2), back = seg(t, 21.4 + i * 0.15, 23.4 + i * 0.15);
+          if (go <= 0 || back >= 1) return unput(d);
+          const p = back > 0 ? trip(spot, from, back, t) : trip(from, spot, go, t);
+          const there = go >= 1 && back <= 0, party = there && t > 18;
+          const last = shells.filter((s) => t >= s.at).at(-1), since = last ? t - last.at - i * 0.06 : 9;
+          const hop = there && since > 0 && since < 0.4 ? Math.sin((since / 0.4) * Math.PI) * 5 : 0;
+          stick.hidden = !there || t < 3.2 + i * 0.3;
+          stick.style.opacity = Math.floor(t * 10 + i) % 4 ? "1" : "0.6";
+          put(d, p.x, p.y - hop, { flip: there ? (party ? Math.floor(t * 2 + i) % 2 === 0 : !!last && last.x < p.x) : p.flip, rot: party ? Math.sin(t * 8 + i) * 12 : there ? Math.sin(t * 2 + i) * 4 : 0 });
+        });
+      },
+    };
+  },
+};
+
+const shows: Record<PartyTheme, Show> = { lofi, office, christmas, beach, rooftop };
 let stop: (() => void) | undefined;
 
 /** Plays the theme's show over `scene`. One already on goes first. */

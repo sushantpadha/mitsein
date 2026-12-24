@@ -15,6 +15,7 @@ export const partyAsk: Record<PartyTheme, PartyAsk> = {
   office: { need: 1, window: 10_000 },
   christmas: { need: 1, window: 10_000 },
   beach: { need: 1, window: 10_000 },
+  rooftop: { need: 1, window: 10_000 },
 };
 /** The wait between two shows. The rules have the same 30000. */
 export const PARTY_WAIT = 30_000;

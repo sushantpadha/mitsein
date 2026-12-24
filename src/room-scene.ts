@@ -22,6 +22,7 @@ import { h, svg } from "./dom";
 import { atArcade } from "./timers";
 import { radioFor, trackLabel } from "./radio";
 import { lightPhase } from "./lighting";
+import { rooftop, rooftopVisits } from "./rooftop";
 import { applyLighting, memberColor, memberStyle } from "./theme";
 import { paintWeather, weatherSlot } from "./weather-view";
 import { drinkInfo, drinkOf, type DrinkKind } from "./drinks";
@@ -142,6 +143,8 @@ export interface SceneHandlers {
   onPour?(by: string, drink: Vessel): void;
   /** A Kiss or Hug has just ended, not cut short; the giver has yet to walk back. */
   onGestureEnd?(by: string, kind: "kiss" | "hug"): void;
+  /** A visitor on the Rooftop (a pigeon, a plane) comes by: its clip, and returns how to stop it. */
+  onAmbience?(name: string): (() => void) | undefined;
   /** Something in the scene on screen to be heard, as I see it happen. */
   onHear?(sound: SoundId, by: string, pitch?: number): void;
   /** My Character's foot comes down, mid walk. */
@@ -362,6 +365,7 @@ const backdrops: Record<RoomTheme, () => HTMLElement[]> = {
     named(stand(xmasTree, XMAS_TREE.x, XMAS_TREE.y), "christmas tree"),
     named(stand(gifts, GIFTS.x, GIFTS.y), "gifts"),
   ],
+  rooftop: () => [rooftop(), ...plants()],
   beach: () => [...beach(), ...plants()],
 };
 
@@ -541,6 +545,7 @@ export function createScene(handlers: SceneHandlers) {
   /** Who the show running now was made for: someone leaving or joining the Room ends it. */
   let partyKey = "";
   let golden = false;
+  let stopVisits: (() => void) | undefined;
   let bgEls = backdrops[theme]();
   el.append(
     ...bgEls,
@@ -673,6 +678,8 @@ export function createScene(handlers: SceneHandlers) {
     if (was === scene) return;
     const focus = el.ownerDocument.activeElement as HTMLElement | null;
     el.dataset.view = scene;
+    stopVisits?.();
+    stopVisits = theme === "rooftop" && scene === "room" ? rooftopVisits(bgEls[0], handlers.onAmbience) : undefined;
     el.querySelector(".floor-mark")?.remove();
     handlers.onView?.(scene);
     if (focus && el.contains(focus) && !focus.getClientRects().length) el.querySelector<HTMLElement>(`[data-thing="${wayOut(scene, was).thing}"]`)!.focus({ preventScroll: true });
@@ -1465,6 +1472,8 @@ export function createScene(handlers: SceneHandlers) {
         el.classList.toggle("battleworld", golden);
         el.prepend(...bgEls);
         el.dataset.theme = theme;
+        stopVisits?.();
+        stopVisits = theme === "rooftop" && shown() === "room" ? rooftopVisits(bgEls[0], handlers.onAmbience) : undefined;
       }
       ritual?.sync(view.ritual, now, golden, watching);
       garden?.update(view);
@@ -1666,6 +1675,7 @@ export function createScene(handlers: SceneHandlers) {
     /** Stops listening for the glow switch; the scene is going. */
     dispose() {
       ritual?.dispose();
+      stopVisits?.();
       stopGlow();
       copies.stop();
     },

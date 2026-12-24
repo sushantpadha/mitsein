@@ -33,7 +33,7 @@ describe("when a show starts", () => {
     expect(partyStart({ need: 2, window: 30_000 }, { a: 0, b: 29_000 })).toEqual({ at: 29_000, by: "b" });
   });
   it("asks one Member of every theme for now", () => {
-    expect(Object.values(partyAsk).map((a) => a.need)).toEqual([1, 1, 1, 1]);
+    expect(Object.values(partyAsk).map((a) => a.need)).toEqual([1, 1, 1, 1, 1]);
   });
 });
 

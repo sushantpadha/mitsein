@@ -1,7 +1,7 @@
 // Pure: which sound plays, how loud and where, from the event and my settings.
 import type { Timer } from "./timers";
 
-export const soundIds = ["sip", "eat", "pour", "fill", "actionSent", "actionReceived", "reaction", "kiss", "hug", "kissEnd", "hugEnd", "kick", "whistle", "goal", "cheer", "block", "crash", "focusStart", "focusEnd", "breakStart", "breakEnd", "chat", "join", "leave", "footsteps", "hop", "bonk", "pickup", "revive", "cast", "bite", "reel", "slip", "catch", "splash", "plant", "water", "harvest", "drop", "stir", "ready", "hen", "cow", "sheep", "ball", "henEat", "cowEat", "sheepEat", "egg", "milk", "wool", "farmCalls", "find", "cue", "click", "cushion", "pot", "pageTurn", "partyLofi", "partyOffice", "partyChristmas", "partyBeach"] as const;
+export const soundIds = ["sip", "eat", "pour", "fill", "actionSent", "actionReceived", "reaction", "kiss", "hug", "kissEnd", "hugEnd", "kick", "whistle", "goal", "cheer", "block", "crash", "focusStart", "focusEnd", "breakStart", "breakEnd", "chat", "join", "leave", "footsteps", "hop", "bonk", "pickup", "revive", "cast", "bite", "reel", "slip", "catch", "splash", "plant", "water", "harvest", "drop", "stir", "ready", "hen", "cow", "sheep", "ball", "henEat", "cowEat", "sheepEat", "egg", "milk", "wool", "farmCalls", "find", "cue", "click", "cushion", "pot", "pageTurn", "partyLofi", "partyOffice", "partyChristmas", "partyBeach", "partyRooftop"] as const;
 export type SoundId = (typeof soundIds)[number];
 export const soundLabels: Record<SoundId, string> = {
   sip: "Sip",
@@ -66,9 +66,10 @@ export const soundLabels: Record<SoundId, string> = {
   partyOffice: "Secret: Punder Meowfflin",
   partyChristmas: "Secret: Christmas",
   partyBeach: "Secret: Beach",
+  partyRooftop: "Secret: Rooftop",
 };
 /** What the tome's secret sounds like in each theme. */
-export const partySounds = { lofi: "partyLofi", office: "partyOffice", christmas: "partyChristmas", beach: "partyBeach" } as const;
+export const partySounds = { lofi: "partyLofi", office: "partyOffice", christmas: "partyChristmas", beach: "partyBeach", rooftop: "partyRooftop" } as const;
 
 export const groups = ["effects", "music", "ambience"] as const;
 export type SoundGroup = (typeof groups)[number];

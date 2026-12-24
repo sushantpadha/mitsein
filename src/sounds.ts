@@ -33,6 +33,8 @@ const tune = (list: [number, number][], beat: number, type: OscillatorType, gain
   return list.flatMap(([f, n]) => ((at += n * beat), f ? [note(f, at - n * beat, n * beat * 0.9, type, gain)] : []));
 };
 const often = <T>(n: number, f: (i: number) => T): T[] => Array.from({ length: n }, (_, i) => f(i));
+/** When each of the Rooftop's fireworks bursts, seconds into its show: the same times as party.ts draws them. */
+export const SHELL_TIMES = [4, 5.8, 7.4, 9, 10.6, 12.4, 14, 15.4, 17, 18.2, 18.7, 19.2, 19.7, 20.2];
 export const recipes: Record<SoundId, Recipe> = {
   sip: { tones: [{ f: [420, 260], at: 0, dur: 0.12, gain: 0.5 }, { f: [360, 220], at: 0.14, dur: 0.1, gain: 0.35 }] },
   eat: { noise: [{ at: 0, dur: 0.05, f: [1300, 700], gain: 1 }, { at: 0.13, dur: 0.06, f: [900, 500], gain: 0.7 }, { at: 0.27, dur: 0.06, f: [800, 450], gain: 0.55 }], tones: [{ f: [210, 130], at: 0, dur: 0.05, gain: 0.6 }] },
@@ -156,6 +158,18 @@ export const recipes: Record<SoundId, Recipe> = {
       ...tune([[523, 2], [392, 2], [330, 2], [262, 4]], 0.3, "sine", 0.2, 20.6),
     ],
     noise: [{ at: 0.3, dur: 2.8, f: [500, 1800], gain: 0.5 }, { at: 12.4, dur: 2.2, f: [1500, 400], gain: 0.4 }, { at: 14.4, dur: 3.2, f: [400, 2200], gain: 0.55 }, { at: 20, dur: 2.5, f: [1500, 400], gain: 0.4 }, ...often(18, (i): Noise => ({ at: 3.3 + i * 0.9, dur: 0.04, f: [6500], gain: 0.07 }))],
+  },
+  // A slow tune over soft chords; each firework (`SHELL_TIMES`) whistles up for a second, then booms and crackles.
+  partyRooftop: {
+    tones: [
+      ...often(8, (i) => [[262, 330, 392], [220, 262, 330], [175, 220, 262], [196, 247, 294]][i % 4].map((f) => note(f, 1 + i * 2.6, 2.5, "triangle", 0.09))).flat(),
+      ...tune([[659, 1], [784, 1], [523, 2], [659, 1], [587, 1], [523, 2], [440, 1], [523, 1], [698, 2], [659, 1], [587, 1], [494, 2]], 0.65, "sine", 0.15, 1),
+      ...tune([[659, 1], [784, 1], [1047, 2], [988, 1], [784, 1], [659, 2], [698, 1], [880, 1], [1047, 2], [988, 1], [880, 1], [784, 2]], 0.65, "sine", 0.15, 11.4),
+      ...often(SHELL_TIMES.length, (i): Tone => ({ f: [500, 1500], at: SHELL_TIMES[i] - 1, dur: 0.9, gain: 0.06 })),
+      ...often(SHELL_TIMES.length, (i): Tone => ({ f: [120, 40], at: SHELL_TIMES[i], dur: 0.4, gain: 0.45 })),
+      ...[262, 330, 392, 523].map((f) => note(f, 21.8, 1.8, "triangle", 0.1)),
+    ],
+    noise: often(SHELL_TIMES.length, (i): Noise[] => [{ at: SHELL_TIMES[i], dur: 0.5, f: [900, 200], gain: 0.4 }, ...often(4, (j): Noise => ({ at: SHELL_TIMES[i] + 0.45 + j * 0.13, dur: 0.04, f: [5200], gain: 0.1 }))]).flat(),
   },
 };
 
@@ -399,8 +413,10 @@ let resting = false;
 let ambienceTrack: string | undefined;
 let ambienceEl: HTMLAudioElement | undefined;
 
+const ambienceOn = () => !quiet && !inRitual && settings.groups.ambience && settings.volume > 0;
+
 function syncAmbience() {
-  if (quiet || inRitual || !ambienceTrack || !settings.groups.ambience || settings.volume === 0) {
+  if (!ambienceTrack || !ambienceOn()) {
     ambienceEl?.pause();
     return;
   }
@@ -413,8 +429,48 @@ function syncAmbience() {
   if (ambienceEl.paused && !ambienceEl.error) void ambienceEl.play().catch(() => {});
 }
 
+/** One visit's sound (a pigeon, a plane), under the Ambience switch and the sound button. Returns how to cut it short. */
+function ambientClip(name: string) {
+  const c = context();
+  if (!c || c.state !== "running" || !ambienceOn() || document.hidden) return;
+  const abort = new AbortController();
+  const gain = c.createGain();
+  gain.gain.value = settings.volume;
+  gain.connect(c.destination);
+  let source: AudioBufferSourceNode | undefined;
+  const stop = () => {
+    if (abort.signal.aborted) return;
+    abort.abort();
+    listeners.delete(adjust);
+    document.removeEventListener("visibilitychange", stop);
+    source?.stop();
+    gain.disconnect();
+  };
+  const adjust = () => {
+    if (!ambienceOn()) stop();
+    else gain.gain.value = settings.volume;
+  };
+  listeners.add(adjust);
+  document.addEventListener("visibilitychange", stop);
+  void fetch(file(name), { signal: abort.signal })
+    .then(r => r.arrayBuffer()).then(bytes => c.decodeAudioData(bytes))
+    .then(buffer => {
+      if (abort.signal.aborted) return;
+      source = c.createBufferSource();
+      source.buffer = buffer;
+      source.connect(gain);
+      source.onended = stop;
+      source.start();
+    }).catch(e => {
+      if (!abort.signal.aborted) console.warn("Ambience unavailable", e);
+      stop();
+    });
+  return stop;
+}
+
 export const sounds = {
   ritualAudio,
+  ambientClip,
   ambience(theme?: string) {
     const next = theme === undefined ? undefined : ambienceTracks.get(theme);
     if (next === ambienceTrack) return;
