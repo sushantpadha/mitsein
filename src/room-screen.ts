@@ -40,7 +40,7 @@ import { thingUser } from "./use-things";
 import { allThings, type GoId, type Thing, type ThingId } from "./things";
 import { wayOut } from "./ways";
 import { onWalkEnd } from "./walk-end";
-import { createTour, localKeys, pointAt } from "./tour";
+import { createTour, pointAt } from "./tour";
 
 export const shareLink = (joinKey: string) => `${location.origin}${location.pathname}#/j/${joinKey}`;
 
@@ -786,7 +786,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
   const tour = createTour({
     uid: me.uid,
     popups,
-    storage: { get: store.get, set: store.set, keys: localKeys },
+    storage: { get: store.get, set: store.set },
     joinedAt: () => state?.room?.members?.[me.uid]?.joinedAt,
     now: client.now,
     calm: () => !popups.busy() && sheet.hidden && !tower && !hopLauncher.isOpen() && !shootout.isOpen() && !pool.isOpen() && !stage.querySelector(".game-frame, .fishing-panel") && !screen.querySelector(":scope > .fishing-panel"),

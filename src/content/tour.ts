@@ -21,8 +21,9 @@ export interface Step {
 export const welcome = {
   title: "Welcome to Mitsein",
   lines: [
-    "Mitsein is a quiet room to get on with your day in, next to your people. Up to four of you, wherever you live, sit side by side. Nobody has to call or talk.",
-    "The Focus timer is the main thing. The Breaks between are for the Garden, the Farm and little games, and they're always optional.",
+    "This is your place to spend the day with friends, even when you're all in different cities. Up to four of you share one cozy room, each with a desk of your own, and you can always see who's around.",
+    "When there's work to do, start a Focus together and keep each other going. When it's time for a Break, play a round of pool, cook something over the campfire, go fishing, or see how the farm is doing.",
+    "Come on in, settle down, and make yourself at home.",
   ],
   show: "Show me around",
   alone: "I'll look around myself",
@@ -51,7 +52,7 @@ export const walkthroughs: Record<string, Step[]> = {
   ],
   "Small gestures": [
     { target: "tab-send", text: "Tap a friend's Character, or pick one here, then send a Smile, a Heart or a Marshmallow. For a Kiss, a Hug or a fresh drink, your Character walks over." },
-    { target: "bell", text: "The bell lists what friends sent you this session, and anything waiting for your Reaction. A dot means something new." },
+    { target: "bell", text: "The bell lists what friends sent you this session, and anything waiting for your Reaction. It turns gold when there's something new." },
     { target: "refill", text: "Tap your Mug or Water Bottle to sip. The Refill Machine and the Water Station fill them up." },
   ],
   "Breaks and minigames": [

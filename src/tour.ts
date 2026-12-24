@@ -30,17 +30,11 @@ export const saveSeen = (set: (k: string, v: string) => void, uid: string, s: Se
 /** Someone who joined this Room more than this long ago is not new, whatever this device knows. */
 export const NEW_FOR = 60 * 60_000;
 /**
- * Whether to welcome someone. Both must hold, so an existing Member is never shown it:
- * - This device has no Mitsein record: no seen-record and no setting of any kind (`known`, read before the Room screen writes its own
- *   keys). That keeps out everyone who has used Mitsein here, in this Room or another.
- * - They joined this Room within the last hour (`joinedAt`, the server's clock). That keeps out an old Member who opens it on a clean device.
- * Someone new who never gets this far (closed the tab at once) is simply not welcomed later.
+ * Whether to welcome someone: they joined this Room within the last hour (`joinedAt`, the server's clock) and haven't been
+ * welcomed on this device. It asks about the person, not the browser: two people can share one. Someone who used Mitsein
+ * before the welcome existed sees it once, if they join another Room.
  */
-export const isNewcomer = (o: { seen?: Seen; known: boolean; joinedAt?: number; now: number }) =>
-  !o.seen && !o.known && o.joinedAt !== undefined && o.now - o.joinedAt < NEW_FOR;
-
-/** Whether this device holds any Mitsein setting or record, other than the last Room's id (set just before the Room opens). */
-export const deviceKnown = (keys: string[]) => keys.some((k) => k.startsWith("mitsein:") && k !== "mitsein:lastRoom");
+export const isNewcomer = (o: { seen?: Seen; joinedAt?: number; now: number }) => !o.seen && o.joinedAt !== undefined && o.now - o.joinedAt < NEW_FOR;
 
 /** Where I am and what is going on, as far as a walkthrough's cue cares. */
 export interface Here {
@@ -69,21 +63,12 @@ export const cues: Record<string, (h: Here) => boolean> = {
 export const due = (seen: Seen | undefined, h: Here, order: string[]) =>
   seen?.mode === "guided" && h.phase !== "focus" ? order.find((t) => !seen.done.includes(t) && cues[t]?.(h)) : undefined;
 
-/** Every localStorage key, or none where storage is blocked. */
-export const localKeys = () => {
-  try {
-    return Object.keys(localStorage);
-  } catch {
-    return [];
-  }
-};
-
 /** The Room screen's hooks. */
 export interface TourOptions {
   uid: string;
   popups: Popups;
   /** Storage that fails quietly. */
-  storage: { get(k: string): string | null; set(k: string, v: string): void; keys(): string[] };
+  storage: { get(k: string): string | null; set(k: string, v: string): void; };
   /** The server time I joined this Room, and the Room's clock. */
   joinedAt(): number | undefined;
   now(): number;
@@ -99,11 +84,9 @@ export interface TourOptions {
 
 /**
  * The tour of one visit to the Room screen. Call `see()` on every refresh. At most one thing starts by itself per visit; a
- * start from "?" (`start`) is always allowed. Dev servers stay quiet unless `?tour` or a sandbox scene asks (see `tourDev`).
+ * start from "?" (`start`) is always allowed. Sandbox scenes stay quiet unless one asks (see `tourDev`).
  */
 export function createTour(o: TourOptions) {
-  // Read now: the Room screen is about to write its own keys.
-  const known = deviceKnown(o.storage.keys());
   let seen = loadSeen(o.storage.get, o.uid);
   let ticks = 0;
   let shownThisVisit = false;
@@ -132,7 +115,7 @@ export function createTour(o: TourOptions) {
       loading = false;
     }
   }
-  const dev = () => import.meta.env.DEV && !tourDev.on && !new URLSearchParams(location.search).has("tour");
+  const quiet = () => import.meta.env.DEV && !tourDev.on && new URLSearchParams(location.search).has("sandbox");
 
   return {
     /** Called on every refresh: starts the welcome, or a walkthrough, when one is due. */
@@ -142,10 +125,10 @@ export function createTour(o: TourOptions) {
       if (!focusing) inFocus = false;
       else if (up && !inFocus) up.close();
       if (focusing && !inFocus) up = undefined;
-      if (dev() || shownThisVisit || loading || o.closed() || ++ticks < 2) return;
+      if (quiet() || shownThisVisit || loading || o.closed() || ++ticks < 2) return;
       const here = o.here();
       if (!here || !o.calm()) return;
-      if (isNewcomer({ seen, known, joinedAt: o.joinedAt(), now: o.now() })) {
+      if (isNewcomer({ seen, joinedAt: o.joinedAt(), now: o.now() })) {
         shownThisVisit = true;
         // Recorded as shown at once: closing it any way means "I'll look around myself".
         save({ mode: "self", done: [] });
@@ -168,7 +151,7 @@ export function createTour(o: TourOptions) {
   };
 }
 
-/** Dev only: a sandbox scene that shows the tour turns this on (an `?as=` sign-in on the emulators never gets it unless `?tour`). */
+/** Dev only: a sandbox scene that shows the tour turns this on; the others never start it by themselves. */
 export const tourDev = { on: false };
 
 /**

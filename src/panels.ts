@@ -291,7 +291,7 @@ function soundsSection(): Panel {
 /** Appearance, per device: the interface font, its size (only sizes on the font's pixel grid) and the panel theme. */
 function appearanceSection(): Panel {
   const fontBtns = (Object.keys(fonts) as FontId[]).map((f) =>
-    h("button", { class: "btn small choice", "data-font": f, style: `font-family: ${fonts[f].family}`, onclick: () => (setLook({ ...currentLook(), font: f }), sync()) }, fonts[f].label),
+    h("button", { class: "btn small choice", "data-font": f, style: `font-family: ${fonts[f].family}; letter-spacing: ${fonts[f].ls}px`, onclick: () => (setLook({ ...currentLook(), font: f }), sync()) }, fonts[f].label),
   );
   const sizeRow = h("div", { class: "row", role: "group", "aria-label": "Text size" });
   const panelBtns = (Object.keys(panelThemes) as PanelTheme[]).map((t) =>

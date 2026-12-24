@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { basics, quests } from "../src/content/guide";
 import { basicsSteps, controls, walkthroughs, welcome } from "../src/content/tour";
 import { allThings } from "../src/things";
-import { createTour, cues, deviceKnown, due, isNewcomer, loadSeen, NEW_FOR, saveSeen, type Here, type Seen } from "../src/tour";
+import { createTour, cues, due, isNewcomer, loadSeen, NEW_FOR, saveSeen, type Here, type Seen } from "../src/tour";
 
 const ids = new Set<string>([...allThings().map((t) => t.id), ...controls]);
 
@@ -32,18 +32,12 @@ describe("the walkthroughs follow the guide", () => {
 
 describe("who is new", () => {
   const now = 10 * NEW_FOR;
-  const fresh = { known: false, joinedAt: now - 60_000, now };
-  it("welcomes someone who just joined on a clean device", () => expect(isNewcomer(fresh)).toBe(true));
-  it("not someone with a record, a setting on this device, or an old join", () => {
+  const fresh = { joinedAt: now - 60_000, now };
+  it("welcomes someone who just joined, whoever else used this browser", () => expect(isNewcomer(fresh)).toBe(true));
+  it("not someone with a record or an old join", () => {
     expect(isNewcomer({ ...fresh, seen: { mode: "self", done: [] } })).toBe(false);
-    expect(isNewcomer({ ...fresh, known: true })).toBe(false);
     expect(isNewcomer({ ...fresh, joinedAt: now - NEW_FOR - 1 })).toBe(false);
     expect(isNewcomer({ ...fresh, joinedAt: undefined })).toBe(false);
-  });
-  it("sees a setting, not the last Room's id", () => {
-    expect(deviceKnown(["mitsein:lastRoom"])).toBe(false);
-    expect(deviceKnown(["other", "mitsein:look"])).toBe(true);
-    expect(deviceKnown([])).toBe(false);
   });
   it("keeps what was seen per person, and ignores a broken record", () => {
     const mem = new Map<string, string>();
@@ -85,7 +79,7 @@ describe("a Focus starting while a walkthrough is up", () => {
   const visit = (phase: Here["phase"]) => {
     const here: Here = { scene: "room", phase, others: 0, merchant: false, festival: false, found: false };
     const tour = createTour({
-      uid: "a", popups: {} as never, storage: { get: () => null, set: () => {}, keys: () => ["mitsein:look"] },
+      uid: "a", popups: {} as never, storage: { get: () => null, set: () => {} },
       joinedAt: () => 0, now: () => 0, calm: () => true, here: () => here, target: () => null, alone: () => true, closed: () => false,
     });
     closed.times = 0;

@@ -1,5 +1,6 @@
 // The chrome's colours by role, one list per variant, and the pixel frames drawn from them.
-// Every colour comes from Resurrect 64 (Kerrie Lake, lospec.com/palette-list/resurrect-64).
+// Colours come from Resurrect 64 (Kerrie Lake, lospec.com/palette-list/resurrect-64), but for the paper, ink and backdrop of
+// the default look: Resurrect has no cream, and text needs the contrast (at least 7:1, checked in test/theme.test.ts).
 // The CSS reads only these roles, so a theme is one list.
 import type { LightPhase } from "./lighting";
 
@@ -38,14 +39,14 @@ export interface Roles {
 
 export const palettes: Record<Variant, Roles> = {
   day: {
-    bg: "#694f62", paper: "#fdcbb0", paperHi: "#ffffff", paperLo: "#fca790", ink: "#45293f", inkSoft: "#694f62",
-    frame: "#2e222f", wood: "#9e4539", woodHi: "#cd683d", woodLo: "#6e2727", onDark: "#fdcbb0", sticker: "#ffffff",
-    accent: "#cd683d", focus: "#f79617", break: "#239063", offline: "#cf657f",
+    bg: "#4b3a4c", paper: "#fff3e2", paperHi: "#ffffff", paperLo: "#ecc9a8", ink: "#2e222f", inkSoft: "#5c4354",
+    frame: "#2e222f", wood: "#9e4539", woodHi: "#cd683d", woodLo: "#6e2727", onDark: "#fff3e2", sticker: "#ffffff",
+    accent: "#b04a22", focus: "#f79617", break: "#239063", offline: "#cf657f",
     members: ["#4d65b4", "#0b8a8f", "#905ea9", "#676633"],
   },
   night: {
-    bg: "#2e222f", paper: "#3e3546", paperHi: "#625565", paperLo: "#45293f", ink: "#fdcbb0", inkSoft: "#fca790",
-    frame: "#2e222f", wood: "#6e2727", woodHi: "#9e4539", woodLo: "#45293f", onDark: "#fdcbb0", sticker: "#fdcbb0",
+    bg: "#1d1823", paper: "#2f2838", paperHi: "#4a3f55", paperLo: "#211b29", ink: "#fff3e2", inkSoft: "#dcc3b4",
+    frame: "#15111a", wood: "#6e2727", woodHi: "#9e4539", woodLo: "#45293f", onDark: "#fff3e2", sticker: "#fff3e2",
     accent: "#fbb954", focus: "#f79617", break: "#1ebc73", offline: "#f68181",
     members: ["#4d9be6", "#0eaf9b", "#a884f3", "#a2a947"],
   },
@@ -125,11 +126,11 @@ export function themeVars(v: Variant, panels: PanelTheme = "notes"): Record<stri
 }
 
 export type FontId = "m6x11" | "monogram" | "departure";
-/** Interface fonts. `unit` is the size that draws one font pixel per css px; `lh` the line height at that size. */
-export const fonts: Record<FontId, { label: string; family: string; unit: number; lh: number }> = {
-  m6x11: { label: "m6x11", family: `"m6x11"`, unit: 16, lh: 18 },
-  monogram: { label: "Monogram", family: `"Monogram"`, unit: 16, lh: 16 },
-  departure: { label: "Departure Mono", family: `"Departure Mono"`, unit: 11, lh: 14 },
+/** Interface fonts. `unit` is the size that draws one font pixel per css px; `lh` the line height and `ls` the letter spacing at that size. */
+export const fonts: Record<FontId, { label: string; family: string; unit: number; lh: number; ls: number }> = {
+  m6x11: { label: "m6x11", family: `"m6x11"`, unit: 16, lh: 20, ls: 1 },
+  monogram: { label: "Monogram", family: `"Monogram"`, unit: 16, lh: 18, ls: 0 },
+  departure: { label: "Departure Mono", family: `"Departure Mono"`, unit: 11, lh: 16, ls: 0 },
 };
 /** The sizes a font stays crisp at: whole multiples of its grid, from 11 px up to (not including) 24. */
 export const fontSizes = (f: FontId) => [1, 2].map((k) => k * fonts[f].unit).filter((px) => px >= 11 && px < 24);
@@ -148,7 +149,7 @@ export const DEFAULT_LOOK: Look = { font: "m6x11", size: 16, panels: "notes" };
 export function lookVars(l: Look): Record<string, string> {
   const f = fonts[l.font];
   const size = fitSize(l.font, l.size);
-  return { "--font": `${f.family}, ui-monospace, monospace`, "--fs": `${size}px`, "--fs-2": `${size * 2}px`, "--lh": `${(f.lh * size) / f.unit}px` };
+  return { "--font": `${f.family}, ui-monospace, monospace`, "--fs": `${size}px`, "--fs-2": `${size * 2}px`, "--lh": `${(f.lh * size) / f.unit}px`, "--ls": `${(f.ls * size) / f.unit}px` };
 }
 
 const LOOK_KEY = "mitsein:look";

@@ -7,16 +7,17 @@
   --light-dusk: rgba(255, 150, 70, 0.16);
   --light-night: rgba(20, 24, 70, 0.32);
   /* Colours are roles, set from one list per variant by theme.ts. These fallbacks are the day list. */
-  --bg: #694f62;
-  --paper: #fdcbb0;
-  --ink: #45293f;
+  --bg: #4b3a4c;
+  --paper: #fff3e2;
+  --ink: #2e222f;
   /* Pixel fonts at their own grid only: --fs is a whole multiple of the font's grid, --fs-2 twice that.
      theme.ts sets these, and --panel-slice, from this device's Look (⚙ Appearance). */
   --panel-slice: 3;
   --font: "m6x11", ui-monospace, monospace;
   --fs: 16px;
   --fs-2: 32px;
-  --lh: 18px;
+  --lh: 20px;
+  --ls: 1px;
   --font-display: "m6x11", ui-monospace, monospace;
   /* One frame pixel, in css px. Frames only ever scale by whole pixels. */
   --px: 2px;
@@ -29,8 +30,12 @@ body {
   background: var(--bg);
   color: var(--ink);
   font: var(--fs)/var(--lh) var(--font);
+  letter-spacing: var(--ls);
   -webkit-font-smoothing: none;
 }
+button, input, select, textarea { letter-spacing: inherit; }
+/* Text in a scene is in Room px, scaled up with it. */
+.scene, .tr-room, .hop-stage, .so-pitch { letter-spacing: 0; }
 #app { height: 100dvh; }
 h1, h2 { font-size: var(--fs); margin: 0.6em 0; }
 .muted { color: var(--ink-soft); }
