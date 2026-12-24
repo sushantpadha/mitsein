@@ -344,6 +344,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     },
     onUse: (id) => things.use(id),
     onDecor: (place) => things.place(place),
+    onLantern: (uid) => withGarden((g) => g.lantern(uid, scene.el.querySelector<HTMLElement>(`[data-lantern="${uid}"]`)!)),
     // A bubble points at something in the scene just left. A tap not yet sent was meant for it too.
     // The "Go to" list names the Door on screen; the view can change between the Room's updates.
     onView: () => (popups.close(), taps.cancel(), queueMicrotask(() => view && panels.timer.update(view))),
@@ -424,14 +425,15 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
   let garden: import("./garden/ui").GardenUi | undefined;
   /** Bumped when something else is used meanwhile. */
   let gardenAsk = 0;
-  function useGarden(t: Thing) {
+  function withGarden(f: (g: import("./garden/ui").GardenUi) => void) {
     const ask = ++gardenAsk;
     void import("./garden/ui").then((m) => {
       if (closed || ask !== gardenAsk) return;
       garden ??= m.gardenUi({ roomId, popups, view: () => onScreen, walking: (uid) => scene.walking(uid), target: thing, mailbox: () => withLetters((l) => l.mailbox()), decorate: () => useDecor() });
-      garden.use(t);
+      f(garden);
     }, (e) => console.warn("The Garden didn't load:", e));
   }
+  const useGarden = (t: Thing) => withGarden((g) => g.use(t));
   // Letters are their own chunk too, fetched when I have one or first use the Mailbox.
   let letters: import("./garden/letters-ui").LettersUi | undefined;
   function withLetters(f: (l: import("./garden/letters-ui").LettersUi) => void) {
@@ -683,8 +685,8 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     let shown = devHolds ? devHolds(view) : view;
     if (import.meta.env.DEV) shown = angler?.overlay(shown) ?? shown;
     onScreen = shown;
-    // So "Go to" and taps near it know a Merchant `?edit` holds.
-    if (import.meta.env.DEV) view.merchant = shown.merchant;
+    // So "Go to" and taps near it know a Merchant or festival `?edit` holds.
+    if (import.meta.env.DEV) (view.merchant = shown.merchant), (view.festival = shown.festival);
     sounds.weather(!document.hidden || pip ? shown.weather : null);
     scene.update(shown, sel, now);
     strip.update(view, sel, now);

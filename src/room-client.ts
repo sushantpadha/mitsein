@@ -10,6 +10,8 @@ import { AWAY_AFTER, PLACE_MAX, type Place } from "./places";
 import { drinkOf, type DrinkKind } from "./drinks";
 import { gardenClient } from "./garden/client";
 import { merchantClient } from "./garden/merchant-client";
+import { festivalClient } from "./garden/festival-client";
+import { FESTIVAL_KEEP, type Festivals } from "./festivals";
 import type { Envelope } from "./letters";
 import { lettersClient, watchLetters } from "./letters-client";
 import { fishingClient, type Found, type RawFishing } from "./garden/fishing-client";
@@ -79,6 +81,8 @@ export interface RawRoom {
   timers?: Record<string, RawTimer>;
   /** Each Member's birthday in this Room, "MM-DD". Only Members can read it. */
   birthdays?: Record<string, string>;
+  /** What Members gave to each weekend's festival. Kept after they leave; old weeks are trimmed. */
+  festivals?: Festivals;
   /** Where each Member last sent their Character. */
   places?: Record<string, Place>;
   /** Each Member's finished Focuses, for together time. */
@@ -288,6 +292,7 @@ export function roomClient(auth: SignedIn, raw: Store, zone: () => string | unde
     now,
     ...gardenClient(store, uid),
     ...merchantClient(store, uid),
+    ...festivalClient(store, uid),
     ...lettersClient(store, uid),
     ...fishing,
     ...cooking,
@@ -693,13 +698,16 @@ export function roomClient(auth: SignedIn, raw: Store, zone: () => string | unde
       await store.set(`rooms/${roomId}/members/${uid()}/inboxClearedAt`, serverTimestamp());
     },
 
-    /** Housekeeping on opening a Room: deletes events older than 7 days, and my Focus log older than 8. */
+    /** Housekeeping on opening a Room: deletes events older than 7 days, my Focus log older than 8, and festivals older than 14. */
     async trimEvents(roomId: string) {
       const old = await store.childrenUpTo(`rooms/${roomId}/events`, "at", now() - EVENT_TTL);
       // One by one, so an event the server thinks is still fresh can't block the rest.
       const deletes = Object.keys(old).map((id) => store.set(`rooms/${roomId}/events/${id}`, null));
       const log: FocusLog | null = await store.get(`rooms/${roomId}/focusLog/${uid()}`);
       for (const [k, x] of Object.entries(log ?? {})) if (x.e < now() - LOG_KEEP) deletes.push(store.set(`rooms/${roomId}/focusLog/${uid()}/${k}`, null));
+      const weeks: Festivals = (await store.get(`rooms/${roomId}/festivals`)) ?? {};
+      for (const [week, entries] of Object.entries(weeks))
+        for (const [who, x] of Object.entries(entries)) if (x.at < now() - FESTIVAL_KEEP) deletes.push(store.set(`rooms/${roomId}/festivals/${week}/${who}`, null));
       await Promise.allSettled(deletes);
     },
 

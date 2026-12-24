@@ -28,6 +28,18 @@ describe("applyHolds", () => {
     expect(applyHolds(real, { season: "winter", weather: "snow", light: "night" })).toMatchObject({ day: "2026-03-04", season: "winter", weather: "snow", light: "night" });
     expect(real.season).toBe("summer");
   });
+  it("can start any of the four festivals, with that Season's lawn, showing what was given in its week", () => {
+    const real = { ...view(), roomId: "r", day: "2026-03-04", season: "summer", weather: "clear", festivals: {} } as unknown as RoomView;
+    for (const season of ["spring", "summer", "autumn", "winter"] as const) {
+      const v = applyHolds(real, { festival: season });
+      expect(v.season).toBe(season);
+      expect(v.festival).toMatchObject({ season, held: true });
+      expect(v.festival!.week >= "2026-03-02").toBe(true);
+    }
+    // A held date brings its own weekend, or none.
+    expect(applyHolds(real, { day: "2026-03-07" }).festival).toMatchObject({ week: "2026-03-02" });
+    expect(applyHolds(real, { day: "2026-03-09" }).festival).toBeUndefined();
+  });
   it("holds the Football where it was kicked", () => {
     const v = applyHolds(view(), { football: { x: 40, y: 110, via: [{ x: 20, y: 115 }] } });
     expect(v.football).toEqual({ x: 40, y: 110, via: [{ x: 20, y: 115 }] });

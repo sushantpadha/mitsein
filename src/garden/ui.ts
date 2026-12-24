@@ -10,6 +10,7 @@ import type { Popup, Popups } from "../popup";
 import type { Thing } from "../things";
 import type { RoomView } from "../view-model";
 import { standsAt } from "./chores";
+import { festivalPanel, gave } from "./festival-ui";
 import { merchantShop } from "./merchant-ui";
 import { visitDay } from "../merchant";
 import { namer, signText } from "./names";
@@ -231,22 +232,40 @@ export function gardenUi(o: GardenUiOptions) {
     show((onclose) => o.popups.bubble({ target: o.target("merchant"), label: "The Merchant", content: body, onclose, focus: body }), () => draw());
   }
 
+  function festival() {
+    const panel = festivalPanel({ roomId: o.roomId, view: o.view, name, decorate: o.decorate });
+    show((onclose) => o.popups.modal({ title: o.view()!.festival?.name ?? "Festival", content: panel.el, onclose }), panel.draw);
+  }
+
   const cancel = () => (clearInterval(waiting), (waiting = undefined));
 
   return {
     cancel,
-    /** Walks me to the Plot, the Pantry, the Mailbox or the Merchant, then opens it. */
+    /** Whose wish the lantern at `target` carries. Read from wherever I am. */
+    lantern(uid: string, target: HTMLElement) {
+      cancel();
+      const body = h("div", { class: "popup-list pond-sign", tabindex: -1, role: "group", "aria-label": "Lantern" });
+      const text = () => {
+        const f = o.view()!.festival, x = f?.entries.find((e) => e.uid === uid);
+        return f && x ? `${name(uid) === "you" ? "You" : name(uid)} ${gave(f, x)}` : "That lantern has drifted off.";
+      };
+      const draw = live(body, text, () => [h("p", {}, text())]);
+      draw();
+      show((onclose) => o.popups.bubble({ target, label: "A lantern's wish", content: body, onclose, focus: body }), () => draw());
+    },
+    /** Walks me to the Plot, the Pantry, the Mailbox, the Merchant or the festival, then opens it. */
     use(thing: Thing) {
       cancel();
       // Read from wherever I am.
       if (thing.id === "sign") return sign();
       // Away, there is nothing to walk up to.
       if (thing.id === "merchant" && !o.view()!.merchant.here) return merchant();
+      if (thing.id === "festival" && !o.view()!.festival) return;
       const me = () => o.view()?.members.find((m) => m.isMe);
       // The Garden's spots are fixed: they need no Desk or Football to work out.
       const spot = thing.spots(null!)[0];
       const near = () => !!me() && standsAt(me()!, spot);
-      const arrive = () => (thing.id === "mailbox" ? o.mailbox() : thing.id === "merchant" ? merchant() : thing.plot === undefined ? pantry() : plotBubble(thing.plot));
+      const arrive = () => (thing.id === "mailbox" ? o.mailbox() : thing.id === "merchant" ? merchant() : thing.id === "festival" ? festival() : thing.plot === undefined ? pantry() : plotBubble(thing.plot));
       if (!me()) return;
       // Already there: no write. Appearing Away, I can't walk, so it opens where I am.
       const away = me()!.manualAway;

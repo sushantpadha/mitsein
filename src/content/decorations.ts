@@ -26,6 +26,10 @@ export const decorations: Record<string, Decoration> = {
   "desk-cactus": { name: "Little cactus" },
   "desk-globe": { name: "Snow globe" },
   "desk-duck": { name: "Rubber duck" },
+  "rug-picnic": { name: "Picnic blanket", from: "festival" },
+  "lamp-floating": { name: "Wishing lantern", from: "festival" },
+  "garden-scarecrow": { name: "Scarecrow", from: "festival" },
+  "desk-snowman": { name: "Tiny snowman", from: "festival" },
 };
 
 /** The row for `kind`; undefined for one from a newer version, which is kept but not drawn. */

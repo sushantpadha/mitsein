@@ -965,3 +965,20 @@ button.bubble { cursor: pointer; box-shadow: 0 0 0 1px var(--accent); }
 .decor-list button > span:last-child { min-width: 0; overflow-wrap: anywhere; }
 .decor-list button[aria-pressed="true"] { outline: 2px solid var(--accent); }
 .decor-list .take-down { margin-top: 8px; }
+
+/* A festival: its button in the Garden, the lanterns drifting up, and the Room's window ledge. */
+.festival-thing { position: absolute; width: 44px; height: 20px; margin: 0; padding: 0; border: 0; border-radius: 4px; background: none; box-shadow: none; cursor: pointer; }
+.festival-thing[hidden], .bunting[hidden], .ledge-piece[hidden] { display: none; }
+.sky-lantern { position: absolute; z-index: 955; width: 10px; height: 11px; margin: 0; padding: 1px; border: 0; background: none; box-shadow: none; line-height: 0; cursor: pointer; filter: drop-shadow(0 0 2px #ffd34dcc); animation: lantern-float 4s ease-in-out infinite; }
+@keyframes lantern-float { 50% { translate: 0 -2px; } }
+.bunting, .ledge-piece { pointer-events: none; line-height: 0; }
+/* Where there is no window ledge to stand on, a little shelf. */
+.scene:is([data-theme="office"], [data-theme="beach"]) .ledge-piece::after { content: ""; position: absolute; left: -2px; right: -2px; top: 100%; height: 2px; background: #8a6a4a; }
+/* The lantern on the ledge sways too. */
+.ledge-piece[data-season="summer"] { animation: lantern-float 5s ease-in-out infinite; filter: drop-shadow(0 0 2px #ffd34dcc); }
+@media (prefers-reduced-motion: reduce) { .sky-lantern, .ledge-piece { animation: none !important; } }
+.festival { width: 100vw; max-width: 100%; }
+.festival p { margin: 4px 0; }
+.festival ul { margin: 4px 0; padding-left: 1.2em; overflow-wrap: anywhere; }
+.festival .row { display: flex; flex-wrap: wrap; gap: 4px; }
+.festival .row .input { flex: 1; min-width: 12ch; }

@@ -113,6 +113,8 @@ export interface SceneHandlers {
   /** Tapped a thing itself (a tap near one comes through the floor, see floor-tap.ts), or activated it from the keyboard. */
   onUse?(id: ThingId): void;
   /** Pressed a Decoration. */
+  /** A lantern in the Garden was pressed. */
+  onLantern?(uid: string): void;
   onDecor?(place: string): void;
   /** Tapped an Action bubble over my own Character. */
   onBubble(pending: MemberView["pending"][number]): void;
@@ -498,7 +500,7 @@ export function createScene(handlers: SceneHandlers) {
     fetching = true;
     import("./garden/scene").then(
       (m) => {
-        garden = m.gardenScene({ use: (id) => handlers.onUse?.(id), chore });
+        garden = m.gardenScene({ use: (id) => handlers.onUse?.(id), chore, lantern: (uid) => handlers.onLantern?.(uid) });
         el.prepend(...garden.els);
         if (last) (garden.update(last), paintWeather(el, last));
       },
@@ -518,6 +520,24 @@ export function createScene(handlers: SceneHandlers) {
         if (last) drawDecor(last);
       },
       (e) => (console.warn("The Decorations didn't load:", e), setTimeout(() => (decorAsked = false), 10_000)),
+    );
+  }
+  // So is the Room's dressing for a festival, fetched the first weekend it is seen.
+  let dressing: import("./festival-room").FestivalRoom | undefined;
+  let dressingAsked = false;
+  function dress(view: RoomView) {
+    const on = view.festival;
+    door.title = on ? `${on.name} is on in the Garden` : "";
+    dressing?.update(view);
+    if (!on || dressingAsked) return;
+    dressingAsked = true;
+    import("./festival-room").then(
+      (m) => {
+        dressing = m.festivalRoom();
+        el.append(...dressing.els);
+        if (last) dressing.update(last);
+      },
+      (e) => (console.warn("The festival didn't load:", e), setTimeout(() => (dressingAsked = false), 10_000)),
     );
   }
   function drawDecor(view: RoomView) {
@@ -1347,6 +1367,7 @@ export function createScene(handlers: SceneHandlers) {
       }
       if (Object.keys(view.decor).length || Object.keys(view.deskDecor).length) loadDecor();
       drawDecor(view);
+      dress(view);
       for (const check of gestures) check(view);
       follow();
       // Who is outside, by the Door and in its name.
@@ -1357,6 +1378,10 @@ export function createScene(handlers: SceneHandlers) {
         doorSign.replaceChildren(...outside.map((m) => h("span", { style: memberStyle(view.members, m.uid) }, m.name)));
         const names = new Intl.ListFormat("en-GB").format(outside.map((m) => (m.isMe ? "you" : m.name)));
         door.setAttribute("aria-label", `Door to the Garden${names ? `. Outside: ${names}` : ""}`);
+      }
+      if (view.festival) {
+        const label = door.getAttribute("aria-label")!.split(". Festival:")[0];
+        door.setAttribute("aria-label", `${label}. Festival: ${view.festival.name}`);
       }
       place(doorSign, ROOM_DOOR.x, ROOM_DOOR.y - spriteSize(furniture.door).h);
 
