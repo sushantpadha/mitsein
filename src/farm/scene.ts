@@ -126,9 +126,12 @@ const STROKE_MS = 1500;
 /** Where an animal's head is along its sprite, from its tail end. */
 const HEAD = 0.8;
 const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
-/** A paw from above, in the colour of whoever pets: the one sprite for every animal. */
-const paw = pix([".ooooo.", "obbbbbo", "obpbpbo", "obbpbbo", ".obbbo.", "..ooo.."]);
-const [PAW_W, PAW_H] = [7, 6];
+/** A paw and the arm it is on, reaching in from the right, in the colour of whoever pets: the one sprite for every animal. */
+const paw = pix([".oooo......", "obbbbooooo.", "obobbbbbbbb", "obbbbbbbbbb", ".oooooooooo"]);
+const [PAW_W, PAW_H] = [11, 5];
+/** The middle of the paw itself, from its tip; and how far it rests down over the head. */
+const PALM = 3;
+const REST = 2;
 const BALL = 5;
 
 /** One animal: a button that ambles with the clock, the egg or pail that waits by it, and what happens round it. */
@@ -206,8 +209,8 @@ function creature(id: AnimalId, use: () => void) {
   /** The paw on the head, whichever way the animal faces and however tall it is. */
   function pawAt() {
     if (!pawEl) return;
-    const head = el.classList.contains("left") ? 1 - HEAD : HEAD;
-    Object.assign(pawEl.style, { left: `${(w - sprite.w) / 2 + sprite.w * head - PAW_W / 2}px`, top: `${tall - sprite.h + 1 - PAW_H}px` });
+    const head = el.classList.contains("left") ? 1 - HEAD : HEAD, right = pawEl.style.getPropertyValue("--side") === "1";
+    Object.assign(pawEl.style, { left: `${Math.round((w - sprite.w) / 2 + sprite.w * head) - (right ? PALM : PAW_W - PALM)}px`, top: `${tall - sprite.h + REST - PAW_H}px` });
   }
   /** Draws the paw back; at once, or after it has gone off. */
   function retire(now = false) {
@@ -225,11 +228,12 @@ function creature(id: AnimalId, use: () => void) {
     clearTimeout(gone);
     if (!pawEl) {
       pawEl = h("span", { class: "animal-paw", "aria-hidden": "true" }, h("i", {}, svg(paw)));
+      pawEl.style.setProperty("--side", String(side));
       el.append(pawEl);
-      pawAt();
       void pawEl.offsetWidth;
     }
     pawEl.style.setProperty("--side", String(side));
+    pawAt();
     if (tint) pawEl.style.color = tint;
     pawEl.classList.add("on");
     clearTimeout(pawTimer);

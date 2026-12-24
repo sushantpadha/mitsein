@@ -48,10 +48,10 @@ export function animalBubble(id: AnimalId, o: BubbleKit) {
   const waiting = () => {
     const f = animal().fetch, now = Date.now();
     if (f) pending = 0;
-    const until = f ? (ends[`${f.uid} ${f.at}`] ??= now - f.elapsed + f.trip) : pending + PENDING_MS;
+    const until = f ? (ends[`${f.uid} ${f.at}`] ??= now + f.at + f.trip - client.now()) : pending + PENDING_MS;
     if (now >= until) return false;
     clearTimeout(back);
-    back = setTimeout(() => ((note = f ? `${name} is back.` : note), draw(true)), until - now + 20);
+    back = setTimeout(() => body.isConnected && ((note = f ? `${name} is back.` : note), draw(true)), until - now + 20);
     return true;
   };
   const button = (act: string, label: (string | Node)[], onclick: () => void, cls = "btn small") => {

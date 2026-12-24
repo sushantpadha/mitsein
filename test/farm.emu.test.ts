@@ -22,6 +22,19 @@ describe("The Farm's rules", () => {
     await bob.see(roomId, (v) => !v.farmPlay[alice.uid]);
   });
 
+  it("a throw counts once for its thrower too, with the server's time and never their own guess", async () => {
+    const { roomId, people } = await roomWith("alice", "bob");
+    const [alice, bob] = people;
+    const seen = new Set<number>();
+    let stop = () => {};
+    await new Promise<void>((loaded) => (stop = alice.client.subscribe(roomId, (s) => (s.throws!.forEach((t) => seen.add(t.at)), loaded()))));
+    await alice.client.playWith(roomId, "cow-1", "play");
+    const { at } = await alice.store.get(`rooms/${roomId}/farmPlay/${alice.uid}`);
+    expect([...seen]).toEqual([at]);
+    stop();
+    expect((await bob.see(roomId, (v) => v.throws.length === 1)).throws).toEqual([{ uid: alice.uid, animal: "cow-1", at }]);
+  });
+
   const id = (c: string) => c.repeat(20);
   async function farm() {
     const { roomId, people } = await roomWith("alice", "bob");
