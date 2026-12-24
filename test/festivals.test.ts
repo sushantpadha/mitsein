@@ -39,7 +39,7 @@ describe("when a festival is on", () => {
       expect(festivalIn(week).season).toBe(season);
       expect(decorations[festivals[season].keepsake]?.from).toBe("festival");
     }
-    expect(Object.keys(decorations).filter((k) => decorations[k].from)).toHaveLength(4);
+    expect(Object.keys(decorations).filter((k) => decorations[k].from === "festival")).toHaveLength(4);
   });
 
   it("keeps a wish to one trimmed line of 40, never half an emoji", () => {

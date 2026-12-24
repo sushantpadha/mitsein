@@ -9,7 +9,7 @@ import { decorPlaces, fitting } from "../decor";
 import { gives, merchantOn } from "../merchant";
 import { weekFor } from "../festivals";
 import type { GiftOf } from "../garden/festival-client";
-import type { AnimalId } from "../content/animals";
+import { animals, type AnimalId } from "../content/animals";
 import { FARM_GATE_PORCH, STANDS } from "../farm/layout";
 import { GARDEN_DOOR_SPOT, MAILBOX_SPOT, MERCHANT_SPOT, plotSpot, PLOTS } from "../garden/layout";
 import { memoryServer } from "../memory-store";
@@ -250,6 +250,16 @@ const animalOpen = (id: AnimalId, act?: string) => [`[data-thing="animal-${id}"]
 async function snacks({ roomId, clock, people: { alice, bob } }: Stage) {
   for (const kind of ["carrot", "corn", "pumpkin", "sunflower", "leek", "tulip"])
     await alice.store.set(`rooms/${roomId}/pantry/${alice.client.newItemId(roomId)}`, { kind, by: bob.uid, at: clock.now() });
+}
+
+/** An egg, milk and wool from every animal, collected by `bob`, and a tomato. */
+async function farmGoods(s: Stage) {
+  const { roomId, clock, people: { alice, bob } } = s;
+  await logFocus(s, 400);
+  for (const a of animals) await bob.client.collect(roomId, a.id, 0);
+  await alice.store.set(`rooms/${roomId}/pantry/${alice.client.newItemId(roomId)}`, { kind: "tomato", by: alice.uid, at: clock.now() });
+  await s.keepOnline();
+  await alice.client.seenFinds(roomId, ["egg", "milk", "wool", "tomato"]);
 }
 
 /** A carrot grown by `bob` into the Pantry. */
@@ -666,6 +676,7 @@ export const scenes: Scene[] = [
   garden("spring", "clear", "The Garden on a spring day"),
   garden("summer", "cloudy", "The Garden, a cloudy summer day"),
   garden("autumn", "rain", "The Garden in autumn rain"),
+  plots("farm-goods", "Eggs, milk and wool in the Pantry (detached modal)", farmGoods, ['[data-thing="pantry"]', ".popup-modal"]),
   garden("winter", "snow", "The Garden under snow"),
   farm("farm-spring", "The Farm on a spring day"),
   farm("farm-summer", "The Farm, a cloudy summer day", { season: "summer", weather: "cloudy" }),
@@ -677,6 +688,7 @@ export const scenes: Scene[] = [
   farm("farm-fed", "A cow just fed its favourite (attached bubble)", { at: STANDS["cow-1"].spot, build: (s) => logFocus(s, 200).then(() => s.people.bob.client.collect(s.roomId, "cow-1", 0)).then(() => snacks(s)), clicks: animalOpen("cow-1", "feed-carrot") }),
   farm("farm-full", "An egg waiting on a full Pantry (attached bubble)", { at: STANDS["hen-1"].spot, build: fullPantry, clicks: animalOpen("hen-1") }),
   farm("farm-winter", "The Farm under snow", { season: "winter", weather: "snow" }),
+  market("merchant-wool", "What the Merchant makes of wool, last in its shop (detached modal)", farmGoods, ['[data-thing="merchant"]', '[data-act^="trade-desk-yarn"]']),
   market("merchant-visiting", "The Merchant in the Garden", async () => {}),
   market("merchant-offers", "The Merchant's offers, with a stocked Pantry (detached modal)", stocked, ['[data-thing="merchant"]', ".popup-modal"]),
   market(
@@ -858,6 +870,7 @@ export const scenes: Scene[] = [
     fire: { kind: "carp", size: 54 },
   },
   // The picks: a carrot and the tomato.
+  atCampfire("cook-farm", "Eggs and milk to cook with, and no wool (detached modal)", [".popup-modal"], farmGoods),
   atCampfire("cooking-choosing", "At the Campfire, picking what goes in (detached modal)", [".cook-pick ul:nth-of-type(1) li:first-child button", ".cook-pick ul:nth-of-type(5) li:first-child button"]),
   {
     name: "cooking-two",

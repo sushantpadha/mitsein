@@ -2,7 +2,8 @@
 // the visit, so every Member sees the same and nothing is stored. Pure, and in the main bundle (the view model).
 import { addDays, dayOf, hash, seasonOf, weekday, weekKey, zoneOr, type Season, type Weekday } from "./calendar";
 import { cropOf, seedsIn } from "./content/crops";
-import { merchantKinds } from "./content/decorations";
+import { decorations, merchantKinds, woolKinds } from "./content/decorations";
+import { goodOf } from "./content/goods";
 import { asks, type Want } from "./content/offers";
 import { countsAsFish } from "./content/fish";
 import { isDish } from "./content/recipes";
@@ -23,6 +24,8 @@ export interface MerchantView {
   next: string;
   /** Empty while it is away, or once the Room has every piece it carries. */
   offers: Offer[];
+  /** Beside those: something made of wool, one piece a visit, until the Room has them all. */
+  wool?: Offer;
   /** `?edit` holds the day or the visit. */
   held?: true;
 }
@@ -32,6 +35,7 @@ type Item = { kind: string; size?: number };
 export function gives(want: Want, { kind, size }: Item): boolean {
   if (want === "fish" || size !== undefined) return want === "fish" && size !== undefined && countsAsFish(kind);
   if (want === "dish") return isDish(kind);
+  if (goodOf(kind)) return want === kind;
   const crop = cropOf(kind);
   return !!crop && (want === "crop" || (want === "flower" ? !!crop.flower : want === kind));
 }
@@ -48,6 +52,9 @@ export function fits(wants: Want[], items: Item[]): boolean {
 export const inSeason = (wants: Want[], season: Season) => wants.every((w) => !cropOf(w) || (seedsIn(season) as string[]).includes(w));
 /** Asks only for what grows all year. */
 export const yearRound = (wants: Want[]) => wants.every((w) => w === "crop" || w === "flower" || (!!cropOf(w) && !cropOf(w)!.seasons));
+
+/** All it carries this visit, the woollen piece last. */
+export const onOffer = (m: MerchantView): Offer[] => [...m.offers, ...(m.wool ? [m.wool] : [])];
 
 /**
  * Up to three of the `free` pieces and what each costs, for the week starting `week` (a Monday). The first ask needs
@@ -73,8 +80,11 @@ export function merchantOn(roomId: string, day: string, tz: string, owned: Recor
   if (!here) return { here, next, offers: [] };
   // The visit starts on its first day; a forced one, earlier in the week, starts on the day looked at.
   const start = day < first ? day : first;
-  const free = merchantKinds().filter((k) => !owned[k] || dayOf(owned[k].at, tz) >= start);
-  return { here, next, offers: offersFor(roomId, week, free).map((o) => (owned[o.kind] ? { ...o, owner: owned[o.kind].by } : o)) };
+  const free = (kinds: string[]) => kinds.filter((k) => !owned[k] || dayOf(owned[k].at, tz) >= start);
+  const mark = (o: Offer) => (owned[o.kind] ? { ...o, owner: owned[o.kind].by } : o);
+  // One traded for this visit stays the visit's piece; the next comes next week. The smallest first.
+  const mine = free(woolKinds()), kind = mine.find((k) => owned[k]) ?? mine[0];
+  return { here, next, offers: offersFor(roomId, week, free(merchantKinds())).map(mark), ...(kind && { wool: mark({ kind, wants: Array(decorations[kind].wool).fill("wool") }) }) };
 }
 
 /**

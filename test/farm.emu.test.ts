@@ -99,6 +99,21 @@ describe("The Farm's rules", () => {
     await update(room, { "farm/hen-1": hen({ n: 2, last: id("c") }), [`pantry/${id("c")}`]: item() });
   });
 
+  it("eggs and milk go in the pot, and wool doesn't; wool pays the Merchant", async () => {
+    const { roomId, alice, bob, room } = await farm();
+    await grow(alice, roomId, 360);
+    for (const animal of ["hen-1", "cow-1", "sheep-1"] as const) expect(await alice.client.collect(roomId, animal, 0)).toBe("collected");
+    const { pantry } = await bob.see(roomId, (v) => v.pantry.length === 3);
+    const of = (kind: string) => pantry.find((x) => x.kind === kind)!.id;
+    await alice.client.startBreak(roomId, "cook");
+    const dish = (a: string, b: string) => ({ [`pantry/${id("d")}`]: { kind: "dish-custard", by: alice.uid, at: serverTimestamp(), used1: a, used2: b }, [`pantry/${a}`]: null, [`pantry/${b}`]: null });
+    await expect(update(room, dish(of("egg"), of("wool")))).rejects.toThrow(denied);
+    await expect(update(room, dish(of("wool"), of("milk")))).rejects.toThrow(denied);
+    await expect(alice.client.cook(roomId, [of("egg"), of("wool")])).rejects.toThrow("not an ingredient");
+    expect(await alice.client.cook(roomId, [of("egg"), of("milk")])).toEqual({ result: "cooked", kind: "dish-custard", first: true });
+    await update(room, { "decorations/desk-yarn": { at: serverTimestamp(), by: alice.uid, paid1: of("wool") }, [`pantry/${of("wool")}`]: null });
+  });
+
   it("feed by using up a Pantry item, no more than 40, once for a day string", async () => {
     const { roomId, alice, bob, room } = await farm();
     const food = await carrot(alice, roomId), next = await carrot(alice, roomId, 1);

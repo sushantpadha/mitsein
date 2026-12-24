@@ -2,9 +2,10 @@
 // on offer in a season only when every crop it names can be planted then. No two different wants of one row may take
 // the same item ("carrot" beside "crop"), which a test checks.
 import type { CropKind } from "./crops";
+import type { GoodKind } from "./goods";
 
-/** A crop by kind, or any crop, any flower, any fish or any cooked Dish. */
-export type Want = CropKind | "crop" | "flower" | "fish" | "dish";
+/** A crop, or what an animal gives, by kind; or any crop, any flower, any fish or any cooked Dish. */
+export type Want = CropKind | GoodKind | "crop" | "flower" | "fish" | "dish";
 
 export const asks: Want[][] = [
   ["carrot", "carrot"],

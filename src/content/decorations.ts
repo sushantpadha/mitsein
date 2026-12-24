@@ -5,8 +5,10 @@ export type Slot = (typeof slots)[number];
 
 export interface Decoration {
   name: string;
-  /** Only a festival gives it: the Merchant never offers it. */
-  from?: "festival";
+  /** Only a festival gives it, or it is made of wool: never among the Merchant's three offers. */
+  from?: "festival" | "wool";
+  /** With `from: "wool"`: how much wool the Merchant asks for it, apart from its three offers. */
+  wool?: number;
 }
 
 export const decorations: Record<string, Decoration> = {
@@ -26,6 +28,9 @@ export const decorations: Record<string, Decoration> = {
   "desk-cactus": { name: "Little cactus" },
   "desk-globe": { name: "Snow globe" },
   "desk-duck": { name: "Rubber duck" },
+  "desk-yarn": { name: "Ball of yarn", from: "wool", wool: 1 },
+  "wall-weaving": { name: "Woven hanging", from: "wool", wool: 2 },
+  "rug-woolly": { name: "Woolly rug", from: "wool", wool: 2 },
   "rug-picnic": { name: "Picnic blanket", from: "festival" },
   "lamp-floating": { name: "Wishing lantern", from: "festival" },
   "garden-scarecrow": { name: "Scarecrow", from: "festival" },
@@ -36,5 +41,7 @@ export const decorations: Record<string, Decoration> = {
 export const decorationOf = (kind: string): Decoration | undefined => (Object.hasOwn(decorations, kind) ? decorations[kind] : undefined);
 /** What kind of place takes `kind`. */
 export const slotOf = (kind: string) => kind.slice(0, kind.indexOf("-")) as Slot;
-/** What the Merchant may offer: everything but the festivals' keepsakes. */
+/** What the Merchant may offer: everything but the festivals' keepsakes and what is made of wool. */
 export const merchantKinds = () => Object.keys(decorations).filter((k) => !decorations[k].from);
+/** What the Merchant makes of wool. */
+export const woolKinds = () => Object.keys(decorations).filter((k) => decorations[k].from === "wool");

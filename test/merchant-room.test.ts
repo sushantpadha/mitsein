@@ -54,6 +54,20 @@ describe("trading with the Merchant", () => {
     expect(after.decorations[offer.kind].by).toBe(results[0] === "traded" ? alice.uid : bob.uid);
   });
 
+  it("makes something of wool, which it won't take for anything else", async () => {
+    const { roomId, alice, bob } = await market();
+    for (const id of ["a", "b"]) await bob.store.set(`rooms/${roomId}/pantry/${id.repeat(20)}`, { kind: "wool", by: bob.uid, at: now(), from: "sheep-1" });
+    const v = await view(alice, roomId), { kind, wants } = v.merchant.wool!;
+    const wool = v.pantry.filter((x) => x.kind === "wool").map((x) => x.id).slice(0, wants.length);
+    expect(await alice.client.trade(roomId, v.merchant.offers[0].kind, wool)).toBe("unfit");
+    expect(await alice.client.trade(roomId, kind, v.pantry.filter((x) => x.kind === "carrot").map((x) => x.id).slice(0, wants.length))).toBe("unfit");
+    expect(await alice.client.trade(roomId, kind, wool)).toBe("traded");
+    const after = await bob.see(roomId, (v) => !!v.decorations[kind]);
+    expect(after.pantry.filter((x) => x.kind === "wool")).toHaveLength(2 - wants.length);
+    expect(after.merchant).toEqual({ ...v.merchant, wool: { kind, wants, owner: alice.uid } });
+    expect(await bob.client.trade(roomId, kind, ["b".repeat(20)])).toBe("sold");
+  });
+
   it("an item used meanwhile: nothing is traded", async () => {
     const { roomId, alice, bob } = await market();
     const v = await view(alice, roomId);

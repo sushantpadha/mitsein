@@ -4,18 +4,20 @@ import { client } from "../client";
 import { decorArt } from "../content/decor-art";
 import { decorationOf, slotOf, type Slot } from "../content/decorations";
 import { cropOf } from "../content/crops";
+import { goodOf } from "../content/goods";
 import { itemOf } from "../content/items";
 import type { Want } from "../content/offers";
 import { h, svg } from "../dom";
-import { gives, picks, visitDay, type Offer } from "../merchant";
+import { gives, onOffer, picks, visitDay, type Offer } from "../merchant";
 import type { RoomView } from "../view-model";
 import type { PantryItem } from "./growth";
 import type { Trade } from "./merchant-client";
 import { itemList } from "./ui";
 
 const slotNames: Record<Slot, string> = { wall: "for a wall", rug: "a rug", lamp: "a lamp", garden: "for the Garden", desk: "for a Desk" };
-const noun = (w: Want) => cropOf(w)?.name ?? (w === "dish" ? "Dish" : w);
-const wantName = (w: Want) => (cropOf(w) ? noun(w) : `any ${noun(w)}`);
+const named = (w: Want) => cropOf(w)?.name ?? goodOf(w)?.name;
+const noun = (w: Want) => named(w) ?? (w === "dish" ? "Dish" : w);
+const wantName = (w: Want) => (named(w) ? noun(w) : `any ${noun(w)}`);
 const and = (list: string[]) => new Intl.ListFormat("en-GB").format(list);
 /** Each different want and how many of it. */
 const counted = (wants: Want[]) => [...new Set(wants)].map((want) => ({ want, n: wants.filter((w) => w === want).length }));
@@ -131,7 +133,7 @@ export function merchantShop(o: { roomId: string; view(): RoomView | null; name(
   function draw() {
     const view = o.view();
     if (!view) return;
-    const { here, next, offers } = view.merchant;
+    const { here, next } = view.merchant, offers = onOffer(view.merchant);
     // While trading, hold the offers as they are.
     const key = JSON.stringify([here, next, pending || [offers, view.pantry.map((x) => [x.id, o.name(x.by)])], [...picked].map(([k, v]) => [k, ...v]), [...choosing], [...notes], offers.map((x) => x.owner && o.name(x.owner))]);
     if (key === shown) return;

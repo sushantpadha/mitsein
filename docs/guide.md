@@ -71,7 +71,7 @@ At the Pond, on a Break. One button.
 At the Campfire, on a Break.
 
 - Put two or three things from the Pantry in the pot. The order doesn't matter.
-- There are 12 recipes to find. Any other mix makes a Mystery stew.
+- There are 16 recipes to find. Any other mix makes a Mystery stew.
 - Serve a Dish to someone's Desk from Send, or eat it yourself.
 
 ### Letters

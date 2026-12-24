@@ -1,11 +1,15 @@
 // Which Dish a set of ingredients makes, and what in the Pantry would make one. Pure.
 import { cropOf } from "../content/crops";
 import { countsAsFish, fishOf } from "../content/fish";
-import { dishes, MYSTERY, type Dish, type DishKind, type Ingredient } from "../content/recipes";
+import { goodOf } from "../content/goods";
+import { dishes, isDish, MYSTERY, type Dish, type DishKind, type Ingredient } from "../content/recipes";
 
 /** How many go in the pot. */
 export const POT_MIN = 2;
 export const POT_MAX = 3;
+
+/** Whether `kind` can go in the pot at all: no Dish, and no wool. */
+export const cookable = (kind: string) => !isDish(kind) && !goodOf(kind)?.inedible;
 
 const isGroup = (slot: Ingredient) => slot === "any-fish" || slot === "any-flower";
 export const fits = (slot: Ingredient, kind: string) =>
@@ -55,7 +59,7 @@ export function prune(chosen: Set<string>, items: { id: string }[], busy: boolea
   return gone.length > 0;
 }
 
-const slotName = (slot: Ingredient) => (slot === "any-fish" ? "Any fish" : slot === "any-flower" ? "Any flower" : (cropOf(slot)?.name ?? fishOf(slot)?.name ?? slot));
+const slotName = (slot: Ingredient) => (slot === "any-fish" ? "Any fish" : slot === "any-flower" ? "Any flower" : (cropOf(slot)?.name ?? fishOf(slot)?.name ?? goodOf(slot)?.name ?? slot));
 /** What goes into `kind`, in words: "Carrot ×2, Sunflower". */
 export function goesIn(kind: DishKind): string {
   const of = (dishes[kind] as Dish).of;

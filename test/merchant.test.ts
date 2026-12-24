@@ -1,14 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { addDays, dayOf, seasonOf, weekday, weekKey } from "../src/calendar";
 import { cropOf, crops, seedsIn } from "../src/content/crops";
-import { decorations, merchantKinds } from "../src/content/decorations";
+import { decorations, merchantKinds, woolKinds } from "../src/content/decorations";
+import { goods } from "../src/content/goods";
 import { asks } from "../src/content/offers";
 import { fits, gives, merchantOn, picks, visitDay, yearRound } from "../src/merchant";
 
 const tz = "Europe/London";
 /** A Wednesday. */
 const wed = "2026-03-04";
-const kinds: { kind: string; size?: number }[] = [...Object.keys(crops).map((kind) => ({ kind })), { kind: "pike", size: 80 }, { kind: "dish-garden-soup" }];
+const kinds: { kind: string; size?: number }[] = [...Object.keys(crops).map((kind) => ({ kind })), { kind: "pike", size: 80 }, { kind: "dish-garden-soup" }, ...Object.keys(goods).map((kind) => ({ kind }))];
 /** Noon on `day`, when something was got. */
 const got = (day: string) => ({ at: Date.parse(`${day}T12:00:00Z`), by: "alice" });
 
@@ -121,6 +122,34 @@ describe("what the Room owns", () => {
     expect(before).toEqual(offers);
     expect(merchantOn("r", monday, tz, { [before[0].kind]: got(monday) }, true).offers[0]).toMatchObject({ kind: before[0].kind, owner: "alice" });
     expect(weekKey(monday)).toBe(weekKey(wed));
+  });
+});
+
+describe("what it makes of wool", () => {
+  it("is one piece a visit beside the three offers, for wool only, until the Room has them all", () => {
+    const owned: Record<string, { at: number; by: string }> = {};
+    const seen: string[] = [];
+    let day = wed;
+    for (; seen.length < woolKinds().length; day = addDays(day, 7)) {
+      const m = merchantOn("r", day, tz, owned);
+      expect(m.offers).toEqual(merchantOn("r", day, tz).offers);
+      const { kind, wants } = m.wool!;
+      expect(seen).not.toContain(kind);
+      expect(new Set(wants)).toEqual(new Set(["wool"]));
+      expect(fits(wants, wants.map(() => ({ kind: "wool" })))).toBe(true);
+      expect(fits(wants, wants.map(() => ({ kind: "egg" })))).toBe(false);
+      seen.push(kind);
+      // Traded for, it stays the visit's piece.
+      owned[kind] = got(day);
+      expect(merchantOn("r", addDays(day, 1), tz, owned).wool).toEqual({ kind, wants, owner: "alice" });
+    }
+    expect(seen.sort()).toEqual(woolKinds().sort());
+    expect(merchantOn("r", day, tz, owned).wool).toBeUndefined();
+    expect(merchantOn("r", addDays(wed, 2), tz).wool).toBeUndefined();
+  });
+
+  it("no other want takes an egg, milk or wool", () => {
+    for (const want of ["crop", "flower", "fish", "dish"] as const) for (const kind of Object.keys(goods)) expect(gives(want, { kind }), `${want} ${kind}`).toBe(false);
   });
 });
 

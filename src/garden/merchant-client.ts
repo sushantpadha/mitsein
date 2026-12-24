@@ -1,7 +1,7 @@
 // The Room client's trade with the Merchant. One write takes the items and adds the piece, so it is all or nothing:
 // the rules refuse it if the piece is owned already or an item is gone (`paid1..3` name what was given).
 import { dayOf, zoneOr } from "../calendar";
-import { fits, merchantOn } from "../merchant";
+import { fits, merchantOn, onOffer } from "../merchant";
 import { EXISTS, serverTimestamp, type Store } from "../store";
 
 /** "sold": the Room has the piece already. "gone": an item was used meanwhile. "unfit": not what is asked. */
@@ -17,7 +17,8 @@ export function merchantClient(store: Store, uid: () => string) {
       const [tz, owned, items] = await Promise.all([store.get(`${room(roomId)}/meta/tz`), store.get(`${room(roomId)}/decorations`), store.get(pantry)]);
       if (owned?.[kind]) return "sold";
       const zone = zoneOr(tz);
-      const offer = merchantOn(roomId, held ?? dayOf(store.now(), zone), zone, owned ?? {}, held ? true : undefined).offers.find((o) => o.kind === kind);
+      const merchant = merchantOn(roomId, held ?? dayOf(store.now(), zone), zone, owned ?? {}, held ? true : undefined);
+      const offer = onOffer(merchant).find((o) => o.kind === kind);
       if (!offer) return "away";
       if (ids.some((id) => !items?.[id])) return "gone";
       if (new Set(ids).size !== ids.length || !fits(offer.wants, ids.map((id) => items[id]))) return "unfit";

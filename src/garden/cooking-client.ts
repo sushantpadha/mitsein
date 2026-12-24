@@ -1,9 +1,9 @@
 // The Room client's cooking write: the ingredients leave the Pantry and the Dish enters it in one update, with the
 // Dish's first find. Of two racing for one item, one lands whole and the other does nothing.
-import { isDish, type DishKind } from "../content/recipes";
+import type { DishKind } from "../content/recipes";
 import { EXISTS, serverTimestamp, type Expect, type Store } from "../store";
 import { deriveTimer } from "../timers";
-import { cooked, POT_MAX, POT_MIN } from "./cooking";
+import { cookable, cooked, POT_MAX, POT_MIN } from "./cooking";
 import { spotFrom } from "./fishing-client";
 import { CAMPFIRE_SPOTS } from "./layout";
 
@@ -35,7 +35,7 @@ export function cookingClient(store: Store, uid: () => string) {
         const items: ({ kind: string } | null)[] = await Promise.all(ids.map((x) => store.get(`${pantry}/${x}`)));
         if (items.some((x) => !x)) return { result: "gone" };
         const kinds = items.map((x) => x!.kind);
-        if (kinds.some(isDish)) throw new Error("a Dish isn't an ingredient");
+        if (!kinds.every(cookable)) throw new Error("not an ingredient");
         const kind = cooked(kinds);
         const found = `${room}/found/${kind}`, first = (await store.get(found)) === null;
         const changes: Record<string, unknown> = {

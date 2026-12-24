@@ -27,6 +27,10 @@ export const dishes = {
   "dish-pumpkin-pie": { name: "Pumpkin pie", of: ["pumpkin", "pumpkin"], hint: "One autumn giant isn't enough.", food: "#f08a2b" },
   "dish-grape-jelly": { name: "Grape jelly", of: ["grape", "grape"], hint: "Autumn bunches, boiled down.", food: "#8a4fb0" },
   "dish-leek-pie": { name: "Fish and leek pie", of: ["leek", "any-fish"], hint: "Warming, for the cold week.", food: "#8fbf5a" },
+  "dish-custard": { name: "Custard", of: ["egg", "milk"], hint: "One from the nest and one from the pail, stirred slowly.", food: "#f7d667" },
+  "dish-omelette": { name: "Tomato omelette", of: ["egg", "egg", "tomato"], hint: "Two from the nest, folded over something red.", food: "#f4c542" },
+  "dish-milkshake": { name: "Strawberry milkshake", of: ["strawberry", "milk"], hint: "Spring's sweetest, shaken with something from the pail.", food: "#f59ab0" },
+  "dish-corn-bread": { name: "Corn bread", of: ["corn", "egg", "milk"], hint: "Summer's tallest, baked with a little from the Farm's hens and cows.", food: "#eab04a" },
   "dish-mystery-stew": { name: "Mystery stew", hint: "Put in something nobody would.", food: "#8fd16a" },
 } satisfies Record<string, Dish>;
 export type DishKind = keyof typeof dishes;

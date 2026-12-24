@@ -2,11 +2,11 @@
 // far and what was just cooked. Its own chunk: import it with `import()`.
 import { client } from "../client";
 import { itemOf } from "../content/items";
-import { dishes, isDish, type Dish, type DishKind } from "../content/recipes";
+import { dishes, type Dish, type DishKind } from "../content/recipes";
 import { h, svg } from "../dom";
 import type { Popup, Popups } from "../popup";
 import type { RoomView } from "../view-model";
-import { goesIn, makeFrom, POT_MAX, POT_MIN, prune } from "./cooking";
+import { cookable, goesIn, makeFrom, POT_MAX, POT_MIN, prune } from "./cooking";
 import { namer } from "./names";
 import { itemList } from "./ui";
 
@@ -102,7 +102,7 @@ export function cookingUi(o: CookingUiOptions) {
     }
 
     function choosing(view: RoomView): Node[] {
-      const items = view.pantry.filter((x) => !isDish(x.kind));
+      const items = view.pantry.filter((x) => cookable(x.kind));
       // Picked, then used by someone else.
       if (prune(chosen, items, busy)) note ||= "Someone used something you had picked.";
       const picked = [...chosen].flatMap((id) => items.find((x) => x.id === id) ?? []);

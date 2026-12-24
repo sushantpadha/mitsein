@@ -2,11 +2,12 @@ import { describe, expect, it } from "vitest";
 import { collectionGroups } from "../src/content/collection";
 import { crops } from "../src/content/crops";
 import { fish } from "../src/content/fish";
+import { goods } from "../src/content/goods";
 import { itemOf } from "../src/content/items";
 import { dishes, isDish, MYSTERY, type Dish, type DishKind } from "../src/content/recipes";
-import { cooked, fits, goesIn, makeFrom, matching, POT_MAX, POT_MIN } from "../src/garden/cooking";
+import { cookable, cooked, fits, goesIn, makeFrom, matching, POT_MAX, POT_MIN } from "../src/garden/cooking";
 
-const kinds = [...Object.keys(crops), ...Object.keys(fish)];
+const kinds = [...Object.keys(crops), ...Object.keys(fish), ...Object.keys(goods).filter(cookable)];
 const recipes = (Object.entries(dishes) as [DishKind, Dish][]).filter(([, d]) => d.of);
 /** Every multiset of `n` of `from`. */
 const mixes = (n: number, from = kinds): string[][] => (n ? from.flatMap((k, i) => mixes(n - 1, from.slice(i)).map((rest) => [k, ...rest])) : [[]]);
@@ -24,6 +25,13 @@ describe("Matching", () => {
     expect(cooked(["corn", "old-boot"])).toBe(MYSTERY);
   });
 
+  it("takes eggs and milk, each with a Dish of its own, but never wool or a Dish", () => {
+    expect([["milk", "egg"], ["tomato", "egg", "egg"], ["milk", "strawberry"], ["egg", "corn", "milk"]].map(cooked)).toEqual(["dish-custard", "dish-omelette", "dish-milkshake", "dish-corn-bread"]);
+    expect(cooked(["milk", "milk"])).toBe(MYSTERY);
+    expect(["egg", "milk", "wool", "dish-custard"].map(cookable)).toEqual([true, true, false, false]);
+    expect(goesIn("dish-omelette")).toBe("Egg ×2, Tomato");
+  });
+
   it("counts a kind as often as it is there", () => {
     expect(cooked(["carrot", "sunflower", "carrot"])).toBe("dish-carrot-cake");
     for (const other of [["carrot", "sunflower"], ["carrot", "carrot"], ["carrot", "sunflower", "sunflower"], ["pumpkin", "pumpkin", "pumpkin"]]) expect(cooked(other), `${other}`).toBe(MYSTERY);
@@ -35,7 +43,7 @@ describe("Matching", () => {
 });
 
 describe("The recipes", () => {
-  it("never clash: nothing in the Pond or the Plots matches two", () => {
+  it("never clash: nothing in the Pond, the Plots or the Farm matches two", () => {
     for (const mix of all) expect(matching(mix).length, `${mix}`).toBeLessThanOrEqual(1);
   });
 
@@ -50,7 +58,7 @@ describe("The recipes", () => {
   });
 
   it("are two or three ingredients that exist", () => {
-    expect(recipes.length).toBe(12);
+    expect(recipes.length).toBe(16);
     for (const [kind, { of }] of recipes) {
       expect(of!.length, kind).toBeGreaterThanOrEqual(POT_MIN);
       expect(of!.length, kind).toBeLessThanOrEqual(POT_MAX);
