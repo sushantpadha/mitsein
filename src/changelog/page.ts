@@ -85,7 +85,7 @@ document.getElementById("app")!.replaceChildren(
   ),
   h("nav", { class: "cl-nav", "aria-label": "Releases" }, ...releases.map((r) => h("a", { class: "btn small", href: `#${r.version}` }, r.version))),
   h("main", { class: "cl-line" }, ...releases.map(chapter)),
-  h("footer", { class: "cl-end" }, h("p", {}, "That's the story so far. Come on in, and bring up to three friends."), h("a", { class: "btn primary", href: "./" }, "Open Mitsein")),
+  h("footer", { class: "cl-end" }, h("p", {}, "Merry Christmas! 🎄"), h("p", {}, "That's the story so far. Come on in, and bring up to three friends."), h("a", { class: "btn primary", href: "./" }, "Open Mitsein")),
 );
 // The chapters didn't exist when the browser looked for the address's anchor.
 if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
