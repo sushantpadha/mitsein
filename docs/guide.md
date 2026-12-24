@@ -56,6 +56,17 @@ Through the Door, six Plots that grow while you all focus.
 - Nothing wilts. A ripe crop waits until someone harvests it into the Pantry, the crate by the house, which you all share.
 - There are 11 crops. 8 of them can only be planted in their season.
 
+### The Farm
+
+Through the Gate in the Garden's fence, seven animals to visit.
+
+- Pip, Dot and Maple are the hens, Clover and Bramble the cows, and Wisp and Fern the sheep. Walk near and they come over.
+- Tap one to Pet it or Play with it, as often as you like, whenever you can walk.
+- They grow with the whole Room's Focus time. Then a hen has an egg every 100 minutes, a cow milk every 200, and a sheep wool every 360. It goes in the Pantry.
+- Feeding is a treat. Once a day each, something from the Pantry makes the next egg, milk or wool come sooner, and a favourite counts double. You are only offered food that is safe for that animal.
+- They are never hungry, ill or sad. What one has for you waits until someone collects it.
+- Eggs and milk go in the pot at the Campfire. The Merchant swaps wool for woollen pieces.
+
 ### Fishing
 
 At the Pond, on a Break. One button.
@@ -100,7 +111,7 @@ Each week is a new season, and each day has its own weather.
 
 The book in the Room.
 
-- It shows every crop, fish and Dish the Room has found, who found each first, and hints for the rest.
+- It shows every crop, fish and Dish the Room has found and what the Farm gave, who found each first, and hints for the rest.
 
 ### Making it yours
 

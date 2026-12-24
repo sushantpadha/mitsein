@@ -48,12 +48,13 @@ If a friend sent you a link, sign in, pick a Character and leave the page open. 
 - **Notifications** for new Actions while a Mitsein tab is open in the background, and, if you turn them on, for someone coming Online, starting a Break or inviting you, or a Letter arriving.
 - **Installable** as a web app on phones.
 
-**Side quests in the Garden**
+**Side quests in the Garden and the Farm**
 - **Crops**: plant seeds in six Plots. They grow as the Room focuses, a daily watering or rain helps, nothing wilts, and the harvest goes into a shared Pantry. Each season brings two more crops.
+- **The Farm**: through a Gate in the Garden live three hens, two cows and two sheep. Pet them and play with them any time you can walk. They grow as the Room focuses, then give eggs, milk and wool, and a daily treat from the Pantry helps. None of them ever goes hungry.
 - **Fishing**: on a Break, tap when the fish swims over the net to pull in one of sixteen kinds. There is an Easy catch setting.
 - **Cooking**: on a Break, put two or three things from the Pantry in the pot, then serve the Dish to someone or eat it yourself.
 - **Letters**: they open the next morning, and only the reader can open them. Tuck in something from the Pantry.
-- **Collection**: an album of every crop, fish and Dish the Room has found, and who found it first.
+- **Collection**: an album of every crop, fish and Dish the Room has found and what the Farm gave, and who found it first.
 - **Merchant and Decorations**: a snail visits on Wednesdays and Thursdays and trades pieces for the Room, the Garden and your Desk.
 - **Festivals**: each season's week ends with one, from Blossom Picnic to Snow Day. Take part any time that weekend, and the Room gets a keepsake.
 

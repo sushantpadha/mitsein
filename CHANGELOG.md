@@ -27,6 +27,12 @@ All notable changes to Mitsein are recorded here. The format follows [Keep a Cha
 - Cooking at the Campfire, on a Break: put two or three things from the Pantry in the pot, in any order, and get a Dish. Twelve recipes, and a Mystery Stew for any other mix. Recipes the Room has found are listed, with the ones you can make now marked; Dishes have their own part of the Collection. Others see you stirring.
 - Serve a Dish: carry one from the Pantry to someone's Desk (Send, "Serve"), whether they are Online, Away or Offline, or serve yourself. They eat it in three bites, on their own as they sit there or by tapping it, and a Desk takes the next one when it is gone.
 
+- The Farm: a third place to walk to, through a Gate in the Garden's fence (or "Go to: Farm"), with the Garden's season, weather and Lighting. Kiss, Hug, Fill, Serve and Follow work across the Room, the Garden and the Farm.
+- Seven animals at the Farm: the hens Pip, Dot and Maple, the cows Clover and Bramble, and the sheep Wisp and Fern. They amble about and come over to whoever walks up. Pet them or play with them as often as you like, whenever you can walk; everyone at the Farm sees it.
+- The animals grow with the whole Room's Focus time. A hen has an egg every 100 minutes, a cow milk every 200 and a sheep wool every 360. Feed each once a day from the Pantry to bring the next one 20 minutes closer, or 40 with its favourite. Only food that is safe for that animal is offered. Nothing is ever hungry, ill or lost, and what an animal has waits until someone collects it.
+- Four recipes with eggs and milk: custard, tomato omelette, strawberry milkshake and corn bread. That makes sixteen.
+- Three woollen Decorations. Each visit, the Merchant offers one the Room doesn't have yet for wool, beside the usual three offers.
+- The Collection has a Farm part for eggs, milk and wool.
 - How to use Mitsein: a **?** button in the Room. It starts with the little you need to hang out, then has a part for each side quest and minigame.
 - A play and pause button for the music, always in the corner of the Room, with or without a timer. It is for you alone. The Radio has it too, with the track list.
 - The side panel folds away: tap its arrow, or on a phone the open tab. On a phone it also makes room by itself while a popup or the fishing line is up, and comes back after.

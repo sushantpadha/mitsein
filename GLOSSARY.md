@@ -51,7 +51,7 @@ An Action that flies from the sender's Character to the receiver's (by the Door 
 _Avoid_: Flying Action, emoji
 
 **Physical Action**:
-An Action where the sender's Character walks over to do it, then goes back to where it was: Kiss, Hug, Fill Mug, Fill water or Serve. It works on a Focus, a Break or with no timer, and across the Room and the Garden, by the Door. A Kiss or Hug goes to wherever the receiver is, and ends early if they move, change what they're doing, go Offline or leave; a fill or a served Dish always goes to their Desk. Shown as words, not an icon. It lands in the Inbox but can't be Reacted to.
+An Action where the sender's Character walks over to do it, then goes back to where it was: Kiss, Hug, Fill Mug, Fill water or Serve. It works on a Focus, a Break or with no timer, and across the Room, the Garden and the Farm, by the Door and the Farm Gate. A Kiss or Hug goes to wherever the receiver is, and ends early if they move, change what they're doing, go Offline or leave; a fill or a served Dish always goes to their Desk. Shown as words, not an icon. It lands in the Inbox but can't be Reacted to.
 _Avoid_: Flying Action, live action
 
 **Serve**:
@@ -110,12 +110,12 @@ _Avoid_: Water cooler, tap
 ## The Garden
 
 **Garden**:
-The second scene, outdoors through the Door, the same size as the Room. It has six plots of soil, a pond, a campfire and a mailbox, and shows the season, weather and Lighting. A Member is in the Room or the Garden, and sees whichever their own Character is in. Starting or ending a timer brings them back in, and so does going Away or Offline.
+The second scene, outdoors through the Door, the same size as the Room. It has six plots of soil, a pond, a campfire and a mailbox, and shows the season, weather and Lighting. A Member is in the Room, the Garden or the Farm, and sees whichever their own Character is in. Starting or ending a timer brings them back in, and so does going Away or Offline.
 _Avoid_: Yard, outside (as a name); the Focus Plant is not the Garden
 
 **Door**:
 The way between the Room and the Garden: on the Room's back wall, and in the house wall from the Garden. Using it walks a Character through. The Room's Door says who is outside.
-_Avoid_: Gate (that is Desk Hop's), portal
+_Avoid_: Gate (that is the Farm Gate, or Desk Hop's), portal
 
 **Plot**:
 One of the Garden's six patches of soil. It is empty or holds one Crop.
@@ -137,8 +137,32 @@ _Avoid_: Stove, kitchen, crafting
 What cooking at the Campfire makes. It goes in the Pantry in the cook's name, can be enclosed in a Letter, has its own entry in the Collection and is never an ingredient. Served, it sits on a Desk and only that Desk's Member eats it, in three bites: now and then on its own as they sit there, like a sip, or by tapping it. It gives no bonus.
 _Avoid_: Meal, food, recipe (that is the mix that makes it)
 
+**Farm**:
+The third scene, a meadow past the Garden, the same size as the Room and with the Garden's season, weather and Lighting. Seven Farm Animals live there. Like the Garden it is for a Break or no timer: starting a Focus brings a Member back in.
+_Avoid_: Barn, ranch, field
+
+**Farm Gate**:
+The way between the Garden and the Farm: in the Garden's back fence, and in the Farm's front fence. The app says "Gate to the Farm" and "Gate to the Garden".
+_Avoid_: Door (that is the Room's), Gate on its own where Desk Hop's could be meant
+
+**Farm Animal**:
+One of the hens Pip, Dot and Maple, the cows Clover and Bramble, or the sheep Wisp and Fern. It is young until it first has a Farm Good to give, which takes a set amount of the whole Room's Focus time, and so does each one after. One waits at a time until someone collects it. A Farm Animal is never hungry, ill, sad, lost or food.
+_Avoid_: Pet, livestock, NPC
+
+**Farm Good**:
+An egg, milk or wool from a Farm Animal. It goes in the Pantry in the name of whoever collected it. Eggs and milk can go in the pot at the Campfire; wool can't, and the Merchant takes it for woollen Decorations.
+_Avoid_: Product, produce, loot
+
+**Feed**:
+To give a Farm Animal one Crop from the Pantry, once a day for each animal, so its next Farm Good comes sooner; its favourite counts double. It is a treat, not a need. Only Crops that are safe for that animal are offered.
+_Avoid_: Serve (that is a Dish, to a Member)
+
+**Pet** and **Play**:
+What a Member does with a Farm Animal at any time they can walk there, whether it is young, fed or ready. There is no limit and no reward, and others at the Farm see it.
+_Avoid_: Action (that is a gesture sent to another Member)
+
 **Pantry**:
-The Room's shared store of what has been gathered and cooked, crops, fish and Dishes, up to 60 items, each showing who grew, caught or cooked it and when (and a fish's size). Its crate stands by the house wall in the Garden.
+The Room's shared store of what has been gathered and cooked, crops, fish, Dishes and Farm Goods, up to 60 items, each showing who grew, caught, cooked or collected it and when (and a fish's size). Its crate stands by the house wall in the Garden.
 _Avoid_: Inventory, bag, chest
 
 **Letter**:
@@ -149,7 +173,7 @@ _Avoid_: Message (that is Chat's), mail, note
 The post by the house wall in the Garden, where a Member writes and reads Letters. Its flag is up while one has arrived unread, and a small envelope shows by the Room's Door. An arrived Letter is also in the Inbox.
 
 **Collection**:
-The Room's shared album of every kind of crop, fish and Dish ever found, opened from the book in the Room. A found entry shows who found it first and when, and a fish's biggest size and whose it was; the others are shapes with a hint. Whoever grew a crop, caught a fish or cooked a Dish found it, whoever harvested it. A first find never changes.
+The Room's shared album of every kind of crop, fish, Dish and Farm Good ever found, opened from the book in the Room. A found entry shows who found it first and when, and a fish's biggest size and whose it was; the others are shapes with a hint. Whoever grew a crop, caught a fish, cooked a Dish or collected a Farm Good found it, whoever harvested it. A first find never changes.
 _Avoid_: Album, encyclopedia, achievements
 
 **Decoration**:
@@ -157,7 +181,7 @@ A piece the Room owns for one kind of place: a wall, a rug, a lamp, a Garden or 
 _Avoid_: Furniture, item (that is the Pantry's), skin
 
 **Merchant**:
-A snail with a shop on its shell that stops in the Garden on Wednesday and Thursday (the Room's time zone). It has three offers, the same for everyone in the Room, each a Decoration the Room doesn't have for one to three Pantry items or kinds of item (any crop, flower, fish or Dish). One always needs only year-round Crops. A trade is all or nothing. While it is away, its trail says when it comes back.
+A snail with a shop on its shell that stops in the Garden on Wednesday and Thursday (the Room's time zone). It has three offers, the same for everyone in the Room, each a Decoration the Room doesn't have for one to three Pantry items or kinds of item (any crop, flower, fish or Dish). One always needs only year-round Crops. Beside them it offers one woollen Decoration for wool, until the Room has all three. A trade is all or nothing. While it is away, its trail says when it comes back.
 _Avoid_: Shop, store, vendor, trader
 
 **Festival**:
@@ -202,7 +226,7 @@ What a Character does during a Break: sit on the Couch (the default), play with 
 _Avoid_: Action (that is a gesture sent to another Member), break action
 
 **Place**:
-Where a Member last sent their Character, in the Room or the Garden, by tapping the floor or the Door, or by Following someone who did. It holds with no timer, or on a Break spent standing, while the Member is Online. Starting or stopping a timer, a Focus or Break running out, going Away and going Offline all send the Character back to where it would be otherwise.
+Where a Member last sent their Character, in the Room, the Garden or the Farm, by tapping the floor, the Door or the Farm Gate, or by Following someone who did. It holds with no timer, or on a Break spent standing, while the Member is Online. Starting or stopping a timer, a Focus or Break running out, going Away and going Offline all send the Character back to where it would be otherwise.
 _Avoid_: Position, location, waypoint
 
 **Football**:
