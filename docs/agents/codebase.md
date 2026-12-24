@@ -58,7 +58,7 @@ Anchor things where they touch the floor: centre a rug on the Couch's feet, not 
 | `src/desk-layout.ts` | Pixel Desk layouts, `propPlaces`, seats, Couch spots, Break Activity spots, walking routes. Draw anything on a Desk against `propPlaces`. |
 | `src/room-screen.ts` | Wires the shell: tabs, target selection, what each popup holds, presence activity, Pop out, Football kicks. |
 | `src/room-scene.ts`, `src/status-strip.ts` | Keyed DOM, updated in place every second. Don't rebuild them, or animations restart. `room-scene.ts` also holds the theme `backdrops`. |
-| `src/panels.ts`, `src/inbox.ts`, `src/notifier.ts`, `src/chat-panel.ts` | Tab panels (Send, Timer, Break Activities, refills, Room settings), the Reaction popover and Inbox card, unread cues and system notifications, and Chat. |
+| `src/panels.ts`, `src/inbox.ts`, `src/notifier.ts`, `src/chat-panel.ts` | Tab panels (Send, Timer, the "Go to" list, refills, Room settings), the Reaction popover and Inbox card, unread cues and system notifications, and Chat. |
 | `src/popup.ts` | The two popup styles, `bubble` and `modal`, one open at a time (plus a `quiet` modal that blocks nothing), and `placeBubble`, the pure placement near edges. Every popup goes through it. |
 | `src/sound-policy.ts`, `src/sounds.ts` | Pure policy for whether a sound plays, how loud and where; and the WebAudio synth with per-device Sounds settings. `sounds.ts` also plays the Focus music and ambient loops from `public/audio` (CC0 recordings, sources in `CREDITS`); the service worker skips `/audio/`. `room-screen.ts` turns Room changes into sound events. |
 | `src/assets.ts` | The single asset manifest. All pixel art lives here. |
@@ -87,6 +87,8 @@ Test through the Room client and view model, in three layers:
 
 `npm run test:fast` runs layers 1 and 2; `npm test` runs all three.
 
+- `test/old-room.test.ts` opens a Room as v0.1.0 stored it (the `old-room` sandbox scene). A new field must not be required of old data.
+- `test/whole-day.test.ts` runs the Garden features end to end for two people.
 - `test/store-contract.ts` holds both stores to the same behaviour. A new Store method needs a case there.
 - In memory, `person.db` throws: it checks no rules.
 - Assert on what another Member observes. Pass `now` instead of using fake timers.
