@@ -1,5 +1,5 @@
 // The Garden's sprites. Season colours are palettes over one set of rows.
-import { pix } from "../assets";
+import { pix, scenic } from "../assets";
 import type { Season } from "../content/weather";
 
 const bySeason = <T,>(f: (s: Season) => T) => ({ spring: f("spring"), summer: f("summer"), autumn: f("autumn"), winter: f("winter") });
@@ -71,7 +71,7 @@ export const treeline = bySeason((season) =>
 );
 
 /** The Mailbox's raised flag. */
-export const mailFlag = pix(["orrro", "orrro", "ooooo", "o....", "o....", "o...."], { r: "#e5484d" });
+export const mailFlag = pix(["ooooo", "orrro", "ooooo", "o....", "o....", "o...."], { r: "#e5484d" });
 
 /** Over the Campfire while someone cooks: the flames, and the pot on its crossbar. */
 export const flames = pix(
@@ -103,7 +103,7 @@ export const tufts = bySeason((season) => pix(["d...d", ".d.d.", ".ddd."], { d: 
 export const reeds = pix(["..t...", "..t.t.", "g.t.t.", "g.g.g.", ".gg.g.", ".gg.g.", "..ggg."], { t: "#8a5a3a", g: "#4f8a45" });
 export const lilypad = pix([".gggg..", "gggGg..", "ggGgggg", ".ggggg."], { g: "#5fa352", G: "#8fc46a" });
 
-export const houseWindow = pix(
+export const houseWindow = scenic(
   [
     "oooooooooooo",
     "offffffffffo",

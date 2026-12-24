@@ -1,7 +1,8 @@
 // Draws the Farm under the Characters: hills, barn, coop and fences by season, with the weather over it all. Its own
 // chunk: import it with `import()`. The Gate is in room-scene.ts. It shares the Garden's season colours and helpers.
-import { pix, spriteSize } from "../assets";
+import { pix, scenic, spriteSize } from "../assets";
 import { floorZ, ROOM_H, ROOM_W } from "../desk-layout";
+import { THIN } from "../outline";
 import type { Season } from "../content/weather";
 import { h, svg } from "../dom";
 import { bushes, flowers, treeline, trees, tufts } from "../garden/garden-art";
@@ -49,15 +50,15 @@ if (import.meta.env.DEV) {
 }
 
 const hill = (x: number, y: number, w: number, color: string) => box(x, y, w, LINE - y, { background: color, borderRadius: "50% 50% 0 0" });
-const post = pix(["oo", "ww", "ww", "wW", "wW", "wW", "wW", "wW"], { w: "#c99a68", W: "#8a5f42" });
+const post = scenic(["oo", "ww", "ww", "wW", "wW", "wW", "wW", "wW"], { w: "#c99a68", W: "#8a5f42" });
 
 /** A building `w` wide and `tall` high with its feet at `p`: plank walls under a gable, and what is on its front. */
 function building(name: string, p: Pt, w: number, tall: number, roof: number, colors: { wall: string; plank: string; roof: string; edge: string }, snow: boolean, ...front: HTMLElement[]) {
   const el = h("div", { class: "bg", style: { left: `${p.x - w / 2}px`, top: `${p.y - tall}px`, width: `${w}px`, height: `${tall}px`, zIndex: String(floorZ(p.y)) } });
   el.append(
-    box(2, roof - 1, w - 4, tall - roof + 1, { background: `repeating-linear-gradient(90deg,${colors.wall} 0 4px,${colors.plank} 4px 5px)`, boxShadow: "inset 0 0 0 1px #2a1c12" }),
-    box(0, 0, w, roof, { background: "#2a1c12", clipPath: "polygon(22% 0,78% 0,100% 100%,0 100%)" }),
-    box(1, 1, w - 2, roof - 2, {
+    box(2, roof - 1, w - 4, tall - roof + 1, { background: `repeating-linear-gradient(90deg,${colors.wall} 0 4px,${colors.plank} 4px 5px)`, boxShadow: `inset 0 0 0 0.5px ${THIN}` }),
+    box(0, 0, w, roof, { background: THIN, clipPath: "polygon(22% 0,78% 0,100% 100%,0 100%)" }),
+    box(0.5, 0.5, w - 1, roof - 1, {
       background: snow ? "repeating-linear-gradient(#f4f8ff 0 3px,#d3dfee 3px 4px)" : `repeating-linear-gradient(${colors.roof} 0 3px,${colors.edge} 3px 4px)`,
       clipPath: "polygon(22% 0,78% 0,100% 100%,0 100%)",
     }),

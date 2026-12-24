@@ -7,6 +7,7 @@ import { fishArt } from "../content/fish-art";
 import { fishOf, type FishKind } from "../content/fish";
 import { produce, stages, unknownItem } from "../content/crop-art";
 import { floorZ, ROOM_H, ROOM_W } from "../desk-layout";
+import { INK } from "../outline";
 import { h, svg } from "../dom";
 import type { Season } from "../content/weather";
 import type { SoundId } from "../sound-policy";
@@ -163,7 +164,7 @@ function draw(season: Season): HTMLElement[] {
     background: snow
       ? "radial-gradient(ellipse at 40% 40%,#dff1fb 0 20%,#a9d0ea 55%,#7fb0d6)"
       : "radial-gradient(ellipse at 40% 40%,#86cfdd 0 18%,#57a8c8 55%,#3d86b0)",
-    boxShadow: `0 0 0 2px ${snow ? "#f4f8ff" : "#c3bdb4"}, 0 0 0 3px ${snow ? "#c4d4e8" : "#8b8690"}`,
+    boxShadow: `0 0 0 2px ${snow ? "#f4f8ff" : "#c3bdb4"}, 0 0 0 3px ${INK}`,
   });
   pond.dataset.name = "pond";
   for (const [x, y, w] of [[9, 10, 8], [28, 24, 10], [34, 8, 5]]) pond.append(box(x, y, w, 1, { background: "#ffffffb0" }));

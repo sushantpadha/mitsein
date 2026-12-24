@@ -197,6 +197,8 @@ h1, h2 { font-size: var(--fs); margin: 0.6em 0; }
   font-size: 4px;
 }
 .scene svg { display: block; }
+/* The vivid look (things-look.ts): what can be used, a touch brighter. The filter sits on the svg alone, which holds no positioned children, so nothing stacks differently. */
+.scene.vivid :is([data-thing]:not(.plot, .desk-top), .desk-art, .festival-use, .animal-gift) svg:not(.animal-paw svg, .animal-fx svg) { filter: saturate(1.2) brightness(1.06); }
 /* One scene shows at a time: what is in the other one is gone, for screen readers and the keyboard too. */
 .scene[data-view="garden"] > :not([data-in="garden"], [data-in="both"], .floor-mark),
 .scene[data-view="farm"] > :not([data-in="farm"], [data-in="both"], .floor-mark),

@@ -5,6 +5,8 @@ export interface Sprite {
   rows: string[];
   /** The sprite's own palette letters, over the shared ones. */
   colors: Record<string, string>;
+  /** Drawn with `scenic()`: a thin grey outline. */
+  scenic?: boolean;
 }
 
 const ids = new Map<string, number>();
@@ -21,15 +23,15 @@ export const drawn = (rows: string[]) => {
 const tag = (markup: string, id: number) => markup.replace("<svg ", `<svg data-sprite="${id}" `);
 export const idOf = (markup: string) => Number(markup.match(/ data-sprite="(\d+)"/)?.[1]) || undefined;
 
-/** pix()'s markup, tagged. The same picture drawn twice is one sprite. */
-export function record(markup: string, rows: string[], colors: Record<string, string>) {
+/** pix()'s or scenic()'s markup, tagged. The same picture drawn twice is one sprite. */
+export function record(markup: string, rows: string[], colors: Record<string, string>, scenic = false) {
   if (byCode.has(rows)) return markup;
   let id = ids.get(markup);
   if (!id) {
     ids.set(markup, (id = ids.size + 1));
     // Where pix() was called from (past this function and pix): one call in a loop draws several sprites.
     const site = new Error().stack?.split("\n").filter((l) => /:\d+:\d+/.test(l))[2] ?? String(id);
-    made.set(id, { sprite: { rows: [...rows], colors: { ...colors } }, markup: tag(markup, id), site });
+    made.set(id, { sprite: { rows: [...rows], colors: { ...colors }, ...(scenic && { scenic }) }, markup: tag(markup, id), site });
   }
   return made.get(id)!.markup;
 }

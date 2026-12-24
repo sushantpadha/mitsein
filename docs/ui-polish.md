@@ -30,6 +30,19 @@ When a change touches what other Members see, open the same Room as two people, 
 
 `npm run check:sandbox` loads every scene at desktop and phone size and fails on console errors and warnings, uncaught exceptions, requests leaving localhost and unlabelled controls. `npm run check:sandbox -- <name>` checks one. It runs its own server, so `dev:emu` may be up or not.
 
+## Outlines
+
+A bold, dark outline (one scene pixel of the art's near-black `o`, all round the silhouette) means "you can use this". Scenery gets a thinner, greyer one, or none when it is flat ground or never had an edge (paths, grass, hills, sky). Unchanged: Characters, Plots, Decorations and where they go, what stands on a Desk, effects (hearts, ball, paw) and items in lists and popups.
+
+For new art:
+
+- **Usable** (a row in `src/things.ts`, or part of one): draw it with `pix()` and an `o` edge with no gap and no pale or mid colour on the silhouette. Add its sprites to the `art` table in `test/outlines.test.ts`; a new `ThingId` without a row is a type error, and a gap fails the test.
+- **Scenery**: draw it with `scenic()` (same rows, same size; each `o` becomes a half-pixel strip in `THIN` from `src/outline.ts`). For CSS-drawn scenery use `THIN` at 0.5px. The Pond is CSS: its bank's outer ring is `INK`, checked on the page by `check:sandbox`.
+- `check:sandbox` marks each svg `data-edge="bold"` or `"thin"`. Every shown `[data-thing]` must hold a bold one, and no bold one may sit outside the usable things, Characters, Desks, Plots, Decorations and effects (the list is `BOLD_OK` in `src/sandbox/checks.ts`).
+- The painter works on `scenic()` sprites, and "Copy for Claude" prints a `scenic()` call for them.
+
+**Brighter usable things.** `VIVID` in `src/things-look.ts` puts a `vivid` class on `.scene` (saturate 1.2, brightness 1.06 on usable things' art, not Characters or Plots). It is off. On the dev server `?vivid` and `?vivid=0` override it, with `?sandbox=...` too.
+
 ## Tune the layout with the Layout Editor
 
 The Layout Editor is a dev-only overlay on the live Room. Use it for "move the Mug a bit" and "where can the Football actually roll" questions instead of going back and forth in chat.

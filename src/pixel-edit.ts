@@ -57,10 +57,10 @@ export const commit = (h: History, next: Sprite): History => (same(h.now, next) 
 export const undo = (h: History): History => (h.past.length ? { past: h.past.slice(0, -1), now: h.past.at(-1)!, future: [h.now, ...h.future] } : h);
 export const redo = (h: History): History => (h.future.length ? { past: [...h.past, h.now], now: h.future[0], future: h.future.slice(1) } : h);
 
-/** The `pix()` call that draws `s`, as src/assets.ts writes it. */
+/** The `pix()` call (`scenic()` for scenery) that draws `s`, as src/assets.ts writes it. */
 export function printSprite(s: Sprite) {
   const colors = Object.entries(s.colors).map(([k, v]) => `${k}: ${JSON.stringify(v)}`);
-  return `pix([\n${s.rows.map((r) => `  ${JSON.stringify(r)},\n`).join("")}]${colors.length ? `, { ${colors.join(", ")} }` : ""})`;
+  return `${s.scenic ? "scenic" : "pix"}([\n${s.rows.map((r) => `  ${JSON.stringify(r)},\n`).join("")}]${colors.length ? `, { ${colors.join(", ")} }` : ""})`;
 }
 
 export interface Named {

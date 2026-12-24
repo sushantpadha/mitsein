@@ -6,6 +6,7 @@ All notable changes to Mitsein are recorded here. The format follows [Keep a Cha
 
 ### Added
 
+- Outlines now say what you can use: a bold dark one round everything usable (machines, Couch, Radio, Arcade, Door and Gates, Desks, Pond, Campfire, Pantry, Mailbox, the Merchant, festival things and every animal, chicks too), a thin grey one on scenery you can't use.
 - A Kiss and a Hug each make a small sound when they end, for everyone who sees them (not when cut short). Each has its own switch in Settings, Sounds.
 - Sounds for planting, watering and harvesting, and for filling the pot, stirring and a finished Dish.
 - Pet an animal and a paw reaches over to stroke its head. Play throws it a ball to fetch: it runs after it, catches it and brings it back, the same on every screen (about 2 seconds for a hen, 3.5 for a sheep, 6 for a cow). Pet and Play wait until it is back, and of two throws at once the first counts.
