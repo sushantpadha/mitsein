@@ -51,8 +51,12 @@ An Action that flies from the sender's Character to the receiver's (by the Door 
 _Avoid_: Flying Action, emoji
 
 **Physical Action**:
-An Action where the sender's Character walks over to do it, then goes back to where it was: Kiss, Hug, Fill Mug or Fill water. It works on a Focus, a Break or with no timer, and across the Room and the Garden, by the Door. A Kiss or Hug goes to wherever the receiver is, and ends early if they move, change what they're doing, go Offline or leave; a fill always goes to their Desk. Shown as words, not an icon. It lands in the Inbox but can't be Reacted to.
+An Action where the sender's Character walks over to do it, then goes back to where it was: Kiss, Hug, Fill Mug, Fill water or Serve. It works on a Focus, a Break or with no timer, and across the Room and the Garden, by the Door. A Kiss or Hug goes to wherever the receiver is, and ends early if they move, change what they're doing, go Offline or leave; a fill or a served Dish always goes to their Desk. Shown as words, not an icon. It lands in the Inbox but can't be Reacted to.
 _Avoid_: Flying Action, live action
+
+**Serve**:
+The Physical Action that carries a Dish from the Pantry to a Member's Desk, whether that Member is Online, Away or Offline. You can also serve yourself, which puts it straight on your Desk with nothing in the Inbox. A Desk holds one Dish, so serving waits until it is eaten.
+_Avoid_: Feed, give, deliver
 
 **Bundle**:
 Up to 25 Virtual Actions of one kind from one sender, shown together in the Inbox. The 26th starts a new Bundle. A Reaction covers one Bundle.
@@ -130,7 +134,7 @@ The fire in the Garden, where Members cook on a Break. Two or three things from 
 _Avoid_: Stove, kitchen, crafting
 
 **Dish**:
-What cooking at the Campfire makes. It goes in the Pantry in the cook's name, can be enclosed in a Letter, has its own entry in the Collection and is never an ingredient.
+What cooking at the Campfire makes. It goes in the Pantry in the cook's name, can be enclosed in a Letter, has its own entry in the Collection and is never an ingredient. Served, it sits on a Desk and only that Desk's Member eats it, in three bites: now and then on its own as they sit there, like a sip, or by tapping it. It gives no bonus.
 _Avoid_: Meal, food, recipe (that is the mix that makes it)
 
 **Pantry**:

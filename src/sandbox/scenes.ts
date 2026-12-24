@@ -320,6 +320,28 @@ async function larder(s: Stage) {
   await alice.client.seenFinds(roomId, ["carrot", "tomato", "sunflower", "minnow", "perch"]);
 }
 
+/** Two fish of `who`'s own, cooked into a Dish. */
+async function cookDish({ roomId, people: { alice, bob } }: Stage, who: typeof alice, kinds = ["minnow", "perch"]) {
+  const ids: string[] = [];
+  for (const kind of kinds) {
+    const id = who.client.newItemId(roomId);
+    await who.client.keepFish(roomId, id, kind, 20);
+    ids.push(id);
+  }
+  await who.client.cook(roomId, ids);
+  for (const p of [alice, bob]) await p.client.seenFinds(roomId, ["dish-skewers", "dish-mystery-stew"]);
+}
+
+/** `alice` cooks and serves `to`. */
+async function served(s: Stage, to: Name) {
+  const { roomId, people } = s;
+  await cookDish(s, people.alice);
+  const dish = Object.entries((await people.alice.store.get(`rooms/${roomId}/pantry`)) as Record<string, { kind: string }>).find(([, x]) => x.kind === "dish-skewers")![0];
+  await people.alice.client.serve(roomId, people[to].uid, dish);
+}
+
+const SERVE = ['.tab[data-tab="actions"]', '[aria-label="Physical"] [data-kind="serve"]'];
+
 /** `alice` on a Break at the Campfire with a Pantry to cook from, after `build`. */
 function atCampfire(name: string, title: string, clicks: string[], build?: (s: Stage) => Promise<void>): Scene {
   return {
@@ -397,6 +419,45 @@ function festival(name: string, title: string, season: Season, people: Name[], g
 }
 const four: Name[] = ["alice", "bob", "cara", "dev"];
 
+/**
+ * The Room as `main` stored it, before anything on this branch: no time zones, Places, Garden or Letters, timers
+ * without `changedAt`, a Mug with no level and no Water Bottle of `bob`'s.
+ */
+async function oldRoom({ roomId, joinKey, clock, keepOnline, people: { alice, bob } }: Stage) {
+  const { store } = alice, now = clock.now(), a = alice.uid, b = bob.uid, pair = [a, b].sort().join("_");
+  const conn = (uid: string) => ({ [`old-${uid}`]: { device: "desktop", lastActive: now } });
+  await store.set(`rooms/${roomId}`, {
+    meta: { name: "Old Room", createdAt: now - 30 * 24 * HOUR, joinKey, theme: "office", jamLink: "https://example.org/jam" },
+    desks: { 0: a, 1: b },
+    members: {
+      [a]: { desk: "0", joinedAt: now - 30 * 24 * HOUR, joinKey, workingOn: "thesis", lastRead: { group: 1, [pair]: 1 } },
+      [b]: { desk: "1", joinedAt: now - 29 * 24 * HOUR, joinKey, lastSeen: now - HOUR },
+    },
+    connections: { [a]: conn(a), [b]: conn(b) },
+    mugs: { [a]: { level: 3, refilledAt: now - HOUR, drink: "tea" }, [b]: { refilledAt: now - HOUR } },
+    bottles: { [a]: { level: 2, refilledAt: now - HOUR } },
+    football: { x: 60, y: 120, by: a, at: now - HOUR, via: [{ x: 40, y: 100 }] },
+    tower: { layers: "7".repeat(17) + "51", seq: 4, by: b, at: now - HOUR, pulled: { layer: 3, slot: 1 }, best: 19 },
+    radio: { track: 2, by: a, at: now - 2 * HOUR, endsAt: now - HOUR },
+    events: {
+      "old-event-heart": { type: "action", from: b, to: a, kind: "heart", at: now - 3 * HOUR },
+      "old-event-fill": { type: "physical", from: b, to: a, kind: "fill-mug", drink: "tea", at: now - 2 * HOUR },
+      "old-event-smile": { type: "action", from: a, to: b, kind: "smile", at: now - 2 * HOUR },
+      "old-event-smile_r": { type: "reaction", from: b, to: a, kind: "aww", replyTo: "old-event-smile", at: now - HOUR },
+    },
+    timers: {
+      [a]: { phase: "none", focusMin: 50, breakMin: 10 },
+      [b]: { phase: "focus", startedAt: now - 10 * MIN, endsAt: now + 40 * MIN, focusMin: 50, breakMin: 10 },
+    },
+    focusLog: { [a]: { [`f${now - 3 * HOUR}`]: { s: now - 3 * HOUR, e: now - 2 * HOUR } } },
+    focusTotal: 1234,
+    chat: { group: { seq: 1, messages: { 0: { from: b, text: "hello, room", at: now - HOUR } } } },
+  });
+  await store.set(`pairChats/${roomId}/${pair}`, { seq: 1, messages: { 0: { from: b, text: "just us", at: now - HOUR } } });
+  await store.set(`hop/${roomId}`, { best: { [a]: 42 } });
+  await keepOnline();
+}
+
 export const scenes: Scene[] = [
   outside("lofi", "spring", "rain", "Spring rain, Lofi night", "weather-rain"),
   outside("christmas", "winter", "snow", "Snow, Cold Christmas", "weather-snow"),
@@ -430,6 +491,58 @@ export const scenes: Scene[] = [
     title: "A Member who is Offline",
     people: ["alice", "bob"],
     build: ({ ago, leave }) => ago(2 * HOUR, () => leave("bob")),
+  },
+  {
+    name: "serve-carrying",
+    title: "Carrying a Dish to someone's Desk",
+    people: ["alice", "bob"],
+    build: (s) => cookDish(s, s.people.alice),
+    clicks: SERVE,
+  },
+  {
+    name: "serve-picking",
+    title: "Choosing which Dish to serve",
+    people: ["alice", "bob"],
+    async build(s) {
+      await cookDish(s, s.people.alice);
+      await cookDish(s, s.people.alice, ["minnow", "carp", "trout"]);
+    },
+    clicks: [...SERVE, ".serve-pick"],
+  },
+  {
+    name: "serve-full",
+    title: "Serving waits: their Desk has a Dish",
+    people: ["alice", "bob"],
+    async build(s) {
+      await s.ago(HOUR, () => served(s, "bob"));
+      await s.ago(HOUR, () => served(s, "alice"));
+      await cookDish(s, s.people.alice, ["carp", "trout"]);
+      await s.keepOnline();
+    },
+    clicks: ['.tab[data-tab="actions"]'],
+  },
+  {
+    name: "serve-eaten-some",
+    title: "Dishes part eaten, two left and one",
+    people: ["alice", "bob"],
+    async build(s) {
+      await s.ago(HOUR, () => served(s, "bob"));
+      await s.ago(HOUR, () => served(s, "alice"));
+      await s.people.alice.client.bite(s.roomId);
+      await s.people.bob.client.bite(s.roomId);
+      await s.people.bob.client.bite(s.roomId);
+      await s.keepOnline();
+    },
+  },
+  {
+    name: "serve-offline",
+    title: "A Dish on the Desk of someone Offline",
+    people: ["alice", "bob"],
+    async build(s) {
+      await s.ago(2 * HOUR, () => s.leave("bob"));
+      await s.ago(HOUR, () => served(s, "bob"));
+      await s.keepOnline();
+    },
   },
   {
     name: "full-inbox",
@@ -740,6 +853,7 @@ export const scenes: Scene[] = [
     },
     clicks: HUG,
   },
+  { name: "old-room", title: "A Room from before the Garden", people: ["alice", "bob"], build: oldRoom },
   { name: "three", title: "Three Members", people: ["alice", "bob", "cara"], build: ({ roomId, people }) => people.cara.client.startFocus(roomId) },
   { name: "four", title: "Four Members", people: ["alice", "bob", "cara", "dev"], build: ({ roomId, people }) => people.dev.client.startBreak(roomId) },
 ];

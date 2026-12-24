@@ -575,6 +575,18 @@ button.bubble { cursor: pointer; box-shadow: 0 0 0 1px var(--accent); }
 .carry > * { display: block; }
 .face-left .carry { left: auto; right: 10px; }
 .face-left .carry > * { transform: scaleX(-1); }
+/* A served Dish: on the Desk, and carried over in the paws. */
+.dish { width: 10px; height: 4px; padding: 0; border: 0; background: none; cursor: pointer; }
+/* A taller tap on touch, downward only: the Mug is just above. */
+@media (pointer: coarse) { .dish::after { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 9px; } }
+.dish[hidden] { display: none; }
+.plate, .plate svg { display: block; }
+/* Held out in front, past the body, so it reads as a plate and not as clothing. */
+.carry.carry-dish { left: 9px; top: 8px; }
+.face-left .carry.carry-dish { left: auto; right: 9px; }
+.held-dish > svg { animation: spoonful 1.5s steps(3) 2; }
+@keyframes spoonful { 0%, 100% { translate: -2px 3px; } 40%, 70% { translate: 0 0; } }
+@media (prefers-reduced-motion: reduce) { .held-dish > svg { animation: none; } }
 /* Side-on at the machine or sipping: up at the mouth. */
 .carry.to-mouth { top: 5px; left: 12px; }
 .face-left .carry.to-mouth { left: auto; right: 12px; }

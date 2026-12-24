@@ -10,22 +10,24 @@ export interface Dish {
   of?: readonly Ingredient[];
   /** A nudge for the Collection, not the recipe. */
   hint: string;
+  /** Its colour on the plate. */
+  food: string;
 }
 // A dish's kind starts with `dish-`, which no crop or fish does.
 export const dishes = {
-  "dish-garden-soup": { name: "Garden soup", of: ["carrot", "tomato"], hint: "Two from the Plots, simmered." },
-  "dish-fish-stew": { name: "Fish stew", of: ["any-fish", "carrot", "tomato"], hint: "The Pond and the Plots in one pot." },
-  "dish-skewers": { name: "Fish skewers", of: ["any-fish", "any-fish"], hint: "A good haul, on sticks." },
-  "dish-carrot-cake": { name: "Carrot cake", of: ["carrot", "carrot", "sunflower"], hint: "Sweet, with the quickest crop." },
-  "dish-tomato-salad": { name: "Tomato salad", of: ["tomato", "sunflower"], hint: "Sunny seeds over something red." },
-  "dish-flower-tea": { name: "Flower tea", of: ["any-flower", "any-flower"], hint: "Petals in hot water." },
-  "dish-strawberry-tart": { name: "Strawberry tart", of: ["strawberry", "any-flower"], hint: "A spring treat, prettily topped." },
-  "dish-corn-chowder": { name: "Corn chowder", of: ["corn", "any-fish"], hint: "Summer's tallest meets the Pond." },
-  "dish-berry-muffin": { name: "Blueberry muffins", of: ["blueberry", "sunflower"], hint: "Small summer fruit, baked." },
-  "dish-pumpkin-pie": { name: "Pumpkin pie", of: ["pumpkin", "pumpkin"], hint: "One autumn giant isn't enough." },
-  "dish-grape-jelly": { name: "Grape jelly", of: ["grape", "grape"], hint: "Autumn bunches, boiled down." },
-  "dish-leek-pie": { name: "Fish and leek pie", of: ["leek", "any-fish"], hint: "Warming, for the cold week." },
-  "dish-mystery-stew": { name: "Mystery stew", hint: "Put in something nobody would." },
+  "dish-garden-soup": { name: "Garden soup", of: ["carrot", "tomato"], hint: "Two from the Plots, simmered.", food: "#e5643a" },
+  "dish-fish-stew": { name: "Fish stew", of: ["any-fish", "carrot", "tomato"], hint: "The Pond and the Plots in one pot.", food: "#b5653f" },
+  "dish-skewers": { name: "Fish skewers", of: ["any-fish", "any-fish"], hint: "A good haul, on sticks.", food: "#e39a52" },
+  "dish-carrot-cake": { name: "Carrot cake", of: ["carrot", "carrot", "sunflower"], hint: "Sweet, with the quickest crop.", food: "#f68a2b" },
+  "dish-tomato-salad": { name: "Tomato salad", of: ["tomato", "sunflower"], hint: "Sunny seeds over something red.", food: "#e5484d" },
+  "dish-flower-tea": { name: "Flower tea", of: ["any-flower", "any-flower"], hint: "Petals in hot water.", food: "#d9a441" },
+  "dish-strawberry-tart": { name: "Strawberry tart", of: ["strawberry", "any-flower"], hint: "A spring treat, prettily topped.", food: "#f0607a" },
+  "dish-corn-chowder": { name: "Corn chowder", of: ["corn", "any-fish"], hint: "Summer's tallest meets the Pond.", food: "#ffc93a" },
+  "dish-berry-muffin": { name: "Blueberry muffins", of: ["blueberry", "sunflower"], hint: "Small summer fruit, baked.", food: "#6b7fe0" },
+  "dish-pumpkin-pie": { name: "Pumpkin pie", of: ["pumpkin", "pumpkin"], hint: "One autumn giant isn't enough.", food: "#f08a2b" },
+  "dish-grape-jelly": { name: "Grape jelly", of: ["grape", "grape"], hint: "Autumn bunches, boiled down.", food: "#8a4fb0" },
+  "dish-leek-pie": { name: "Fish and leek pie", of: ["leek", "any-fish"], hint: "Warming, for the cold week.", food: "#8fbf5a" },
+  "dish-mystery-stew": { name: "Mystery stew", hint: "Put in something nobody would.", food: "#8fd16a" },
 } satisfies Record<string, Dish>;
 export type DishKind = keyof typeof dishes;
 export const MYSTERY: DishKind = "dish-mystery-stew";

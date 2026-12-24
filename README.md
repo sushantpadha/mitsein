@@ -13,7 +13,7 @@
 
 Mitsein is a shared room for two to four people, usually a couple or close friends who live apart. Each of you sits at your own Desk as a little cat, dog or octopus. You don't have to call, and you don't have to talk. You just open the Room and see that the other person is there: typing, sipping coffee, watering their plant, or asleep at their Desk because they've gone offline.
 
-When you want more than presence, it's one click away: send a Heart, walk over for a Hug, refill their Mug, or start a Break together on the Couch.
+When you want more than presence, it's one click away: send a Heart, walk over for a Hug, refill their Mug, start a Break together on the Couch, or head out to the Garden.
 
 ## Features
 
@@ -22,22 +22,33 @@ When you want more than presence, it's one click away: send a Heart, walk over f
 - **Characters**: pick a cat, dog or octopus, a colour and a few accessories.
 - **Presence**: Characters show who is online, away or offline. Offline ones nod off at their Desk.
 - **Desks** come with a monitor, notebook, plant, Mug and Water Bottle, and seated Characters type, write, drink and water the plant on their own.
+- **Walking**: with no timer or on a Break, tap the floor to walk there, or tap a thing to walk over and use it. "Go to" lists the places, so the keyboard works too.
+- **Birthdays**: add a day and month to a Room, and on the day your Desk gets a cake and a banner.
 
 **Small gestures**
 - **Actions**: send a Smile, Heart or Marshmallow that flies across the Room, or get up and walk over for a Kiss or a Hug.
 - **Drinks** drain as Characters sip. Refill your own at the Refill Machine or Water Station, or refill someone else's.
-- **Inbox**: Actions you miss wait for you, with repeats bundled together.
+- **Inbox**: Actions you miss wait for you, with repeats bundled together, and so do Letters and Dishes you were served.
 - **Chat**: a private chat for every pair, plus a group chat once a third Member joins.
 
 **Working side by side**
 - **Focus timer**: everyone runs their own, or joins someone else's to share its end time.
 - **Working on**: a short line saying what you're working on, on your chip and on a sign at your Desk.
 - **This week**: how long you focused together with each Member since Monday. The Focus Plant by the window grows with the Room's total Focus time.
-- **Breaks**: start one and the others are invited. Everyone on Break shares an end time and can hang out on the Couch, kick the Football around, stand, listen to the Radio together or play minigames at the Arcade.
-- **Follow** someone to copy their Focus and Break.
-- **Themes**: switch the Room between a lofi night room, an office, Christmas and a beach. Lighting follows your own clock from dawn to night.
-- **Notifications** for new Actions while a Mitsein tab is open in the background, and, if you turn them on, for someone coming Online, starting a Break or inviting you.
+- **Breaks**: start one and the others are invited. Everyone on Break shares an end time and can hang out on the Couch, kick the Football around, stand, listen to the Radio together, play minigames at the Arcade, or fish and cook in the Garden.
+- **Follow** someone to copy their Focus and Break, and to walk where they go on it.
+- **Themes**: switch the Room between a lofi night room, an office, Christmas and a beach. Lighting follows your own clock from dawn to night. Each week is a new season and each day has its own weather, the same for everyone in the Room.
+- **Notifications** for new Actions while a Mitsein tab is open in the background, and, if you turn them on, for someone coming Online, starting a Break or inviting you, or a Letter arriving.
 - **Installable** as a web app on phones.
+
+**The Garden**
+- **Crops**: plant seeds in six Plots. They grow as the Room focuses, a daily watering or rain helps, nothing wilts, and the harvest goes into a shared Pantry. Each season brings two more crops.
+- **Fishing**: on a Break, hold and let go to reel in one of sixteen kinds of fish. There is an Easy catch setting.
+- **Cooking**: on a Break, put two or three things from the Pantry in the pot, then serve the Dish to someone or eat it yourself.
+- **Letters**: they open the next morning, and only the reader can open them. Tuck in something from the Pantry.
+- **Collection**: an album of every crop, fish and Dish the Room has found, and who found it first.
+- **Merchant and Decorations**: a snail visits on Wednesdays and Thursdays and trades pieces for the Room, the Garden and your Desk.
+- **Festivals**: each season's week ends with one, from Blossom Picnic to Snow Day. Take part any time that weekend, and the Room gets a keepsake.
 
 ## Using it
 
@@ -62,11 +73,15 @@ You need Node. The Firebase CLI comes in as a dev dependency (its emulators also
 ```sh
 npm install
 npm run dev:emu     # Firebase emulators + Vite on http://localhost:5173
-npm test            # vitest against the emulators
+npm run test:fast   # unit and in-memory tests, no emulators
+npm test            # all tests, against the emulators
+npm run check:sandbox  # load every sandbox scene on desktop and phone sizes
 npm run build       # typecheck and build into dist/
 ```
 
 In development you can skip Google sign-in by adding `?as=<name>` to the URL, for example `?as=alice`. Open the same Room as two names in two browsers to test multiplayer.
+
+`?sandbox` on the dev server opens ready-made Rooms held in memory, with no emulators or sign-in.
 
 - `scripts/doctor.sh` checks the dev setup.
 - `scripts/deploy.sh` deploys the database rules and the site to production.
