@@ -32,3 +32,21 @@ export function playButton(wide = false) {
   const dispose = sounds.onChange(sync);
   return Object.assign(el, { sync, dispose });
 }
+
+/** The sound button: ambience, and effects outside a Focus. This device only. */
+export function soundButton() {
+  const el = h("button", { type: "button", class: "btn small play-sound", onclick: () => sounds.toggleSound() });
+  function sync() {
+    const on = sounds.soundOn();
+    if (String(on) === el.dataset.key) return;
+    el.dataset.key = String(on);
+    el.replaceChildren(h("i", { class: "notes", "aria-hidden": "true" }, svg(icons.speaker), ...(on ? [] : [svg(icons.notesStrike)])));
+    el.classList.toggle("on", on);
+    el.classList.toggle("off", !on);
+    el.title = on ? "Mute sounds" : "Turn sounds on";
+    el.setAttribute("aria-label", el.title);
+  }
+  sync();
+  const dispose = sounds.onChange(sync);
+  return Object.assign(el, { sync, dispose });
+}

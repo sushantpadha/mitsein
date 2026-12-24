@@ -173,22 +173,64 @@ describe("the music's state", () => {
   });
 
   it("starts nothing by itself with Music off in Settings", () => {
-    sounds.set({ ...defaultSettings(), groups: { effects: true, music: false } });
+    sounds.set({ ...defaultSettings(), groups: { effects: true, music: false, ambience: true } });
     sounds.focus(true);
     sounds.radio({ track: 0 });
     expect(sounds.playing()).toBe(false);
     sounds.stop();
     sounds.set(defaultSettings());
   });
+  it("loops the Room ambience through Focus and stops it independently", () => {
+    sounds.ambience("office");
+    const loop = FakeAudio.made.at(-1)!;
+    expect(loop).toMatchObject({ paused: false, loop: true, volume: 0.3 });
+    expect(loop.src).toMatch(/ambience-office\.ogg$/);
+
+    sounds.focus(true);
+    const settings = sounds.settings();
+    sounds.set({ ...settings, groups: { ...settings.groups, music: false }, volume: 0.2 });
+    expect(loop).toMatchObject({ paused: false, volume: 0.2 });
+    sounds.set({ ...settings, groups: { ...settings.groups, ambience: false } });
+    expect(loop.paused).toBe(true);
+    expect(sounds.playing()).toBe(true);
+
+    sounds.set({ ...settings, volume: 0 });
+    expect(loop.paused).toBe(true);
+    sounds.set(settings);
+    expect(loop.paused).toBe(false);
+    sounds.ambience("court");
+    expect(loop.src).toMatch(/ambience-doom-castle\.ogg$/);
+    sounds.ambience();
+    expect(loop.paused).toBe(true);
+    sounds.ambience("beach");
+    sounds.stop();
+    expect(loop.paused).toBe(true);
+  });
+  it("has a sound button that a Break turns back on, apart from the music", () => {
+    sounds.ambience("office");
+    const loop = FakeAudio.made.at(-1)!;
+    sounds.play();
+    sounds.toggleSound();
+    expect(loop.paused).toBe(true);
+    expect(sounds.soundOn()).toBe(false);
+    expect(sounds.playing()).toBe(true);
+    sounds.rest(true);
+    expect(loop.paused).toBe(false);
+    expect(sounds.soundOn()).toBe(true);
+    sounds.toggleSound();
+    sounds.rest(true);
+    expect(loop.paused).toBe(true);
+    sounds.stop();
+  });
 });
 
 describe("saved settings", () => {
-  it("keep volume, switches and switched-off effects, and drop ambient and weather", async () => {
+  it("keeps saved sound settings and ignores retired ambient settings", async () => {
     vi.resetModules();
     const saved = { volume: 0.7, groups: { effects: false, music: true, ambient: false }, off: ["sip", "weather", "nope"] };
     vi.stubGlobal("localStorage", { getItem: () => JSON.stringify(saved), setItem: () => {} });
     const { sounds: fresh } = await import("../src/sounds");
-    expect(fresh.settings()).toEqual({ volume: 0.7, groups: { effects: false, music: true }, off: ["sip"] });
+    expect(fresh.settings()).toEqual({ volume: 0.7, groups: { effects: false, music: true, ambience: true }, off: ["sip"] });
     vi.unstubAllGlobals();
   });
 });

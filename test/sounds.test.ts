@@ -30,7 +30,7 @@ describe("fishing, drink and eating sounds", () => {
     expect(soundPolicy(ev, defaultSettings()).play).toBe(true);
     expect(soundPolicy({ ...ev, myFocus: true }, defaultSettings()).play).toBe(false);
     expect(soundPolicy({ ...ev, visible: false }, defaultSettings()).play).toBe(false);
-    expect(soundPolicy(ev, { ...defaultSettings(), groups: { effects: false, music: true } }).play).toBe(false);
+    expect(soundPolicy(ev, { ...defaultSettings(), groups: { effects: false, music: true, ambience: true } }).play).toBe(false);
     expect(soundPolicy(ev, { ...defaultSettings(), off: ["splash"] }).play).toBe(false);
   });
 });
