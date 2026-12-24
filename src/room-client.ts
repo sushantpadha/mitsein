@@ -91,7 +91,7 @@ export interface RawRoom {
   places?: Record<string, Place>;
   /** Each Member's finished Focuses, for together time. */
   focusLog?: Record<string, FocusLog>;
-  /** The Room's total Focus minutes, for the Focus Plant. */
+  /** The Room's total Focus minutes, which crops and animals grow with. */
   focusTotal?: number;
   /** The Room's radio: the last track picked on a Radio Break. */
   radio?: RawRadio;

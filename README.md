@@ -40,7 +40,7 @@ If a friend sent you a link, sign in, pick a Character and leave the page open. 
 **Working side by side**
 - **Focus timer**: everyone runs their own, or joins someone else's to share its end time.
 - **Working on**: a short line saying what you're working on, on your chip and on a sign at your Desk.
-- **This week**: how long you focused together with each Member since Monday. The Focus Plant by the window grows with the Room's total Focus time.
+- **This week**: how long you focused together with each Member since Monday.
 - **Breaks**: start one and the others are invited. Everyone on Break shares an end time and can hang out on the Couch, kick the Football around, stand, listen to the Radio together, play minigames at the Arcade, or fish and cook in the Garden.
 - **Music**: play or pause tracks at any time, just for you. They also play by themselves during your Focus.
 - **Follow** someone to copy their Focus and Break, and to walk where they go on it.

@@ -52,7 +52,6 @@ Anchor things where they touch the floor: centre a rug on the Couch's feet, not 
 | `src/motion.ts` | Working motions at the Desk. Pure. |
 | `src/working-on.ts` | Cleans the "Working on" line (`members/$uid/workingOn`) and shortens it for the Desk sign. Pure. |
 | `src/together.ts` | Together time from the Focus log (`focusLog/$uid/f<start>`, kept 8 days). Every timer write logs the Focus it ends first, in `myTimer`. Pure. |
-| `src/focus-plant.ts` | The Focus Plant's growth stage from the Room's `focusTotal` minutes. Only the write that creates a log entry adds to it. Pure. |
 | `src/calendar.ts`, `src/content/weather.ts` | The Room's day, weekday, week, season and weather from `now` and `meta/tz` (`view.day`, `.season`, `.weather`); nothing is stored. Any Member can change `meta/tz` (`setTimeZone`); a popup that shows a date needs `view.tz` in its redraw key. Seasons count from `SEASON_EPOCH`. The tables: weights, names, window colours. |
 | `src/weather-view.ts`, `src/world-controls.ts` | Draws season and weather in slots a backdrop places over a window or a whole scene. The dev-only World controls (`?edit`), held through `applyHolds`. |
 | `src/birthdays.ts`, `src/birthday-view.ts` | Whether a day is a birthday ("MM-DD", 29 February on the 28th otherwise); the cake, banner and Settings section. |

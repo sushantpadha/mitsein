@@ -41,7 +41,7 @@ For new art:
 - `check:sandbox` marks each svg `data-edge="bold"` or `"thin"`. Every shown `[data-thing]` must hold a bold one, and no bold one may sit outside the usable things, Characters, Desks, Plots, Decorations and effects (the list is `BOLD_OK` in `src/sandbox/checks.ts`).
 - The painter works on `scenic()` sprites, and "Copy for Claude" prints a `scenic()` call for them.
 
-**Brighter usable things.** `VIVID` in `src/things-look.ts` puts a `vivid` class on `.scene` (saturate 1.2, brightness 1.06 on usable things' art, not Characters or Plots). It is off. On the dev server `?vivid` and `?vivid=0` override it, with `?sandbox=...` too.
+**Brighter usable things.** `VIVID` in `src/things-look.ts` puts a `vivid` class on `.scene` (saturate 1.2, brightness 1.06 on usable things' art, not Characters or Plots). It is on. On the dev server `?vivid` and `?vivid=0` override it, with `?sandbox=...` too.
 
 **The glow.** Settings, Accessibility, "Highlight things you can use" (`glowOn`/`setGlow` in `src/things-look.ts`, key `mitsein:glow`, off by default). On, `.scene` gets `glow`, and every `[data-thing]` that `canUse` allows now gets `lit` (set beside `aria-disabled` in `room-scene.ts`, so a Focus starting or ending moves it with no reload). Plots glow, Characters aren't things. The halo is a `::after` with a static `box-shadow` that only fades, so the compositor pulses it and no filter or shadow is animated. It sits inside the thing's own box (no layout, stacking or tap change), and the Pond's bank gets a wider one. Reduced motion holds it steady. Look at `?sandbox=glow-room`, `glow-office`, `glow-garden` and `glow-farm`; a sandbox scene sets it with `glow: true`.
 
@@ -62,7 +62,7 @@ A panel appears in the bottom-right corner and outlines appear over the Room. Th
 Drag things by mouse or finger. On a phone the panel starts collapsed; tap "Layout Editor" to open it.
 
 - **Desk props** on the **left-hand** Desk: the plant, Water Bottle, monitor, keyboard, mouse, notebook and Mug. The right-hand Desk mirrors them live. Positions are Desk-local `(u, v)`: `u` runs along the Desk's long edge from its upper-left end, and `v` runs from the back edge toward the viewer. They snap to 0.5 steps, and a prop with a larger `v` draws on top. The panel lists every prop's current `(u, v)`.
-- **Furniture** (yellow dashed boxes): the Couch, the "Working on" sign, the Focus Plant, radio, Arcade, both machines, the corner plants, and Cold Christmas's tree and gifts. A tap without a drag still uses the thing.
+- **Furniture** (yellow dashed boxes): the Couch, the "Working on" sign, radio, Arcade, both machines, the corner plants, and Cold Christmas's tree and gifts. A tap without a drag still uses the thing.
 - **Standing spots and cups** (off by default): where a Character stands at each machine, where a filling drink stands, the middle Couch seat, the first Stand spot on each side of the Couch and the head of the Arcade queue.
 
 The `SIT_IN` slider sets how far up the Desk's near edge the Character and chair sit. They move at the Room's next refresh, about a second later.

@@ -112,8 +112,6 @@ export const RADIO: Pt = { x: 130, y: 138 };
 export const BOOK: Pt = { x: 46, y: 143 };
 export const BOOK_SPOT: Pt = { x: 54, y: 127 };
 /** Fixed furniture feet, and where a Character stands to use the machines. */
-/** The Focus Plant's shelf on the back wall, right of the window: its bottom centre. Tunable. */
-export const FOCUS_PLANT = { x: 141, y: 30 };
 export const REFILL_MACHINE = { x: 13, y: 46 };
 export const WATER_STATION = { x: 163, y: 46 };
 /** Right beside each machine, side-on to it, a step in front. Tunable. */
@@ -382,7 +380,6 @@ if (import.meta.env.DEV) {
 
   const pt = (decl: string) => (v: Pt) => `export const ${decl} = { x: ${v.x}, y: ${v.y} };`;
   registerPoint("DESK_SIGN", DESK_SIGN, { anchor: "feet", el: "desk sign", size: [20, 7], origin: (c) => c.desk, code: pt("DESK_SIGN: Pt") });
-  registerPoint("FOCUS_PLANT", FOCUS_PLANT, { anchor: "feet", el: "focus plant" });
   registerPoint("RADIO", RADIO, { anchor: "feet", el: "radio", code: pt("RADIO: Pt") });
   registerPoint("ARCADE", ARCADE, { anchor: "feet", el: "arcade", code: pt("ARCADE: Pt") });
   registerPoint("BOOK", BOOK, { anchor: "feet", el: "book", code: pt("BOOK: Pt") });
