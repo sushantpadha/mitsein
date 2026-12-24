@@ -4,6 +4,10 @@ All notable changes to Mitsein are recorded here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Added
+
+- **Accessibility** in Settings, with a new switch, "Highlight things you can use": what you can use right now glows with a slow pulse (steady with reduced motion), Plots too, and it follows a Focus starting or ending. Off by default, saved on this device. Easy catch moved there and keeps its setting.
+
 ### Changed
 
 - Sounds are now Effects and Music only. The Music (before "Lofi") starts by itself when your Focus starts and stops when it ends, whatever you pressed before. The Focus loops (Rain, Café, Fireplace, Wind) and the rain and wind heard outside are gone; the weather you see stays.

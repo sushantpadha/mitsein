@@ -15,7 +15,7 @@ import {
   WALL, WATER_CUP, WATER_SPOT, WATER_STATION, characterZ, floorZ, footballZ, lowRoute, machineSpot, sweep, DESK_SIGN, FOCUS_PLANT, RADIO, BOOK, GIFTS, TALL_PLANT_LEFT, TALL_PLANT_RIGHT, XMAS_TREE,
 } from "./desk-layout";
 import { signText } from "./working-on";
-import { vivid } from "./things-look";
+import { glowOn, glows, onGlow, vivid } from "./things-look";
 import { h, svg } from "./dom";
 import { atArcade } from "./timers";
 import { plantLabel, plantStage } from "./focus-plant";
@@ -467,7 +467,9 @@ interface Parts {
 const fishingWords = { idle: "fishing", wait: "fishing, waiting for a bite", bite: "fishing, a bite", catch: "holding up a catch" };
 
 export function createScene(handlers: SceneHandlers) {
-  const el = h("div", { class: `scene${vivid() ? " vivid" : ""}`, role: "group" });
+  const el = h("div", { class: `scene${vivid() ? " vivid" : ""}${glowOn() ? " glow" : ""}`, role: "group" });
+  // The switch in Settings (also in the Pop out window) works at once.
+  onGlow(() => el.classList.toggle("glow", glowOn()));
   const parts = new Map<string, Parts>();
   let last: RoomView | undefined;
   /** Each Kiss, Hug or Fill under way: ends early if the view no longer allows it. */
@@ -1616,6 +1618,7 @@ export function createScene(handlers: SceneHandlers) {
       for (const thing of el.querySelectorAll<HTMLElement>("[data-thing]")) {
         const row = allThings().find((t) => t.id === thing.dataset.thing)!;
         thing.setAttribute("aria-disabled", String(canUse(row.when, phaseNow) === "no"));
+        thing.classList.toggle("lit", glows(row.when, phaseNow));
       }
       const lit = (view.light ?? lightPhase(new Date(now)));
       const phase = `light light-${lit}`;

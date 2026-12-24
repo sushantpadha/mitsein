@@ -43,6 +43,8 @@ For new art:
 
 **Brighter usable things.** `VIVID` in `src/things-look.ts` puts a `vivid` class on `.scene` (saturate 1.2, brightness 1.06 on usable things' art, not Characters or Plots). It is off. On the dev server `?vivid` and `?vivid=0` override it, with `?sandbox=...` too.
 
+**The glow.** Settings, Accessibility, "Highlight things you can use" (`glowOn`/`setGlow` in `src/things-look.ts`, key `mitsein:glow`, off by default). On, `.scene` gets `glow`, and every `[data-thing]` that `canUse` allows now gets `lit` (set beside `aria-disabled` in `room-scene.ts`, so a Focus starting or ending moves it with no reload). Plots glow, Characters aren't things. The halo is a `::after` with a static `box-shadow` that only fades, so the compositor pulses it and no filter or shadow is animated. It sits inside the thing's own box (no layout, stacking or tap change), and the Pond's bank gets a wider one. Reduced motion holds it steady. Look at `?sandbox=glow-room`, `glow-office`, `glow-garden` and `glow-farm`; a sandbox scene sets it with `glow: true`.
+
 ## Tune the layout with the Layout Editor
 
 The Layout Editor is a dev-only overlay on the live Room. Use it for "move the Mug a bit" and "where can the Football actually roll" questions instead of going back and forth in chat.

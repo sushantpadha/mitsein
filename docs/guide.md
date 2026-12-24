@@ -75,7 +75,7 @@ At the Pond, on a Break. One button.
 - The fish swims from side to side. Tap when it is over the net, the light patch. Each good tap pulls it in; the gold middle counts twice.
 - Three pulls land most fish, four a strong one. Time is short, and a miss costs some of it. If the fish gets away, you lose nothing.
 - There are 16 kinds. Which ones bite depends on the season, the weather and the time of day.
-- Easy catch, in Settings, gives a wider net, slower fish and more time.
+- Easy catch, under Accessibility in Settings, gives a wider net, slower fish and more time.
 
 ### Cooking
 
@@ -120,4 +120,5 @@ In Settings, the gear at the top.
 
 - Change your Character, the Room's theme, sounds, fonts and text size.
 - Add your birthday and your Desk gets a cake on the day.
+- Under Accessibility, "Highlight things you can use" makes what you can use right now glow, and Easy catch makes fishing gentler. Both stay on this device.
 - Turn on alerts to hear when someone comes online or starts a Break. They only arrive while Mitsein is open.

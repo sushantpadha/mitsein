@@ -12,3 +12,6 @@ export const setEasyCatch = (on: boolean) => {
     localStorage.setItem(KEY, on ? "1" : "0");
   } catch {}
 };
+
+/** What the first lost fish says, and where Easy catch is. */
+export const EASY_HINT = " Easy catch, under Accessibility in Settings, makes this gentler.";

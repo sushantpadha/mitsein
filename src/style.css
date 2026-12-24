@@ -199,6 +199,14 @@ h1, h2 { font-size: var(--fs); margin: 0.6em 0; }
 .scene svg { display: block; }
 /* The vivid look (things-look.ts): what can be used, a touch brighter. The filter sits on the svg alone, which holds no positioned children, so nothing stacks differently. */
 .scene.vivid :is([data-thing]:not(.plot, .desk-top), .desk-art, .festival-use, .animal-gift) svg:not(.animal-paw svg, .animal-fx svg) { filter: saturate(1.2) brightness(1.06); }
+/* "Highlight things you can use" (things-look.ts): a halo round what can be used now (`.lit`, set with aria-disabled). A static box-shadow on a pseudo-element
+   that only fades, so the compositor does the pulse and nothing is repainted. It takes no taps and adds no layout; the focus ring stays on the thing itself. */
+.scene.glow .lit::after { content: ""; position: absolute; inset: -2px; border-radius: 3px; pointer-events: none; box-shadow: 0 0 0 1px #fff6c0, 0 0 0 2px #d98e00, 0 0 5px 3px #ffc933; opacity: 0.9; animation: glow-pulse 2.4s ease-in-out infinite alternate; }
+.scene.glow .lit:focus-visible::after { inset: -4px; }
+/* The Pond's bank is its own bold edge, 3px out. */
+.scene.glow .pond-thing.lit::after { inset: -5px; }
+@keyframes glow-pulse { from { opacity: 0.3; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .scene.glow .lit::after { animation: none; } }
 /* One scene shows at a time: what is in the other one is gone, for screen readers and the keyboard too. */
 .scene[data-view="garden"] > :not([data-in="garden"], [data-in="both"], .floor-mark),
 .scene[data-view="farm"] > :not([data-in="farm"], [data-in="both"], .floor-mark),
