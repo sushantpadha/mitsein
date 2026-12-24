@@ -1,8 +1,7 @@
 // Pure: which sound plays, how loud and where, from the event and my settings.
-import type { Weather } from "./content/weather";
 import type { Timer } from "./timers";
 
-export const soundIds = ["sip", "eat", "pour", "fill", "actionSent", "actionReceived", "reaction", "kiss", "hug", "kissEnd", "hugEnd", "kick", "block", "crash", "focusStart", "focusEnd", "breakStart", "breakEnd", "chat", "join", "leave", "footsteps", "hop", "bonk", "pickup", "revive", "cast", "bite", "reel", "slip", "catch", "splash", "plant", "water", "harvest", "drop", "stir", "ready", "hen", "cow", "sheep", "ball", "henEat", "cowEat", "sheepEat", "egg", "milk", "wool", "farmCalls", "find", "weather"] as const;
+export const soundIds = ["sip", "eat", "pour", "fill", "actionSent", "actionReceived", "reaction", "kiss", "hug", "kissEnd", "hugEnd", "kick", "block", "crash", "focusStart", "focusEnd", "breakStart", "breakEnd", "chat", "join", "leave", "footsteps", "hop", "bonk", "pickup", "revive", "cast", "bite", "reel", "slip", "catch", "splash", "plant", "water", "harvest", "drop", "stir", "ready", "hen", "cow", "sheep", "ball", "henEat", "cowEat", "sheepEat", "egg", "milk", "wool", "farmCalls", "find"] as const;
 export type SoundId = (typeof soundIds)[number];
 export const soundLabels: Record<SoundId, string> = {
   sip: "Sip",
@@ -55,12 +54,11 @@ export const soundLabels: Record<SoundId, string> = {
   wool: "Farm: wool",
   farmCalls: "Farm: now and then a call",
   find: "New in the Collection",
-  weather: "Rain and wind outside",
 };
 
-export const groups = ["effects", "music", "ambient"] as const;
+export const groups = ["effects", "music"] as const;
 export type SoundGroup = (typeof groups)[number];
-/** Every sound effect is in the Effects group; Music and Ambient are the audio files in `sounds.ts`. */
+/** Every sound effect is in the Effects group; Music is the audio files in `sounds.ts`. */
 export const groupOf = (_: SoundId): SoundGroup => "effects";
 
 export interface SoundSettings {
@@ -70,35 +68,23 @@ export interface SoundSettings {
   /** Effects switched off one by one. */
   off: SoundId[];
 }
-export const defaultSettings = (): SoundSettings => ({ volume: 0.3, groups: { effects: true, music: true, ambient: true }, off: [] });
+export const defaultSettings = (): SoundSettings => ({ volume: 0.3, groups: { effects: true, music: true }, off: [] });
 
 /**
- * Whether a bed plays on this device: its toggle is on, the volume is up, and it has a reason to. `wanted` is the play/pause
- * button's last press: play brings the music on at any time, pause silences both beds. Until a press (null), music plays by
- * itself in my Focus or on my Radio Break. The ambient loop only ever plays in my Focus.
+ * Whether the music plays on this device: its toggle is on, the volume is up, and it has a reason to. `wanted` is the
+ * play/pause button's last press: play brings it on at any time, pause silences it. Until a press (null), it plays by
+ * itself in my Focus or on my Radio Break. `sounds.focus` clears the press whenever my Focus starts or ends.
  */
-export const bedPlays = (group: "music" | "ambient", s: SoundSettings, myFocus: boolean, radio = false, wanted: boolean | null = null) =>
-  (group === "music" ? (wanted ?? (myFocus || radio)) : myFocus && wanted !== false) && s.groups[group] && s.volume > 0;
+export const musicPlays = (s: SoundSettings, myFocus: boolean, radio = false, wanted: boolean | null = null) =>
+  (wanted ?? (myFocus || radio)) && s.groups.music && s.volume > 0;
 
 export type MusicState = "off" | "loading" | "playing" | "failed";
 /**
- * What the music button shows. `on` is bedPlays for music, `sounding` that the track is heard now, `failed` that it
+ * What the music button shows. `on` is musicPlays, `sounding` that the track is heard now, `failed` that it
  * didn't load, and `blocked` that the browser wants a tap before it will play.
  */
 export const musicState = (on: boolean, music: { sounding: boolean; failed: boolean; blocked: boolean }): MusicState =>
   !on ? "off" : music.failed ? "failed" : music.sounding ? "playing" : music.blocked ? "off" : "loading";
-
-/** The weather you can hear, by its loop in public/audio; snow and the rest are silent. */
-const weatherLoops: Partial<Record<Weather, "rain" | "wind">> = { rain: "rain", wind: "wind" };
-/** How loud the weather is under the master volume. */
-export const WEATHER_GAIN = 0.35;
-
-/** The loop for the weather outside, if it may be heard now: an effect, silent in my Focus and while hidden. */
-export function weatherSound(weather: Weather | null, s: SoundSettings, myFocus: boolean, visible: boolean) {
-  const loop = weather && weatherLoops[weather];
-  if (!loop || myFocus || !visible || !s.groups.effects || s.off.includes("weather") || s.volume <= 0) return null;
-  return { loop, volume: Math.min(1, s.volume) * WEATHER_GAIN };
-}
 
 /** How much quieter other Members are. */
 export const OTHERS_GAIN = 0.5;

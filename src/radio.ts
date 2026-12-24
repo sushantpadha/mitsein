@@ -1,7 +1,7 @@
-// The Radio Break Activity: everyone on one Break who listens hears the same Lofi track. Pure.
+// The Radio Break Activity: everyone on one Break who listens hears the same track. Pure.
 import type { Timer, BreakActivity } from "./timers";
 
-/** The Lofi tracks in public/audio, in play order. */
+/** The music tracks in public/audio, in play order. */
 export const tracks = ["lofi-1-late-tea", "lofi-2-window-seat", "lofi-3-slow-lamp", "lofi-4-paper-planes", "lofi-5-last-train"] as const;
 export const RADIO_TRACKS = tracks.length;
 /** "Late tea", from "lofi-1-late-tea". */

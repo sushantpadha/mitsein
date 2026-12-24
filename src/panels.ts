@@ -17,7 +17,7 @@ import { actionKinds, BOTTLE_FULL, physicalKinds, type Character, type Vessel } 
 import { serveControls } from "./serve-ui";
 import { groups, soundIds, soundLabels, type SoundGroup } from "./sound-policy";
 import { easyCatch, setEasyCatch } from "./garden/easy";
-import { loopLabels, loops, sounds } from "./sounds";
+import { sounds } from "./sounds";
 import { atArcade } from "./timers";
 import type { SceneId } from "./layout-registry";
 import { canUse, goTo, leadsTo, type GoId } from "./things";
@@ -236,7 +236,7 @@ function soundsSection(): Panel {
     "aria-label": "Master volume",
     oninput: () => sounds.set({ ...sounds.settings(), volume: Number(volume.value) / 100 }),
   });
-  const groupLabel: Record<SoundGroup, string> = { effects: "Effects", music: "Lofi", ambient: "Focus music" };
+  const groupLabel: Record<SoundGroup, string> = { effects: "Effects", music: "Music" };
   const groupBtns = groups.map((g) =>
     h("button", { class: "btn small", "data-group": g, onclick: () => sounds.set({ ...sounds.settings(), groups: { ...sounds.settings().groups, [g]: !sounds.settings().groups[g] } }) }, groupLabel[g]),
   );
@@ -256,11 +256,9 @@ function soundsSection(): Panel {
     ),
     play: h("button", { class: "btn small", "aria-label": `Play ${soundLabels[id]}`, title: `Play ${soundLabels[id]}`, onclick: () => sounds.preview(id) }, "▶"),
   }));
-  const loopBtns = loops.map((l) => h("button", { class: "btn small choice", "data-loop": l, onclick: () => sounds.setLoop(l) }, loopLabels[l]));
   const next = h("button", { class: "btn small", onclick: () => sounds.nextTrack() }, "Next track");
   const sync = () => {
     const s = sounds.settings();
-    for (const b of loopBtns) b.setAttribute("aria-pressed", String(sounds.loop() === b.dataset.loop));
     next.title = `Now: ${sounds.trackName()}`;
     volume.value = String(Math.round(s.volume * 100));
     for (const b of groupBtns) b.setAttribute("aria-pressed", String(s.groups[b.dataset.group as SoundGroup]));
@@ -273,8 +271,7 @@ function soundsSection(): Panel {
       "Sounds",
       h("div", { class: "row" }, h("span", { class: "label" }, "Volume"), volume),
       h("div", { class: "row", role: "group", "aria-label": "Sound groups" }, ...groupBtns),
-      h("div", { class: "row", role: "group", "aria-label": "Focus music loop" }, h("span", { class: "label" }, "Focus music"), ...loopBtns),
-      h("div", { class: "row" }, next, h("span", { class: "muted" }, "Both play by themselves during your Focus. Play or pause any time with the button on the Room.")),
+      h("div", { class: "row" }, next, h("span", { class: "muted" }, "The music plays by itself during your Focus. Play or pause any time with the button on the Room.")),
       h("details", { class: "advanced" }, h("summary", {}, "Advanced: each effect"), h("div", { class: "sound-list" }, ...effects.map((e) => h("div", { class: "sound-row" }, e.toggle, e.play)))),
   );
   return {

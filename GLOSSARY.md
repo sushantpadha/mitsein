@@ -258,7 +258,7 @@ A barrier across the floor of Desk Hop, every 12 rows from row 10. It opens for 
 _Avoid_: Door, checkpoint, barrier
 
 **Radio**:
-The radio in front of the Couch, and the Break Activity of listening to it. Everyone on one Break who listens hears the same Lofi track, and any of them can tap the radio to change it for all. With any other timer, or none, the radio plays Lofi for that Member alone.
+The radio in front of the Couch, and the Break Activity of listening to it. Everyone on one Break who listens hears the same track, and any of them can tap the radio to change it for all. With any other timer, or none, the radio plays music for that Member alone.
 _Avoid_: Music Break, stereo, jukebox
 
 **Follow**:

@@ -1,8 +1,7 @@
 // WebAudio synth for every Room sound, plus the per-device settings.
 // Nothing here decides *whether* a sound plays: that is sound-policy.ts.
 import { now } from "./clock";
-import type { Weather } from "./content/weather";
-import { bedPlays, defaultSettings, groups, musicState, soundIds, soundPolicy, weatherSound, type SoundEvent, type SoundId, type SoundSettings } from "./sound-policy";
+import { defaultSettings, groups, musicPlays, musicState, soundIds, soundPolicy, type SoundEvent, type SoundId, type SoundSettings } from "./sound-policy";
 
 const KEY = "mitsein:sounds";
 
@@ -86,8 +85,6 @@ export const recipes: Record<SoundId, Recipe> = {
   // Only the preview button: the calls themselves are the species' own.
   farmCalls: { tones: [{ f: [560, 440], at: 0, dur: 0.06, type: "triangle", gain: 0.2 }, { f: [200, 170], at: 0.12, dur: 0.2, type: "triangle", gain: 0.25 }] },
   find: { tones: [note(784, 0, 0.09, "triangle", 0.3), note(1175, 0.09, 0.09, "triangle", 0.3), note(1568, 0.18, 0.09, "triangle", 0.3), note(2093, 0.27, 0.3, "sine", 0.25)] },
-  // Only the preview button: the weather itself is a recorded loop (see bed).
-  weather: { noise: [{ at: 0, dur: 0.9, f: [1600, 700], gain: 0.35 }] },
   revive: { tones: [note(392, 0, 0.1, "triangle"), note(523, 0.09, 0.1, "triangle"), note(659, 0.18, 0.1, "triangle"), note(784, 0.27, 0.25, "triangle")] },
 };
 
@@ -190,23 +187,11 @@ function playNow(sound: SoundId, volume: number, pan: number, pitch?: number) {
   } catch {}
 }
 
-// Music and ambient: plain audio elements, made on first use, so nothing loads until a Focus starts.
-// They are local, unsynced and keep playing in a background tab.
+// Music: a plain audio element, made on first use, so nothing loads until a Focus starts.
+// It is local, unsynced and keeps playing in a background tab.
 import { tracks } from "./radio";
 export { tracks };
-export const loops = ["rain", "cafe", "fireplace", "wind"] as const;
-export type Loop = (typeof loops)[number];
-export const loopLabels: Record<Loop, string> = { rain: "Rain", cafe: "Café", fireplace: "Fireplace", wind: "Wind" };
-const BED_KEY = "mitsein:bed";
 const file = (name: string) => `${import.meta.env.BASE_URL}audio/${name}.ogg`;
-let loop: Loop = (() => {
-  try {
-    const l = localStorage.getItem(BED_KEY);
-    return loops.includes(l as Loop) ? (l as Loop) : "rain";
-  } catch {
-    return "rain";
-  }
-})();
 let track = 0;
 let focusing = false;
 /** The Radio track I hear and when it was picked, or null off a Radio Break. */
@@ -243,35 +228,13 @@ function newMusic() {
   el.addEventListener("error", () => el.error && heard({ sounding: false, failed: true }));
   return el;
 }
-let ambientEl: HTMLAudioElement | null = null;
-/** The weather outside, while its Room is on screen. */
-let outside: Weather | null = null;
-let weatherEl: HTMLAudioElement | null = null;
-
-function weatherBed() {
-  const now = weatherSound(outside, settings, focusing, true);
-  if (!now) return weatherEl?.pause();
-  if (!weatherEl) {
-    weatherEl = new Audio();
-    weatherEl.preload = "none";
-    weatherEl.loop = true;
-  }
-  const src = new URL(file(`ambient-${now.loop}`), location.href).href;
-  if (weatherEl.src !== src) weatherEl.src = src;
-  weatherEl.volume = now.volume;
-  if (weatherEl.paused) void weatherEl.play().catch(() => {}); // refused before a gesture: the next tick retries
-}
-
 /** Skips to where the others on my Radio Break are, starting or after a pause. */
 function joinRadio() {
   if (musicEl && radio?.at && isFinite(musicEl.duration)) musicEl.currentTime = ((now() - radio.at) / 1000) % musicEl.duration;
 }
 
 function bed() {
-  weatherBed();
-  const tune = bedPlays("music", settings, focusing, !!radio, wanted);
-  const ambient = bedPlays("ambient", settings, focusing, false, wanted);
-  if (tune) {
+  if (musicPlays(settings, focusing, !!radio, wanted)) {
     musicEl ??= newMusic();
     const src = new URL(file(tracks[radio ? radio.track : track]), location.href).href;
     // The Radio loops its pick and joins it where the others are; my Focus music moves on.
@@ -295,23 +258,14 @@ function bed() {
     music.sounding = false;
     musicEl?.pause();
   }
-  if (ambient) {
-    if (!ambientEl) {
-      ambientEl = new Audio();
-      ambientEl.preload = "none";
-      ambientEl.loop = true;
-    }
-    const src = new URL(file(`ambient-${loop}`), location.href).href;
-    if (ambientEl.src !== src) ambientEl.src = src;
-    ambientEl.volume = settings.volume;
-    if (ambientEl.paused) void ambientEl.play().catch(() => {});
-  } else ambientEl?.pause();
 }
 
 export const sounds = {
   unlock,
   /** Tell the audio whether I am in a Focus; called every tick. */
   focus(on: boolean) {
+    // Each Focus start or end lets the music look after itself again, whatever was pressed before.
+    if (on !== focusing) wanted = null;
     focusing = on;
     bed();
   },
@@ -320,20 +274,15 @@ export const sounds = {
     radio = next;
     bed();
   },
-  /** The weather outside the Room I'm looking at, or null when its screen is hidden or closed; called every tick. */
-  weather(next: Weather | null) {
-    outside = next;
-    bed();
-  },
   nextTrack() {
     track = (track + 1) % tracks.length;
     bed();
     listeners.forEach((l) => l());
   },
   trackName: () => tracks[track],
-  /** The Lofi track that plays, or would: the Radio's on a Radio Break, else my own. */
+  /** The music track that plays, or would: the Radio's on a Radio Break, else my own. */
   track: () => radio?.track ?? track,
-  playing: () => bedPlays("music", settings, focusing, !!radio, wanted),
+  playing: () => musicPlays(settings, focusing, !!radio, wanted),
   state: () => musicState(sounds.playing(), music),
   /** The play button. Turns up whatever kept the music silent. Works at any time, for this device only. */
   play(next = track) {
@@ -346,7 +295,7 @@ export const sounds = {
     bed();
     listeners.forEach((l) => l());
   },
-  /** The pause button: the music and the Focus loop stay off until play. */
+  /** The pause button: the music stays off until play. */
   pause() {
     wanted = false;
     bed();
@@ -354,20 +303,11 @@ export const sounds = {
   },
   /** The Room has closed: everything stops, and the next one starts afresh. */
   stop() {
-    wanted = radio = outside = null;
+    wanted = radio = null;
     focusing = false;
     music.blocked = false;
     forgetFailure();
     bed();
-  },
-  loop: () => loop,
-  setLoop(l: Loop) {
-    loop = l;
-    try {
-      localStorage.setItem(BED_KEY, l);
-    } catch {}
-    bed();
-    listeners.forEach((l) => l());
   },
   settings: () => settings,
   /** Change settings and keep them on this device. */

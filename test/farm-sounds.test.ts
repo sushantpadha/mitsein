@@ -36,7 +36,7 @@ describe("Farm sound policy", () => {
     for (const s of farm) {
       expect(soundPolicy(ev(s, { myFocus: true }), defaultSettings()).play).toBe(false);
       expect(soundPolicy(ev(s, { visible: false }), defaultSettings()).play).toBe(false);
-      expect(soundPolicy(ev(s), { ...defaultSettings(), groups: { effects: false, music: true, ambient: true } }).play).toBe(false);
+      expect(soundPolicy(ev(s), { ...defaultSettings(), groups: { effects: false, music: true } }).play).toBe(false);
     }
   });
   it("is quieter for others, and quieter again in the background", () => {
