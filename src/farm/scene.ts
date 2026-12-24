@@ -13,8 +13,8 @@ import { goods } from "../content/goods";
 import { itemOf } from "../content/items";
 import type { SoundId } from "../sound-policy";
 import { animalArt, ball, heart, lookOf, nest, pail } from "./animal-art";
+import { course, during, type Fetch, type Key } from "./fetch";
 import { newlyFed, othersSound, playSound } from "./calls";
-import type { FarmPlay } from "./client";
 import { haystack, trough, weathercock } from "./farm-art";
 import { BARN, COOP, FARM_GATE, GIFTS, HAY, TROUGH } from "./layout";
 
@@ -22,7 +22,9 @@ export interface FarmHandlers {
   /** An animal was pressed. */
   use(id: `animal-${AnimalId}`): void;
   /** Plays `uid`'s working motion toward `x` in `scene` once their Character has walked there, then calls `then`. */
-  chore(uid: string | undefined, scene: "farm", x: number, then: () => void, sound?: SoundId, pitch?: number): void;
+  chore(uid: string | undefined, scene: "farm", x: number, then: () => void, sound?: SoundId, pitch?: number, stoop?: boolean): void;
+  /** Plays `sound` for `uid` to whoever is at the Farm. */
+  hear(uid: string, sound: SoundId, pitch?: number): void;
 }
 export interface Farm {
   /** To go into the scene; each is marked as the Farm's. */
@@ -119,8 +121,18 @@ function draw(season: Season): HTMLElement[] {
 
 /** How fast an animal crosses to someone it comes over to, px a second. */
 const TROT = 20;
-/** My own press shows here twice, on this client's clock and then the server's; closer than this it is one. */
-const SAME_PLAY = 600;
+/** A stroke goes on this long after the last press, in ms. */
+const STROKE_MS = 1500;
+/** Where an animal's head is along its sprite, from its tail end. */
+const HEAD = 0.8;
+const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+/** A paw and the arm it is on, reaching in from the right, in the colour of whoever pets: the one sprite for every animal. */
+const paw = pix([".oooo......", "obbbbooooo.", "obobbbbbbbb", "obbbbbbbbbb", ".oooooooooo"]);
+const [PAW_W, PAW_H] = [11, 5];
+/** The middle of the paw itself, from its tip; and how far it rests down over the head. */
+const PALM = 3;
+const REST = 2;
+const BALL = 5;
 
 /** One animal: a button that ambles with the clock, the egg or pail that waits by it, and what happens round it. */
 function creature(id: AnimalId, use: () => void) {
@@ -131,31 +143,136 @@ function creature(id: AnimalId, use: () => void) {
   const gift = h("span", { class: "animal-gift tappable", "aria-hidden": "true", hidden: true, onclick: use });
   const { gives } = species[row.species];
   gift.append(svg(row.species === "hen" ? nest : pail));
-  let drawn = "", key = "";
+  const ballEl = h("span", { class: "animal-ball", "aria-hidden": "true" }, svg(ball));
+  let drawn = "", key = "", sprite = { w, h: tall };
+  let latest: AnimalView | undefined;
+  /** The fetch on screen, the one just over, and what ends it. */
+  let run: { key: string; stop(): void } | undefined, over = "";
+
+  /** Puts the animal where the herd has it. */
+  function place(a: AnimalView) {
+    const next = JSON.stringify([a.at, a.face, a.moving]);
+    // With reduced motion it only ever turns up where it stops.
+    if (next === key || (key && a.moving && reduced())) return;
+    const cur = { x: parseFloat(el.style.left), y: parseFloat(el.style.top) };
+    const far = Number.isFinite(cur.x) ? Math.hypot(a.at.x - w / 2 - cur.x, a.at.y - tall - cur.y) : 0;
+    key = next;
+    Object.assign(el.style, { left: `${a.at.x - w / 2}px`, top: `${a.at.y - tall}px`, zIndex: String(floorZ(a.at.y)), transitionDuration: `${Math.max(1, far / TROT)}s` });
+    el.classList.toggle("left", a.face === "left");
+    el.classList.toggle("ambling", a.moving);
+    pawAt();
+  }
+
+  /** The ball is thrown: the animal runs out for it and back to `a.at`, whatever the herd or the thrower does meanwhile. */
+  function begin(f: Fetch, a: AnimalView, thrower: Pt | undefined) {
+    run?.stop();
+    retire(true);
+    const id = `${f.uid} ${f.at}`;
+    const stop = () => {
+      clearTimeout(timer);
+      anims.forEach((x) => x.cancel());
+      ballEl.style.opacity = "";
+      el.classList.remove("fetching");
+      void el.offsetWidth;
+      over = id;
+      run = undefined;
+      key = "";
+      if (latest) place(latest);
+    };
+    const anims: Animation[] = [];
+    const timer = setTimeout(() => run?.key === id && stop(), f.trip - f.elapsed + 50);
+    run = { key: id, stop };
+    if (reduced()) {
+      // Nothing travels: it stays, and the ball lies by it.
+      const side = el.classList.contains("left") ? -1 : 1;
+      Object.assign(ballEl.style, { opacity: "1", left: `${a.at.x + side * (w / 2 + 1) - BALL / 2}px`, top: `${a.at.y - BALL}px`, zIndex: String(floorZ(a.at.y) + 1) });
+      return;
+    }
+    const drawnAt = { x: parseFloat(getComputedStyle(el).left) + w / 2, y: parseFloat(getComputedStyle(el).top) + tall };
+    const c = course({ trip: f.trip, spot: f.spot, from: Number.isFinite(drawnAt.x) ? drawnAt : a.at, to: a.at, thrower: thrower ?? a.at, face: el.classList.contains("left") ? "left" : "right", size: w });
+    el.classList.add("fetching");
+    el.classList.remove("left", "ambling");
+    // After it, it stays where it comes back to.
+    Object.assign(el.style, { left: `${a.at.x - w / 2}px`, top: `${a.at.y - tall}px`, zIndex: String(floorZ(a.at.y)) });
+    const timing = { duration: f.trip, fill: "none" as const };
+    const of = (k: Key) => ({ offset: k.t / f.trip });
+    const turns = c.animal.slice(0, -1).flatMap((k, i) => [{ ...of(k), scale: k.face === "left" ? "-1 1" : "1 1" }, { ...of(c.animal[i + 1]), scale: k.face === "left" ? "-1 1" : "1 1" }]);
+    anims.push(
+      el.animate(c.animal.map((k) => ({ ...of(k), left: `${k.x - w / 2}px`, top: `${k.y - tall}px`, zIndex: String(Math.round(floorZ(k.y))) })), timing),
+      pose.animate(turns, timing),
+      ballEl.animate(c.ball.map((k) => ({ ...of(k), left: `${k.x - BALL / 2}px`, top: `${k.y - (k.lift ?? 0) - BALL}px`, zIndex: String(Math.round(floorZ(k.y)) + 1), opacity: 1 })), timing),
+    );
+    for (const x of anims) x.currentTime = f.elapsed;
+  }
+
+  let pawEl: HTMLElement | undefined, pawTimer: ReturnType<typeof setTimeout> | undefined, gone: ReturnType<typeof setTimeout> | undefined;
+  /** The paw on the head, whichever way the animal faces and however tall it is. */
+  function pawAt() {
+    if (!pawEl) return;
+    const head = el.classList.contains("left") ? 1 - HEAD : HEAD, right = pawEl.style.getPropertyValue("--side") === "1";
+    Object.assign(pawEl.style, { left: `${Math.round((w - sprite.w) / 2 + sprite.w * head) - (right ? PALM : PAW_W - PALM)}px`, top: `${tall - sprite.h + REST - PAW_H}px` });
+  }
+  /** Draws the paw back; at once, or after it has gone off. */
+  function retire(now = false) {
+    clearTimeout(pawTimer);
+    if (!pawEl) return;
+    pawEl.classList.remove("on");
+    const el_ = pawEl;
+    clearTimeout(gone);
+    const away = () => (el_.remove(), pawEl === el_ && (pawEl = undefined));
+    if (now || reduced()) away();
+    else gone = setTimeout(away, 400);
+  }
+  /** A paw reaches over from `side` (-1 the left) and strokes the head: once, however often it is pressed. */
+  function stroke(side: -1 | 1, tint?: string) {
+    clearTimeout(gone);
+    if (!pawEl) {
+      pawEl = h("span", { class: "animal-paw", "aria-hidden": "true" }, h("i", {}, svg(paw)));
+      pawEl.style.setProperty("--side", String(side));
+      el.append(pawEl);
+      void pawEl.offsetWidth;
+    }
+    pawEl.style.setProperty("--side", String(side));
+    pawAt();
+    if (tint) pawEl.style.color = tint;
+    pawEl.classList.add("on");
+    clearTimeout(pawTimer);
+    pawTimer = setTimeout(() => retire(), STROKE_MS);
+  }
+
   return {
-    els: [gift, el],
-    update(a: AnimalView) {
+    els: [gift, el, ballEl],
+    update(a: AnimalView, thrower?: Pt) {
+      latest = a;
       const look = lookOf(a), at = GIFTS[id];
-      if (look !== drawn) pose.replaceChildren(svg(animalArt(id, a.species, (drawn = look))));
+      if (look !== drawn) {
+        const art = animalArt(id, a.species, (drawn = look));
+        sprite = spriteSize(art);
+        pose.replaceChildren(svg(art));
+        pawAt();
+      }
       gift.hidden = !a.ready || !at;
       if (at) Object.assign(gift.style, { left: `${at.x - 5}px`, top: `${at.y - 8}px`, zIndex: String(floorZ(at.y)) });
       el.setAttribute("aria-label", `${fullName(row)}${a.ready ? `, has ${goods[gives].some}` : a.young ? `, a ${species[row.species].young}` : ""}`);
-      const next = JSON.stringify([a.at, a.face, a.moving]);
-      // With reduced motion it only ever turns up where it stops.
-      if (next === key || (key && a.moving && matchMedia("(prefers-reduced-motion: reduce)").matches)) return;
-      const far = key ? Math.hypot(a.at.x - w / 2 - parseFloat(el.style.left), a.at.y - tall - parseFloat(el.style.top)) : 0;
-      key = next;
-      Object.assign(el.style, { left: `${a.at.x - w / 2}px`, top: `${a.at.y - tall}px`, zIndex: String(floorZ(a.at.y)), transitionDuration: `${Math.max(1, far / TROT)}s` });
-      el.classList.toggle("left", a.face === "left");
-      el.classList.toggle("ambling", a.moving);
+      const f = a.fetch, id_ = f && `${f.uid} ${f.at}`;
+      if (f && id_ !== run?.key && id_ !== over) begin(f, a, thrower);
+      else if (!f && run) run.stop();
+      if (!f) over = "";
+      if (!run) place(a);
     },
-    /** Hearts for a pet or a snack, a ball to bounce after for a play, and what it gave rising up. */
-    enjoy(kind: FarmPlay["kind"] | "give") {
-      const cls = kind === "play" ? "playing" : "petted";
-      el.classList.remove("petted", "playing");
-      void el.offsetWidth;
-      el.classList.add(cls);
-      const fx = h("span", { class: `animal-fx fx-${kind}`, "aria-hidden": "true" }, ...(kind === "give" ? [svg(itemOf(gives).art)] : kind === "pet" ? [0, 1, 2].map((i) => h("i", { style: { animationDelay: `${i * 0.2}s` } }, svg(heart))) : [h("i", {}, svg(ball))]));
+    /** Hearts for a feeding or a pet, what it gave rising up, or for a pet the paw as well, reaching over from `paw.side`. */
+    enjoy(kind: "pet" | "feed" | "give", paw?: { side: -1 | 1; tint?: string }) {
+      if (run && kind === "pet") return;
+      if (kind === "pet" && paw) stroke(paw.side, paw.tint);
+      // The hearts of one pet are over before the next begin, so pressing again doesn't pile them up.
+      if (kind === "pet" && el.querySelector(".fx-pet")) return;
+      const cls = "petted";
+      if (kind !== "pet") {
+        el.classList.remove(cls);
+        void el.offsetWidth;
+        el.classList.add(cls);
+      }
+      const fx = h("span", { class: `animal-fx fx-${kind === "feed" ? "pet" : kind}`, "aria-hidden": "true" }, ...(kind === "give" ? [svg(itemOf(gives).art)] : [0, 1, 2].map((i) => h("i", { style: { animationDelay: `${i * 0.2}s` } }, svg(heart)))));
       el.append(fx);
       setTimeout(() => (fx.remove(), el.querySelector(".animal-fx") || el.classList.remove(cls)), 1900);
     },
@@ -172,10 +289,12 @@ export function farmScene(on: FarmHandlers): Farm {
   const ground = layer(), things = layer(), sky = layer();
   const herd = animals.map((a) => creature(a.id, () => on.use(`animal-${a.id}`)));
   things.append(...herd.flatMap((c) => c.els));
-  /** When each Member's last play was, as shown; those of the first view are history. */
   /** The last view, to see from the next what someone fed or collected. */
   let last: RoomView | undefined;
+  /** When each Member's last pet or play was, as shown; those of the first view are history. */
   const played: Record<string, number> = {};
+  /** The throw on screen at each animal, to sound as it is thrown. */
+  const thrown: Record<string, string> = {};
   sky.append(...weather());
   let season: Season | undefined;
   return {
@@ -185,17 +304,33 @@ export function farmScene(on: FarmHandlers): Farm {
         season = view.season;
         ground.replaceChildren(...draw(season));
       }
-      view.animals.forEach((a, i) => herd[i].update(a));
       const me = view.members.find((m) => m.isMe)?.uid;
+      const feet = (uid: string) => {
+        const m = view.members.find((x) => x.uid === uid);
+        return m?.where.scene === "farm" ? { x: m.where.at.x + 8, y: m.where.at.y + 15 } : undefined;
+      };
+      view.animals.forEach((a, i) => {
+        herd[i].update(a, a.fetch && feet(a.fetch.uid));
+        const f = a.fetch, id = f ? `${f.uid} ${f.at}` : "";
+        // The ball's sound is heard as it flies, by everyone: one just come into view that is already under way is not.
+        if (id && id !== thrown[a.id] && last && f!.elapsed < 1500) on.hear(f!.uid, "ball");
+        thrown[a.id] = id;
+      });
       for (const [uid, p] of Object.entries(view.farmPlay)) {
         const i = animals.findIndex((a) => a.id === p.animal);
-        // An animal from a newer build has nothing to show here.
-        if (i < 0 || p.at - (played[uid] ?? 0) < SAME_PLAY) continue;
-        const a = view.animals[i];
-        // My own is heard at the press.
-        const [sound, pitch] = uid === me ? [] : playSound(p.kind, a);
-        if (last) on.chore(uid, "farm", a.at.x, () => herd[i].enjoy(p.kind), sound, pitch);
+        // An animal from a newer build has nothing to show here. A play is drawn by its fetch; a pet in the middle of one is not.
+        if (i < 0 || p.at === played[uid]) continue;
         played[uid] = p.at;
+        if (p.kind !== "pet" || !last || during(view.throws, p.animal, p.at)) continue;
+        // My own is heard at the press.
+        const [sound, pitch] = uid === me ? [] : playSound("pet", view.animals[i]);
+        const tint = view.members.find((m) => m.uid === uid)?.character.tint;
+        // The paw comes from the Character's side, from behind if they have gone.
+        const side = (): -1 | 1 => {
+          const m = last!.members.find((x) => x.uid === uid), a = last!.animals[i];
+          return m ? (m.where.at.x + 8 < a.at.x ? -1 : 1) : a.face === "left" ? 1 : -1;
+        };
+        on.chore(uid, "farm", view.animals[i].at.x, () => herd[i].enjoy("pet", { side: side(), tint }), sound, pitch, false);
       }
       view.animals.forEach((a, i) => {
         const was = last?.roomId === view.roomId ? last.animals[i] : undefined;
@@ -204,7 +339,7 @@ export function farmScene(on: FarmHandlers): Farm {
         if (a.n > was.n) {
           const by = view.pantry.find((x) => x.id === a.last)?.by;
           on.chore(by, "farm", a.at.x, () => herd[i].enjoy("give"), othersSound("collect", by, me, a.species));
-        } else if (newlyFed(was, a)) on.chore(a.fedBy, "farm", a.at.x, () => herd[i].enjoy("pet"), othersSound("feed", a.fedBy, me, a.species));
+        } else if (newlyFed(was, a)) on.chore(a.fedBy, "farm", a.at.x, () => herd[i].enjoy("feed"), othersSound("feed", a.fedBy, me, a.species));
       });
       last = view;
     },

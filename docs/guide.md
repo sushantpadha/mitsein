@@ -61,7 +61,7 @@ Through the Door, six Plots that grow while you all focus.
 Through the Gate in the Garden's fence, seven animals to visit.
 
 - Pip, Dot and Maple are the hens, Clover and Bramble the cows, and Wisp and Fern the sheep. Walk near and they come over.
-- Tap one to Pet it or Play with it, as often as you like, whenever you can walk.
+- Tap one to Pet it, or Play to throw it a ball to fetch. As often as you like, whenever you can walk; Pet and Play wait the few seconds a fetch takes.
 - They grow with the whole Room's Focus time. Then a hen has an egg every 100 minutes, a cow milk every 200, and a sheep wool every 360. It goes in the Pantry.
 - Feeding is a treat. Once a day each, something from the Pantry makes the next egg, milk or wool come sooner, and a favourite counts double. You are only offered food that is safe for that animal.
 - They are never hungry, ill or sad. What one has for you waits until someone collects it.

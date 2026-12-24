@@ -34,9 +34,24 @@ export function farmClient(store: Store, uid: () => string) {
     return { raw: raw as RawAnimal | null, day, focusTotal: focusTotal as number | null, pantry: (pantry ?? {}) as Record<string, Omit<PantryItem, "id">>, animal, now: raise(animal, raw, { day, focusTotal: focusTotal ?? 0 }) };
   };
 
+  /** By roomId: my plays not yet answered by the server, which only then has given them their `at`. */
+  const unanswered = new Map<string, number>();
+  const answered = new Set<(roomId: string) => void>();
+
   return {
     /** Shows everyone at the Farm that I petted or played with `animal`. As often as I like: it gives nothing. */
-    playWith: (roomId: string, animal: AnimalId, kind: FarmPlay["kind"]) => store.set(`${room(roomId)}/farmPlay/${uid()}`, { animal, kind, at: serverTimestamp() }),
+    playWith(roomId: string, animal: AnimalId, kind: FarmPlay["kind"]) {
+      unanswered.set(roomId, (unanswered.get(roomId) ?? 0) + 1);
+      const done = () => (unanswered.set(roomId, unanswered.get(roomId)! - 1), answered.forEach((f) => f(roomId)));
+      return store.set(`${room(roomId)}/farmPlay/${uid()}`, { animal, kind, at: serverTimestamp() }).finally(done);
+    },
+    /** Whether a play of mine in `roomId` has no server time yet: only my own clock's guess. */
+    playUnanswered: (roomId: string) => (unanswered.get(roomId) ?? 0) > 0,
+    /** Calls `then` whenever such a play is answered, or refused. Returns the way to stop. */
+    onPlayAnswered(then: (roomId: string) => void) {
+      answered.add(then);
+      return () => void answered.delete(then);
+    },
 
     /** Puts what `id` has to give in the Pantry, its `n`th: two who both saw it make one item. */
     async collect(roomId: string, id: AnimalId, n: number): Promise<"collected" | "gone" | "unready" | "full"> {

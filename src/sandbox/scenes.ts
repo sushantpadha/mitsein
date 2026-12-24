@@ -687,6 +687,8 @@ export const scenes: Scene[] = [
   farm("farm-collected", "A sheep just trimmed, the others still ready (attached bubble)", { at: STANDS["sheep-1"].spot, build: (s) => logFocus(s, 400), clicks: animalOpen("sheep-1", "collect") }),
   farm("farm-fed", "A cow just fed its favourite (attached bubble)", { at: STANDS["cow-1"].spot, build: (s) => logFocus(s, 200).then(() => s.people.bob.client.collect(s.roomId, "cow-1", 0)).then(() => snacks(s)), clicks: animalOpen("cow-1", "feed-carrot") }),
   farm("farm-full", "An egg waiting on a full Pantry (attached bubble)", { at: STANDS["hen-1"].spot, build: fullPantry, clicks: animalOpen("hen-1") }),
+  farm("farm-pet", "A paw stroking a calf's head, as the bubble's Pet is pressed (attached bubble)", { at: STANDS["cow-1"].spot, clicks: animalOpen("cow-1", "pet") }),
+  farm("farm-fetch", "A calf running after a thrown ball, as Play is pressed; Pet and Play wait (attached bubble)", { at: STANDS["cow-1"].spot, clicks: animalOpen("cow-1", "play") }),
   farm("farm-winter", "The Farm under snow", { season: "winter", weather: "snow" }),
   market("merchant-wool", "What the Merchant makes of wool, last in its shop (detached modal)", farmGoods, ['[data-thing="merchant"]', '[data-act^="trade-desk-yarn"]']),
   market("merchant-visiting", "The Merchant in the Garden", async () => {}),
