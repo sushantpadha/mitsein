@@ -121,7 +121,13 @@
             ".validate": "newData.isString() && newData.val().matches(/^[A-Za-z0-9_+-]+(\\/[A-Za-z0-9_+-]+)*$/) && newData.val().length <= 64"
           },
           "theme": {
-            ".validate": "newData.val() == 'lofi' || newData.val() == 'office' || newData.val() == 'christmas' || newData.val() == 'beach'"
+            ".validate": "newData.val() == 'lofi' || newData.val() == 'office' || newData.val() == 'christmas' || newData.val() == 'beach' || newData.val() == 'court'"
+          },
+          "ritual": {
+            ".validate": "newData.parent().child('theme').val() == 'court' && newData.hasChildren(['first','at']) && ((newData.child('at').val() == data.child('at').val() && newData.child('first').val() == data.child('first').val() && newData.child('second').val() == data.child('second').val() && newData.child('started').val() == data.child('started').val()) || ((!data.exists() || (!data.child('started').exists() && now > data.child('at').val() + 30000)) && newData.child('first').val() == auth.uid && newData.child('at').isNumber() && newData.child('at').val() >= now - 3000 && newData.child('at').val() <= now + 1000 && !newData.child('started').exists() && !newData.child('second').exists()) || (data.exists() && !data.child('started').exists() && data.child('first').val() != auth.uid && newData.child('first').val() == data.child('first').val() && newData.child('at').val() == data.child('at').val() && newData.child('second').val() == auth.uid && newData.child('started').isNumber() && newData.child('started').val() >= data.child('at').val() && newData.child('started').val() <= data.child('at').val() + 30000 && now <= data.child('at').val() + 30000 && newData.child('started').val() <= now + 1000 && newData.child('started').val() >= now - 3000))",
+            "$key": {
+              ".validate": "$key == 'first' || $key == 'at' || $key == 'second' || $key == 'started'"
+            }
           },
           "jamLink": {
             ".validate": "newData.isString() && newData.val().matches(/^https:\\/\\/[^ ]+$/) && newData.val().length <= 500"

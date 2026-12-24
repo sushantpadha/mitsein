@@ -73,7 +73,7 @@ export type RawEvent =
   | { type: "reaction"; from: string; to: string; kind: ReactionKind; at: number; replyTo: string };
 
 export interface RawRoom {
-  meta: { name: string; createdAt: number; joinKey: string; theme?: RoomTheme; jamLink?: string; /** The IANA zone the Room's dates are in. Any Member can change it. */ tz?: string };
+  meta: { name: string; createdAt: number; joinKey: string; theme?: RoomTheme; ritual?: Ritual; jamLink?: string; /** The IANA zone the Room's dates are in. Any Member can change it. */ tz?: string };
   desks: Record<string, string> | string[];
   members: Record<string, RawMember>;
   connections?: Record<string, Record<string, RawConnection>>;
@@ -169,8 +169,12 @@ export interface RawHop {
 }
 
 /** Everything a Member's client streams about one Room. */
-/** The Room's backdrop: Lofi night (the default), the Punder Meowfflin office, Cold Christmas or Beach. */
-export type RoomTheme = "lofi" | "office" | "christmas" | "beach";
+/** Doom Castle's secret: how long the first triple tap waits for a second Member's (the rules have the same 30000). */
+export const RITUAL_WINDOW = 30_000;
+/** Who tapped first and when, then who joined and when it started. Kept until the theme changes, so the Room stays gold. */
+export type Ritual = { first: string; at: number; second?: string; started?: number };
+/** The Room's backdrop: Lofi night (the default), the Punder Meowfflin office, Cold Christmas, Beach or Doom Castle. */
+export type RoomTheme = "court" | "lofi" | "office" | "christmas" | "beach";
 
 export interface RoomState {
   /** Which Room; the client sets it, and the weather is seeded by it. */
@@ -400,7 +404,20 @@ export function roomClient(auth: SignedIn, raw: Store, zone: () => string | unde
     },
 
     async setTheme(roomId: string, theme: RoomTheme) {
-      await store.set(`rooms/${roomId}/meta/theme`, theme);
+      const path = `rooms/${roomId}/meta`;
+      await store.update({ [`${path}/theme`]: theme, ...(theme === "court" ? {} : { [`${path}/ritual`]: null }) });
+    },
+
+    /** My triple tap on Doom Castle's tome: the first waits for another Member's, which starts the Incursion for everyone. */
+    async invokeCourt(roomId: string) {
+      const who = uid(), path = `rooms/${roomId}/meta`;
+      if ((await store.get(`${path}/theme`)) !== "court") return;
+      await store.transaction(`${path}/ritual`, (r: Ritual | null) => {
+        const at = now();
+        if (r?.started != null) return;
+        if (!r || at - r.at > RITUAL_WINDOW) return { first: who, at };
+        if (r.first !== who && at >= r.at) return { ...r, second: who, started: at };
+      });
     },
 
     /** Any Member can change the Room's time zone, to one this device knows. */

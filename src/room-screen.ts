@@ -26,7 +26,7 @@ import { actionArt, gameBadges, icons } from "./assets";
 import { chatPanel } from "./chat-panel";
 import { towerRoom, type TowerRoom } from "./tower-room";
 import { openGameFrame, type GameFrame } from "./game-frame";
-import type { ReactionKind, RoomState, Vessel } from "./room-client";
+import { RITUAL_WINDOW, type ReactionKind, type RoomState, type Vessel } from "./room-client";
 import { drinkGroups, drinkInfo, drinkName, type DrinkKind } from "./drinks";
 import { createScene, fitScale, ROOM_H, ROOM_W } from "./room-scene";
 import { atArcade } from "./timers";
@@ -425,6 +425,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
       if (m && !scene.busy(me.uid) && (v === "mug" ? m.mug.sips : m.bottle.sips)) ctx.drink(v);
     },
     onUse: (id) => things.use(id),
+    ritualAudio: sounds.ritualAudio,
     onDecor: (place) => things.place(place),
     onLantern: (uid) => withGarden((g) => g.lantern(uid, scene.el.querySelector<HTMLElement>(`[data-lantern="${uid}"]`)!)),
     // A bubble points at something in the scene just left. A tap not yet sent was meant for it too.
@@ -665,6 +666,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
   }
   /** The tome's secret: my triple tap. It starts the show when it is the one that completes the group (party-start.ts). */
   function startParty() {
+    if (view?.theme === "court") return void client.invokeCourt(roomId).catch((e) => console.warn("Ritual failed:", e));
     if (!view || partyWaiting(view.party, client.now())) return;
     const finishes = partyFinishes(partyAsk[view.theme], view.party?.taps, me.uid, client.now());
     client.tapParty(roomId, finishes).catch((e) => console.warn("No party:", e));
@@ -672,7 +674,10 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
   let partyAt = 0;
   /** Plays a show someone just set off, and lights the tome while others are still needed. A tap's time shifts a little once the server has answered, which isn't another show. */
   function joinParty(v: RoomView, now: number) {
-    const ask = partyAsk[v.theme], focusing = v.members.find((m) => m.isMe)?.timer.phase === "focus";
+    const focusing = v.members.find((m) => m.isMe)?.timer.phase === "focus";
+    // Doom Castle's scene plays its own (incursion.ts): here only the tome glows, for whoever hasn't tapped yet.
+    if (v.theme === "court") return scene.tomeCalls(!focusing && !!v.ritual && v.ritual.started == null && v.ritual.first !== me.uid && now - v.ritual.at <= RITUAL_WINDOW);
+    const ask = partyAsk[v.theme];
     scene.tomeCalls(!focusing && partyCalls(ask, v.party?.taps, me.uid, now));
     const start = partyStart(ask, v.party?.taps);
     if (!start || Math.abs(start.at - partyAt) < PARTY_WAIT / 2) return;

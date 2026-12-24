@@ -6,7 +6,8 @@ import { accessoryArt, bases, pix, type BaseName } from "./assets";
 import { ROOM_H, ROOM_W, WALL } from "./desk-layout";
 import { h, svg } from "./dom";
 import { ROOM_DOOR_SPOT } from "./garden/layout";
-import type { Character, RoomTheme } from "./room-client";
+import type { PartyTheme } from "./party-start";
+import type { Character } from "./room-client";
 import { characterSprite } from "./room-scene";
 
 /** A Character in the Room now: who, its element, and where that is drawn. */
@@ -515,11 +516,11 @@ const beach: Show = {
   },
 };
 
-const shows: Record<RoomTheme, Show> = { lofi, office, christmas, beach };
+const shows: Record<PartyTheme, Show> = { lofi, office, christmas, beach };
 let stop: (() => void) | undefined;
 
 /** Plays the theme's show over `scene`. One already on goes first. */
-export function party(scene: HTMLElement, theme: RoomTheme, cast: Actor[]) {
+export function party(scene: HTMLElement, theme: PartyTheme, cast: Actor[]) {
   stop?.();
   const show = shows[theme], { els, under, draw } = show.build(cast);
   const layer = h("div", { class: `party party-${theme}`, "aria-hidden": "true" }, ...els);

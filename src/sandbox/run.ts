@@ -107,7 +107,11 @@ function devBar(scene: Scene, stage: Stage, who: () => Name, become: (name: Name
   const { clock } = stage;
   const button = h("button", { class: "btn small", "aria-label": `Sandbox: ${scene.name}`, "aria-expanded": "false", title: scene.name, onclick: () => toggle(!!panel.hidden) }, "⚒");
   const time = h("output", {});
-  const people = scene.people.map((n) => h("button", { class: "btn small choice", type: "button", onclick: () => n !== who() && become(n).then(mark) }, n));
+  const people = scene.people.map((n) => h("button", { class: "btn small choice", type: "button", onclick: () => {
+    if (n === who()) return;
+    if (scene.name === "iron-court") toggle(false);
+    void become(n).then(mark);
+  } }, n));
   const mark = () => people.forEach((b, i) => b.setAttribute("aria-pressed", String(scene.people[i] === who())));
   const moved = () => (void stage.keepOnline(), tell());
   const forward = (label: string, ms: number) => h("button", { class: "btn small", type: "button", onclick: () => (clock.advance(ms), moved()) }, label);

@@ -33,6 +33,8 @@ import type { SceneId } from "./layout-registry";
 import { roomFloor, type Where } from "./places";
 import { allThings, canUse, type ThingId } from "./things";
 import { crossings, sceneNames, wayOut } from "./ways";
+import { incursion, RITUAL_TURNS } from "./incursion";
+import { court, gild, throne, visor } from "./iron-court";
 import { BOTTLE_FULL, MUG_FULL, type Character, type RoomTheme, type Vessel } from "./room-client";
 import type { EventView, MemberView, RoomView } from "./view-model";
 
@@ -40,7 +42,7 @@ export { ROOM_H, ROOM_W };
 
 type Pt = { x: number; y: number };
 
-export function characterSprite(c: Character | undefined) {
+export function characterSprite(c: Character | undefined, mask?: "iron" | "gold") {
   const el = h("span", { class: "sprite character", style: { color: c?.tint ?? "#f2c48d" } });
   const base = c?.base && Object.hasOwn(bases, c.base) ? c.base : "cat";
   // One body group: the Base, blush and Accessories share every motion (see style.css `.body`).
@@ -65,9 +67,11 @@ export function characterSprite(c: Character | undefined) {
     if (item.at[0] || item.at[1]) (o as SVGElement).style.translate = `${item.at[0]}px ${item.at[1]}px`;
     body.append(o);
   };
-  for (const place of places) wear(c && accessoryArt(place, c[place], base));
+  if (mask) layer("visor", mask === "gold" ? gild(visor(base)) : visor(base));
+  else for (const place of places) wear(c && accessoryArt(place, c[place], base));
   // The same Accessories side-on, shown only on the giver's profile (see style.css).
-  for (const place of places) wear(c && sideAccessoryArt(place, c[place], base), "side-acc");
+  if (mask) layer("side-acc", mask === "gold" ? gild(visor(base, true)) : visor(base, true));
+  else for (const place of places) wear(c && sideAccessoryArt(place, c[place], base), "side-acc");
   // The giver's lips and paws reach over the receiver, so they go on top.
   layer("lips", profileArt.lips);
   layer("hug-paws", profileArt.hugPaws);
@@ -120,6 +124,8 @@ export interface SceneHandlers {
   onCharacter?(uid: string, from: HTMLElement): void;
   /** Tapped my own Mug or Water Bottle: take a sip. */
   onDrink(vessel: Vessel | "dish"): void;
+  /** Starts the Incursion's music and effects, so many ms in; returns what stops them. */
+  ritualAudio?(elapsed: number): () => void;
   /** Tapped a thing itself (a tap near one comes through the floor, see floor-tap.ts), or activated it from the keyboard. */
   onUse?(id: ThingId): void;
   /** A lantern in the Garden was pressed. */
@@ -348,6 +354,7 @@ const plants = () => [
 ];
 /** Each theme's backdrop, its corner props included, so a theme change swaps them all. */
 const backdrops: Record<RoomTheme, () => HTMLElement[]> = {
+  court: () => [bg({ inset: "0" })],
   lofi: () => [...backdrop(), glow(), ...plants()],
   office: () => [...office(), ...plants()],
   christmas: () => [
@@ -483,6 +490,7 @@ export function createScene(handlers: SceneHandlers) {
   const radio = named(usable(stand(furniture.radio, RADIO.x, RADIO.y), "radio", "Radio", use("radio")), "radio");
   // The Collection's tome: it floats over a rune circle with a few sparks; a new find lights it (see update).
   const tomeFx = (art: string, cls: string) => h("i", { class: cls, "aria-hidden": "true" }, svg(art));
+  let ritual: ReturnType<typeof incursion> | undefined;
   const book = named(usable(h("span", { class: "tome" }), "book", "Collection", use("book")), "book");
   book.append(
     h("i", { class: "tome-glow", "aria-hidden": "true" }),
@@ -532,6 +540,7 @@ export function createScene(handlers: SceneHandlers) {
       });
   /** Who the show running now was made for: someone leaving or joining the Room ends it. */
   let partyKey = "";
+  let golden = false;
   let bgEls = backdrops[theme]();
   el.append(
     ...bgEls,
@@ -1416,13 +1425,15 @@ export function createScene(handlers: SceneHandlers) {
     },
     /** The tome's secret: the theme's show over the Room, if that is what's on screen, with whoever is there. */
     party() {
+      if (theme === "court") return;
+      const show = theme;
       if (!last || shown() !== "room") return;
       const cast = partyCast();
       partyKey = cast.map((c) => c.uid).join();
       void import("./party").then((m) => {
         if (!el.isConnected || shown() !== "room") return;
         endParty = m.endParty;
-        m.party(el, theme, cast);
+        m.party(el, show, cast);
       }, (e) => console.warn("The party didn't load:", e));
     },
     /** The Fill was not sent: walk home from the machine. */
@@ -1436,14 +1447,26 @@ export function createScene(handlers: SceneHandlers) {
       mine = view.members.find((m) => m.isMe)?.uid ?? "";
       el.setAttribute("aria-label", `${view.name} ${sceneNames[shown()]}`);
       // My Focus, another scene or another theme: the show is over.
-      if (view.theme !== theme || shown() !== "room" || view.members.find((m) => m.isMe)?.timer.phase === "focus") (partyKey = ""), endParty();
-      if (view.theme !== theme) {
+      const watching = shown() === "room" && view.members.find((m) => m.isMe)?.timer.phase !== "focus";
+      if (view.theme !== theme || !watching) (partyKey = ""), endParty();
+      const won = view.theme === "court" && view.ritual?.started != null && now - view.ritual.started >= RITUAL_TURNS;
+      if (view.theme !== theme || golden !== won) {
+        if (theme !== view.theme) {
+          ritual?.dispose();
+          ritual = view.theme === "court" ? incursion(el, handlers.ritualAudio) : undefined;
+        }
+        golden = won;
         theme = view.theme;
         bgEls.forEach((b) => b.remove());
         bgEls = backdrops[theme]();
+        if (theme === "court") bgEls[0].append(svg(court(golden)));
+        couch.replaceChildren(svg(theme === "court" ? golden ? gild(throne) : throne : furniture.couch));
+        couch.setAttribute("aria-label", theme === "court" ? "Throne" : "Couch");
+        el.classList.toggle("battleworld", golden);
         el.prepend(...bgEls);
         el.dataset.theme = theme;
       }
+      ritual?.sync(view.ritual, now, golden, watching);
       garden?.update(view);
       farm?.update(view);
       paintWeather(el, view);
@@ -1464,10 +1487,11 @@ export function createScene(handlers: SceneHandlers) {
           p.atDesk = atDesk;
           p.character.style.setProperty("--dir", mirror ? "-1" : "1");
         }
-        const spriteKey = JSON.stringify(m.character);
+        const mask = theme === "court" ? golden ? "gold" : "iron" : undefined;
+        const spriteKey = JSON.stringify([m.character, mask]);
         if (spriteKey !== p.spriteKey) {
           p.spriteKey = spriteKey;
-          const s = characterSprite(m.character);
+          const s = characterSprite(m.character, mask);
           p.sprite.replaceWith(s);
           p.sprite = s;
         }
@@ -1641,6 +1665,7 @@ export function createScene(handlers: SceneHandlers) {
     },
     /** Stops listening for the glow switch; the scene is going. */
     dispose() {
+      ritual?.dispose();
       stopGlow();
       copies.stop();
     },

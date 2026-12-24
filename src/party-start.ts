@@ -7,8 +7,10 @@ export interface PartyAsk {
   need: number;
   window: number;
 }
+/** The themes with a show in party.ts. Doom Castle has its own secret (incursion.ts), since it leaves the Room changed. */
+export type PartyTheme = Exclude<RoomTheme, "court">;
 /** One row per theme. A theme that needs two or more Members also needs its own clause in the rules (they can't count). */
-export const partyAsk: Record<RoomTheme, PartyAsk> = {
+export const partyAsk: Record<PartyTheme, PartyAsk> = {
   lofi: { need: 1, window: 10_000 },
   office: { need: 1, window: 10_000 },
   christmas: { need: 1, window: 10_000 },

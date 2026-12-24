@@ -83,7 +83,7 @@ export async function openScene(scene: Scene, clock: Clock = createClock()) {
   };
   const people = {} as Record<Name, Awaited<ReturnType<typeof signIn>>>;
   for (const name of scene.people) people[name] = await signIn(name);
-  const { roomId, joinKey } = await people[scene.people[0]].client.createRoom("Our Room");
+  const { roomId, joinKey } = await people[scene.people[0]].client.createRoom(scene.name === "iron-court" ? scene.title : "Our Room");
   for (const name of scene.people) {
     if (name !== scene.people[0]) await people[name].client.joinRoom(joinKey);
     const presence = people[name].client.connect(roomId, "desktop");
@@ -560,6 +560,7 @@ export const scenes: Scene[] = [
       await s.keepOnline();
     },
   },
+  { name: "iron-court", title: "Doom Castle", people: ["alice", "cara"], build: ({ people, roomId }) => people.alice.client.setTheme(roomId, "court") },
   { name: "new-room", title: "A new Room, just you", people: ["alice"] },
   // The first-time welcome and walkthroughs (#89): the welcome as a newcomer gets it, a step of the basics, one feature.
   { name: "tour-welcome", title: "The welcome, for someone new", people: ["alice"], tour: true },
@@ -898,6 +899,17 @@ export const scenes: Scene[] = [
     build: ({ roomId, people: { alice } }) => alice.client.setTheme(roomId, theme),
     clicks: Array(3).fill('[data-thing="book"]'),
   })),
+  // Doom Castle's secret takes two: Bob has tapped, and Alice's three taps start it.
+  {
+    name: "party-court",
+    title: "The tome's secret in Doom Castle, which takes two",
+    people: ["alice", "bob"],
+    async build({ roomId, people: { alice, bob } }) {
+      await alice.client.setTheme(roomId, "court");
+      await bob.client.invokeCourt(roomId);
+    },
+    clicks: Array(3).fill('[data-thing="book"]'),
+  },
   // Alice walks up to a ripe Plot and harvests the first carrot, before her own eyes.
   plots("collection-find", "A first find, celebrated", ripe, ['[data-thing="plot-1"]', '[data-act="harvest"]', ".find-toast"]),
   {
