@@ -27,7 +27,7 @@ If a friend sent you a link, sign in, pick a Character and leave the page open. 
 - **Rooms** hold up to four Members. Make one, share the invite link, and it stays yours between visits.
 - **Characters**: pick a cat, dog or octopus, a colour and a few accessories.
 - **Presence**: Characters show who is online, away or offline. Offline ones nod off at their Desk.
-- **Desks** come with a monitor, notebook, plant, Mug and Water Bottle, and seated Characters type, write, drink and water the plant on their own.
+- **Desks** come with a monitor, keyboard, mouse, notebook, plant, Mug and Water Bottle, and seated Characters type, write, drink and water the plant on their own.
 - **Walking**: with no timer or on a Break, tap the floor to walk there, or tap a thing to walk over and use it. "Go to" lists the places, so the keyboard works too.
 - **Birthdays**: add a day and month to a Room, and on the day your Desk gets a cake and a banner.
 
@@ -95,10 +95,12 @@ In development you can skip Google sign-in by adding `?as=<name>` to the URL, fo
 - `scripts/deploy.sh` deploys the database rules and the site to production.
 - `scripts/brand.mjs` rebuilds the logo, app icons and link-preview image (`docs/brand/`, `public/icons/`, `public/logo.svg`, `public/og.png`).
 
-More docs: [`docs/guide.md`](docs/guide.md) for players, [`GLOSSARY.md`](GLOSSARY.md) for the terms used in code and docs, [`docs/goals.md`](docs/goals.md) for ideas for later, and [`docs/ui-polish.md`](docs/ui-polish.md) for UI debugging and the `?edit` layout editor.
+More docs: [`docs/guide.md`](docs/guide.md) for players, [`GLOSSARY.md`](GLOSSARY.md) for the terms used in code and docs, and [`docs/ui-polish.md`](docs/ui-polish.md) for UI debugging and the `?edit` layout editor.
 
 ## Credits
 
 The wordmark is set in [Jacquard 12](https://fonts.google.com/specimen/Jacquard+12) by The Soft Type Project Authors (SIL Open Font License 1.1), rasterised to pixels so no font is needed to show it.
 
 Interface fonts: [m6x11](https://managore.itch.io/m6x11) by Daniel Linssen (the default), [Monogram](https://datagoblin.itch.io/monogram) by datagoblin (CC0), [Departure Mono](https://github.com/rektdeckard/departure-mono) by Helena Zhang and [Press Start 2P](https://fonts.google.com/specimen/Press+Start+2P) by CodeMan38 (both SIL Open Font License 1.1).
+
+Music: five lofi tracks from [OpenGameArt](https://opengameart.org) (CC0), listed in [`public/audio/CREDITS`](public/audio/CREDITS).

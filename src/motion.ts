@@ -21,6 +21,15 @@ export const motions = {
 export const BITE_AT = 780;
 export type Motion = keyof typeof motions;
 
+/**
+ * Whether a drink I tapped (or that was asked of me) starts now, not when the motion under way ends. Only my own drink with a sip
+ * left, and not over another drink or a bite, which play out.
+ */
+export function startsNow(current: Motion | undefined, wanted: Motion, mine: boolean, sips: number): boolean {
+  if (wanted !== "mug" && wanted !== "bottle") return false;
+  return mine && sips > 0 && !!current && current !== "mug" && current !== "bottle" && current !== "dish";
+}
+
 /** Chance that Typing, when it ends, gives way to another motion. Tuned against the test. */
 const LEAVE = 0.16;
 /** Away from Typing this long, the next switch is surely back to it. Tuned against the test. */

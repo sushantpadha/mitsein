@@ -49,8 +49,8 @@ export function fishingClient(store: Store, uid: () => string) {
   };
   const entry = async (roomId: string, pose: FishingPose, catch_?: { kind: string; size: number }) => {
     const value = { spot: await spot(roomId), pose, at: serverTimestamp(), ...catch_ };
-    // Gone with the connection, if it drops.
-    await store.onDisconnect(mine(roomId)).remove();
+    // Gone with the connection, if it drops. Sent ahead of the write, not waited for: the tap shows at once.
+    store.onDisconnect(mine(roomId)).remove().catch((e) => console.warn("Not cleared if I drop:", e));
     return value;
   };
 

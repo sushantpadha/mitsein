@@ -38,4 +38,3 @@ For a code change, run these and nothing more unless asked:
 - `docs/agents/domain.md`: how to use `GLOSSARY.md` and `docs/adr/`.
 - `docs/release.md`: read before deploying, since every deploy ships under a new release tag. Add each user-visible change to `[Unreleased]` in `CHANGELOG.md`.
 - `docs/agents/issue-tracker.md` and `docs/agents/triage-labels.md`: GitHub issues (`sushantpadha/mitsein`) via `gh`.
-- `docs/goals.md`: ideas not yet ticketed.

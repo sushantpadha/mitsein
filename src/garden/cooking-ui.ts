@@ -9,6 +9,7 @@ import type { RoomView } from "../view-model";
 import { cookable, dropped, goesIn, makeFrom, POT_MAX, POT_MIN, prune } from "./cooking";
 import { namer } from "./names";
 import { itemList } from "./ui";
+import { untilThere } from "../walk-end";
 
 export interface CookingUiOptions {
   roomId: string;
@@ -23,13 +24,13 @@ export type CookingUi = ReturnType<typeof cookingUi>;
 const art = (markup: string) => h("span", { class: "item-art", "aria-hidden": "true" }, svg(markup));
 
 export function cookingUi(o: CookingUiOptions) {
-  let waiting: number | undefined;
+  let waiting: (() => void) | undefined;
   /** The modal under way. */
   let open: { popup: Popup; draw(force?: boolean): void } | undefined;
   const name = namer(o.view, () => open?.draw(true));
   const me = () => o.view()?.members.find((m) => m.isMe);
   const atFire = () => me()?.timer.phase === "break" && me()!.activity === "cook";
-  const cancel = () => (clearInterval(waiting), (waiting = undefined));
+  const cancel = () => (waiting?.(), (waiting = undefined));
 
   function pot() {
     const body = h("div", { class: "cooking", tabindex: -1, role: "group", "aria-label": "Cooking pot" });
@@ -159,7 +160,7 @@ export function cookingUi(o: CookingUiOptions) {
         cancel();
         pot();
       };
-      waiting = window.setInterval(check, 100);
+      waiting = untilThere(check);
       check();
     },
     /** Call with each new view. The pot closes when I stop cooking. */
