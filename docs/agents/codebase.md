@@ -57,8 +57,8 @@ Anchor things where they touch the floor: centre a rug on the Couch's feet, not 
 | `src/weather-view.ts`, `src/world-controls.ts` | Draws season and weather in slots a backdrop places over a window or a whole scene. The dev-only World controls (`?edit`), held through `applyHolds`. |
 | `src/birthdays.ts`, `src/birthday-view.ts` | Whether a day is a birthday ("MM-DD", 29 February on the 28th otherwise); the cake, banner and Settings section. |
 | `src/content/guide.ts`, `src/guide-ui.ts` | The player guide ("?" in the Room). `content/guide.ts` is the only copy to edit; `docs/guide.md` is printed from it by `npx vitest run guide -u`. Update it when a feature changes. |
-| `src/play-button.ts` | The music's button, a pair of beamed notes. Its rules are `bedPlays` and `musicState` in `sound-policy.ts`. |
-| `src/radio.ts` | The Lofi track list, and which track a Radio listener hears (`radio`, tied to one Break by its `endsAt`). Pure. |
+| `src/play-button.ts` | The music's button, a pair of beamed notes. Its rules are `musicPlays` and `musicState` in `sound-policy.ts`. |
+| `src/radio.ts` | The music track list, and which track a Radio listener hears (`radio`, tied to one Break by its `endsAt`). Pure. |
 | `src/room-alerts.ts` | Opt-in alerts (Online, Break, Invitation) from the previous and next view. Per-device choices in localStorage. |
 | `src/arcade-scores.ts`, `src/lighting.ts` | The Arcade's high-score lines, and the Lighting phase from the local clock. Pure. |
 | `src/desk-layout.ts` | Pixel Desk layouts, `propPlaces`, seats, Couch spots, Break Activity spots, walking routes. Draw anything on a Desk against `propPlaces`. |
@@ -66,7 +66,7 @@ Anchor things where they touch the floor: centre a rug on the Couch's feet, not 
 | `src/room-scene.ts`, `src/status-strip.ts` | Keyed DOM, updated in place every second. Don't rebuild them, or animations restart. `room-scene.ts` also holds the theme `backdrops`. |
 | `src/panels.ts`, `src/inbox.ts`, `src/notifier.ts`, `src/chat-panel.ts` | Tab panels (Send, Timer, the "Go to" list, refills, Room settings), the Reaction popover and Inbox card, unread cues and system notifications, and Chat. |
 | `src/popup.ts` | The two popup styles, `bubble` and `modal`, one open at a time (plus a `quiet` modal that blocks nothing), and `placeBubble`, the pure placement near edges. Every popup goes through it. |
-| `src/sound-policy.ts`, `src/sounds.ts` | Pure policy for whether a sound plays, how loud and where; and the WebAudio synth with per-device Sounds settings. `sounds.ts` also plays the Focus music and ambient loops from `public/audio` (CC0 recordings, sources in `CREDITS`); the service worker skips `/audio/`. `room-screen.ts` turns Room changes into sound events. |
+| `src/sound-policy.ts`, `src/sounds.ts` | Pure policy for whether a sound plays, how loud and where; and the WebAudio synth with per-device Sounds settings. `sounds.ts` also plays the music from `public/audio` (CC0 recordings, sources in `CREDITS`); the service worker skips `/audio/`. `room-screen.ts` turns Room changes into sound events. |
 | `src/assets.ts` | The single asset manifest. All pixel art lives here. |
 | `src/home-page.ts`, `src/demo-room.ts` | The signed-out home page, with a demo Room that feeds made-up state through the real `roomView` and scene. No Firebase. |
 | `src/layout-registry.ts` | What the Layout Editor can move or tune: one registration each, next to the value, behind `import.meta.env.DEV`. |

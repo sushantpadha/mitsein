@@ -1,5 +1,6 @@
 // The music button's states, and the audio element that drives them.
 import { beforeAll, describe, expect, it, vi } from "vitest";
+import { defaultSettings } from "../src/sound-policy";
 import { musicState } from "../src/sound-policy";
 
 describe("musicState", () => {
@@ -135,5 +136,59 @@ describe("the music's state", () => {
     expect(sounds.state()).toBe("failed");
     FakeAudio.refuse = null;
     sounds.stop();
+  });
+
+  it("turns on at each Focus start and off at each end, after any press", () => {
+    sounds.pause();
+    sounds.focus(true);
+    expect(sounds.playing()).toBe(true);
+    sounds.pause();
+    expect(sounds.playing()).toBe(false);
+    sounds.focus(true); // every tick repeats the value: not a change
+    expect(sounds.playing()).toBe(false);
+    sounds.play();
+    sounds.focus(false);
+    expect(sounds.playing()).toBe(false);
+    sounds.focus(true);
+    expect(sounds.playing()).toBe(true);
+    sounds.focus(false);
+    sounds.stop();
+  });
+
+  it("keeps a play pressed on a Break, and a Radio Break that starts as the Focus ends", () => {
+    sounds.play();
+    sounds.focus(false);
+    sounds.focus(false);
+    expect(sounds.playing()).toBe(true);
+    sounds.stop();
+    sounds.focus(true);
+    sounds.pause();
+    sounds.focus(false);
+    sounds.radio({ track: 1 });
+    expect(sounds.playing()).toBe(true);
+    expect(sounds.track()).toBe(1);
+    sounds.pause();
+    expect(sounds.playing()).toBe(false);
+    sounds.stop();
+  });
+
+  it("starts nothing by itself with Music off in Settings", () => {
+    sounds.set({ ...defaultSettings(), groups: { effects: true, music: false } });
+    sounds.focus(true);
+    sounds.radio({ track: 0 });
+    expect(sounds.playing()).toBe(false);
+    sounds.stop();
+    sounds.set(defaultSettings());
+  });
+});
+
+describe("saved settings", () => {
+  it("keep volume, switches and switched-off effects, and drop ambient and weather", async () => {
+    vi.resetModules();
+    const saved = { volume: 0.7, groups: { effects: false, music: true, ambient: false }, off: ["sip", "weather", "nope"] };
+    vi.stubGlobal("localStorage", { getItem: () => JSON.stringify(saved), setItem: () => {} });
+    const { sounds: fresh } = await import("../src/sounds");
+    expect(fresh.settings()).toEqual({ volume: 0.7, groups: { effects: false, music: true }, off: ["sip"] });
+    vi.unstubAllGlobals();
   });
 });

@@ -42,7 +42,7 @@ If a friend sent you a link, sign in, pick a Character and leave the page open. 
 - **Working on**: a short line saying what you're working on, on your chip and on a sign at your Desk.
 - **This week**: how long you focused together with each Member since Monday. The Focus Plant by the window grows with the Room's total Focus time.
 - **Breaks**: start one and the others are invited. Everyone on Break shares an end time and can hang out on the Couch, kick the Football around, stand, listen to the Radio together, play minigames at the Arcade, or fish and cook in the Garden.
-- **Music**: play or pause Lofi tracks at any time, just for you. They also play by themselves during your Focus.
+- **Music**: play or pause tracks at any time, just for you. They also play by themselves during your Focus.
 - **Follow** someone to copy their Focus and Break, and to walk where they go on it.
 - **Themes**: switch the Room between a lofi night room, an office, Christmas and a beach. Lighting follows your own clock from dawn to night. Each week is a new season and each day has its own weather, the same for everyone in the Room.
 - **Notifications** for new Actions while a Mitsein tab is open in the background, and, if you turn them on, for someone coming Online, starting a Break or inviting you, or a Letter arriving.
