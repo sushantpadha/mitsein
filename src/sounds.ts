@@ -1,5 +1,6 @@
 // WebAudio synth for every Room sound, plus the per-device settings.
 // Nothing here decides *whether* a sound plays: that is sound-policy.ts.
+import { ambientEvents } from "./ambient-events";
 import { now } from "./clock";
 import { defaultSettings, groups, musicPlays, musicState, soundIds, soundPolicy, type SoundEvent, type SoundId, type SoundSettings } from "./sound-policy";
 
@@ -413,21 +414,26 @@ function bed() {
   }
 }
 
+/** The faint looping beds, for the themes that have one. */
 const ambienceTracks = new Map([
-  ["office", "ambience-office"],
   ["beach", "ambience-beach"],
   ["christmas", "ambience-christmas"],
-  ["court", "ambience-doom-castle"],
 ]);
 /** The sound button was pressed off: no ambience, and no effects but my timer's. A Break starting turns it back on. */
 let quiet = false;
 let resting = false;
-let ambienceTrack: string | undefined;
+let ambienceTheme: string | undefined;
 let ambienceEl: HTMLAudioElement | undefined;
 
 const ambienceOn = () => !quiet && !inRitual && settings.groups.ambience && settings.volume > 0;
 
+const events = ambientEvents((name) => ambientClip(name));
+// The events stop in a hidden tab; the bed plays on.
+addEventListener("visibilitychange", () => syncAmbience());
+
 function syncAmbience() {
+  events(ambienceOn() && !(typeof document !== "undefined" && document.hidden) ? ambienceTheme : undefined);
+  const ambienceTrack = ambienceTracks.get(ambienceTheme!);
   if (!ambienceTrack || !ambienceOn()) {
     ambienceEl?.pause();
     return;
@@ -486,9 +492,8 @@ export const sounds = {
   /** The tome's show is over early: a Focus began, or its Room is no longer on screen. */
   endShow,
   ambience(theme?: string) {
-    const next = theme === undefined ? undefined : ambienceTracks.get(theme);
-    if (next === ambienceTrack) return;
-    ambienceTrack = next;
+    if (theme === ambienceTheme) return;
+    ambienceTheme = theme;
     syncAmbience();
   },
   unlock,

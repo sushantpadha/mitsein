@@ -181,10 +181,10 @@ describe("the music's state", () => {
     sounds.set(defaultSettings());
   });
   it("loops the Room ambience through Focus and stops it independently", () => {
-    sounds.ambience("office");
+    sounds.ambience("beach");
     const loop = FakeAudio.made.at(-1)!;
     expect(loop).toMatchObject({ paused: false, loop: true, volume: 0.3 });
-    expect(loop.src).toMatch(/ambience-office\.ogg$/);
+    expect(loop.src).toMatch(/ambience-beach\.ogg$/);
 
     sounds.focus(true);
     const settings = sounds.settings();
@@ -198,8 +198,10 @@ describe("the music's state", () => {
     expect(loop.paused).toBe(true);
     sounds.set(settings);
     expect(loop.paused).toBe(false);
-    sounds.ambience("court");
-    expect(loop.src).toMatch(/ambience-doom-castle\.ogg$/);
+    sounds.ambience("christmas");
+    expect(loop.src).toMatch(/ambience-christmas\.ogg$/);
+    sounds.ambience("court"); // no bed, only its occasional sounds
+    expect(loop.paused).toBe(true);
     sounds.ambience();
     expect(loop.paused).toBe(true);
     sounds.ambience("beach");
@@ -207,7 +209,7 @@ describe("the music's state", () => {
     expect(loop.paused).toBe(true);
   });
   it("has a sound button that a Break turns back on, apart from the music", () => {
-    sounds.ambience("office");
+    sounds.ambience("beach");
     const loop = FakeAudio.made.at(-1)!;
     sounds.play();
     sounds.toggleSound();
