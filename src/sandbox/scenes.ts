@@ -49,6 +49,8 @@ export interface Scene {
   /** Local time the clock starts at. */
   at?: string;
   build?(stage: Stage): Promise<void>;
+  /** Runs once the Room shows, before the clicks: for what must arrive while it is open (history at open doesn't count). */
+  after?(stage: Stage): Promise<void>;
   /** CSS selectors the page clicks in turn once the Room shows, to open something. */
   clicks?: string[];
   /** Keys pressed on whatever has the focus once the clicks are done, as a keyboard player would. */
@@ -536,6 +538,13 @@ async function oldRoom({ roomId, joinKey, clock, keepOnline, people: { alice, bo
   await keepOnline();
 }
 
+/** Bob sends Alice a Heart and a Hug once her Room is open, and the page waits for the bell to show it. */
+async function sendsToAlice({ roomId, people: { alice, bob } }: Stage) {
+  await bob.client.sendAction(roomId, alice.uid, "heart");
+  await bob.client.sendAction(roomId, alice.uid, "hug");
+  for (const end = Date.now() + 5000; Date.now() < end && !document.querySelector(".bell.unread"); ) await new Promise((r) => setTimeout(r, 50));
+}
+
 export const scenes: Scene[] = [
   outside("lofi", "spring", "rain", "Spring rain, Lofi night", "weather-rain"),
   outside("christmas", "winter", "snow", "Snow, Cold Christmas", "weather-snow"),
@@ -673,8 +682,19 @@ export const scenes: Scene[] = [
     people: ["alice", "bob"],
     build: ({ roomId, people: { alice, bob } }) => bob.client.sendAction(roomId, alice.uid, "hug"),
     // The Inbox card opens first.
-    clicks: [".popup-close", '.bubbles button.bubble', ".popup-bubble"],
+    clicks: [".popup-close", ".bell", '.sent-waiting button[data-bundle]', ".popup-bubble"],
   },
+  { name: "bell-unread", title: "The bell with an unread dot (two sent while the Room was open)", people: ["alice", "bob"], after: sendsToAlice, clicks: [] },
+  { name: "bell-open", title: "The bell's list open: waiting Actions, then what was sent", people: ["alice", "bob"], after: sendsToAlice, clicks: [".bell.unread", ".popup-bubble"] },
+  {
+    name: "bell-focus",
+    title: "In a Focus, something arrives: only the dot, nothing pops up",
+    people: ["alice", "bob"],
+    build: async ({ roomId, people: { alice } }) => void (await alice.client.startFocus(roomId)),
+    after: sendsToAlice,
+    clicks: [".bell.unread"],
+  },
+  { name: "send-bubble", title: "Tapping Bob's Character opens the send menu on him (attached bubble)", people: ["alice", "bob"], clicks: ['[data-name="character Bob"]', ".popup-bubble"] },
   {
     name: "standing-about",
     title: "Two people standing about, no timer",

@@ -116,6 +116,8 @@ export const WALKUP_MS = 8500;
 
 export interface SceneHandlers {
   onSelect(uid: string): void;
+  /** Tapped another Member's Character (`from`): the send menu opens on it, and no walk starts. Absent, it is `onSelect`. */
+  onCharacter?(uid: string, from: HTMLElement): void;
   /** Tapped my own Mug or Water Bottle: take a sip. */
   onDrink(vessel: Vessel | "dish"): void;
   /** Tapped a thing itself (a tap near one comes through the floor, see floor-tap.ts), or activated it from the keyboard. */
@@ -124,8 +126,6 @@ export interface SceneHandlers {
   onLantern?(uid: string): void;
   /** Pressed a Decoration. */
   onDecor?(place: string): void;
-  /** Tapped an Action bubble over my own Character. */
-  onBubble(pending: MemberView["pending"][number]): void;
   /** A kick of the Football while my Break Activity is Football (see `kick`): its roll, bounce points then resting spot (Room px, its feet). */
   onKick?(path: Pt[]): void;
   /** My Character's working motion took a sip from my Mug or Water Bottle, or a bite of my Dish. */
@@ -390,11 +390,9 @@ interface Parts {
   badgeKey: string;
   mug: HTMLButtonElement;
   bottle: HTMLElement;
-  bubbles: HTMLElement;
   marshmallow: HTMLElement;
   deskKey: string;
   spriteKey: string;
-  bubbleKey: string;
   /** Where the Character is heading, as a key; undefined until first sight. */
   goal?: string;
   /** Where its Member is now. */
@@ -660,7 +658,7 @@ export function createScene(handlers: SceneHandlers) {
     if (last) el.setAttribute("aria-label", `${last.name} ${sceneNames[scene]}`);
   }
   function setScene(p: Parts, scene: SceneId) {
-    p.scene = p.character.dataset.in = p.bubbles.dataset.in = scene;
+    p.scene = p.character.dataset.in = scene;
     follow();
   }
   const myGamer = () => {
@@ -705,22 +703,21 @@ export function createScene(handlers: SceneHandlers) {
     const carry = h("span", { class: "carry", "aria-hidden": "true" });
     const badge = h("span", { class: "game-badge", "aria-hidden": "true" });
     const rod = h("span", { class: "rod", "aria-hidden": "true" });
-    const character = h("button", { class: "character-btn", "data-name": `character ${m.name}`, onclick: () => handlers.onSelect(m.uid) }, tag, carry, badge, rod);
+    const character = h("button", { class: "character-btn", "data-name": `character ${m.name}`, onclick: () => (!m.isMe && handlers.onCharacter ? handlers.onCharacter(m.uid, character) : handlers.onSelect(m.uid)) }, tag, carry, badge, rod);
     // The sign shows only while the pointer is over this Member's Desk or Character; the chip always has the line.
     for (const target of [deskTop, character]) {
       target.addEventListener("pointerenter", () => sign.classList.add("hover"));
       target.addEventListener("pointerleave", () => sign.classList.remove("hover"));
     }
-    const bubbles = h("div", { class: "bubbles" });
     p = {
-      uid: m.uid, desk, sign, party, dish, deskTop, chair, character, sprite: h("span"), tag, badge, badgeKey: "", mug, bottle, bubbles, marshmallow, paws, held, carry,
-      deskKey: "", spriteKey: "", bubbleKey: "", pose: "desk", face: "front", state: "", act: "", phys: false, pos: m.spot.atDesk,
+      uid: m.uid, desk, sign, party, dish, deskTop, chair, character, sprite: h("span"), tag, badge, badgeKey: "", mug, bottle, marshmallow, paws, held, carry,
+      deskKey: "", spriteKey: "", pose: "desk", face: "front", state: "", act: "", phys: false, pos: m.spot.atDesk,
       walking: false, stride: 0, fading: false, seen: false, awayMs: 0, scene: "room", rod,
     };
-    character.dataset.in = bubbles.dataset.in = "room";
+    character.dataset.in = "room";
     character.prepend(p.sprite);
     for (const e of [chair, character]) e.style.setProperty("--member", memberColor(m.desk));
-    el.append(desk, sign, chair, character, held, paws, bubbles);
+    el.append(desk, sign, chair, character, held, paws);
     parts.set(m.uid, p);
     return p;
   }
@@ -735,7 +732,6 @@ export function createScene(handlers: SceneHandlers) {
     // Finding its way past the back of the Couch, it goes behind it, as the Couch draws in front of whoever is there.
     const behind = p.scene === "room" && p.free && p.pose !== "couch" && p.where?.pose !== "couch" && at.y + 16 < COUCH.feet && at.x + 15 > COUCH.x && at.x + 1 < COUCH.x + COUCH.w;
     place(p.character, at.x, at.y, behind ? Math.min(characterZ(at), COUCH.feet - 1) : characterZ(at));
-    place(p.bubbles, at.x + 8, at.y - 9);
   }
 
   /** Walks along `waypoints` a few px per frame (or fades there), by the Door or Gate where one says, then calls `then`. */
@@ -1538,28 +1534,12 @@ export function createScene(handlers: SceneHandlers) {
         p.marshmallow.hidden = !m.mug.marshmallow;
         if (p.fetching !== "bottle" && !(filling("fill-water") && p.bottle.style.getPropertyValue("--level"))) setBottle(p.bottle, m.bottle);
         p.bottle.setAttribute("aria-label", `${m.isMe ? "Your" : `${m.name}'s`} Water Bottle, ${Math.round(m.bottle.level * 100)}% full${m.isMe ? ". Take a sip" : ""}`);
-
-        // Unreacted Actions stack over the receiver ("♥ ×3"). Mine are buttons.
-        const bubbleKey = JSON.stringify(m.pending);
-        if (bubbleKey !== p.bubbleKey) {
-          p.bubbleKey = bubbleKey;
-          p.bubbles.replaceChildren(
-            ...m.pending.map((g) => {
-              const text = [actionIcon(g.kind), g.count > 1 ? `×${g.count}` : ""];
-              const label = `${actionArt[g.kind]?.label ?? g.kind}${g.count > 1 ? ` ×${g.count}` : ""} from ${g.fromName}`;
-              return m.isMe
-                ? h("button", { class: "bubble", style: memberStyle(view.members, g.from), "aria-label": `${label} for you. React`, onclick: () => handlers.onBubble(g) }, ...text)
-                : h("span", { class: "bubble", style: memberStyle(view.members, g.from), role: "img", "aria-label": `${label} for ${m.name}` }, ...text);
-            }),
-          );
-        }
       }
       for (const [uid, p] of parts) {
         if (seen.has(uid)) continue;
         p.desk.remove();
         p.chair.remove();
         p.character.remove();
-        p.bubbles.remove();
         p.paws.remove();
         p.held.remove();
         clearInterval(p.walk);
