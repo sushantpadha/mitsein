@@ -387,6 +387,45 @@ const breaks: Record<BreakActivity, { title: string; build?: Scene["build"]; cli
   },
 };
 
+/**
+ * The Room as `main` stored it, before anything on this branch: no time zones, Places, Garden or Letters, timers
+ * without `changedAt`, a Mug with no level and no Water Bottle of `bob`'s.
+ */
+async function oldRoom({ roomId, joinKey, clock, keepOnline, people: { alice, bob } }: Stage) {
+  const { store } = alice, now = clock.now(), a = alice.uid, b = bob.uid, pair = [a, b].sort().join("_");
+  const conn = (uid: string) => ({ [`old-${uid}`]: { device: "desktop", lastActive: now } });
+  await store.set(`rooms/${roomId}`, {
+    meta: { name: "Old Room", createdAt: now - 30 * 24 * HOUR, joinKey, theme: "office", jamLink: "https://example.org/jam" },
+    desks: { 0: a, 1: b },
+    members: {
+      [a]: { desk: "0", joinedAt: now - 30 * 24 * HOUR, joinKey, workingOn: "thesis", lastRead: { group: 1, [pair]: 1 } },
+      [b]: { desk: "1", joinedAt: now - 29 * 24 * HOUR, joinKey, lastSeen: now - HOUR },
+    },
+    connections: { [a]: conn(a), [b]: conn(b) },
+    mugs: { [a]: { level: 3, refilledAt: now - HOUR, drink: "tea" }, [b]: { refilledAt: now - HOUR } },
+    bottles: { [a]: { level: 2, refilledAt: now - HOUR } },
+    football: { x: 60, y: 120, by: a, at: now - HOUR, via: [{ x: 40, y: 100 }] },
+    tower: { layers: "7".repeat(17) + "51", seq: 4, by: b, at: now - HOUR, pulled: { layer: 3, slot: 1 }, best: 19 },
+    radio: { track: 2, by: a, at: now - 2 * HOUR, endsAt: now - HOUR },
+    events: {
+      "old-event-heart": { type: "action", from: b, to: a, kind: "heart", at: now - 3 * HOUR },
+      "old-event-fill": { type: "physical", from: b, to: a, kind: "fill-mug", drink: "tea", at: now - 2 * HOUR },
+      "old-event-smile": { type: "action", from: a, to: b, kind: "smile", at: now - 2 * HOUR },
+      "old-event-smile_r": { type: "reaction", from: b, to: a, kind: "aww", replyTo: "old-event-smile", at: now - HOUR },
+    },
+    timers: {
+      [a]: { phase: "none", focusMin: 50, breakMin: 10 },
+      [b]: { phase: "focus", startedAt: now - 10 * MIN, endsAt: now + 40 * MIN, focusMin: 50, breakMin: 10 },
+    },
+    focusLog: { [a]: { [`f${now - 3 * HOUR}`]: { s: now - 3 * HOUR, e: now - 2 * HOUR } } },
+    focusTotal: 1234,
+    chat: { group: { seq: 1, messages: { 0: { from: b, text: "hello, room", at: now - HOUR } } } },
+  });
+  await store.set(`pairChats/${roomId}/${pair}`, { seq: 1, messages: { 0: { from: b, text: "just us", at: now - HOUR } } });
+  await store.set(`hop/${roomId}`, { best: { [a]: 42 } });
+  await keepOnline();
+}
+
 export const scenes: Scene[] = [
   outside("lofi", "spring", "rain", "Spring rain, Lofi night", "weather-rain"),
   outside("christmas", "winter", "snow", "Snow, Cold Christmas", "weather-snow"),
@@ -773,6 +812,7 @@ export const scenes: Scene[] = [
     },
     clicks: HUG,
   },
+  { name: "old-room", title: "A Room from before the Garden", people: ["alice", "bob"], build: oldRoom },
   { name: "three", title: "Three Members", people: ["alice", "bob", "cara"], build: ({ roomId, people }) => people.cara.client.startFocus(roomId) },
   { name: "four", title: "Four Members", people: ["alice", "bob", "cara", "dev"], build: ({ roomId, people }) => people.dev.client.startBreak(roomId) },
 ];
