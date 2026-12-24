@@ -1,27 +1,27 @@
-// The only module that talks to Firebase about Rooms.
-import type { Auth } from "firebase/auth";
-import {
-  endAt,
-  get,
-  onDisconnect,
-  onValue,
-  orderByChild,
-  push,
-  query,
-  runTransaction,
-  ref,
-  serverTimestamp,
-  increment,
-  set,
-  update,
-  type Database,
-} from "firebase/database";
-
+// The only module that knows about Rooms. It reads and writes them through a Store (Firebase or in memory).
+import { validBirthday } from "./birthdays";
+import { deviceZone, isZone } from "./calendar";
+import { EXISTS, increment, serverTimestamp, type Expect, type Store } from "./store";
 import { cleanWorkingOn } from "./working-on";
 import { endingFocus, LOG_KEEP, type FocusLog } from "./together";
 import type { RawRadio } from "./radio";
-import { deriveTimer, type BreakActivity, type RawTimer } from "./timers";
+import { deriveTimer, timerChangedAt, type BreakActivity, type RawTimer } from "./timers";
+import { AWAY_AFTER, PLACE_MAX, type Place } from "./places";
 import { drinkOf, type DrinkKind } from "./drinks";
+import { gardenClient } from "./garden/client";
+import { merchantClient } from "./garden/merchant-client";
+import { festivalClient } from "./garden/festival-client";
+import { FESTIVAL_KEEP, type Festivals } from "./festivals";
+import type { Envelope } from "./letters";
+import { lettersClient, watchLetters } from "./letters-client";
+import { fishingClient, type Found, type RawFishing } from "./garden/fishing-client";
+import { farmClient, type FarmPlay } from "./farm/client";
+import type { RawAnimal } from "./farm/growth";
+import { cookingClient, type RawCooking } from "./garden/cooking-client";
+import { servingClient, type RawDish } from "./garden/serving-client";
+import type { PantryItem, RawCrop } from "./garden/growth";
+import { collectionClient, trackingFinds } from "./collection-client";
+import { decorClient } from "./decor-client";
 
 export type Base = "cat" | "dog" | "octopus";
 export interface Character {
@@ -45,6 +45,10 @@ export interface RawMember {
   /** The Member's "Working on" line for this Room. */
   workingOn?: string;
   inboxClearedAt?: number;
+  /** Their own time zone, stored on connect: Letters to them open on their morning. */
+  tz?: string;
+  /** Kinds whose first find I have been shown. */
+  foundSeen?: Record<string, true>;
   /** The `seq` I've read up to, by chat id. */
   lastRead?: Record<string, number>;
 }
@@ -57,15 +61,15 @@ export type ActionKind = (typeof actionKinds)[number];
 export const reactionKinds = ["aww", "haha", "thanks", "return-it"] as const;
 export type ReactionKind = (typeof reactionKinds)[number];
 /** Physical Actions: the sender's Character walks over to do them. A separate list from `actionKinds`. */
-export const physicalKinds = ["kiss", "hug", "fill-mug", "fill-water"] as const;
+export const physicalKinds = ["kiss", "hug", "fill-mug", "fill-water", "serve"] as const;
 export type PhysicalKind = (typeof physicalKinds)[number];
 export type RawEvent =
   | { type: "action"; from: string; to: string; kind: ActionKind; at: number }
-  | { type: "physical"; from: string; to: string; kind: PhysicalKind; at: number; drink?: DrinkKind }
+  | { type: "physical"; from: string; to: string; kind: PhysicalKind; at: number; drink?: DrinkKind; /** The kind of Dish served. */ dish?: string }
   | { type: "reaction"; from: string; to: string; kind: ReactionKind; at: number; replyTo: string };
 
 export interface RawRoom {
-  meta: { name: string; createdAt: number; joinKey: string; theme?: RoomTheme; jamLink?: string };
+  meta: { name: string; createdAt: number; joinKey: string; theme?: RoomTheme; jamLink?: string; /** The IANA zone the Room's dates are in. Any Member can change it. */ tz?: string };
   desks: Record<string, string> | string[];
   members: Record<string, RawMember>;
   connections?: Record<string, Record<string, RawConnection>>;
@@ -78,6 +82,12 @@ export interface RawRoom {
   tower?: RawTower;
   events?: Record<string, RawEvent>;
   timers?: Record<string, RawTimer>;
+  /** Each Member's birthday in this Room, "MM-DD". Only Members can read it. */
+  birthdays?: Record<string, string>;
+  /** What Members gave to each weekend's festival. Kept after they leave; old weeks are trimmed. */
+  festivals?: Festivals;
+  /** Where each Member last sent their Character. */
+  places?: Record<string, Place>;
   /** Each Member's finished Focuses, for together time. */
   focusLog?: Record<string, FocusLog>;
   /** The Room's total Focus minutes, for the Focus Plant. */
@@ -85,6 +95,26 @@ export interface RawRoom {
   /** The Room's radio: the last track picked on a Radio Break. */
   radio?: RawRadio;
   chat?: { group?: RawChat };
+  /** The Garden's six Plots, by index; an empty one is absent. */
+  plots?: Record<string, RawCrop> | (RawCrop | undefined)[];
+  /** The shared Pantry, by item id. */
+  pantry?: Record<string, Omit<PantryItem, "id">>;
+  /** What each angler shows at the Pond. */
+  fishing?: Record<string, RawFishing>;
+  cooking?: Record<string, RawCooking>;
+  /** The Farm's animals, by id; absent until first fed or collected from. */
+  farm?: Record<string, RawAnimal>;
+  /** The animal each Member last petted or played with. */
+  farmPlay?: Record<string, FarmPlay>;
+  /** The Dish on each Member's Desk. */
+  dishes?: Record<string, RawDish>;
+  /** Everything ever found in the Room, by kind. */
+  found?: Record<string, Found>;
+  /** The Decorations the Room owns, by kind. */
+  decorations?: Record<string, { at: number; by: string }>;
+  /** What stands in each shared place, and on each Member's Desk, by kind. */
+  decor?: Record<string, string>;
+  deskDecor?: Record<string, string>;
 }
 /**
  * The Tower, a stack of layers of three blocks each. `layers` has one digit per layer, bottom first:
@@ -137,8 +167,13 @@ export interface RawHop {
 export type RoomTheme = "lofi" | "office" | "christmas" | "beach";
 
 export interface RoomState {
+  /** Which Room; the client sets it, and the weather is seeded by it. */
+  roomId?: string;
   room: RawRoom | null;
   profiles: Record<string, Profile>;
+  /** My Letters' envelopes, and which I have read; they are stored outside the Room. */
+  letters?: Record<string, Envelope>;
+  lettersRead?: Record<string, true>;
 }
 
 export interface ChatMessage {
@@ -174,7 +209,7 @@ export const reactionKey = (actionId: string) => `${actionId}_r`;
 export const defaultCharacter: Character = { base: "cat", tint: "#f2c48d", head: "", face: "", neck: "" };
 
 /** Per-Member branches of a Room, cleared when a Member leaves. */
-const memberParts = ["members", "connections", "mugs", "bottles", "timers", "focusLog"];
+const memberParts = ["members", "connections", "mugs", "bottles", "timers", "focusLog", "places", "birthdays", "fishing", "cooking", "dishes", "deskDecor", "farmPlay"];
 
 export type RoomErrorCode = "full" | "invalid-link" | "already-member";
 export class RoomError extends Error {
@@ -200,34 +235,43 @@ export interface Presence {
 
 export type RoomClient = ReturnType<typeof roomClient>;
 
-export function roomClient(auth: Auth, db: Database) {
+/** Who is signed in; Firebase's `Auth` fits. */
+export interface SignedIn {
+  currentUser: { uid: string; displayName: string | null; email: string | null } | null;
+}
+
+export function roomClient(auth: SignedIn, raw: Store, zone: () => string | undefined = deviceZone) {
+  const { store, findPending } = trackingFinds(raw);
   const uid = () => {
     const u = auth.currentUser;
     if (!u) throw new Error("not signed in");
     return u.uid;
   };
-  const r = (path: string) => (path ? ref(db, path) : ref(db));
   /** The Drink in my Mug now; coffee if it has none. */
-  const myDrink = async (roomId: string) => drinkOf((await get(r(`rooms/${roomId}/mugs/${uid()}/drink`))).val());
+  const myDrink = async (roomId: string) => drinkOf(await store.get(`rooms/${roomId}/mugs/${uid()}/drink`));
   /** This client's open presence connections, by roomId. */
   const presences = new Map<string, Presence>();
-  let serverOffset = 0;
-  onValue(r(".info/serverTimeOffset"), (s) => (serverOffset = s.val() ?? 0));
-  const now = () => Date.now() + serverOffset;
-  const lastRead = (roomId: string, chatId: string) => r(`rooms/${roomId}/members/${uid()}/lastRead/${chatId}`);
+  /** By roomId: resolves once the last presence write, which may forget my Place, has been made. */
+  const settled = new Map<string, Promise<unknown>>();
+  const now = () => store.now();
+  const lastRead = (roomId: string, chatId: string) => `rooms/${roomId}/members/${uid()}/lastRead/${chatId}`;
+  /** Adds a child with a new key under `path`. */
+  const add = (path: string, value: unknown) => store.set(`${path}/${store.newKey(path)}`, value);
+  /** `changes` with their paths under `base`. */
+  const within = (base: string, changes: Record<string, unknown>) => Object.fromEntries(Object.entries(changes).map(([k, v]) => [`${base}/${k}`, v]));
 
   /**
    * Logs the Focus my next timer write ends, if any, and returns my timer's lengths. Call it before every write to my timer.
    * The key is the Focus's start, so logging the same Focus twice is harmless.
    */
   const myTimer = async (roomId: string) => {
-    const raw: RawTimer | null = (await get(r(`rooms/${roomId}/timers/${uid()}`))).val();
+    const raw: RawTimer | null = await store.get(`rooms/${roomId}/timers/${uid()}`);
     const span = endingFocus(raw, now());
     // Only the write that creates the entry grows the Room's total, so two devices ending one Focus count it once.
     if (span) {
-      const logged = await runTransaction(r(`rooms/${roomId}/focusLog/${uid()}/f${span.s}`), (old: unknown) => (old === null ? span : undefined));
+      const logged = await store.transaction(`rooms/${roomId}/focusLog/${uid()}/f${span.s}`, (old) => (old === null ? span : undefined));
       const minutes = Math.min(180, Math.round((span.e - span.s) / 60_000));
-      if (logged.committed && minutes) await set(r(`rooms/${roomId}/focusTotal`), increment(minutes));
+      if (logged.committed && minutes) await store.set(`rooms/${roomId}/focusTotal`, increment(minutes));
     }
     return deriveTimer(raw ?? undefined, 0);
   };
@@ -237,36 +281,53 @@ export function roomClient(auth: Auth, db: Database) {
    * written out as a Break first.
    */
   const myBreak = async (roomId: string) => {
-    const raw: RawTimer | null = (await get(r(`rooms/${roomId}/timers/${uid()}`))).val();
+    const raw: RawTimer | null = await store.get(`rooms/${roomId}/timers/${uid()}`);
     const t = deriveTimer(raw ?? undefined, now());
     if (!raw || t.phase !== "break") throw new Error("not on a Break");
     if (raw.phase === "break") return { timer: raw, rolled: false };
     await myTimer(roomId);
-    const timer: RawTimer = { phase: "break", startedAt: raw.endsAt, endsAt: t.endsAt, focusMin: t.focusMin, breakMin: t.breakMin };
+    // It changed when the Focus ran out, not now, so a Place sent since still counts.
+    const timer: RawTimer = { phase: "break", startedAt: raw.endsAt, changedAt: raw.endsAt, endsAt: t.endsAt, focusMin: t.focusMin, breakMin: t.breakMin };
     return { timer, rolled: true };
   };
+
+  const fishing = fishingClient(store, uid);
+  const cooking = cookingClient(store, uid);
+  /** What a Break Activity with a spot of its own writes beside it. */
+  const spotEntry = async (roomId: string, activity?: BreakActivity) => (activity === "fish" ? fishing.fishingEntry(roomId) : activity === "cook" ? cooking.cookingEntry(roomId) : undefined);
 
   return {
     /** The server's clock, as best this client knows it. */
     now,
+    ...gardenClient(store, uid),
+    ...farmClient(store, uid),
+    ...servingClient(store, uid),
+    ...merchantClient(store, uid),
+    ...festivalClient(store, uid),
+    ...lettersClient(store, uid),
+    ...fishing,
+    ...cooking,
+    findPending,
+    ...collectionClient(store, uid),
+    ...decorClient(store, uid),
 
     /** Creates the profile on first sign-in. */
     async ensureProfile() {
       const me = uid();
-      const snap = await get(r(`profiles/${me}/name`));
-      if (snap.exists()) return;
+      if ((await store.get(`profiles/${me}/name`)) !== null) return;
       const u = auth.currentUser!;
       const name = (u.displayName || u.email?.split("@")[0] || "Someone").slice(0, 60);
-      await update(r(`profiles/${me}`), { name, character: defaultCharacter });
+      await store.update(within(`profiles/${me}`, { name, character: defaultCharacter }));
     },
 
     async createRoom(name: string) {
       const me = uid();
-      const roomId = push(r("rooms")).key!;
+      const roomId = store.newKey("rooms");
       const joinKey = newJoinKey();
-      await update(r(""), {
+      const tz = zone();
+      await store.update({
         [`rooms/${roomId}`]: {
-          meta: { name, createdAt: serverTimestamp(), joinKey },
+          meta: { name, createdAt: serverTimestamp(), joinKey, ...(tz ? { tz } : {}) },
           desks: { 0: me },
           members: { [me]: { desk: "0", joinedAt: serverTimestamp(), joinKey } },
           mugs: { [me]: { level: MUG_FULL, refilledAt: serverTimestamp(), drink: "coffee" } },
@@ -281,20 +342,21 @@ export function roomClient(auth: Auth, db: Database) {
     /** Resolves to the roomId, or rejects with a RoomError. */
     async joinRoom(joinKey: string): Promise<string> {
       const me = uid();
-      const roomId: string | null = (await get(r(`joinKeys/${joinKey}`))).val();
+      const roomId: string | null = await store.get(`joinKeys/${joinKey}`);
       if (!roomId) throw new RoomError("invalid-link");
-      if ((await get(r(`rooms/${roomId}/members/${me}`))).exists()) throw new RoomError("already-member", roomId);
+      if ((await store.get(`rooms/${roomId}/members/${me}`)) !== null) throw new RoomError("already-member", roomId);
       // Non-Members can't see which Desks are free, so try each; the rules
       // only let a Desk be claimed while it is empty.
       for (let desk = 0; desk < 4; desk++) {
         try {
-          await update(r(""), {
+          const claim = {
             [`rooms/${roomId}/desks/${desk}`]: me,
             [`rooms/${roomId}/members/${me}`]: { desk: String(desk), joinedAt: serverTimestamp(), joinKey },
             [`rooms/${roomId}/mugs/${me}`]: { level: MUG_FULL, refilledAt: serverTimestamp(), drink: "coffee" },
             [`rooms/${roomId}/bottles/${me}`]: { level: BOTTLE_FULL, refilledAt: serverTimestamp() },
             [`profiles/${me}/rooms/${roomId}`]: true,
-          });
+          };
+          await store.update(claim, { [`rooms/${roomId}/desks/${desk}`]: null, [`rooms/${roomId}/meta/joinKey`]: joinKey });
           return roomId;
         } catch (e) {
           if (!/permission/i.test(String(e))) throw e;
@@ -304,11 +366,11 @@ export function roomClient(auth: Auth, db: Database) {
     },
 
     async listMyRooms() {
-      const ids = Object.keys((await get(r(`profiles/${uid()}/rooms`))).val() ?? {});
+      const ids = Object.keys((await store.get(`profiles/${uid()}/rooms`)) ?? {});
       const rooms = await Promise.all(
         ids.map(async (roomId) => {
           try {
-            const name: string | null = (await get(r(`rooms/${roomId}/meta/name`))).val();
+            const name: string | null = await store.get(`rooms/${roomId}/meta/name`);
             return name === null ? null : { roomId, name };
           } catch {
             return null;
@@ -319,27 +381,33 @@ export function roomClient(auth: Auth, db: Database) {
     },
 
     async setCharacter(character: Character) {
-      await set(r(`profiles/${uid()}/character`), character);
+      await store.set(`profiles/${uid()}/character`, character);
     },
 
     async renameRoom(roomId: string, name: string) {
-      await set(r(`rooms/${roomId}/meta/name`), name);
+      await store.set(`rooms/${roomId}/meta/name`, name);
     },
 
     async setTheme(roomId: string, theme: RoomTheme) {
-      await set(r(`rooms/${roomId}/meta/theme`), theme);
+      await store.set(`rooms/${roomId}/meta/theme`, theme);
+    },
+
+    /** Any Member can change the Room's time zone, to one this device knows. */
+    async setTimeZone(roomId: string, tz: string) {
+      if (!isZone(tz)) throw new Error("not a time zone");
+      await store.set(`rooms/${roomId}/meta/tz`, tz);
     },
 
     /** Any Member can set the Jam link (`https` only) or clear it with null. */
     async setJamLink(roomId: string, link: string | null) {
-      await set(r(`rooms/${roomId}/meta/jamLink`), link);
+      await store.set(`rooms/${roomId}/meta/jamLink`, link);
     },
 
     /** Replaces the share link; the old one stops working. Returns the new joinKey. */
     async resetLink(roomId: string) {
-      const old: string = (await get(r(`rooms/${roomId}/meta/joinKey`))).val();
+      const old: string = await store.get(`rooms/${roomId}/meta/joinKey`);
       const joinKey = newJoinKey();
-      await update(r(""), {
+      await store.update({
         [`rooms/${roomId}/meta/joinKey`]: joinKey,
         [`joinKeys/${joinKey}`]: roomId,
         [`joinKeys/${old}`]: null,
@@ -351,8 +419,9 @@ export function roomClient(auth: Auth, db: Database) {
     async leaveRoom(roomId: string) {
       const me = uid();
       await presences.get(roomId)?.disconnect();
-      const room: RawRoom | null = (await get(r(`rooms/${roomId}`))).val();
+      const room: RawRoom | null = await store.get(`rooms/${roomId}`);
       const changes: Record<string, null> = { [`profiles/${me}/rooms/${roomId}`]: null };
+      const expect: Expect = {};
       const mine = room?.members?.[me];
       if (room && mine) {
         // ponytail: two last Members leaving at the same instant can strand an empty Room; fine at this scale.
@@ -360,36 +429,76 @@ export function roomClient(auth: Auth, db: Database) {
           changes[`rooms/${roomId}`] = null;
           changes[`pairChats/${roomId}`] = null;
           changes[`hop/${roomId}`] = null;
+          changes[`letters/${roomId}`] = null;
           changes[`joinKeys/${room.meta.joinKey}`] = null;
+          // Someone who just joined keeps the Room.
+          for (let desk = 0; desk < 4; desk++) if (String(desk) !== mine.desk) expect[`rooms/${roomId}/desks/${desk}`] = null;
         } else {
           for (const part of memberParts) changes[`rooms/${roomId}/${part}/${me}`] = null;
           changes[`rooms/${roomId}/desks/${mine.desk}`] = null;
+          // Letters to me go; the ones I sent are the readers'.
+          changes[`letters/${roomId}/${me}`] = null;
         }
       }
-      await update(r(""), changes);
+      await store.update(changes, expect);
     },
 
     /** Sets or clears my "Working on" line. */
     async setWorkingOn(roomId: string, text: string) {
-      await set(r(`rooms/${roomId}/members/${uid()}/workingOn`), cleanWorkingOn(text));
+      await store.set(`rooms/${roomId}/members/${uid()}/workingOn`, cleanWorkingOn(text));
     },
 
+    /** Sets my birthday in this Room ("MM-DD"), or clears it with null. */
+    async setBirthday(roomId: string, birthday: string | null) {
+      if (birthday !== null && !validBirthday(birthday)) throw new Error("not a date");
+      await store.set(`rooms/${roomId}/birthdays/${uid()}`, birthday);
+    },
+
+    /** Coming back from appearing Away also forgets my Place, so I start at my Desk. */
     async setManualAway(roomId: string, away: boolean) {
-      await set(r(`rooms/${roomId}/members/${uid()}/manualAway`), away);
+      await store.update(within(`rooms/${roomId}`, { [`members/${uid()}/manualAway`]: away, ...(away ? {} : { [`places/${uid()}`]: null }) }));
+    },
+
+    /**
+     * Sends my Character to `to` (a tap on the floor). With no timer the Place alone says so; on a Break my Activity
+     * becomes "stand" in the same write. Does nothing on a Focus.
+     */
+    async walkTo(roomId: string, to: Omit<Place, "at">): Promise<void> {
+      const me = uid();
+      // Coming online or back from Away forgets my Place; let that land first.
+      await settled.get(roomId)?.catch(() => {});
+      const phase = deriveTimer((await store.get(`rooms/${roomId}/timers/${me}`)) ?? undefined, now()).phase;
+      if (phase === "focus") return;
+      const within16 = (n: number, max: number) => Math.min(max, Math.max(0, Math.round(n)));
+      const place = { scene: to.scene, x: within16(to.x, PLACE_MAX.x), y: within16(to.y, PLACE_MAX.y), at: serverTimestamp() };
+      if (phase === "none") return store.set(`rooms/${roomId}/places/${me}`, place);
+      const { timer, rolled } = await myBreak(roomId);
+      await store.update(
+        within(`rooms/${roomId}`, {
+          ...(rolled ? { [`timers/${me}`]: { ...timer, activity: "stand" } } : { [`timers/${me}/activity`]: "stand" }),
+          [`places/${me}`]: place,
+        }),
+      );
+    },
+
+    /** Forgets my Place: back to my Desk. */
+    async sitDown(roomId: string) {
+      await settled.get(roomId)?.catch(() => {});
+      await store.set(`rooms/${roomId}/places/${uid()}`, null);
     },
 
     /** Fills my Mug with `drink` (default: what it last held), replacing whatever was left. */
     async refill(roomId: string, drink?: DrinkKind) {
       const d = drink ?? (await myDrink(roomId));
-      await set(r(`rooms/${roomId}/mugs/${uid()}`), { level: MUG_FULL, refilledAt: serverTimestamp(), drink: d });
+      await store.set(`rooms/${roomId}/mugs/${uid()}`, { level: MUG_FULL, refilledAt: serverTimestamp(), drink: d });
     },
 
     async refillBottle(roomId: string): Promise<void> {
-      await set(r(`rooms/${roomId}/bottles/${uid()}`), { level: BOTTLE_FULL, refilledAt: serverTimestamp() });
+      await store.set(`rooms/${roomId}/bottles/${uid()}`, { level: BOTTLE_FULL, refilledAt: serverTimestamp() });
     },
     /** Takes one sip from my Mug or Water Bottle. A missing level counts as full; an empty one stays empty. */
     async sip(roomId: string, vessel: Vessel): Promise<void> {
-      await runTransaction(r(`rooms/${roomId}/${vessel}s/${uid()}/level`), (level: number | null) => {
+      await store.transaction(`rooms/${roomId}/${vessel}s/${uid()}/level`, (level: number | null) => {
         const old = level ?? FULL[vessel];
         return old > 0 ? old - 1 : undefined;
       });
@@ -397,23 +506,28 @@ export function roomClient(auth: Auth, db: Database) {
     /** Sets my Break Activity. Only while I'm on a Break. */
     async setBreakActivity(roomId: string, activity: BreakActivity): Promise<void> {
       const { timer } = await myBreak(roomId);
-      await set(r(`rooms/${roomId}/timers/${uid()}`), { ...timer, activity });
+      const next = { ...timer, activity };
+      const entry = await spotEntry(roomId, activity);
+      if (!entry) return store.set(`rooms/${roomId}/timers/${uid()}`, next);
+      await store.update(within(`rooms/${roomId}`, { [`timers/${uid()}`]: next, ...entry }));
     },
     /** Moves the Football to x, y (Room px), rolling through the bounce points `via` (at most 2). Only while I'm on a Break. */
     /** Picks the track for everyone on my Radio Break. */
     async setRadio(roomId: string, track: number): Promise<void> {
       const { timer, rolled } = await myBreak(roomId);
       if (rolled || timer.activity !== "radio") throw new Error("not on a Radio Break");
-      await set(r(`rooms/${roomId}/radio`), { track, by: uid(), at: serverTimestamp(), endsAt: timer.endsAt });
+      await store.set(`rooms/${roomId}/radio`, { track, by: uid(), at: serverTimestamp(), endsAt: timer.endsAt });
     },
 
     async kickFootball(roomId: string, x: number, y: number, via: { x: number; y: number }[] = []): Promise<void> {
       const me = uid();
       const { timer, rolled } = await myBreak(roomId);
-      await update(r(`rooms/${roomId}`), {
-        ...(rolled ? { [`timers/${me}`]: timer } : {}),
-        football: { x, y, by: me, at: serverTimestamp(), ...(via.length ? { via } : {}) },
-      });
+      await store.update(
+        within(`rooms/${roomId}`, {
+          ...(rolled ? { [`timers/${me}`]: timer } : {}),
+          football: { x, y, by: me, at: serverTimestamp(), ...(via.length ? { via } : {}) },
+        }),
+      );
     },
 
     /**
@@ -423,10 +537,13 @@ export function roomClient(auth: Auth, db: Database) {
     async writeTower(roomId: string, tower: Omit<RawTower, "by" | "at">): Promise<void> {
       const me = uid();
       const { timer, rolled } = await myBreak(roomId);
-      await update(r(`rooms/${roomId}`), {
-        ...(rolled ? { [`timers/${me}`]: timer } : {}),
-        tower: { ...tower, by: me, at: serverTimestamp() },
-      });
+      await store.update(
+        within(`rooms/${roomId}`, {
+          ...(rolled ? { [`timers/${me}`]: timer } : {}),
+          tower: { ...tower, by: me, at: serverTimestamp() },
+        }),
+        { [`rooms/${roomId}/tower/seq`]: tower.seq - 1 || null },
+      );
     },
 
     /** Starts a new Desk Hop run on my Break, `delayMs` from now so others can join at the start. */
@@ -434,7 +551,7 @@ export function roomClient(auth: Auth, db: Database) {
       const me = uid();
       const { timer, rolled } = await myBreak(roomId);
       const run: HopRun = { seed, startsAt: now() + delayMs, by: me };
-      await update(r(""), {
+      await store.update({
         ...(rolled ? { [`rooms/${roomId}/timers/${me}`]: timer } : {}),
         [`hop/${roomId}/run`]: run,
       });
@@ -442,15 +559,15 @@ export function roomClient(auth: Auth, db: Database) {
     },
     /** Writes where I am in the run. Not tied to a Break, so a run outlasts the Break it started in. */
     async hopMove(roomId: string, p: Omit<HopPlayer, "at">): Promise<void> {
-      await set(r(`hop/${roomId}/players/${uid()}`), { ...p, at: serverTimestamp() });
+      await store.set(`hop/${roomId}/players/${uid()}`, { ...p, at: serverTimestamp() });
     },
     /** Saves `score` as my best if it beats it. */
     async hopBest(roomId: string, score: number): Promise<void> {
-      await runTransaction(r(`hop/${roomId}/best/${uid()}`), (old: number | null) => (old === null || score > old ? score : undefined));
+      await store.transaction(`hop/${roomId}/best/${uid()}`, (old: number | null) => (old === null || score > old ? score : undefined));
     },
     /** Streams `hop/$roomId`. Returns unsubscribe. */
     watchHop(roomId: string, onHop: (h: RawHop) => void, onError: (e: Error) => void = () => {}) {
-      return onValue(r(`hop/${roomId}`), (s) => onHop(s.val() ?? {}), onError);
+      return store.watch(`hop/${roomId}`, (h) => onHop(h ?? {}), onError);
     },
 
     /**
@@ -459,75 +576,105 @@ export function roomClient(auth: Auth, db: Database) {
      */
     connect(roomId: string, device: Device): Presence {
       const me = uid();
-      const conn = push(r(`rooms/${roomId}/connections/${me}`));
-      const lastSeen = r(`rooms/${roomId}/members/${me}/lastSeen`);
-      const announce = () => set(conn, { device, lastActive: serverTimestamp() });
+      const connections = `rooms/${roomId}/connections/${me}`;
+      const conn = `${connections}/${store.newKey(connections)}`;
+      const lastSeen = `rooms/${roomId}/members/${me}/lastSeen`;
+      // The rules refuse these writes once I've left the Room.
+      const member = { [`rooms/${roomId}/members/${me}/desk`]: EXISTS };
+      const place = `rooms/${roomId}/places/${me}`;
+      const announce = (forgetPlace: boolean) => store.update({ [conn]: { device, lastActive: serverTimestamp() }, ...(forgetPlace ? { [place]: null } : {}) }, member);
+      /** No connection of mine was used lately (so none at all, coming online), or I chose to appear Away. */
+      const wasAway = async () => {
+        const [conns, manual] = await Promise.all([store.get(connections), store.get(`rooms/${roomId}/members/${me}/manualAway`)]);
+        return !!manual || !Object.values((conns ?? {}) as Record<string, RawConnection>).some((c) => now() - c.lastActive <= AWAY_AFTER);
+      };
+      // Until the first announce, which forgets my Place unless another device kept me Online, `walkTo` waits.
+      let announced = () => {};
+      settled.set(roomId, new Promise<void>((resolve) => (announced = resolve)));
       let stopped = false;
-      const stop = onValue(r(".info/connected"), async (snap) => {
-        if (!snap.val()) return;
+      const stop = store.watchConnected(async (connected) => {
+        if (!connected) return;
         try {
-          await onDisconnect(conn).remove();
-          await onDisconnect(lastSeen).set(serverTimestamp());
+          await store.onDisconnect(conn).remove();
+          await store.onDisconnect(lastSeen, member).set(serverTimestamp());
           // disconnect() may have run while we awaited; don't re-announce.
-          if (!stopped) await announce();
+          if (!stopped) await announce(await wasAway().catch(() => true));
         } catch {
           // Not a Member any more; nothing to announce.
         }
+        announced();
       });
       const presence: Presence = {
-        markActive: () => announce(),
+        markActive() {
+          const before = settled.get(roomId) ?? Promise.resolve();
+          const done = before.catch(() => {}).then(async () => announce(await wasAway().catch(() => false)));
+          settled.set(roomId, done);
+          return done;
+        },
         async disconnect() {
+          announced();
           if (presences.get(roomId) === presence) presences.delete(roomId);
           stopped = true;
           stop();
-          await Promise.all([onDisconnect(conn).cancel(), onDisconnect(lastSeen).cancel()]);
-          await update(r(""), {
-            [`rooms/${roomId}/connections/${me}/${conn.key}`]: null,
-            [`rooms/${roomId}/members/${me}/lastSeen`]: serverTimestamp(),
-          }).catch(() => {}); // already gone if we just left
+          await Promise.all([store.onDisconnect(conn).cancel(), store.onDisconnect(lastSeen).cancel()]);
+          await store.update({ [conn]: null, [lastSeen]: serverTimestamp() }, member).catch(() => {}); // already gone if we just left
         },
       };
       presences.set(roomId, presence);
+      const tz = zone(), path = `rooms/${roomId}/meta/tz`;
+      // My own zone, for the Letters sent to me.
+      if (tz) void store.update({ [`rooms/${roomId}/members/${me}/tz`]: tz }, member).catch(() => {});
+      // A Room from before time zones takes its first opener's. The transaction only writes over null, so it never undoes a chosen zone.
+      if (tz)
+        void store
+          .get(path)
+          .then((old) => (old === null ? store.transaction(path, (v) => (v === null ? tz : undefined)) : undefined))
+          .catch(() => {}); // not a Member, or another device got there first
       return presence;
     },
 
     async sendAction(roomId: string, to: string, kind: ActionKind) {
       const me = uid();
       if (to === me) throw new Error("can't send an Action to yourself");
-      await push(r(`rooms/${roomId}/events`), { type: "action", from: me, to, kind, at: serverTimestamp() });
+      await add(`rooms/${roomId}/events`, { type: "action", from: me, to, kind, at: serverTimestamp() });
     },
 
     /**
      * Sends a Physical Action. The rules refuse a Kiss or Hug while the receiver is Offline; a fill also fills their Mug or
      * Water Bottle in the same write. Fill Mug carries `drink` (default: my own Mug's) and works on a full Mug.
      */
-    async sendPhysical(roomId: string, to: string, kind: PhysicalKind, drink?: DrinkKind) {
+    async sendPhysical(roomId: string, to: string, kind: Exclude<PhysicalKind, "serve">, drink?: DrinkKind) {
       if (to === uid()) throw new Error("can't send an Action to yourself");
       const vessel: Vessel | null = kind === "fill-mug" ? "mug" : kind === "fill-water" ? "bottle" : null;
       const d = vessel === "mug" ? (drink ?? (await myDrink(roomId))) : undefined;
       const event = { type: "physical", from: uid(), to, kind, at: serverTimestamp(), ...(d ? { drink: d } : {}) };
-      if (!vessel) return void (await push(r(`rooms/${roomId}/events`), event));
-      const id = push(r(`rooms/${roomId}/events`)).key!;
-      await update(r(`rooms/${roomId}`), {
-        [`events/${id}`]: event,
-        [`${vessel}s/${to}/level`]: FULL[vessel],
-        ...(d ? { [`mugs/${to}/drink`]: d } : {}),
-      });
+      if (!vessel) return add(`rooms/${roomId}/events`, event);
+      const id = store.newKey(`rooms/${roomId}/events`);
+      await store.update(
+        within(`rooms/${roomId}`, {
+          [`events/${id}`]: event,
+          [`${vessel}s/${to}/level`]: FULL[vessel],
+          ...(d ? { [`mugs/${to}/drink`]: d } : {}),
+        }),
+      );
     },
 
     /** Reacts to one or more Actions sent to me. return-it also sends each Action back. */
     async react(roomId: string, actionIds: string[], kind: ReactionKind) {
       const me = uid();
-      const actions = await Promise.all(actionIds.map(async (id) => [id, (await get(r(`rooms/${roomId}/events/${id}`))).val() as RawEvent | null] as const));
+      const actions = await Promise.all(actionIds.map(async (id) => [id, (await store.get(`rooms/${roomId}/events/${id}`)) as RawEvent | null] as const));
       const changes: Record<string, unknown> = {};
+      // An Action takes one Reaction; the rules refuse a second.
+      const unanswered: Record<string, null> = {};
       for (const [id, a] of actions) {
         if (a?.type !== "action" || a.to !== me) throw new Error("not an Action sent to me");
+        unanswered[`rooms/${roomId}/events/${reactionKey(id)}`] = null;
         changes[`rooms/${roomId}/events/${reactionKey(id)}`] = { type: "reaction", from: me, to: a.from, kind, at: serverTimestamp(), replyTo: id };
         if (kind === "return-it") {
-          changes[`rooms/${roomId}/events/${push(r(`rooms/${roomId}/events`)).key}`] = { type: "action", from: me, to: a.from, kind: a.kind, at: serverTimestamp() };
+          changes[`rooms/${roomId}/events/${store.newKey(`rooms/${roomId}/events`)}`] = { type: "action", from: me, to: a.from, kind: a.kind, at: serverTimestamp() };
         }
       }
-      await update(r(""), changes);
+      await store.update(changes, unanswered);
     },
 
     /** Sends a chat message. The rules refuse a stale seq, so a clash with another sender retries. */
@@ -535,10 +682,12 @@ export function roomClient(auth: Auth, db: Database) {
       const me = uid();
       const path = chatPath(roomId, chatId);
       for (let tries = 1; ; tries++) {
-        const seq: number = (await get(r(`${path}/seq`))).val() ?? 0;
+        const stored: number | null = await store.get(`${path}/seq`);
+        const seq = stored ?? 0;
         try {
-          await update(r(path), { seq: seq + 1, [`messages/${seq % CHAT_SIZE}`]: { from: me, text, at: serverTimestamp() } });
-          await set(lastRead(roomId, chatId), seq + 1);
+          const message = { from: me, text, at: serverTimestamp() };
+          await store.update(within(path, { seq: seq + 1, [`messages/${seq % CHAT_SIZE}`]: message }), { [`${path}/seq`]: stored });
+          await store.set(lastRead(roomId, chatId), seq + 1);
           return;
         } catch (e) {
           if (tries === 5 || !/permission/i.test(String(e))) throw e;
@@ -548,71 +697,76 @@ export function roomClient(auth: Auth, db: Database) {
 
     /** Streams one chat. Returns unsubscribe. */
     watchChat(roomId: string, chatId: string, onChat: (c: RawChat | null) => void, onError: (e: Error) => void = () => {}) {
-      return onValue(r(chatPath(roomId, chatId)), (s) => onChat(s.val()), onError);
+      return store.watch(chatPath(roomId, chatId), onChat, onError);
     },
 
     /** Marks a chat read up to `seq`, on every device. */
     async markRead(roomId: string, chatId: string, seq: number) {
-      await set(lastRead(roomId, chatId), seq);
+      await store.set(lastRead(roomId, chatId), seq);
     },
 
     /** A name for someone who may have left the Room. */
     async profileName(who: string): Promise<string> {
-      return (await get(r(`profiles/${who}/name`))).val() ?? "Someone";
+      return (await store.get(`profiles/${who}/name`)) ?? "Someone";
     },
 
     /** Clears my Inbox without reacting, on every device. */
     async dismissInbox(roomId: string) {
-      await set(r(`rooms/${roomId}/members/${uid()}/inboxClearedAt`), serverTimestamp());
+      await store.set(`rooms/${roomId}/members/${uid()}/inboxClearedAt`, serverTimestamp());
     },
 
-    /** Housekeeping on opening a Room: deletes events older than 7 days, and my Focus log older than 8. */
+    /** Housekeeping on opening a Room: deletes events older than 7 days, my Focus log older than 8, and festivals older than 14. */
     async trimEvents(roomId: string) {
-      const old = await get(query(r(`rooms/${roomId}/events`), orderByChild("at"), endAt(now() - EVENT_TTL)));
-      const deletes: Promise<void>[] = [];
+      const old = await store.childrenUpTo(`rooms/${roomId}/events`, "at", now() - EVENT_TTL);
       // One by one, so an event the server thinks is still fresh can't block the rest.
-      old.forEach((e) => void deletes.push(set(e.ref, null)));
-      const log: FocusLog | null = (await get(r(`rooms/${roomId}/focusLog/${uid()}`))).val();
-      for (const [k, x] of Object.entries(log ?? {})) if (x.e < now() - LOG_KEEP) deletes.push(set(r(`rooms/${roomId}/focusLog/${uid()}/${k}`), null));
+      const deletes = Object.keys(old).map((id) => store.set(`rooms/${roomId}/events/${id}`, null));
+      const log: FocusLog | null = await store.get(`rooms/${roomId}/focusLog/${uid()}`);
+      for (const [k, x] of Object.entries(log ?? {})) if (x.e < now() - LOG_KEEP) deletes.push(store.set(`rooms/${roomId}/focusLog/${uid()}/${k}`, null));
+      const weeks: Festivals = (await store.get(`rooms/${roomId}/festivals`)) ?? {};
+      for (const [week, entries] of Object.entries(weeks))
+        for (const [who, x] of Object.entries(entries)) if (x.at < now() - FESTIVAL_KEEP) deletes.push(store.set(`rooms/${roomId}/festivals/${week}/${who}`, null));
       await Promise.allSettled(deletes);
     },
 
     async startFocus(roomId: string) {
       const { focusMin, breakMin } = await myTimer(roomId);
       const t = now();
-      await set(r(`rooms/${roomId}/timers/${uid()}`), { phase: "focus", startedAt: t, endsAt: t + focusMin * 60_000, focusMin, breakMin });
+      await store.set(`rooms/${roomId}/timers/${uid()}`, { phase: "focus", startedAt: t, endsAt: t + focusMin * 60_000, focusMin, breakMin, changedAt: serverTimestamp() });
     },
 
     /** Starts my own Break now, which invites the Room. Also ends a Focus early. */
-    async startBreak(roomId: string) {
+    async startBreak(roomId: string, activity?: BreakActivity) {
       const { focusMin, breakMin } = await myTimer(roomId);
       const t = now();
-      await set(r(`rooms/${roomId}/timers/${uid()}`), { phase: "break", startedAt: t, endsAt: t + breakMin * 60_000, focusMin, breakMin });
+      const timer = { phase: "break", startedAt: t, endsAt: t + breakMin * 60_000, focusMin, breakMin, changedAt: serverTimestamp(), ...(activity ? { activity } : {}) };
+      const entry = await spotEntry(roomId, activity);
+      if (!entry) return store.set(`rooms/${roomId}/timers/${uid()}`, timer);
+      await store.update(within(`rooms/${roomId}`, { [`timers/${uid()}`]: timer, ...entry }));
     },
 
     /** Joins another Member's Break, sharing its end time. */
     async joinBreak(roomId: string, host: string) {
       const t = now();
-      const hostTimer = deriveTimer((await get(r(`rooms/${roomId}/timers/${host}`))).val() ?? undefined, t);
+      const hostTimer = deriveTimer((await store.get(`rooms/${roomId}/timers/${host}`)) ?? undefined, t);
       if (hostTimer.phase !== "break" || hostTimer.joinedBreakOf) throw new Error("no open Break to join");
       const { focusMin, breakMin } = await myTimer(roomId);
-      await set(r(`rooms/${roomId}/timers/${uid()}`), { phase: "break", startedAt: t, endsAt: hostTimer.endsAt, focusMin, breakMin, joinedBreakOf: host });
+      await store.set(`rooms/${roomId}/timers/${uid()}`, { phase: "break", startedAt: t, endsAt: hostTimer.endsAt, focusMin, breakMin, joinedBreakOf: host, changedAt: serverTimestamp() });
     },
 
     /** Joins another Member's Focus, sharing its end time. Joining a joined Focus joins its host. */
     async joinFocus(roomId: string, host: string) {
       const t = now();
-      const hostTimer = deriveTimer((await get(r(`rooms/${roomId}/timers/${host}`))).val() ?? undefined, t);
+      const hostTimer = deriveTimer((await store.get(`rooms/${roomId}/timers/${host}`)) ?? undefined, t);
       if (hostTimer.phase !== "focus") throw new Error("no Focus to join");
       const { focusMin, breakMin } = await myTimer(roomId);
       // The rules only accept a host who is still a Member.
-      const root = hostTimer.joinedFocusOf && (await get(r(`rooms/${roomId}/members/${hostTimer.joinedFocusOf}`))).exists() ? hostTimer.joinedFocusOf : host;
-      await set(r(`rooms/${roomId}/timers/${uid()}`), { phase: "focus", startedAt: t, endsAt: hostTimer.endsAt, focusMin, breakMin, joinedFocusOf: root });
+      const root = hostTimer.joinedFocusOf && (await store.get(`rooms/${roomId}/members/${hostTimer.joinedFocusOf}`)) !== null ? hostTimer.joinedFocusOf : host;
+      await store.set(`rooms/${roomId}/timers/${uid()}`, { phase: "focus", startedAt: t, endsAt: hostTimer.endsAt, focusMin, breakMin, joinedFocusOf: root, changedAt: serverTimestamp() });
     },
 
     async stopTimer(roomId: string) {
       const { focusMin, breakMin } = await myTimer(roomId);
-      await set(r(`rooms/${roomId}/timers/${uid()}`), { phase: "none", focusMin, breakMin });
+      await store.set(`rooms/${roomId}/timers/${uid()}`, { phase: "none", focusMin, breakMin, changedAt: serverTimestamp() });
     },
 
     /**
@@ -623,48 +777,57 @@ export function roomClient(auth: Auth, db: Database) {
     async setTimerLengths(roomId: string, focusMin: number, breakMin: number) {
       // A running Focus restarts from now, so what ran so far is logged.
       await myTimer(roomId);
-      const raw: RawTimer | null = (await get(r(`rooms/${roomId}/timers/${uid()}`))).val();
+      const raw: RawTimer | null = await store.get(`rooms/${roomId}/timers/${uid()}`);
       const t = deriveTimer(raw ?? undefined, now());
       // The rules only accept joinedBreakOf while the host is still a Member.
       const joinedOf = t.joinedBreakOf ?? t.joinedFocusOf;
-      const host = joinedOf && (await get(r(`rooms/${roomId}/members/${joinedOf}`))).exists() ? (t.joinedBreakOf ? { joinedBreakOf: joinedOf } : { joinedFocusOf: joinedOf }) : {};
+      const host = joinedOf && (await store.get(`rooms/${roomId}/members/${joinedOf}`)) !== null ? (t.joinedBreakOf ? { joinedBreakOf: joinedOf } : { joinedFocusOf: joinedOf }) : {};
       // The same Break goes on, so its Activity does too.
       const activity = t.phase === "break" && raw?.phase === "break" && raw.activity ? { activity: raw.activity } : {};
       const running = t.phase === "none" ? {} : { startedAt: now(), endsAt: t.endsAt, ...host, ...activity };
-      await set(r(`rooms/${roomId}/timers/${uid()}`), { phase: t.phase, ...running, focusMin, breakMin });
+      // New lengths are not a start or a stop, so they send nobody home.
+      const changedAt = timerChangedAt(raw ?? undefined, now());
+      await store.set(`rooms/${roomId}/timers/${uid()}`, { phase: t.phase, ...running, focusMin, breakMin, ...(changedAt ? { changedAt } : {}) });
     },
 
     /** Streams the raw Room state plus every Member's profile. Returns unsubscribe. */
     subscribe(roomId: string, onState: (s: RoomState) => void, onError: (e: Error) => void = () => {}) {
-      const state: RoomState = { room: null, profiles: {} };
+      const state: RoomState = { roomId, room: null, profiles: {} };
       const profileSubs = new Map<string, () => void>();
       let loaded = false;
       const emit = () => {
         const uids = Object.keys(state.room?.members ?? {});
         if (loaded && uids.every((u) => u in state.profiles)) onState({ ...state });
       };
-      const stopRoom = onValue(
-        r(`rooms/${roomId}`),
-        (snap) => {
+      const watchProfile = (u: string) => {
+        if (profileSubs.has(u)) return;
+        profileSubs.set(
+          u,
+          store.watch(`profiles/${u}`, (p) => {
+            state.profiles = { ...state.profiles, [u]: p ?? { name: "?", character: defaultCharacter } };
+            emit();
+          }),
+        );
+      };
+      const stopRoom = store.watch(
+        `rooms/${roomId}`,
+        (room) => {
           loaded = true;
-          state.room = snap.val();
-          const uids = Object.keys(state.room?.members ?? {});
-          for (const u of uids) {
-            if (profileSubs.has(u)) continue;
-            profileSubs.set(
-              u,
-              onValue(r(`profiles/${u}`), (p) => {
-                state.profiles = { ...state.profiles, [u]: p.val() ?? { name: "?", character: defaultCharacter } };
-                emit();
-              }),
-            );
-          }
+          state.room = room;
+          Object.keys(state.room?.members ?? {}).forEach(watchProfile);
           emit();
         },
         onError,
       );
+      // Whoever wrote to me has a name too, Member still or not.
+      const stopLetters = watchLetters(store, roomId, uid(), (mail) => {
+        Object.assign(state, mail);
+        Object.values(mail.letters ?? {}).forEach((e) => watchProfile(e.from));
+        emit();
+      });
       return () => {
         stopRoom();
+        stopLetters();
         for (const stop of profileSubs.values()) stop();
       };
     },

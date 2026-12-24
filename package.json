@@ -8,7 +8,9 @@
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
     "test": "firebase emulators:exec --project demo-mitsein --only auth,database \"vitest run\"",
-    "test:watch": "vitest"
+    "test:fast": "vitest run --exclude '**/*.emu.test.ts' --fileParallelism",
+    "test:watch": "vitest",
+    "check:sandbox": "node scripts/check-sandbox.mjs"
   },
   "dependencies": {
     "firebase": "^13.5.0"

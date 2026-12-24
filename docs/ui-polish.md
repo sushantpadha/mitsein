@@ -24,6 +24,12 @@ The human's own play, followed by a new prompt, is the main feedback loop. Layou
 
 When a change touches what other Members see, open the same Room as two people, for example `?as=alice` on desktop and `?as=bob` on mobile, and confirm each side sees the other's changes.
 
+## Sandbox scenes
+
+`?sandbox` on the dev server lists scenes: the real Room screen on the in-memory store, with no sign-in or emulators. `&as=bob` picks who you are and `&edit` adds the Layout Editor. ⚒ in the header switches person and moves the clock. Scenes are in `src/sandbox/scenes.ts`; add one there for a new state worth looking at.
+
+`npm run check:sandbox` loads every scene at desktop and phone size and fails on console errors and warnings, uncaught exceptions, requests leaving localhost and unlabelled controls. `npm run check:sandbox -- <name>` checks one. It runs its own server, so `dev:emu` may be up or not.
+
 ## Tune the layout with the Layout Editor
 
 The Layout Editor is a dev-only overlay on the live Room. Use it for "move the Mug a bit" and "where can the Football actually roll" questions instead of going back and forth in chat.
@@ -38,11 +44,15 @@ A panel appears in the bottom-right corner and outlines appear over the Room. Th
 
 ### What you can change
 
-You can drag the props on the **left-hand** Desk: the plant, Water Bottle, monitor, keyboard, mouse, notebook and Mug. The right-hand Desk mirrors them live. Positions are Desk-local `(u, v)`: `u` runs along the Desk's long edge from its upper-left end, and `v` runs from the back edge toward the viewer. They snap to 0.5 steps, and a prop with a larger `v` draws on top. The panel lists every prop's current `(u, v)`.
+Drag things by mouse or finger. On a phone the panel starts collapsed; tap "Layout Editor" to open it.
 
-The `SIT_IN` field sets how far up the Desk's near edge the Character and chair sit. They move at the Room's next refresh, about a second later.
+- **Desk props** on the **left-hand** Desk: the plant, Water Bottle, monitor, keyboard, mouse, notebook and Mug. The right-hand Desk mirrors them live. Positions are Desk-local `(u, v)`: `u` runs along the Desk's long edge from its upper-left end, and `v` runs from the back edge toward the viewer. They snap to 0.5 steps, and a prop with a larger `v` draws on top. The panel lists every prop's current `(u, v)`.
+- **Furniture** (yellow dashed boxes): the Couch, the "Working on" sign, the Focus Plant, radio, Arcade, both machines, the corner plants, and Cold Christmas's tree and gifts. A tap without a drag still uses the thing.
+- **Standing spots and cups** (off by default): where a Character stands at each machine, where a filling drink stands, the middle Couch seat, the first Stand spot on each side of the Couch and the head of the Arcade queue.
 
-The checkboxes toggle five outlines. Drag a box edge to change it; its label shows the value.
+The `SIT_IN` slider sets how far up the Desk's near edge the Character and chair sit. They move at the Room's next refresh, about a second later.
+
+The checkboxes also toggle five outlines. Drag a box edge to change it; its label shows the value. Untick layers to get at something underneath.
 
 | Outline | Colour | What it is | Draggable |
 | --- | --- | --- | --- |
@@ -52,17 +62,39 @@ The checkboxes toggle five outlines. Drag a box edge to change it; its label sho
 | WALL | blue | The back wall's line. | no |
 | Walk-up route | yellow, dashed | The line a Character walks along in front of the Desks on the way to a Kiss, Hug or Fill. | no |
 
+Three more are off by default: blocked areas, the path to the pointer, and "Tap targets and where to stand" (each thing's tap box, the 22 CSS px around it that still counts, and its standing spot).
+
+The "Scene" picker chooses whose things are shown. Today there is only the Room.
+
+### Registering something new
+
+Call `register` or `registerPoint` from `src/layout-registry.ts` next to the value, inside `if (import.meta.env.DEV)`, so production builds carry none of it. That one call gives it a handle, a saved value and a line in the copy block. A `number` entry is a slider (give it a `section` for a heading), and `registerSection` adds a panel section for other controls.
+
 ### Art notes
 
 Turn on "Notes" in the panel, then click any prop, piece of furniture or Character to pin a short note to it, such as "notebook pages should look open". Clicking an item that already has a note edits it, and saving an empty note deletes it. Notes show as pencil markers on the Room. When items overlap, the click goes to the top one. A note on "desk" applies to every Desk.
+
+### Paint sprites
+
+Turn on "Paint" and click or tap a sprite. The painter opens on the topmost one under the pointer; "Also here" switches to the others, and the list at the top holds every sprite, including ones not on screen (profiles, working motion frames).
+
+Paint, erase, pick a colour off the canvas, change or add a palette colour, add or remove a row or column on any side, undo and redo (Ctrl+Z, Ctrl+Y). Every copy on the page changes as you draw. "b tint" is the Character's own colour. "Revert" goes back to the code's art.
+
+What a function works out pixel by pixel (the Desk, Couch, monitor, keyboard, notebook, the Christmas tree, blush, the Tower) says "drawn by code: not paintable" and takes a note instead. Desk Hop's sprites are not covered.
+
+A new sprite needs no registration if it is made with `pix()` and exported, however deeply, from `src/assets.ts`, a `src/garden/` file or any `*-art.ts` file. Its name is the export and keys, such as `accessories.head.crown` (a final `svg` or `icon` key is left out). Wrap rows that a function computes in `drawn()` from `src/sprites.ts`.
 
 ### Effects
 
 The Effects section at the bottom of the panel triggers every sound and visual effect by hand, on the Character picked in "On". The ♪ buttons play each sound. Drinking, Tilting, Kick, and Kiss or Hug (to the second pick) play once. The Drink and presence menus, Cooled and Blushing hold until changed or "Clear holds"; a held Drink shows its steam or condensation. Held effects change only your own screen, never Firebase. The section uses the real scene and sound code, so what you see is what the Room does.
 
+### World
+
+The World section holds the date, season, weather and Lighting on your own screen only. A held date or season brings that day's weather unless a weather is held too.
+
 ### Hand it to an agent
 
-"Copy for Claude" copies one plain-text block to the clipboard. It lists every changed value written as the code it replaces (for example `mug: [31, 11],` or `const SIT_IN = 15;`), then every note with its item and position. Paste the block into chat and the agent applies it to `src/desk-layout.ts`.
+"Copy for Claude" copies one plain-text block to the clipboard. It lists every changed value written as the code it replaces (for example `mug: [31, 11],` or `let SIT_IN = 15;`), grouped by file, then every repainted sprite as the `pix()` call that replaces it, then every note with its item and position. Paste the block into chat and the agent applies it.
 
 Edits and notes live in this browser's `localStorage` only and survive a reload. Nothing is written to Firebase or to files. "Reset" drops them. Once the agent has applied your changes, press Reset so the editor reads the new values from code.
 
@@ -70,14 +102,7 @@ If you tweaked things and closed the chat, the agent can still read the saved st
 
 ## Where the layout lives in code
 
-Most placement questions end in `src/desk-layout.ts`. These are the values the editor changes:
-
-- `propPlaces`: each Desk prop's `(u, v)` on the left-hand Desk.
-- `SIT_IN`: the seat's position along the Desk.
-- `COUCH_BLOCK`, `FLOOR_EDGE` and `KICK`: the Football's walls and reach.
-- `WALL`: the back wall's height.
-
-The editor can't drag these yet, so change them by value: `DESK_SIGN` (the "Working on" sign), `FOCUS_PLANT` (its shelf) and `RADIO`.
+Most placement questions end in `src/desk-layout.ts`. Its registrations, at the end of the file, are the list of what the editor changes. `WALL`, the back wall's height, is display-only.
 
 The art itself is in `src/assets.ts`, and `src/room-scene.ts` draws the Room and handles stacking (everything on the floor gets `z-index` equal to its feet's `y`). Items the editor can note carry a `data-name` attribute there, and Desk props also carry `data-prop`.
 
@@ -87,4 +112,4 @@ For questions about how something should look, as opposed to where it sits, buil
 
 ## Limits
 
-Every Desk follows the left-hand Desk's props, so 3- and 4-Member Rooms pick up your changes, but check them by eye. It cannot edit pixel art; art changes go through notes. The WALL line and walk-up route are display-only.
+Every Desk follows the left-hand Desk's props, so 3- and 4-Member Rooms pick up your changes, but check them by eye. Art drawn by code can only take notes. The WALL line and walk-up route are display-only.

@@ -5,10 +5,19 @@
 // Character's tint, via currentColor), w white, k dark, p pink, plus the
 // per-sprite colours passed in.
 import { DESK_H, DESK_L, DESK_SHORT, DESK_W, iso } from "./desk-layout";
+import { current, drawn, record } from "./sprites";
 
 const ink = "#1d1a2b";
+/** The palette letters every sprite has. */
+export const basePalette: Record<string, string> = { o: ink, b: "currentColor", w: "#fbf5ef", k: ink, p: "#f58fa8" };
 export function pix(rows: string[], colors: Record<string, string> = {}): string {
-  const pal: Record<string, string> = { o: ink, b: "currentColor", w: "#fbf5ef", k: ink, p: "#f58fa8", ...colors };
+  const markup = render(rows, colors);
+  // The dev pixel painter keeps the rows, to draw the sprite again from an edit.
+  if (import.meta.env.DEV) return record(markup, rows, colors);
+  return markup;
+}
+export function render(rows: string[], colors: Record<string, string>): string {
+  const pal: Record<string, string> = { ...basePalette, ...colors };
   let rects = "";
   rows.forEach((row, y) =>
     [...row].forEach((c, x) => {
@@ -119,7 +128,7 @@ export const anchors: Record<BaseName, { at: Record<AccessoryPlace, [number, num
 export const blushSprite = (base: BaseName, color: string) => {
   const { y, x } = anchors[base].cheek;
   const line = [...blank].map((_, i) => (x.some((c) => i === c || i === c + 1) ? "r" : ".")).join("");
-  return pix(row(y, line), { r: color });
+  return pix(drawn(row(y, line)), { r: color });
 };
 
 /** An Accessory's art for a Base, with its shift. Undefined for "" or an unknown id. */
@@ -134,7 +143,7 @@ export function accessoryArt(place: AccessoryPlace, id: string, base: BaseName):
  * Accessories seen side-on, for the giver's profile in a Kiss or Hug. Drawn on the cat's profile, facing
  * right like it; `sideAt` shifts them for the other Bases. Every profile shares the eye, so face needs none.
  */
-const sideAccessories: Record<AccessoryPlace, Record<string, string>> = {
+export const sideAccessories: Record<AccessoryPlace, Record<string, string>> = {
   head: {
     "party-hat": pix(row(0, ".........o......", "........oyo.....", ".......oyryo....", "......oyyyyo....", ".....oryyyyro..."), { y: "#ffd34d", r: "#e5484d" }),
     crown: pix(row(1, ".....o.o.o.o....", ".....oyoyoyo....", ".....oyyyyyo....", ".....ooooooo...."), { y: "#ffd34d" }),
@@ -244,7 +253,10 @@ export const profileArt = {
 };
 
 /** Width and height of a sprite, from its markup. */
-export const spriteSize = (markup: string) => ({ w: Number(markup.match(/width="(\d+)"/)![1]), h: Number(markup.match(/height="(\d+)"/)![1]) });
+export const spriteSize = (markup: string) => {
+  if (import.meta.env.DEV) markup = current(markup);
+  return { w: Number(markup.match(/width="(\d+)"/)![1]), h: Number(markup.match(/height="(\d+)"/)![1]) };
+};
 
 /** The Desk top: an iso rectangle, long edge "\" DESK_L and short edge "/" DESK_SHORT, on four legs. */
 function deskRows() {
@@ -271,7 +283,7 @@ function deskRows() {
     const edge = [[-1, 0], [1, 0], [0, -1], [0, 1]].some(([dx, dy]) => !top.has(`${x + dx},${y + dy}`));
     g[y][x] = edge ? "o" : "l";
   }
-  return g.map((r) => r.join(""));
+  return drawn(g.map((r) => r.join("")));
 }
 /** A small flat iso rectangle on the Desk, parallel to its long edge: `l` along it, `w` across. `fill` picks each inside pixel. */
 function isoRect(l: number, w: number, fill: (u: number, v: number, x: number, y: number) => string) {
@@ -287,7 +299,7 @@ function isoRect(l: number, w: number, fill: (u: number, v: number, x: number, y
     }
     rows.push(r);
   }
-  return rows;
+  return drawn(rows);
 }
 /** A monitor standing upright, its screen parallel to the Desk's long edge, on a stand. */
 function isoMonitor() {
@@ -299,7 +311,7 @@ function isoMonitor() {
   const foot = Math.floor(c / 2) + h;
   g[foot][c] = g[foot + 1][c] = "o";
   for (let x = c - 3; x <= c + 3; x++) g[foot + 2 + Math.round((x - c) / 2)][x] = "o";
-  return g.map((r) => r.join("")).filter((r) => r.includes("o") || r.includes("s"));
+  return drawn(g.map((r) => r.join("")).filter((r) => r.includes("o") || r.includes("s")));
 }
 
 /** The Couch: back, seat, arms, two cushions' seams and feet (bottom at row 22). */
@@ -319,7 +331,7 @@ function couchRows() {
   for (let x = 7; x < w - 7; x++) out[11][x] = "o";
   for (const x of [22, 44]) for (let y = 3; y < 11; y++) out[y][x] = "C";
   for (const x of [8, w - 9]) for (let y = 20; y < 23; y++) out[y][x] = "o";
-  return out.map((r) => r.join(""));
+  return drawn(out.map((r) => r.join("")));
 }
 
 // Cold Christmas corners, from the Room themes prototype.
@@ -342,7 +354,7 @@ function xmasTreeRows() {
   }
   for (const r of ["oto", "oto", "oto"]) { const l = line(); [...r].forEach((c, i) => (l[14 + i] = c)); rows.push(l); }
   for (const r of ["oooooooooo", "orrrrrrrro", ".orrrrrro.", ".oooooooo."]) { const l = line(); [...r].forEach((c, i) => (l[10 + i] = c)); rows.push(l); }
-  return rows.map((r) => r.join(""));
+  return drawn(rows.map((r) => r.join("")));
 }
 export const xmasTree = pix(xmasTreeRows(), { G: "#2f7a46", g: "#358a50", y: "#ffd34d", r: "#e5484d", b: "#7fd3f5", t: "#8a5a3b" });
 export const gifts = pix([
@@ -353,6 +365,107 @@ export const gifts = pix([
 
 /** Lofi-night Room furniture. */
 export const furniture = {
+  /** The flag on its side is down; `mailFlag` goes up over it when a Letter has arrived. */
+  mailbox: pix(
+    [
+      "..oooooo..",
+      ".obbbbbbo.",
+      "obbbbbbbbo",
+      "obkkkbbbbo",
+      "obbbbbbbbo",
+      "obbbbbbbbo",
+      "oBBBBBrrro",
+      "oooooooooo",
+      "...owwo...",
+      "...owwo...",
+      "...owwo...",
+      "...oooo...",
+    ],
+    { b: "#5b86b5", B: "#3f6290", w: "#a8754a", r: "#c0443d" },
+  ),
+  /** A small envelope, by the Door while a Letter waits unread. */
+  envelope: pix(["ooooooooo", "ookkkkkoo", "okokkkoko", "okkororko", "okkkkkkko", "ooooooooo"], { k: "#fbf5ef", r: "#e5484d" }),
+  /** The Pantry's crate, by the house wall in the Garden. */
+  pantryCrate: pix([
+    "..oroo.gg...",
+    ".orrroogGoo.",
+    "oooooooooooo",
+    "owwwwwwwwwwo",
+    "oWWWWWWWWWWo",
+    "owwwwoowwwwo",
+    "oWWWWWWWWWWo",
+    "owwwwwwwwwwo",
+    "oooooooooooo",
+  ], { r: "#e5484d", g: "#6fbf4a", G: "#f68a2b", w: "#c99a68", W: "#a8754a" }),
+  /** The Merchant: a snail, facing into the Garden, with a shop under an awning on its shell. */
+  merchant: pix([
+    ".....ooooooooooo............",
+    "....orrrwwwrrrwwo...........",
+    "...orrrwwwrrrwwwro..........",
+    "..orrrwwwrrrwwwrrro.........",
+    "..orrowwwowrrowwwoo.........",
+    "..oooooooooooooooo..........",
+    "...oWkkkkkkkkkkWo...........",
+    "...oWkkykkgkkppWo...........",
+    "...oWkyyykgkpppWo...........",
+    "...oWkyyykggkppWo...........",
+    "..owwwwwwwwwwwwwwo...oooo...",
+    "..oooooooooooooooo..ossssso.",
+    "....ohhhhhhhhhhoo...osssssso",
+    "..oohhHHHHHHHhhhho..ossssmso",
+    ".ohhhHhhhhhhhHHhhho.ossssso.",
+    ".ohhHhhHHHHHhhhHhhhoosssso..",
+    "ohhhHhHhhhhhHhhHhhhossssso..",
+    "ohhhHhHhhHHhHhhHhhhosssso...",
+    "ohhhHhHhhhHhHhhHhhossssso...",
+    ".ohhhHhHHHhhHhHhhosssssso...",
+    "..ohhhHhhhhHhhhhosssssssoo..",
+    "..oooohHHHHhhhoosssssssssso.",
+    ".osssssooooooosssssssssssSo.",
+    "..oSSSSSSSSSSSSSSSSSSSSSoo..",
+  ], { r: "#c0443d", w: "#fbf5ef", W: "#a8754a", k: "#4a3040", y: "#ffd34d", g: "#6fbf4a", p: "#f58fa8", h: "#e8a85c", H: "#a8632c", s: "#c9dc8a", S: "#8fa858", m: "#5a3520" }),
+  /** Its eyestalks, over the head; they nod. */
+  merchantEyes: pix([
+    ".oo.oo.",
+    "owkowko",
+    "owwowwo",
+    ".oo.oo.",
+    ".os.os.",
+    ".os.os.",
+    ".os.os.",
+    ".os.os.",
+  ], { w: "#ffffff", k: "#2e1f2e", s: "#c9dc8a" }),
+  /** What shows where it stops, while it is away. */
+  snailTrail: pix([
+    "...ttt.......ttt....",
+    ".tt...tt...tt...tt.t",
+    "t.......ttt.......t.",
+  ], { t: "#a6cbdc" }),
+  /** The Garden's Campfire, unlit: a ring of stones round stacked logs. */
+  campfire: pix([
+    ".....oo..oo.....",
+    "....olLooLlo....",
+    "..oo.olLLlo.oo..",
+    ".osSo.oLLo.osSo.",
+    ".oSSoolLLLloosSo.",
+    "osSolLloolLloSSo",
+    "osSoooossooooSSo",
+    ".oosSoosSoosSoo.",
+    "...oooooooooo...",
+  ], { l: "#b07b4f", L: "#7c5236", s: "#c3bdb4", S: "#8b8690" }),
+  /** The sign by the Pond, with a fish on it. */
+  pondSign: pix([
+    "oooooooooooo",
+    "owwwwwwwwwwo",
+    "owwkkkkwwkwo",
+    "owkwkkkkkkwo",
+    "owwkkkkwwkwo",
+    "owwwwwwwwwwo",
+    "oooooooooooo",
+    ".....oWo....",
+    ".....oWo....",
+    ".....oWo....",
+  ], { w: "#e3bd86", W: "#8a5f42", k: "#4a6d86" }),
   /** The arcade cabinet in the lower-left: where Members off playing a game stand. */
   arcade: pix(
     [
@@ -364,6 +477,50 @@ export const furniture = {
   desk: pix(deskRows(), { l: "#c98d5c", d: "#8a5a3b" }),
   chair: pix(["..oooo..", ".oddddo.", ".oddddo.", ".oooooo.", ".o....o."], { d: "#8a5a3b" }),
   couch: pix(couchRows(), { c: "#d98c6a", C: "#b56d50" }),
+  // The Door, both sides: the Room's back wall and the house in the Garden.
+  /** The Gate between the Garden and the Farm, the same from both sides. */
+  gate: pix([
+    ".oo..........oo.",
+    "oppo........oppo",
+    "oppo........oppo",
+    "oppoooooooooopPo",
+    "oppwwwwwwwwwwpPo",
+    "oppoowoowoowopPo",
+    "opPowWowWowWopPo",
+    "opPowWowWowWopPo",
+    "opPwwwwwwwwwwpPo",
+    "opPowWowWowWopPo",
+    "opPowWowWoykopPo",
+    "opPowWowWowWopPo",
+    "opPwwwwwwwwwwpPo",
+    "opPoowoowoowopPo",
+    "opPo.oo.oo.oopPo",
+    "oooo........oooo",
+  ], { p: "#a8754a", P: "#7c5236", w: "#e3bd86", W: "#c99a68", y: "#ffd34d" }),
+  door: pix([
+    "ooooooooooooo",
+    "offfffffffffo",
+    "ofooooooooofo",
+    "ofodddddddofo",
+    "ofodcccccdofo",
+    "ofodcwccsdofo",
+    "ofodccccsdofo",
+    "ofodsssssdofo",
+    "ofodddddddofo",
+    "ofodDdDdDdofo",
+    "ofodDdDdDdofo",
+    "ofodDdDdDdofo",
+    "ofodDdDdykofo",
+    "ofodDdDdDdofo",
+    "ofodDdDdDdofo",
+    "ofodDdDdDdofo",
+    "ofodDdDdDdofo",
+    "ofodDdDdDdofo",
+    "ofodDdDdDdofo",
+    "ofodDdDdDdofo",
+    "ofodddddddofo",
+    "ooooooooooooo",
+  ], { f: "#d9b98c", d: "#9a5b3c", D: "#83492f", c: "#8fc4e0", s: "#5f93b8", y: "#ffd34d" }),
   refillMachine: pix([
     "..oooooooooo..", ".obbbbbbbbbbo.", ".obkkkkkkkkbo.", ".obkrkkgkkkbo.", ".obkkkkkkkkbo.", ".obbbbbbbbbbo.", ".obbbbBBbbbbo.",
     ".obbboooobbbo.", ".obbbo..obbbo.", ".obbbo..obbbo.", ".obbbowwobbbo.", ".obbbowwobbbo.", ".obbbooooobbo.", ".obbbbbbbbbbo.",
@@ -382,6 +539,22 @@ export const furniture = {
   ].map((r) => r.padEnd(12, ".")), { g: "#5fae5a", G: "#3d7f3f", t: "#c9724a" }),
   // The Focus Plant's six growth stages, sprout to flowering, on a shelf (see focus-plant.ts).
   focusPlant: focusPlantStages(),
+  // The Collection's book, open on a little stand.
+  book: pix([
+    ".ooo....ooo.",
+    "owwwo..owwwo",
+    "owkkwooWkkwo",
+    "owwwwooWwwwo",
+    "owkkwooWkkwo",
+    "owwwwooWwwwo",
+    "orrrrrrrrrro",
+    "oooooddooooo",
+    "....oddo....",
+    "....oddo....",
+    "....oddo....",
+    "..ooddddoo..",
+    "..oooooooo..",
+  ], { W: "#e6dccb", r: "#b4303c", d: "#8a5a3b" }),
   // The Radio Break Activity's radio: antenna, speaker grille and dial.
   radio: pix([".......o.", "......o..", "ooooooooo", "oRRRRRRRo", "okwkoRwRo", "owkwoRRRo", "okwkoRwRo", "ooooooooo"], { R: "#c9583c" }),
   football: pix(["..ooo..", ".owwwo.", "owkwkwo", "owwkwwo", "owkwkwo", ".owwwo.", "..ooo.."]),
@@ -411,10 +584,49 @@ export const deskProps = {
 };
 
 /**
+ * A birthday: the cake on the Desk, and the bunting strung under its front edge and right end, drawn for the
+ * left-hand Desk over the Desk drawing (a right-hand Desk mirrors both).
+ */
+export const partyArt = {
+  cake: pix(["...y...", "...r...", ".oorooo", "owwwwwo", "opwpwpo", "occccco", "oqqqqqo", ".ooooo."], { y: "#ffd34d", r: "#e5484d", c: "#e2ae6e", q: "#f58fa8" }),
+  banner: pix(bannerRows(), { y: "#ffd34d", r: "#e5484d", u: "#5fb7e5", g: "#5fae5a" }),
+};
+/** Two strings of flags, tied leg to leg just under the Desk top's side. */
+function bannerRows() {
+  const g = Array.from({ length: DESK_H }, () => Array(DESK_W).fill("."));
+  const set = (x: number, y: number, c: string) => g[y]?.[x] !== undefined && (g[y][x] = c);
+  const [left, mid, right] = [iso(0, DESK_SHORT), iso(DESK_L, DESK_SHORT), iso(DESK_L, 0)];
+  let flag = 0;
+  for (const [a, b] of [[left, mid], [mid, right]]) {
+    const at = (x: number) => {
+      const t = (x - a.x) / (b.x - a.x);
+      // 4px under the top's edge, sagging 2px more in the middle.
+      return Math.round(a.y + (b.y - a.y) * t + 4 + 8 * t * (1 - t));
+    };
+    for (let x = Math.ceil(a.x); x <= Math.floor(b.x); x++) set(x, at(x), "o");
+    for (let x = Math.ceil(a.x) + 1; x + 2 < b.x; x += 5) {
+      const c = "ryug"[flag++ % 4];
+      for (let i = 0; i < 3; i++) set(x + i, at(x + i) + 1, c), set(x + i, at(x + i) + 2, c);
+      set(x + 1, at(x + 1) + 3, c);
+    }
+  }
+  return drawn(g.map((r) => r.join("")));
+}
+
+/**
  * Working motions at the Desk (C1): one paw overlay shared by every Base (b is the Base colour), as a 2-frame
  * loop, plus prop frames. Drawn for the left-hand Desk; a right-hand Desk's overlay is mirrored.
  */
+// A Dish on a Desk, by the portions left (1 to 3), seen a little from above. The food takes the Dish's own colour, with some greens.
+const greens = { g: "#5fae57", G: "#3f8a45" };
+export const plateArt = [
+  pix(["..oooooo..", ".obbgGwwo.", "owbbGgwwwo", "owwgwwwwwo", ".owwwwwwo.", "..oooooo.."], greens),
+  pix(["..oooooo..", ".obbgGbbo.", "owbbGgbbwo", "owwgwwgwwo", ".owwwwwwo.", "..oooooo.."], greens),
+  pix(["..oooooo..", ".obbgGbbo.", "owbbGgbbwo", "owwgbbgwwo", ".owwbbwwo.", "..oooooo.."], greens),
+];
+export const emptyPlate = pix(["..oooooo..", ".owwwwwwo.", "owwwwwwwwo", "owwwwwwwwo", ".owwwwwwo.", "..oooooo.."]);
 export const motionArt = {
+  spoon: pix([".obbo.", "obwbbo", "osssso", ".osso.", ".so...", "so...."], { s: "#dfe8f0" }),
   // Facing right, toward the Desk (mirrored on a right-hand Desk): one paw forward, then the other.
   /** One paw, wrist on the left. The scene draws two (far and near) in a 5x4 box; CSS bobs them out of step (see .wrist in style.css). */
   paw: pix(["bbbo", "ooo."]),
@@ -427,6 +639,12 @@ export const motionArt = {
 };
 
 export const icons = {
+  // The music button's beamed eighth notes, 12x15, and what is drawn over them on the same grid: a strike for off,
+  // three dots for loading, a "!" for a track that didn't load.
+  notes: pix(["........bbbb", ".....bbbbbbb", "...bbbbbbbbb", "...bbbbbb..b", "...bbb.....b", "...b.......b", "...b.......b", "...b.......b", "...b.......b", "...b.......b", ".bbb.....bbb", "bbbb....bbbb", "bbbb....bbbb", ".bb......bb.", "............"]),
+  notesStrike: pix(["..........bb", ".........bb.", ".........bb.", "........bb..", ".......bb...", ".......bb...", "......bb....", ".....bb.....", ".....bb.....", "....bb......", "....bb......", "...bb.......", "..bb........", "..bb........", ".bb........."]),
+  notesDots: pix(["............", "............", "............", "............", "............", "............", "............", ".....b.b.b..", "............", "............", "............", "............", "............", "............", "............"]),
+  notesFail: pix(["............", "............", "............", "............", "............", ".....rr.....", ".....rr.....", ".....rr.....", ".....rr.....", "............", ".....rr.....", ".....rr.....", "............", "............", "............"], { r: "#e5484d" }),
   // A small phone, 4x6: screen and a chin.
   phone: pix(["oooo", "osso", "osso", "osso", "oooo", "oooo"], { s: "#8fd3ff" }),
   // A desktop, 11x7: monitor on a stand, and a CPU tower with a power light.

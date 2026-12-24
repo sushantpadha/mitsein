@@ -59,7 +59,11 @@ h1, h2 { font-size: var(--fs); margin: 0.6em 0; }
   cursor: pointer;
   text-decoration: none;
   display: inline-block;
+  max-width: 100%;
+  overflow-wrap: break-word;
 }
+/* A Member's name or a Room's can be longer than its button. */
+.follow, .timer-row > .btn, .break-banner > .btn, .chat-tab, .room-list .btn { overflow-wrap: anywhere; }
 .btn:hover { border-image-source: var(--pf-btn-hover); }
 .btn:active, .btn[aria-pressed="true"], .btn.on { border-image-source: var(--pf-btn-down); padding: calc(2px + var(--px)) 6px calc(2px - var(--px)); }
 .btn.primary { color: var(--paper); border-image-source: var(--pf-btn-ink); }
@@ -82,7 +86,9 @@ h1, h2 { font-size: var(--fs); margin: 0.6em 0; }
   border-image: var(--pf-inset) 3 fill / calc(3 * var(--px)) stretch;
   padding: 2px;
   min-width: 0;
+  max-width: 100%;
   flex: 1;
+  text-overflow: ellipsis;
 }
 .input::placeholder { color: var(--ink-soft); }
 /* Virtual Actions are stickers: the icon with a die-cut paper edge and a 1 px drop. --sp is one icon pixel. */
@@ -98,7 +104,7 @@ h1, h2 { font-size: var(--fs); margin: 0.6em 0; }
 .room-list { list-style: none; padding: 0; display: grid; gap: 6px; }
 
 /* Room screen: Compact by default, Wide from 600px. */
-.room-screen { height: 100%; display: flex; flex-direction: column; }
+.room-screen { position: relative; height: 100%; display: flex; flex-direction: column; }
 /* The top bar is wood (stone in the Stone panel theme). */
 .room-header { display: flex; align-items: center; gap: 8px; padding: 2px 4px; order: 0; color: var(--on-dark); border: calc(3 * var(--px)) solid transparent; border-image: var(--pf-wood) 3 fill / calc(3 * var(--px)) stretch; }
 .room-name { flex: 1; font-size: var(--fs); margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -110,6 +116,13 @@ h1, h2 { font-size: var(--fs); margin: 0.6em 0; }
 .scene-scroll { display: grid; overflow: auto; }
 .scene-box { width: var(--scene-w); height: var(--scene-h); margin: auto; }
 .panel { order: 3; max-height: 42dvh; overflow-y: auto; margin: 0 8px 6px; }
+.folded .panel { display: none; }
+.folded.steady .scene-box { margin-top: 0; }
+.tabs { flex: 1; display: flex; }
+.tab.fold { flex: none; min-width: 44px; display: grid; place-items: center; }
+/* A pixel chevron: down to fold, up to open. */
+.chevron { width: 10px; height: 6px; background: currentColor; clip-path: polygon(0 0, 20% 0, 20% 20%, 40% 20%, 40% 50%, 60% 50%, 60% 20%, 80% 20%, 80% 0, 100% 0, 100% 40%, 80% 40%, 80% 70%, 60% 70%, 60% 100%, 40% 100%, 40% 70%, 20% 70%, 20% 40%, 0 40%); }
+.folded .chevron { rotate: 180deg; }
 .tabbar { order: 4; display: flex; border-top: var(--px) solid var(--frame); padding-bottom: env(safe-area-inset-bottom); }
 .tab {
   flex: 1;
@@ -124,7 +137,7 @@ h1, h2 { font-size: var(--fs); margin: 0.6em 0; }
 @media (min-width: 600px) {
   .room-screen {
     display: grid;
-    grid-template-columns: 1fr minmax(min(50vw, calc(18.75 * var(--fs))), min(50vw, calc(22.5 * var(--fs))));
+    grid-template-columns: minmax(0, 1fr) minmax(min(50vw, calc(18.75 * var(--fs))), min(50vw, calc(22.5 * var(--fs))));
     grid-template-rows: auto 1fr;
     grid-template-areas: "header side" "stage side";
   }
@@ -134,24 +147,39 @@ h1, h2 { font-size: var(--fs); margin: 0.6em 0; }
   .strip { order: 0; flex-direction: column; overflow: visible; padding: 0; }
   .tabbar { order: 1; border: var(--px) solid var(--frame); }
   .panel { order: 2; flex: 1; max-height: none; margin: 0; }
+  /* Folded on a wide screen: only the tabs are left, down the side. */
+  .chevron { rotate: -90deg; }
+  .folded .chevron { rotate: 90deg; }
+  .room-screen.folded { grid-template-columns: minmax(0, 1fr) auto; }
+  .folded .strip { display: none; }
+  .folded .tabbar, .folded .tabs { flex-direction: column; flex: none; }
+  .folded .tab { padding: 12px 8px; }
+  .folded .tab.fold { order: -1; min-height: 44px; }
 }
 
 /* Panels */
-.panel-stack { display: grid; gap: 14px; }
+.panel-stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.panel-section { overflow-wrap: break-word; container-type: inline-size; }
+.panel-section .row > .muted { overflow-wrap: anywhere; }
 .panel-section h2 { font-size: var(--fs); margin: 0 0 8px; color: var(--ink); }
 .panel-section .row { margin-bottom: 8px; gap: 6px; }
-.panel-section .btn { white-space: nowrap; }
 .label { color: var(--ink-soft); min-width: 3.5em; }
 /* Rows of only buttons (a label aside) lay out in equal columns, so wrapped lines line up. */
-.panel-section .row:not(:has(> :not(.btn.small, .label))) { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(8.75 * var(--fs)), 1fr)); }
-.panel-section .row:not(:has(> :not(.btn.small, .label))):has(> .label) { grid-template-columns: repeat(auto-fill, minmax(calc(5.25 * var(--fs)), 1fr)); }
-/* A label too long for its cell (Play minigames) wraps instead of spilling out. */
-.panel-section .row:not(:has(> :not(.btn.small, .label))) > .btn.small { overflow-wrap: anywhere; }
+/* Minimums are also in ch: the wide pixel fonts need more room than their size says, so words don't break. */
+.panel-section .row:not(:has(> :not(.btn.small, .label))) { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, max(8.75 * var(--fs), 10ch + 24px)), 1fr)); }
+.panel-section .row:not(:has(> :not(.btn.small, .label))):has(> .label) { grid-template-columns: repeat(auto-fill, minmax(min(100%, max(5.25 * var(--fs), 9ch + 20px)), 1fr)); }
 .panel-section .row.row.row.row:has(.swatch) { grid-template-columns: repeat(auto-fill, 30px); }
-.panel-section .row.row.row.row:is([aria-label="Room theme"], [aria-label="Physical"]) { grid-template-columns: 1fr 1fr; }
+/* Two columns, or one where a word needs it. Each font button is in its own font, so it takes its width from the text size. */
+.panel-section .row.row.row.row:is([aria-label="Room theme"], [aria-label="Physical"]) { grid-template-columns: repeat(auto-fit, minmax(min(100%, max(40%, 9ch + 24px)), 1fr)); }
+.panel-section .row.row.row.row[aria-label="Font"] { grid-template-columns: repeat(auto-fit, minmax(min(100%, max(40%, 6.5 * var(--fs) + 20px)), 1fr)); }
 /* A labelled row: the label sits in a gutter that grows with the text size, level with the first line. */
-.panel-section .row:has(> .label) { position: relative; padding-left: calc(3.5 * var(--fs) + 4px); }
-.panel-section .row > .label { position: absolute; left: 0; top: 0; width: calc(3.5 * var(--fs)); min-height: 22px; display: flex; align-items: center; line-height: 1.1; }
+.panel-section .row:has(> .label) { position: relative; padding-left: calc(max(3.5 * var(--fs), 7ch) + 4px); }
+.panel-section .row > .label { position: absolute; left: 0; top: 0; width: max(3.5 * var(--fs), 7ch); min-height: 22px; display: flex; align-items: center; line-height: 1.1; }
+/* Too narrow for the gutter and a word beside it: the label takes its own line. */
+@container (max-width: 24ch) {
+  .panel-section .row:has(> .label) { padding-left: 0; }
+  .panel-section .row > .label { position: static; grid-column: 1 / -1; width: auto; min-height: 0; }
+}
 .choice { text-transform: capitalize; }
 .choice:is([data-font], [aria-label="Text size"] *) { text-transform: none; }
 .swatch { display: inline-block; width: 12px; height: 12px; border: 1px solid var(--ink); vertical-align: middle; }
@@ -169,20 +197,59 @@ h1, h2 { font-size: var(--fs); margin: 0.6em 0; }
   font-size: 4px;
 }
 .scene svg { display: block; }
+/* One scene shows at a time: what is in the other one is gone, for screen readers and the keyboard too. */
+.scene[data-view="garden"] > :not([data-in="garden"], [data-in="both"], .floor-mark),
+.scene[data-view="farm"] > :not([data-in="farm"], [data-in="both"], .floor-mark),
+.scene[data-view="room"] > :is([data-in="garden"], [data-in="farm"]) { display: none !important; }
+/* The grass, should the Garden's or the Farm's drawing not load. */
+.scene:is([data-view="garden"], [data-view="farm"]) { background: #6f9e4a; }
+/* Who is outside, by the Door. */
+.door-sign { position: absolute; transform: translate(-50%, -100%); display: grid; justify-items: center; font-size: 4px; line-height: 5px; white-space: nowrap; pointer-events: none; z-index: 2; }
+.door-sign span { max-width: 44px; overflow: hidden; text-overflow: ellipsis; padding: 0 1px; background: var(--frame); color: var(--member, var(--on-dark)); }
 .bg, .prop, .desk, .chair, .football { position: absolute; }
-.snow { background: radial-gradient(circle, #fff 0.5px, transparent 0.7px) 0 0/9px 9px, radial-gradient(circle, rgba(255,255,255,.8) 0.4px, transparent 0.6px) 4px 6px/13px 13px; animation: snow 7s linear infinite; }
-@keyframes snow { to { background-position: 9px 18px, 17px 32px; } }
+/* The weather outside (weather-view.ts). Particles are few, still with reduced motion and gone while the page is hidden. */
+.wx { overflow: hidden; pointer-events: none; }
+.wx i { position: absolute; display: block; }
+.wx-veil { inset: 0; }
+.wx-cloud { border-radius: 4px; }
+.wx-cloud::before { content: ""; position: absolute; left: 22%; bottom: 40%; width: 45%; height: 100%; border-radius: 50%; background: inherit; }
+.wx-cloud.drift { animation: wx-drift var(--t) linear var(--d) infinite; }
+.wx-p { left: var(--x); top: 0; animation: wx-fall var(--t) linear var(--d) infinite; }
+.wx-drop { width: .6px; height: 3px; background: #cfe4ff; opacity: .85; rotate: 12deg; }
+.wx-flake { width: 1.4px; height: 1.4px; border-radius: 50%; background: #fff; }
+.wx-gust, .wx-leaf { left: 0; top: var(--y); animation-name: wx-blow; }
+.wx-gust { width: 7px; height: .7px; background: rgba(255,255,255,.75); border-radius: 1px; }
+.wx-leaf { width: 2px; height: 1.4px; border-radius: 50% 0; }
+@keyframes wx-fall { from { transform: translate(0, -4px); } to { transform: translate(var(--dx), var(--fall)); } }
+@keyframes wx-blow { from { transform: translate(-8px, 0); } 50% { transform: translate(calc(var(--across) / 2), 2px); } to { transform: translate(var(--across), -1px); } }
+@keyframes wx-drift { from { transform: translateX(var(--from)); } to { transform: translateX(var(--to)); } }
+@media (prefers-reduced-motion: reduce) {
+  .wx-p { top: var(--y); left: var(--x); animation: none; }
+  .wx-cloud.drift { animation: none; }
+}
+html.page-hidden .wx-p { display: none; }
+html.page-hidden .wx-cloud { animation: none; }
 .wave { background: repeating-linear-gradient(90deg, #f4fbfb 0 9px, rgba(244,251,251,.6) 9px 12px, #f4fbfb 12px 20px); opacity: 0; animation: wave 7.4s ease-in-out infinite; }
 @keyframes wave { 0%, 55% { transform: translateY(0); opacity: 0; } 65% { opacity: .9; } 82% { transform: translateY(5px); opacity: .7; } 100% { transform: translateY(6px); opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .snow, .wave { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .wave { animation: none; } }
 .office-sign { display: flex; flex-direction: column; align-items: center; color: #f4ead2; font-family: monospace; line-height: 1; pointer-events: none; }
 .office-sign b { font-size: 6px; letter-spacing: .3px; }
 .office-sign span { font-size: 3px; margin-top: 2px; opacity: .8; }
 /* Mirroring is on these boxes, never on .character (see the handoff traps). */
 .mirror { transform: scaleX(-1); }
 .desk { width: 57px; height: 38px; }
+.desk > .birthday-banner { left: 0; top: 0; }
+/* Taps go through to the Desk and the Mug beside it. */
+.desk > :is(.birthday-banner, .cake) { pointer-events: none; }
 .desk-top { position: absolute; inset: 0; padding: 0; border: 0; background: none; cursor: pointer; display: block; }
 .desk-top > .desk-art { position: absolute; left: 0; top: 0; }
+/* Only the Desk's painted pixels catch taps, so the floor around it can be walked to. */
+.desk-top { pointer-events: none; }
+.desk-top rect { pointer-events: visiblePainted; }
+/* Where a floor tap landed: a ring at the Character's feet-to-be, gone by itself. */
+.floor-mark { position: absolute; width: 10px; height: 5px; margin: -2.5px 0 0 -5px; box-sizing: border-box; border: 1px solid #fff; border-radius: 50%; box-shadow: 0 0 0 0.5px #0008; pointer-events: none; z-index: 1; animation: floor-mark 0.9s ease-out forwards; }
+@keyframes floor-mark { 0% { scale: 1.4; } 30% { scale: 1; } 70% { opacity: 1; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .floor-mark { animation-name: fade; } }
 .scene button:focus-visible { outline: 1px solid var(--accent); outline-offset: 0; }
 /* My own Desk: a glowing rug under my chair, while I sit there (not on Breaks). */
 .chair.mine:not(.empty)::before {
@@ -349,6 +416,10 @@ h1, h2 { font-size: var(--fs); margin: 0.6em 0; }
 /* Water Bottles: same idea, a fill from --level. */
 .bottle { position: absolute; width: 4px; height: 8px; padding: 0; border: 0; background: none; cursor: pointer; }
 .tappable { cursor: pointer; }
+.tappable[aria-disabled="true"] { cursor: default; }
+/* A tap on the Couch falls through to the floor, which picks between it and the Football or Radio on its drawing.
+   It catches clicks only for the Layout Editor's notes and painter. */
+.scene:not([data-picking]) [data-thing="couch"] { pointer-events: none; }
 .bottle-sprite { position: relative; display: inline-block; width: 4px; height: 8px; }
 .bottle-sprite svg { position: absolute; inset: 0; }
 .bottle-sprite::before { content: ""; position: absolute; left: 1px; top: 2px; width: 2px; height: 5px; background: #d4f3ff; opacity: 0.5; }
@@ -363,7 +434,6 @@ h1, h2 { font-size: var(--fs); margin: 0.6em 0; }
 
 /* The Football: rolls to where it was kicked. */
 .football { width: 7px; height: 7px; padding: 0; border: 0; background: none; cursor: pointer; }
-.football:disabled { cursor: default; }
 .football.rolling svg { animation: spin 0.9s steps(8); }
 @keyframes spin { to { transform: rotate(360deg); } }
 
@@ -388,7 +458,7 @@ h1, h2 { font-size: var(--fs); margin: 0.6em 0; }
 .chip-name { color: var(--member, var(--ink)); }
 .portrait { width: 32px; height: 32px; flex: none; }
 .portrait .character { transform: scale(2); transform-origin: 0 0; }
-.chip-body { display: grid; gap: 2px; min-width: 0; flex: 1; }
+.chip-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; min-width: 0; flex: 1; }
 .chip-top { display: flex; gap: 4px; align-items: center; justify-content: space-between; }
 .chip-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chip-device svg { zoom: 2; }
@@ -412,10 +482,7 @@ h1, h2 { font-size: var(--fs); margin: 0.6em 0; }
 
 /* Actions: bubbles over receivers, projectiles, pops. */
 .stage { position: relative; }
-.overlay { position: absolute; left: 8px; right: 8px; top: 8px; display: grid; justify-items: center; pointer-events: none; z-index: 5; }
-.overlay > * { pointer-events: auto; max-width: 440px; width: 100%; max-height: 70dvh; overflow-y: auto; }
 .card p { margin: 0 0 6px; }
-.card h2 { color: var(--ink); margin-top: 0; }
 .card .icon { --sp: 1px; }
 .inbox-list { list-style: none; padding: 0; margin: 0 0 8px; display: grid; gap: 10px; }
 .inbox-list > li { border-left: calc(2 * var(--px)) solid var(--member, transparent); padding-left: 6px; }
@@ -467,7 +534,8 @@ button.bubble { cursor: pointer; box-shadow: 0 0 0 1px var(--accent); }
 .marshmallow[hidden] { display: none; }
 
 /* Send tab */
-.action-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 12px; }
+/* Three across, fewer where "Marshmallow" needs it. */
+.action-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, max(28%, 11ch + 12px)), 1fr)); gap: 6px; margin-bottom: 12px; }
 /* Send tab stickers: no plank, the sticker lifts on hover and presses flat. */
 .btn.action { display: grid; justify-items: center; gap: 4px; padding: 6px 4px; border: 0; border-image: none; --sp: 2px; }
 .btn.action:active { padding: 6px 4px; }
@@ -484,8 +552,12 @@ button.bubble { cursor: pointer; box-shadow: 0 0 0 1px var(--accent); }
 /* Breaks and Refill trips: Characters walk (or fade, with reduced motion). */
 .character-btn { transition: opacity 0.4s; }
 .character-btn.fading { opacity: 0; }
+/* As quick as the Door's fade frames; reduced motion keeps the slower fade. */
+@media (prefers-reduced-motion: no-preference) { .character-btn { transition-duration: 0.2s; } }
 .character-btn.on-break .name-tag { color: var(--break); }
 .panel-section label { display: inline-flex; gap: 4px; align-items: center; }
+/* A whole row, so its input shrinks with the panel. */
+.panel-section label.row { display: flex; }
 .input.num { width: 4.5em; flex: none; }
 .timer-status.phase-focus::before, .timer-status.phase-break::before { content: "■ "; }
 .timer-status.phase-focus::before { color: var(--focus); }
@@ -519,6 +591,28 @@ button.bubble { cursor: pointer; box-shadow: 0 0 0 1px var(--accent); }
 .carry > * { display: block; }
 .face-left .carry { left: auto; right: 10px; }
 .face-left .carry > * { transform: scaleX(-1); }
+/* A served Dish: on the Desk, and carried over in the paws. */
+.dish { width: 10px; height: 6px; padding: 0; border: 0; background: none; cursor: pointer; }
+/* A taller tap on touch, downward only: the monitor is just above. */
+@media (pointer: coarse) { .dish::after { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 9px; } }
+.dish[hidden] { display: none; }
+.plate, .plate svg { display: block; }
+/* Held out in front, past the body, so it reads as a plate and not as clothing. */
+.carry.carry-dish { left: 9px; top: 6px; }
+.face-left .carry.carry-dish { left: auto; right: 9px; }
+/* A bite, 3 s (see `motions`): the paws lift the plate off the Desk to the chest, a spoonful goes up to the mouth (BITE_AT), and the plate goes back. */
+.dish.lifted { opacity: 0; }
+.held-dish, .paws.lifting { animation: plate-lift 3s steps(4) both; }
+@keyframes plate-lift { 0%, 94%, 100% { translate: var(--dx) var(--dy); } 13%, 80% { translate: 0 0; } }
+.held-dish > .plate + .plate { position: absolute; left: 0; top: 0; }
+.held-dish > .plate:first-child { animation: plate-swap 3s step-end both; }
+.held-dish > .plate + .plate { animation: plate-less 3s step-end both; }
+@keyframes plate-swap { 0% { visibility: visible; } 15%, 100% { visibility: hidden; } }
+@keyframes plate-less { 0% { visibility: hidden; } 15%, 100% { visibility: visible; } }
+.held-dish > .spoon { position: absolute; left: 1px; top: -5px; animation: spoonful 3s steps(3) both; }
+@keyframes spoonful { 0%, 14.9% { translate: 2px 5px; visibility: hidden; } 15% { translate: 2px 5px; visibility: visible; } 26%, 50% { translate: 0 0; visibility: visible; } 62% { translate: 2px 5px; visibility: visible; } 62.1%, 100% { translate: 2px 5px; visibility: hidden; } }
+.character.eating > .body { transform-origin: 50% 100%; animation: eating 1.2s steps(3) 0.6s; }
+@keyframes eating { 20%, 80% { rotate: calc(var(--dir, 1) * -12deg); translate: 0 -1px; } }
 /* Side-on at the machine or sipping: up at the mouth. */
 .carry.to-mouth { top: 5px; left: 12px; }
 .face-left .carry.to-mouth { left: auto; right: 12px; }
@@ -545,7 +639,6 @@ button.bubble { cursor: pointer; box-shadow: 0 0 0 1px var(--accent); }
 /* Touch: bigger tap targets, and choice columns wide enough for the longest label. */
 @media (pointer: coarse) {
   .panel-section .btn.small { min-height: 36px; }
-  .panel-section .row:not(:has(> :not(.btn.small, .label))):has(> .label) { grid-template-columns: repeat(auto-fill, minmax(calc(5.25 * var(--fs)), 1fr)); }
   .panel-section .row > .label { min-height: 36px; }
 }
 
@@ -564,21 +657,40 @@ button.bubble { cursor: pointer; box-shadow: 0 0 0 1px var(--accent); }
 .home-end { display: grid; justify-items: center; gap: 8px; text-align: center; }
 .home-end p { margin: 0; }
 
-.sound-list { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 8px; }
-.sound-row { display: grid; grid-template-columns: 1fr 30px; gap: 4px; }
+.sound-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20ch), 1fr)); gap: 4px 8px; }
+.sound-row { display: grid; grid-template-columns: minmax(0, 1fr) 30px; gap: 4px; }
 
-/* The Drink choice, popped out beside the coffee machine. */
+/* Popups (popup.ts): an attached bubble with a wedge, and a detached modal, over the whole Room screen but under the
+   game screens and the ⚙ sheet. */
 .scene-box { position: relative; }
-.drink-pop { position: absolute; z-index: 6; display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 6px; border: calc(var(--panel-slice) * var(--px)) solid transparent; border-image: var(--pf-panel) var(--panel-slice) fill / calc(var(--panel-slice) * var(--px)) stretch; }
-.drink-pop[hidden] { display: none; }
-.drink-pop .refill-same { grid-column: 1 / -1; }
-.drink-pop.arcade-pop { grid-template-columns: 1fr; }
+.popups { position: absolute; inset: 0; z-index: 20; pointer-events: none; }
+.popups > * { pointer-events: auto; }
+.popup-backdrop { position: absolute; inset: 0; }
+.popup-backdrop.dim { background: var(--frame); opacity: 0.6; }
+.popup { position: absolute; width: max-content; display: flex; flex-direction: column; margin: 0; padding: 2px; max-width: calc(100% - 8px); max-height: calc(100% - 8px); }
+.popup-bubble { max-width: min(440px, 100% - 8px); }
+.popup-modal { inset: 0; margin: auto; width: fit-content; height: fit-content; min-width: min(260px, 100% - 16px); max-width: min(440px, 100% - 16px); max-height: calc(100% - 16px); }
+/* The quiet card: at the top of the stage, clear of the Break offers at the bottom, under the game screens. */
+.popup-quiet.popup-modal { inset: 8px 8px auto; margin: 0 auto; z-index: 5; max-height: calc(100% - 64px); }
+.popup-scroll { min-height: 0; overflow-y: auto; padding: 4px; }
+.popup-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.popup-title { margin: 0; min-width: 0; color: var(--ink); }
+.popup-bubble .popup-title { color: var(--ink-soft); }
+.popup-close { flex: none; }
+.popup-wedge { position: absolute; pointer-events: none; }
+.popup-wedge .edge { fill: var(--frame); }
+.popup-wedge .fill { fill: var(--paper); }
+:root[data-panels="stardew"] .popup-wedge .fill { fill: var(--wood); }
+/* Two drinks across, one where the popup is too narrow for two words. */
+.drink-choice { width: calc(24ch + 16px); max-width: 100%; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8ch + 8px), 1fr)); gap: 4px; }
+.drink-choice .refill-same, .drink-choice .drink-group { grid-column: 1 / -1; }
+.drink-choice .drink-group { color: var(--ink-soft); }
+.popup-list { display: grid; gap: 4px; }
 .arcade-game { display: flex; align-items: center; gap: 6px; }
 .arcade-scores { color: var(--ink-soft); }
 .arcade-scores p { margin: 2px 0; }
 .arcade-icon { line-height: 0; }
 .arcade-icon svg { width: 14px; height: 14px; image-rendering: pixelated; }
-.drink-pop .drink-group { grid-column: 1 / -1; color: var(--ink-soft); }
 
 /* ⚙ settings sheet: bottom sheet on narrow screens, side drawer on wide ones. */
 .sheet { position: fixed; inset: 0; z-index: 50; display: flex; align-items: flex-end; }
@@ -591,7 +703,7 @@ button.bubble { cursor: pointer; box-shadow: 0 0 0 1px var(--accent); }
 .sheet-body { overflow-y: auto; overflow-x: hidden; }
 @media (min-width: 600px) {
   .sheet { justify-content: flex-end; align-items: stretch; }
-  .sheet-card { width: min(100vw, max(380px, 50vw), calc(23.75 * var(--fs))); max-height: none; height: 100%; }
+  .sheet-card { width: min(100vw, max(380px, 50vw), max(380px, 23.75 * var(--fs), 34ch)); max-height: none; height: 100%; }
 }
 .divider { border: 0; border-top: var(--px) solid var(--paper-lo); margin: 10px 0; }
 .advanced > summary { cursor: pointer; color: var(--ink-soft); margin: 4px 0 8px; }
@@ -680,6 +792,27 @@ button.bubble { cursor: pointer; box-shadow: 0 0 0 1px var(--accent); }
 .alert-choices legend { padding: 0; margin-bottom: 4px; color: var(--ink-soft); }
 .alert-choices .check { display: flex; gap: 6px; align-items: center; }
 
+/* The "?" guide. */
+.guide { max-width: 56ch; }
+.guide h3 { font-size: var(--fs); margin: 14px 0 4px; }
+.guide p { margin: 0 0 6px; }
+.guide ul { margin: 0 0 8px; padding-left: 18px; display: grid; gap: 6px; }
+.guide details { border-top: var(--px) solid var(--frame); }
+.guide summary { padding: 10px 2px; cursor: pointer; }
+
+/* Play or pause the music, in the corner of the Room and in the radio's bubble. */
+.play-music { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.play-music:not(.wide) { position: absolute; right: 6px; bottom: 6px; z-index: 4; width: 40px; height: 40px; }
+.play-music.on { color: var(--accent); }
+/* The beamed notes, two screen pixels to one of its own, with a mark for off, loading or failed. */
+.notes { position: relative; display: block; flex: none; width: 24px; height: 30px; }
+.notes > svg { position: absolute; left: 0; top: 0; width: 24px; height: 30px; }
+.play-music.wide .notes { margin-block: calc((var(--lh) - 30px) / 2); }
+.play-music.off .notes > svg:first-child { opacity: 0.4; }
+.play-music.loading .notes { animation: notes-pulse 1s ease-in-out infinite; }
+@keyframes notes-pulse { 50% { opacity: 0.35; } }
+@media (prefers-reduced-motion: reduce) { .play-music.loading .notes { animation: none; } }
+
 /* The radio bobs to the beat while anyone listens. */
 [data-name="radio"].playing > svg { animation: radio-bob 0.6s steps(2) infinite; }
 @keyframes radio-bob { 50% { transform: translateY(-1px); } }
@@ -689,3 +822,274 @@ button.bubble { cursor: pointer; box-shadow: 0 0 0 1px var(--accent); }
 .light-dawn { background: var(--light-dawn); }
 .light-dusk { background: var(--light-dusk); mix-blend-mode: soft-light; }
 .light-night { background: var(--light-night); mix-blend-mode: multiply; }
+
+/* The Garden's Plots: a button over the soil, with its crop standing in it, and the Pantry's crate. */
+.plot, .pantry-crate { position: absolute; margin: 0; padding: 0; border: 0; border-radius: 2px; background: none; box-shadow: none; line-height: 0; cursor: pointer; overflow: visible; }
+.mailbox, .door-letter { position: absolute; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; line-height: 0; cursor: pointer; overflow: visible; }
+.door-letter { display: flex; align-items: center; justify-content: center; }
+.letters fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+/* The Merchant: it slides in as it fades up, and nods now and then. */
+.merchant { position: absolute; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; line-height: 0; cursor: pointer; overflow: visible; }
+.merchant > span { position: absolute; left: 0; bottom: 0; }
+.merchant svg { display: block; }
+.merchant-snail { opacity: 0; visibility: hidden; translate: -8px 0; pointer-events: none; }
+.merchant.here .merchant-snail { opacity: 1; visibility: visible; translate: none; pointer-events: auto; }
+.merchant.here .merchant-trail { opacity: 0; }
+.merchant.snow .merchant-trail { filter: brightness(.6) saturate(1.6); }
+.merchant-eyes { position: absolute; right: 0; top: 4px; animation: merchant-nod 4s steps(1) infinite; }
+@keyframes merchant-nod { 0%, 70% { translate: 0 0; } 75%, 90% { translate: 0 1px; } }
+@media (prefers-reduced-motion: no-preference) {
+  .merchant-snail { transition: opacity 1s, translate 1.6s ease-out, visibility 1.6s; }
+  .merchant-trail { transition: opacity 1s; }
+}
+@media (prefers-reduced-motion: reduce) { .merchant-eyes { animation: none; } }
+.merchant-shop { width: 100vw; max-width: 100%; }
+.merchant-shop p { margin: 4px 0; }
+.offer { border-top: 2px solid var(--ink-soft); padding: 6px 0; }
+.offer .plot-head { display: flex; align-items: center; gap: 8px; }
+.offer-actions { display: flex; flex-wrap: wrap; gap: 4px; }
+.offer-choice { margin-top: 4px; }
+.mailbox .mail-flag { position: absolute; display: none; left: 8px; top: -3px; }
+.mailbox.flag .mail-flag { display: block; }
+.letters { width: min(34ch, 100%); }
+.letters p { margin: 4px 0; }
+.letters h3 { margin: 8px 0 2px; font-size: inherit; }
+.letters ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.letters ul .btn { width: 100%; text-align: left; }
+.letters label { display: grid; gap: 2px; margin-bottom: 4px; }
+.letters textarea, .letters select { width: 100%; max-width: 100%; box-sizing: border-box; font: inherit; }
+.letters textarea { resize: vertical; }
+.letter-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.letter-item { display: flex; align-items: center; gap: 8px; }
+.plot.wet { background: rgba(38, 22, 40, 0.24); border-radius: 4px; }
+.plot-crop { position: absolute; left: 0; right: 0; bottom: 2px; display: flex; justify-content: center; align-items: flex-end; }
+.plot-crop svg { flex: none; }
+/* Ripe: two small glints that come and go, slowly. */
+.glint { position: absolute; left: 0; top: -1px; width: 1px; height: 1px; background: #fff; box-shadow: 1px 0 #fff3a8, -1px 0 #fff3a8, 0 1px #fff3a8, 0 -1px #fff3a8; animation: glint 3s steps(3) infinite; opacity: 0; }
+.glint + .glint { left: auto; right: 1px; top: 5px; animation-delay: 1.5s; }
+@keyframes glint { 15%, 35% { opacity: 1; } 55%, 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .glint { animation: none; opacity: 1; } }
+/* What was just done: water falls, earth puffs up, the harvest rises. */
+.plot-fx { position: absolute; left: 50%; bottom: 4px; pointer-events: none; }
+.plot-fx i { position: absolute; width: 2px; height: 2px; opacity: 0; }
+.plot-fx i:nth-child(1) { left: -5px; }
+.plot-fx i:nth-child(3) { left: 4px; }
+.fx-water i { bottom: 10px; height: 3px; background: #9fdcf5; animation: drop 0.6s ease-in 2; }
+.fx-plant i { bottom: 0; background: #d3a679; animation: puff 0.6s ease-out 2; }
+.fx-harvest { animation: rise 1.4s ease-out forwards; }
+.fx-harvest svg { position: absolute; left: -6px; bottom: 6px; }
+@keyframes drop { 0% { opacity: 1; translate: 0 0; } 100% { opacity: 1; translate: 0 9px; } }
+@keyframes puff { 0% { opacity: 1; translate: 0 0; } 100% { opacity: 0; translate: 0 -7px; } }
+@keyframes rise { 0% { translate: 0 0; } 70% { opacity: 1; translate: 0 -10px; } 100% { opacity: 0; translate: 0 -13px; } }
+@media (prefers-reduced-motion: reduce) { .plot-fx i { animation: none; opacity: 1; bottom: 6px; } .fx-harvest { animation: none; } }
+/* The Farm's animals: they amble with the clock (see farm/herd.ts), and hop or lean for whoever is with them. */
+.animal { position: absolute; margin: 0; padding: 0; border: 0; border-radius: 2px; background: none; box-shadow: none; line-height: 0; cursor: pointer; overflow: visible; }
+.animal .pose { position: absolute; left: 0; right: 0; bottom: 0; display: flex; justify-content: center; transform-origin: 50% 100%; }
+.animal .pose svg { flex: none; }
+.animal.left .pose svg { scale: -1 1; }
+.animal-fx { position: absolute; left: 50%; top: 0; pointer-events: none; }
+.animal-fx i { position: absolute; left: -3px; bottom: 1px; }
+.fx-give { animation: rise 1.4s ease-out forwards; }
+.fx-give svg { position: absolute; left: -5px; bottom: 0; }
+.animal-gift { position: absolute; line-height: 0; cursor: pointer; }
+.animal-gift[hidden] { display: none; }
+.fx-pet i { opacity: 0; animation: animal-heart 1.3s ease-out; }
+.fx-pet i:nth-child(1) { left: -10px; }
+.fx-pet i:nth-child(3) { left: 4px; }
+.fx-play i { left: -14px; bottom: -14px; }
+.animal.left .fx-play i { left: 9px; }
+@keyframes animal-heart { 0% { opacity: 0; translate: 0 2px; } 25% { opacity: 1; } 100% { opacity: 0; translate: 0 -10px; } }
+@media (prefers-reduced-motion: no-preference) {
+  .animal { transition: left 1s linear, top 1s linear; }
+  .animal.ambling .pose { animation: amble 0.6s steps(2) infinite; }
+  .animal.petted .pose { animation: stooping 0.45s ease-in-out 3; }
+  .animal.playing .pose { animation: animal-hop 0.45s ease-out 4; }
+  .fx-play i { animation: animal-ball 0.45s ease-out 4 alternate; }
+}
+@media (prefers-reduced-motion: reduce) { .fx-give { animation: none; } .fx-pet i { animation: none; opacity: 1; } }
+@keyframes amble { 50% { rotate: 2deg; } }
+@keyframes animal-hop { 40% { translate: 0 -5px; } }
+@keyframes animal-ball { 100% { translate: 0 -11px; } }
+@keyframes stooping { 50% { translate: 0 2px; scale: 1 0.88; } }
+.character.stooping > .body { transform-origin: 50% 100%; animation: stooping 0.45s ease-in-out 2; }
+
+/* A Plot's bubble and the Pantry's list. */
+.item-art { flex: none; display: inline-flex; justify-content: center; align-items: center; width: 28px; height: 36px; line-height: 0; }
+.item-art svg { width: 100%; height: 100%; image-rendering: pixelated; }
+.plot-bubble { width: min(30ch, 100%); }
+.animal-bubble { width: 30ch; max-width: 100%; }
+.plot-bubble p { margin: 2px 0; }
+.plot-head, .plot-bubble .seed { display: flex; align-items: center; gap: 8px; text-align: left; }
+.plot-bubble .row { display: flex; flex-wrap: wrap; gap: 4px; }
+.pantry { width: min(34ch, 100%); }
+.pantry p { margin: 0 0 6px; color: var(--ink-soft); }
+.item-list h3 { margin: 8px 0 2px; font-size: inherit; }
+.item-list ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.item-list li, .item-list .item { display: flex; align-items: center; gap: 8px; text-align: left; }
+/* A long name wraps. */
+.item-list li > span:last-child, .item-list .item > span:last-child, .plot-head > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+.item-list .item { width: 100%; }
+.item-list .item[aria-pressed="true"] { outline: 2px solid var(--accent); }
+
+/* The Pond and its sign are buttons; an angler's rod, float and catch hang off their Character. */
+.pond-thing, .pond-sign-thing { position: absolute; margin: 0; padding: 0; border: 0; border-radius: 45%; background: none; box-shadow: none; line-height: 0; cursor: pointer; }
+.pond-thing { z-index: 1; }
+.pond-sign-thing { border-radius: 1px; }
+.character-btn .rod, .character-btn .rod * { pointer-events: none !important; }
+.character-btn:not(.pose-fish):not(.pose-cook) .rod { display: none; }
+.rod { position: absolute; left: 0; top: 0; width: 16px; height: 16px; line-height: 0; }
+.rod > span, .rod > b, .rod-lines { position: absolute; }
+.rod-lines { left: 0; top: 0; overflow: visible; }
+.rod-float.wait { animation: float 1.6s steps(2) infinite; }
+.rod-float.bite { animation: float 0.3s steps(2) infinite; }
+.rod-splash { animation: splash 0.6s steps(3) infinite; }
+.rod-alert { width: 6px; height: 8px; border-radius: 2px; background: #fff; color: #c8303a; font: bold 7px/8px sans-serif; text-align: center; }
+.rod-catch { filter: drop-shadow(0 0 1px #fff); }
+@keyframes float { 50% { translate: 0 1px; } }
+@keyframes splash { 0% { opacity: 1; scale: 0.6; } 100% { opacity: 0.2; scale: 1.1; } }
+@media (prefers-reduced-motion: reduce) { .rod-float, .rod-splash { animation: none !important; } }
+
+/* The Campfire: the pot over it while anyone cooks, and each cook's spoon going round. */
+.campfire-thing { position: absolute; margin: 0; padding: 0; border: 0; border-radius: 2px; background: none; box-shadow: none; line-height: 0; cursor: pointer; }
+.fire-snow { display: none; position: absolute; left: 3px; top: 0; width: 10px; height: 1px; background: #fff; }
+.campfire-thing.snowy .fire-snow { display: block; }
+.cooking-pot { position: absolute; width: 14px; height: 12px; line-height: 0; pointer-events: none; }
+.cooking-pot[hidden] { display: none; }
+.cooking-pot > span { position: absolute; }
+.fire-flames { left: -1px; top: 8px; animation: flicker 0.6s steps(2) infinite; transform-origin: bottom; }
+.fire-pot { left: 0; top: 0; }
+.steam { position: absolute; top: -3px; width: 2px; height: 2px; background: #ffffffd0; box-shadow: 0 0 0 0.5px #8b869080; border-radius: 50%; animation: steam 2.1s linear infinite; }
+.spoon { animation: stir 1s steps(4) infinite; }
+@keyframes flicker { 50% { scale: 1 0.75; } }
+@keyframes steam { 0% { translate: 0 0; opacity: 1; } 100% { translate: 1px -9px; opacity: 0; } }
+@keyframes stir { 25% { translate: 1px 0; } 50% { translate: 0 1px; } 75% { translate: -1px 0; } }
+@media (prefers-reduced-motion: reduce) { .fire-flames, .steam, .spoon { animation: none !important; } .steam:nth-of-type(2) { translate: 0 -3px; } .steam:nth-of-type(3) { translate: 0 -1px; } }
+
+.cooking { width: 100vw; max-width: 100%; }
+.cooking p { margin: 6px 0; }
+.cooking h3 { margin: 10px 0 4px; font-size: inherit; }
+.cook-pick { max-height: max(120px, 42dvh); overflow-y: auto; padding: 2px; }
+.cook-pick h3 { margin: 2px 0; }
+.cook-go { width: 100%; min-height: 44px; }
+.recipes { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.recipe { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; }
+.recipe > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+.recipe em { font-style: normal; font-weight: bold; }
+.cook-result { display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; margin-bottom: 8px; }
+.cook-result .item-art { width: auto; height: auto; }
+.cook-result .item-art svg { width: 84px; height: auto; max-width: none; max-height: none; }
+.cook-new { color: var(--accent); }
+.cooking > .btn + .btn:not(.cook-go) { margin-left: 8px; }
+
+/* The line's panel: on a phone a strip of its own under the scene, at one height so nothing jumps under a thumb; on a
+   wide screen it is in the scene, beside the angler. */
+.fishing-panel { display: flex; flex-direction: column; justify-content: flex-end; gap: 6px; padding: 4px 6px; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+@media (max-width: 599.98px) { .fishing-panel { order: 3; flex: none; height: max(196px, calc(5 * var(--fs) + 136px)); margin: 0 8px 4px; overflow: hidden; } }
+@media (min-width: 600px) { .fishing-panel { position: absolute; z-index: 5; top: 4px; left: 4px; width: min(max(30ch, 340px), calc(100% - 8px)); } }
+.fish-side { min-width: 0; min-height: 0; display: flex; flex-direction: column; justify-content: flex-end; gap: 6px; }
+.fish-status { margin: 0; }
+/* The card says the same and more; the status line is still read out. */
+.fishing-panel[data-phase="caught"] .fish-status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.fish-pull, .fish-cast { min-height: 56px; width: 100%; touch-action: none; }
+.fish-pull.down { translate: 0 2px; filter: brightness(1.15); }
+.fish-pull[hidden], .fish-cast[hidden], .fish-card[hidden], .fish-gauge[hidden] { display: none; }
+/* The water, side to side: the net is the light patch, its middle the perfect one, and the fish a random colour each cast. */
+.fish-gauge { display: grid; gap: 4px; }
+.fish-bar { position: relative; height: 52px; border: 2px solid var(--frame); background: linear-gradient(#86cfdd, #57a8c8 45%, #2f6c94); overflow: hidden; }
+.fish-net { position: absolute; top: 0; bottom: 0; background: #f4f0a070; box-shadow: inset 0 0 0 2px #fbf5c8; display: flex; justify-content: center; }
+.fish-net > i { background: #ffd34d90; }
+.fish-net.on { background: #d8f5a0b0; }
+.fish-net[hidden], .fish-shadow[hidden] { display: none; }
+.fish-shadow { position: absolute; top: 50%; width: 32px; translate: -50% -50%; line-height: 0; filter: sepia(1) saturate(5) hue-rotate(var(--skin, 0deg)); }
+.fish-shadow svg { width: 100%; height: auto; }
+/* The sprites face left. */
+.fish-shadow:not(.left) svg { transform: scaleX(-1); }
+.fish-word { position: absolute; inset: 2px 0 auto; text-align: center; color: #fff; text-shadow: 1px 0 #1c2f45, -1px 0 #1c2f45, 0 1px #1c2f45, 0 -1px #1c2f45; }
+/* A bite: big, in the middle of the bar. */
+.fish-word.bang { inset: 0; display: grid; place-content: center; font-size: calc(2 * var(--fs)); line-height: 1; }
+.fish-word.go { animation: fish-word 0.8s steps(6) forwards; }
+@keyframes fish-word { 0% { translate: 0 8px; } 25%, 70% { translate: 0 0; opacity: 1; } 100% { opacity: 0; } }
+.fish-bar.go[data-pull="good"], .fish-bar.go[data-pull="perfect"] { animation: fish-good 0.3s steps(3); }
+.fish-bar.go[data-pull="miss"] { animation: fish-miss 0.3s steps(3); }
+@keyframes fish-good { 0% { border-color: #ffd34d; } }
+@keyframes fish-miss { 0%, 66% { translate: -3px 0; border-color: #e5484d; } 33% { translate: 3px 0; } }
+.fish-score { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.fish-pips { display: flex; gap: 4px; }
+.fish-pips i { width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--frame); background: var(--paper-lo); }
+.fish-pips i.full { background: #ffb03a; }
+/* The time left: it shrinks, and its red brightens as it goes. */
+.fish-time { flex: 1; max-width: 160px; height: 10px; border: 2px solid var(--frame); background: var(--paper-lo); overflow: hidden; }
+.fish-time i { display: block; height: 100%; width: calc(var(--left, 1) * 100%); background: color-mix(in srgb, #9c2f3a calc(var(--left, 1) * 100%), #ff4b4b); }
+.fish-time.low i { animation: fish-low 0.5s steps(2) infinite alternate; }
+@keyframes fish-low { to { filter: brightness(1.4); } }
+.fish-time.go[data-pull="miss"] { animation: fish-miss 0.3s steps(3); }
+@media (prefers-reduced-motion: reduce) { .fish-bar.go, .fish-time.go, .fish-time.low i { animation: none !important; } .fish-word.go { animation-timing-function: step-end; } }
+/* The catch: what it is, Let go up in the corner, and Keep across the bottom. */
+.fish-card { display: grid; grid-template: "art name release" "keep keep keep" / auto 1fr auto; align-items: center; gap: 8px 6px; }
+.fish-card p { grid-area: name; margin: 0; min-width: 0; }
+.fish-art { grid-area: art; width: 48px; height: 32px; }
+.fish-release { grid-area: release; min-height: 44px; min-width: 64px; }
+.fish-keep { grid-area: keep; min-height: 48px; }
+.fish-new { color: var(--accent); }
+/* "While you were away" keeps out of a fight with a fish. */
+.stage.reeling .popup-quiet { visibility: hidden; }
+.stage.reeling, .stage.reeling *, .fishing-panel.reeling, .fishing-panel.reeling * { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+/* In reach however long the Pantry is. */
+.festival-give { position: sticky; top: 0; z-index: 1; }
+/* Over everything: a part of the app didn't load. */
+.reload-note { position: fixed; z-index: 70; left: 8px; right: 8px; bottom: 8px; margin: 0 auto; max-width: 40ch; display: flex; align-items: center; gap: 8px; }
+.reload-note p { margin: 0; flex: 1; }
+.stage-note { position: absolute; z-index: 6; left: 8px; right: 8px; top: 8px; margin: 0 auto; max-width: 36ch; text-align: center; pointer-events: none; }
+.pond-sign p { margin: 0; }
+
+/* The Collection: the book's entries, unfound ones as shapes, and a first find's few seconds over the scene. */
+.collection .count { margin-top: 0; }
+.entries { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(130px, 100%), 1fr)); gap: 6px; list-style: none; margin: 0 0 8px; padding: 0; }
+.entry { display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center; padding: 6px 2px; overflow-wrap: anywhere; border: 1px dashed currentColor; border-radius: 4px; }
+.entry .item-art svg { height: 32px; width: auto; max-width: 100%; }
+.entry.unfound .item-art { filter: brightness(0); opacity: 0.45; }
+.stage > .find-toast { position: absolute; top: 8px; left: 50%; translate: -50% 0; width: max-content; max-width: calc(100% - 16px); display: flex; align-items: center; gap: 8px; z-index: 5; pointer-events: none; animation: find-pop 0.5s steps(5); }
+.find-toast .item-art svg { height: 32px; width: auto; }
+.find-toast::before, .find-toast::after { content: "✦"; position: absolute; top: -8px; color: #ffd34d; animation: find-twinkle 0.8s steps(2) infinite; }
+.find-toast::before { left: -4px; }
+.find-toast::after { right: -4px; animation-delay: 0.4s; }
+@keyframes find-pop { from { scale: 0.6; opacity: 0; } }
+@keyframes find-twinkle { 50% { opacity: 0.2; } }
+.find-toast.quiet, .find-toast.quiet::before, .find-toast.quiet::after { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  .stage > .find-toast, .find-toast::before, .find-toast::after { animation: none; }
+}
+
+/* Decorations: a button for each shared place that holds one, and the picker. */
+.decor-piece { margin: 0; padding: 0; border: 0; background: none; box-shadow: none; line-height: 0; cursor: pointer; }
+.decor-piece[hidden] { display: none; }
+/* People walk on rugs: a tap goes through to the floor. The keyboard still reaches them. */
+.decor-rug { pointer-events: none; }
+.decor-piece[aria-disabled="true"] { cursor: default; }
+.decor-desk { line-height: 0; }
+/* The Beach has no back wall: what hangs stands on a post in the sea. */
+.scene[data-theme="beach"] .decor-wall::before { content: ""; position: absolute; left: 50%; top: 100%; width: 2px; height: 13px; margin-left: -1px; background: #8a5a3b; }
+.decor-list { width: min(32ch, 100%); }
+.decor-list p { margin: 0 0 6px; color: var(--ink-soft); }
+.decor-list h3 { margin: 8px 0 2px; font-size: inherit; }
+.decor-list .popup-list button { display: flex; align-items: center; gap: 8px; text-align: left; }
+.decor-list button > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+.decor-list button[aria-pressed="true"] { outline: 2px solid var(--accent); }
+.decor-list .take-down { margin-top: 8px; }
+
+/* A festival: its button in the Garden, the lanterns drifting up, and the Room's window ledge. */
+.festival-thing { position: absolute; width: 44px; height: 20px; margin: 0; padding: 0; border: 0; border-radius: 4px; background: none; box-shadow: none; cursor: pointer; }
+.festival-thing[hidden], .bunting[hidden], .ledge-piece[hidden] { display: none; }
+.sky-lantern { position: absolute; z-index: 955; width: 10px; height: 11px; margin: 0; padding: 1px; border: 0; background: none; box-shadow: none; line-height: 0; cursor: pointer; filter: drop-shadow(0 0 2px #ffd34dcc); animation: lantern-float 4s ease-in-out infinite; }
+@keyframes lantern-float { 50% { translate: 0 -2px; } }
+.bunting, .ledge-piece { pointer-events: none; line-height: 0; }
+/* Where there is no window ledge to stand on, a little shelf. */
+.scene:is([data-theme="office"], [data-theme="beach"]) .ledge-piece::after { content: ""; position: absolute; left: -2px; right: -2px; top: 100%; height: 2px; background: #8a6a4a; }
+/* The lantern on the ledge sways too. */
+.ledge-piece[data-season="summer"] { animation: lantern-float 5s ease-in-out infinite; filter: drop-shadow(0 0 2px #ffd34dcc); }
+@media (prefers-reduced-motion: reduce) { .sky-lantern, .ledge-piece { animation: none !important; } }
+.festival { width: 100vw; max-width: 100%; }
+.festival p { margin: 4px 0; }
+.festival ul { margin: 4px 0; padding-left: 1.2em; overflow-wrap: anywhere; }
+.festival .row { display: flex; flex-wrap: wrap; gap: 4px; }
+.festival .row .input { flex: 1; min-width: 12ch; }

@@ -47,12 +47,16 @@ A small gesture one Member sends to another. It is either a Virtual Action or a 
 _Avoid_: Poke, reaction (for the sent gesture), message
 
 **Virtual Action**:
-An Action that flies from the sender's Character to the receiver's: a smile, heart, hug, kiss, "drink water" or a marshmallow in their Mug. Shown as a pixel-art icon. It can be Reacted to.
+An Action that flies from the sender's Character to the receiver's (by the Door if they are in different scenes): a smile, heart, hug, kiss, "drink water" or a marshmallow in their Mug. Shown as a pixel-art icon. It can be Reacted to.
 _Avoid_: Flying Action, emoji
 
 **Physical Action**:
-An Action where the sender's Character gets up and walks over to do it: Kiss, Hug, Fill Mug or Fill water. Shown as words, not an icon. It lands in the Inbox but can't be Reacted to.
+An Action where the sender's Character walks over to do it, then goes back to where it was: Kiss, Hug, Fill Mug, Fill water or Serve. It works on a Focus, a Break or with no timer, and across the Room, the Garden and the Farm, by the Door and the Farm Gate. A Kiss or Hug goes to wherever the receiver is, and ends early if they move, change what they're doing, go Offline or leave; a fill or a served Dish always goes to their Desk. Shown as words, not an icon. It lands in the Inbox but can't be Reacted to.
 _Avoid_: Flying Action, live action
+
+**Serve**:
+The Physical Action that carries a Dish from the Pantry to a Member's Desk, whether that Member is Online, Away or Offline. You can also serve yourself, which puts it straight on your Desk with nothing in the Inbox. A Desk holds one Dish, so serving waits until it is eaten.
+_Avoid_: Feed, give, deliver
 
 **Bundle**:
 Up to 25 Virtual Actions of one kind from one sender, shown together in the Inbox. The 26th starts a new Bundle. A Reaction covers one Bundle.
@@ -63,7 +67,7 @@ What the receiving Member does in response to an Action, either live or later wh
 _Avoid_: Reply, acknowledgement
 
 **Inbox**:
-The Actions a Member received but has not yet reacted to or dismissed, shown when they next open the Room.
+The Actions a Member received but has not yet reacted to or dismissed, and the Letters that have arrived unread, shown when they next open the Room.
 _Avoid_: Notifications, missed messages
 
 **Desk props**:
@@ -93,7 +97,7 @@ A Member's water on their Desk. Like the Mug it empties only when their Characte
 _Avoid_: Bottle, flask
 
 **Refill**:
-Filling a Mug or Water Bottle back to full. A Member refills their own, or fills someone else's with a Physical Action.
+Filling a Mug or Water Bottle back to full. A Member refills their own (the Character fetches it from the Desk first), or fills someone else's with a Physical Action.
 
 **Refill Machine**:
 The machine in the Room where Mugs are refilled.
@@ -102,6 +106,87 @@ _Avoid_: Coffee machine, dispenser
 **Water Station**:
 The spot in the Room where Water Bottles are refilled.
 _Avoid_: Water cooler, tap
+
+## The Garden
+
+**Garden**:
+The second scene, outdoors through the Door, the same size as the Room. It has six plots of soil, a pond, a campfire and a mailbox, and shows the season, weather and Lighting. A Member is in the Room, the Garden or the Farm, and sees whichever their own Character is in. Starting or ending a timer brings them back in, and so does going Away or Offline.
+_Avoid_: Yard, outside (as a name); the Focus Plant is not the Garden
+
+**Door**:
+The way between the Room and the Garden: on the Room's back wall, and in the house wall from the Garden. Using it walks a Character through. The Room's Door says who is outside.
+_Avoid_: Gate (that is the Farm Gate, or Desk Hop's), portal
+
+**Plot**:
+One of the Garden's six patches of soil. It is empty or holds one Crop.
+_Avoid_: Field, bed, tile
+
+**Pond**:
+The water in the Garden, where Members fish on a Break. Cast, wait for a bite, tap to hook it, then tap each time the fish swims over the net until it is pulled in; losing one costs nothing. A catch can be kept in the Pantry or let go. The Pond's sign shows the biggest catch and who made it. Easy catch, a setting on each device, makes it gentler for the same fish.
+_Avoid_: Lake, fishing game (as a name); it is not an Arcade minigame
+
+**Crop**:
+What grows in a Plot, from a free seed through sprout and growing to ripe. It grows with the whole Room's Focus time; a watering a day (worth more on someone else's) and rainy days add to it. Nothing wilts, and a ripe Crop waits until someone harvests it. Harvesting puts it in the Pantry. Carrot, tomato and sunflower can be planted all year, and each Season has two Crops of its own; a season limits what can be planted, never what keeps growing.
+_Avoid_: Plant (that is the Focus Plant), produce
+
+**Campfire**:
+The fire in the Garden, where Members cook on a Break. Two or three things from the Pantry go in, in any order, and come out as a Dish; a mix no recipe knows makes a Mystery Stew. Anyone cooking stands round it, stirring. Recipes anyone in the Room has found are listed there.
+_Avoid_: Stove, kitchen, crafting
+
+**Dish**:
+What cooking at the Campfire makes. It goes in the Pantry in the cook's name, can be enclosed in a Letter, has its own entry in the Collection and is never an ingredient. Served, it sits on a Desk and only that Desk's Member eats it, in three bites: now and then on its own as they sit there, like a sip, or by tapping it. It gives no bonus.
+_Avoid_: Meal, food, recipe (that is the mix that makes it)
+
+**Farm**:
+The third scene, a meadow past the Garden, the same size as the Room and with the Garden's season, weather and Lighting. Seven Farm Animals live there. Like the Garden it is for a Break or no timer: starting a Focus brings a Member back in.
+_Avoid_: Barn, ranch, field
+
+**Farm Gate**:
+The way between the Garden and the Farm: in the Garden's back fence, and in the Farm's front fence. The app says "Gate to the Farm" and "Gate to the Garden".
+_Avoid_: Door (that is the Room's), Gate on its own where Desk Hop's could be meant
+
+**Farm Animal**:
+One of the hens Pip, Dot and Maple, the cows Clover and Bramble, or the sheep Wisp and Fern. It is young until it first has a Farm Good to give, which takes a set amount of the whole Room's Focus time, and so does each one after. One waits at a time until someone collects it. A Farm Animal is never hungry, ill, sad, lost or food.
+_Avoid_: Pet, livestock, NPC
+
+**Farm Good**:
+An egg, milk or wool from a Farm Animal. It goes in the Pantry in the name of whoever collected it. Eggs and milk can go in the pot at the Campfire; wool can't, and the Merchant takes it for woollen Decorations.
+_Avoid_: Product, produce, loot
+
+**Feed**:
+To give a Farm Animal one Crop from the Pantry, once a day for each animal, so its next Farm Good comes sooner; its favourite counts double. It is a treat, not a need. Only Crops that are safe for that animal are offered.
+_Avoid_: Serve (that is a Dish, to a Member)
+
+**Pet** and **Play**:
+What a Member does with a Farm Animal at any time they can walk there, whether it is young, fed or ready. There is no limit and no reward, and others at the Farm see it.
+_Avoid_: Action (that is a gesture sent to another Member)
+
+**Pantry**:
+The Room's shared store of what has been gathered and cooked, crops, fish, Dishes and Farm Goods, up to 60 items, each showing who grew, caught, cooked or collected it and when (and a fish's size). Its crate stands by the house wall in the Garden.
+_Avoid_: Inventory, bag, chest
+
+**Letter**:
+Up to 500 characters from one Member to another, with one thing from the Pantry if they like. It opens at the next 06:00 on the reader's clock that is at least four hours away; until then the reader sees only that it is coming, from whom. Only the reader can ever open it, and they keep or delete it. What is enclosed is a keepsake that stays with the Letter.
+_Avoid_: Message (that is Chat's), mail, note
+
+**Mailbox**:
+The post by the house wall in the Garden, where a Member writes and reads Letters. Its flag is up while one has arrived unread, and a small envelope shows by the Room's Door. An arrived Letter is also in the Inbox.
+
+**Collection**:
+The Room's shared album of every kind of crop, fish, Dish and Farm Good ever found, opened from the book in the Room. A found entry shows who found it first and when, and a fish's biggest size and whose it was; the others are shapes with a hint. Whoever grew a crop, caught a fish, cooked a Dish or collected a Farm Good found it, whoever harvested it. A first find never changes.
+_Avoid_: Album, encyclopedia, achievements
+
+**Decoration**:
+A piece the Room owns for one kind of place: a wall, a rug, a lamp, a Garden or a Desk piece. There are nine shared places in the Room and the Garden, which any Member can change, and one on each Desk, which only its Member can. Taking a piece down keeps it. A shared piece stands in one place at a time; any number of Desks can show a Desk piece. A Decoration never blocks a walk, and only a filled wall, lamp or Garden place takes a tap; the rest are changed from "Go to: Decorate".
+_Avoid_: Furniture, item (that is the Pantry's), skin
+
+**Merchant**:
+A snail with a shop on its shell that stops in the Garden on Wednesday and Thursday (the Room's time zone). It has three offers, the same for everyone in the Room, each a Decoration the Room doesn't have for one to three Pantry items or kinds of item (any crop, flower, fish or Dish). One always needs only year-round Crops. Beside them it offers one woollen Decoration for wool, until the Room has all three. A trade is all or nothing. While it is away, its trail says when it comes back.
+_Avoid_: Shop, store, vendor, trader
+
+**Festival**:
+The weekend's gathering in the Garden, Saturday and Sunday in the Room's time zone: the Blossom Picnic (spring), Lantern Night (summer), the Harvest Feast (autumn) or Snow Day (winter). Each Member can take part once that weekend, with a Pantry item, a wish on a lantern, or a piece of the snowman, and what was given stays to be seen until it ends, even after its giver leaves the Room. The first to take part wins the Room its keepsake, a Decoration it keeps for good. It comes round again in four weeks with a clean slate.
+_Avoid_: Event (that is a stored Action), holiday, season (that is the whole week)
 
 ## Focus and breaks
 
@@ -121,6 +206,13 @@ _Avoid_: Co-working time, shared time, stats
 The plant on a shelf on the Room's back wall. It grows through six stages, from a sprout to flowering, as the Room's Members add up Focus time.
 _Avoid_: Room plant, tree, garden
 
+**Season**:
+Spring, summer, autumn or winter. Each lasts one week, Monday to Sunday in the Room's time zone, and they come round every four weeks. Every Room has the same Season. A Room's days, weeks and Seasons follow its time zone, which any Member can change in Settings.
+
+**Weather**:
+What it is like outside a Room for one day: clear, cloudy, rain or wind, with snow instead of rain in winter. Everyone in the Room sees the same, through the window.
+_Avoid_: Forecast, climate
+
 **Lighting**:
 The tint over the Room for the time of day on the viewer's own clock: dawn, day, dusk or night. Each viewer sees their own.
 _Avoid_: Theme (that is the Room's backdrop), day mode
@@ -130,8 +222,12 @@ The sofa at the bottom of the Room where Characters sit during a Break.
 _Avoid_: Sofa, lounge, Break spot
 
 **Break Activity**:
-What a Character does during a Break: sit on the Couch (the default), play with the Football, stand, listen to the Radio, or play minigames at the Arcade (picking one, then the Tower or Desk Hop).
+What a Character does during a Break: sit on the Couch (the default), play with the Football, stand (beside the Couch, or at its Place), sit at its own Desk, listen to the Radio, play minigames at the Arcade (picking one, then the Tower or Desk Hop), fish at the Pond, or cook at the Campfire. Tapping the matching thing, or picking it under "Go to", walks there; a Follower takes it up too.
 _Avoid_: Action (that is a gesture sent to another Member), break action
+
+**Place**:
+Where a Member last sent their Character, in the Room, the Garden or the Farm, by tapping the floor, the Door or the Farm Gate, or by Following someone who did. It holds with no timer, or on a Break spent standing, while the Member is Online. Starting or stopping a timer, a Focus or Break running out, going Away and going Offline all send the Character back to where it would be otherwise.
+_Avoid_: Position, location, waypoint
 
 **Football**:
 The one ball in the Room, near the Couch, that Members on a Break can kick around.
@@ -162,11 +258,11 @@ A barrier across the floor of Desk Hop, every 12 rows from row 10. It opens for 
 _Avoid_: Door, checkpoint, barrier
 
 **Radio**:
-The radio in front of the Couch, and the Break Activity of listening to it. Everyone on one Break who listens hears the same Lofi track, and any of them can tap the radio to change it for all.
+The radio in front of the Couch, and the Break Activity of listening to it. Everyone on one Break who listens hears the same Lofi track, and any of them can tap the radio to change it for all. With any other timer, or none, the radio plays Lofi for that Member alone.
 _Avoid_: Music Break, stereo, jukebox
 
 **Follow**:
-Copying another Member's Focus and Break: you join their Focus, or join their Break and then do whatever Break Activity they pick, minigame included. It lasts until you stop it. Picking something yourself holds until they change again.
+Copying another Member's Focus and Break: you join their Focus, or join their Break and then do whatever Break Activity they pick, minigame included (the Desk means your own). If they stand at a Place, you stand beside them. With no timer there is nothing to follow. It lasts until you stop it. Picking something yourself holds until they change again.
 _Avoid_: Spectate, mirror
 
 **Break Invitation**:

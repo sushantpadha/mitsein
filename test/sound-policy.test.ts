@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bedPlays, defaultSettings, OTHERS_GAIN, soundPolicy, timerSound, type SoundEvent } from "../src/sound-policy";
+import { bedPlays, defaultSettings, OTHERS_GAIN, soundPolicy, timerSound, WEATHER_GAIN, weatherSound, type SoundEvent } from "../src/sound-policy";
 import type { Timer } from "../src/timers";
 
 const ev = (o: Partial<SoundEvent> = {}): SoundEvent => ({ sound: "sip", by: "me", me: "me", myFocus: false, visible: true, ...o });
@@ -38,6 +38,15 @@ describe("sound policy", () => {
   it("is silent at zero volume", () => {
     expect(soundPolicy(ev(), { ...settings(), volume: 0 }).play).toBe(false);
   });
+  it("plays the Kiss and Hug end sounds for others at the lower volume, with their own switch", () => {
+    for (const sound of ["kissEnd", "hugEnd"] as const) {
+      expect(soundPolicy(ev({ sound, by: "bob" }), settings()).volume).toBeCloseTo(0.3 * OTHERS_GAIN);
+      expect(soundPolicy(ev({ sound, by: "bob", myFocus: true }), settings()).play).toBe(false);
+      expect(soundPolicy(ev({ sound, by: "bob", visible: false }), settings()).play).toBe(false);
+      expect(soundPolicy(ev({ sound, by: "bob" }), { ...settings(), off: [sound] }).play).toBe(false);
+      expect(soundPolicy(ev({ sound: "kiss", by: "bob" }), { ...settings(), off: [sound] }).play).toBe(true);
+    }
+  });
 });
 
 const t = (phase: Timer["phase"], endsAt?: number, leftMs = 0): Timer => ({ phase, endsAt, leftMs, focusMin: 25, breakMin: 5 });
@@ -65,5 +74,29 @@ describe("music and ambient", () => {
     expect(bedPlays("music", s, false)).toBe(false);
     expect(bedPlays("ambient", { ...s, groups: { ...s.groups, ambient: false } }, true)).toBe(false);
     expect(bedPlays("music", { ...s, volume: 0 }, true)).toBe(false);
+  });
+  it("the play and pause buttons beat the timer", () => {
+    const s = settings();
+    expect(bedPlays("music", s, false, false, true)).toBe(true);
+    expect(bedPlays("music", s, true, false, false)).toBe(false);
+    expect(bedPlays("music", s, false, true, false)).toBe(false);
+    // Pause silences the Focus loop too, and play doesn't start it outside a Focus.
+    expect(bedPlays("ambient", s, true, false, false)).toBe(false);
+    expect(bedPlays("ambient", s, false, false, true)).toBe(false);
+  });
+});
+
+describe("weather sound", () => {
+  it("is heard for rain and wind, quietly, and not for the rest", () => {
+    expect(weatherSound("rain", settings(), false, true)).toEqual({ loop: "rain", volume: 0.3 * WEATHER_GAIN });
+    expect(weatherSound("wind", settings(), false, true)?.loop).toBe("wind");
+    for (const w of ["clear", "cloudy", "snow"] as const) expect(weatherSound(w, settings(), false, true)).toBeNull();
+  });
+  it("stops in my Focus, while hidden, and when switched off", () => {
+    expect(weatherSound("rain", settings(), true, true)).toBeNull();
+    expect(weatherSound("rain", settings(), false, false)).toBeNull();
+    expect(weatherSound("rain", { ...settings(), off: ["weather"] }, false, true)).toBeNull();
+    expect(weatherSound("rain", { ...settings(), groups: { ...settings().groups, effects: false } }, false, true)).toBeNull();
+    expect(weatherSound("rain", { ...settings(), volume: 0 }, false, true)).toBeNull();
   });
 });

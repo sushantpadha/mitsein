@@ -1,6 +1,7 @@
 // Dev-only style toggle for the Layout Editor (`?edit`): the night palette, so the human can compare it
 // with the old navy live. Remembered in localStorage. Imported only behind `import.meta.env.DEV`, so
 // production builds carry none of it. Fonts and panel themes are per-device settings in ⚙ Appearance.
+import { now } from "./clock";
 import { h } from "./dom";
 import { lightPhase } from "./lighting";
 import { applyLighting, palettes, type Roles } from "./theme";
@@ -28,7 +29,7 @@ function load(): Night {
 
 function apply(night: Night) {
   palettes.night = night === "navy" ? NAVY : PLUM;
-  applyLighting(lightPhase(new Date()));
+  applyLighting(lightPhase(new Date(now())));
 }
 
 export const applyStoredStyle = () => apply(load());

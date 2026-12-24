@@ -1,0 +1,934 @@
+// The sandbox's scenes: named Rooms built on the in-memory store, for `?sandbox` and for tests.
+// Build them with real Room client calls, so they can't drift from the product. Adding one: add to `scenes`.
+import { addDays, dayOf, seasonOf, weatherOn, type Season, type Weather } from "../calendar";
+import { createClock, type Clock } from "../clock";
+import { PANTRY_CAP, PLOT_COUNT } from "../garden/growth";
+import { crops, type CropKind } from "../content/crops";
+import { decorations } from "../content/decorations";
+import { decorPlaces, fitting } from "../decor";
+import { gives, merchantOn } from "../merchant";
+import { weekFor } from "../festivals";
+import type { GiftOf } from "../garden/festival-client";
+import { animals, type AnimalId } from "../content/animals";
+import { FARM_GATE_PORCH, STANDS } from "../farm/layout";
+import { GARDEN_DOOR_SPOT, MAILBOX_SPOT, MERCHANT_SPOT, plotSpot, PLOTS } from "../garden/layout";
+import { memoryServer } from "../memory-store";
+import { roomClient, type Character, type Presence, type RoomTheme } from "../room-client";
+import type { BreakActivity } from "../timers";
+import type { ForcedFish } from "../garden/fishing-ui";
+
+/** Marks sandbox code, so `scripts/doctor.sh` can check it isn't in a production build. */
+export const SANDBOX_MARKER = "mitsein-sandbox";
+
+/** Every scene starts at this local time (an afternoon) unless it sets `at`. */
+export const SCENE_START = "2026-03-04T14:00:00";
+const MIN = 60_000;
+const HOUR = 60 * MIN;
+
+/** Join order is Desk order. */
+const characters = {
+  alice: { base: "cat", tint: "#f2c48d", head: "bow", face: "", neck: "" },
+  bob: { base: "octopus", tint: "#5fb7e5", head: "", face: "glasses", neck: "scarf" },
+  cara: { base: "dog", tint: "#c98b5a", head: "", face: "", neck: "" },
+  dev: { base: "cat", tint: "#8fd18a", head: "", face: "", neck: "" },
+} satisfies Record<string, Character>;
+export type Name = keyof typeof characters;
+
+export interface Scene {
+  name: string;
+  title: string;
+  /** The first is who you are unless `&as=` says otherwise. */
+  people: Name[];
+  /** Local time the clock starts at. */
+  at?: string;
+  build?(stage: Stage): Promise<void>;
+  /** CSS selectors the page clicks in turn once the Room shows, to open something. */
+  clicks?: string[];
+  /** A game at the Pond forced after the clicks, as `?edit` does. */
+  fire?: ForcedFish;
+}
+
+export type Stage = Awaited<ReturnType<typeof openScene>>;
+
+/** Builds `scene` on a fresh in-memory server. Everyone in it is Online until the scene says otherwise. */
+export async function openScene(scene: Scene, clock: Clock = createClock()) {
+  clock.set(Date.parse(scene.at ?? SCENE_START));
+  const server = memoryServer(clock);
+  const presences = new Map<Name, Presence>();
+  const signIn = async (name: Name) => {
+    const uid = `uid-${name}`;
+    const displayName = name[0].toUpperCase() + name.slice(1);
+    const user = { uid, displayName, email: `${name}@sandbox.test` };
+    const store = server.connect();
+    const client = roomClient({ currentUser: user }, store);
+    await client.ensureProfile();
+    await client.setCharacter(characters[name]);
+    return { name, uid, user, client, store };
+  };
+  const people = {} as Record<Name, Awaited<ReturnType<typeof signIn>>>;
+  for (const name of scene.people) people[name] = await signIn(name);
+  const { roomId, joinKey } = await people[scene.people[0]].client.createRoom("Our Room");
+  for (const name of scene.people) {
+    if (name !== scene.people[0]) await people[name].client.joinRoom(joinKey);
+    const presence = people[name].client.connect(roomId, "desktop");
+    await presence.markActive();
+    presences.set(name, presence);
+  }
+  const stage = {
+    roomId,
+    joinKey,
+    clock,
+    people,
+    /** Runs `fn` with the clock `ms` back, for history. */
+    async ago(ms: number, fn: () => Promise<unknown>) {
+      clock.advance(-ms);
+      await fn();
+      clock.advance(ms);
+    },
+    /** `name` goes Offline. */
+    async leave(name: Name) {
+      await presences.get(name)?.disconnect();
+      presences.delete(name);
+    },
+    /** Keeps everyone still here Online, and where they stand. Call it after moving the clock. */
+    async keepOnline() {
+      // Jumping the clock is not being Away, which would send them back to their Desks.
+      const store = people[scene.people[0]].store, path = `rooms/${roomId}/places`;
+      const places = await store.get(path);
+      await Promise.all([...presences.values()].map((p) => p.markActive()));
+      if (places) await store.set(path, places);
+    },
+  };
+  await scene.build?.(stage);
+  return stage;
+}
+
+/** The first day from the scenes' start on which this Room has that season and weather. */
+export function dayWith(roomId: string, season: Season, weather: Weather) {
+  let day = SCENE_START.slice(0, 10);
+  for (let i = 0; i < 1000; i++, day = addDays(day, 1)) if (seasonOf(day) === season && weatherOn(roomId, day) === weather) return day;
+  throw new Error(`no ${season} day with ${weather}`);
+}
+
+/** `theme`'s Room on such an afternoon, `alice` in Focus and `bob` not. */
+function outside(theme: RoomTheme, season: Season, weather: Weather, title: string, name: string): Scene {
+  return {
+    name,
+    title,
+    people: ["alice", "bob"],
+    async build({ roomId, clock, keepOnline, people: { alice } }) {
+      await alice.client.setTheme(roomId, theme);
+      clock.set(Date.parse(`${dayWith(roomId, season, weather)}T14:00:00`));
+      await keepOnline();
+      await alice.client.startFocus(roomId);
+    },
+  };
+}
+
+/** `alice` and `bob` out in the Garden on such an afternoon. */
+function garden(season: Season, weather: Weather, title: string): Scene {
+  return {
+    name: `garden-${season}`,
+    title,
+    people: ["alice", "bob"],
+    async build({ roomId, clock, keepOnline, people: { alice, bob } }) {
+      clock.set(Date.parse(`${dayWith(roomId, season, weather)}T14:00:00`));
+      await keepOnline();
+      await alice.client.walkTo(roomId, { scene: "garden", ...plotSpot(PLOTS[1]) });
+      await bob.client.walkTo(roomId, { scene: "garden", x: 72, y: 118 });
+    },
+  };
+}
+
+/**
+ * `bob` logs `minutes` of Focus, which grows every crop. The clock ends where it was; call inside `ago` to leave time
+ * for it.
+ */
+async function logFocus({ roomId, clock, people }: Stage, minutes: number) {
+  const { bob } = people;
+  for (let left = minutes; left > 0; left -= 180) {
+    const run = Math.min(180, left);
+    await bob.client.setTimerLengths(roomId, run, 5);
+    // The run ends now, not later: a stop dated ahead would keep sending `bob` back to his Desk.
+    clock.advance(-run * MIN);
+    await bob.client.startFocus(roomId);
+    clock.advance(run * MIN);
+    await bob.client.stopTimer(roomId);
+  }
+  await bob.client.setTimerLengths(roomId, 25, 5);
+}
+
+/** `alice` and `bob` out by the Plots, after `build`. */
+function plots(name: string, title: string, build: (s: Stage) => Promise<void>, clicks?: string[]): Scene {
+  return {
+    name,
+    title,
+    people: ["alice", "bob"],
+    clicks,
+    async build(s) {
+      const { roomId, keepOnline, people: { alice, bob } } = s;
+      await build(s);
+      await keepOnline();
+      await alice.client.walkTo(roomId, { scene: "garden", ...plotSpot(PLOTS[1]) });
+      await bob.client.walkTo(roomId, { scene: "garden", x: 72, y: 118 });
+    },
+  };
+}
+
+/** A crop at each stage and one empty Plot: the Focus logged after each planting decides its stage. */
+async function everyStage(s: Stage) {
+  const { roomId, people: { alice, bob } } = s;
+  // Planted first, grown longest.
+  await alice.client.plant(roomId, 0, "carrot");
+  await alice.client.plant(roomId, 2, "sunflower");
+  await logFocus(s, 200);
+  await bob.client.plant(roomId, 1, "tomato");
+  await bob.client.plant(roomId, 3, "sunflower");
+  await logFocus(s, 210);
+  await alice.client.plant(roomId, 4, "carrot");
+}
+
+/** Every Plot ripe. */
+async function ripe(s: Stage) {
+  const { roomId, people: { alice, bob } } = s;
+  for (let i = 0; i < PLOT_COUNT; i++) await (i % 2 ? bob : alice).client.plant(roomId, i, ["carrot", "tomato", "sunflower"][i % 3]);
+  await logFocus(s, 600);
+}
+
+/** A season's own two crops, each as a sprout, growing and ripe. */
+function seasonal(season: Season, a: CropKind, b: CropKind): Scene {
+  const stages = [0.5, 0.8, 1];
+  return plots(`garden-seeds-${season}`, `The ${season} crops, sprout to ripe`, async (s) => {
+    const { roomId, clock, keepOnline, people: { alice } } = s;
+    clock.set(Date.parse(`${dayWith(roomId, season, "clear")}T14:00:00`));
+    await keepOnline();
+    // The one with the most growing to do goes in first, and the Focus logged between plantings sets each stage.
+    const rows = [a, b].flatMap((kind, row) => stages.map((part, i) => ({ kind, plot: row * 3 + i, grown: Math.ceil(crops[kind].minutes * part) }))).sort((x, y) => y.grown - x.grown);
+    for (const [i, row] of rows.entries()) {
+      await alice.client.plant(roomId, row.plot, row.kind);
+      const gap = row.grown - (rows[i + 1]?.grown ?? 0);
+      if (gap) await logFocus(s, gap);
+    }
+  });
+}
+
+/** A full Pantry, with every Plot ripe again. */
+async function fullPantry(s: Stage) {
+  const { roomId, people: { alice, bob } } = s;
+  for (let n = 0; n < PANTRY_CAP; n += PLOT_COUNT) {
+    for (let i = 0; i < PLOT_COUNT; i++) await (i % 2 ? bob : alice).client.plant(roomId, i, "carrot");
+    await logFocus(s, 100);
+    const made = await alice.store.get(`rooms/${roomId}/plots`);
+    for (let i = 0; i < PLOT_COUNT; i++) await alice.client.harvest(roomId, i, made[i].id);
+  }
+  await ripe(s);
+}
+
+/** `alice` and `bob` at the Farm on such an afternoon, after `build`. */
+function farm(name: string, title: string, o: { season?: Season; weather?: Weather; build?(s: Stage): Promise<void>; at?: { x: number; y: number }; clicks?: string[] } = {}): Scene {
+  return {
+    name,
+    title,
+    people: ["alice", "bob"],
+    clicks: o.clicks,
+    async build(s) {
+      const { roomId, clock, keepOnline, people: { alice, bob } } = s;
+      clock.set(Date.parse(`${dayWith(roomId, o.season ?? "spring", o.weather ?? "clear")}T14:00:00`));
+      await keepOnline();
+      await o.build?.(s);
+      await keepOnline();
+      await alice.client.walkTo(roomId, { scene: "farm", ...(o.at ?? FARM_GATE_PORCH) });
+      await bob.client.walkTo(roomId, { scene: "farm", x: 112, y: 112 });
+    },
+  };
+}
+
+/** Walks up to an animal, opens its bubble and presses `act` there. */
+const animalOpen = (id: AnimalId, act?: string) => [`[data-thing="animal-${id}"]`, ".popup-bubble", ...(act ? [`.popup [data-act="${act}"]`] : [])];
+
+/** One each of what the animals eat in the Pantry, and what they don't. */
+async function snacks({ roomId, clock, people: { alice, bob } }: Stage) {
+  for (const kind of ["carrot", "corn", "pumpkin", "sunflower", "leek", "tulip"])
+    await alice.store.set(`rooms/${roomId}/pantry/${alice.client.newItemId(roomId)}`, { kind, by: bob.uid, at: clock.now() });
+}
+
+/** An egg, milk and wool from every animal, collected by `bob`, and a tomato. */
+async function farmGoods(s: Stage) {
+  const { roomId, clock, people: { alice, bob } } = s;
+  await logFocus(s, 400);
+  for (const a of animals) await bob.client.collect(roomId, a.id, 0);
+  await alice.store.set(`rooms/${roomId}/pantry/${alice.client.newItemId(roomId)}`, { kind: "tomato", by: alice.uid, at: clock.now() });
+  await s.keepOnline();
+  await alice.client.seenFinds(roomId, ["egg", "milk", "wool", "tomato"]);
+}
+
+/** A carrot grown by `bob` into the Pantry. */
+async function carrot(s: Stage) {
+  const { roomId, people: { bob } } = s;
+  await bob.client.plant(roomId, 0, "carrot");
+  await logFocus(s, 100);
+  await bob.client.harvest(roomId, 0, (await bob.store.get(`rooms/${roomId}/plots/0`)).id);
+}
+
+/** The Room owns every piece there is. */
+async function everyPiece({ roomId, people: { alice } }: Stage) {
+  for (const kind of Object.keys(decorations)) await alice.client.grantDecoration(roomId, kind);
+}
+
+/** Every shared place and both Desks filled. */
+async function everyPlace(s: Stage) {
+  const { roomId, people: { alice, bob } } = s;
+  await everyPiece(s);
+  const used = new Set<string>();
+  for (const p of decorPlaces) {
+    const kind = fitting(decorations, p.slot).find((k) => !used.has(k))!;
+    used.add(kind);
+    await alice.client.placeDecoration(roomId, p.id, kind);
+  }
+  await alice.client.setDeskDecor(roomId, "desk-cactus");
+  await bob.client.setDeskDecor(roomId, "desk-duck");
+}
+
+/** `alice` at the Mailbox, after `build`, which may send her Letters. */
+function atMailbox(name: string, title: string, build: (s: Stage) => Promise<void>, clicks: string[]): Scene {
+  return {
+    name,
+    title,
+    people: ["alice", "bob"],
+    clicks: ['[data-thing="mailbox"]', ...clicks],
+    async build(s) {
+      await build(s);
+      await s.keepOnline();
+      await s.people.alice.client.walkTo(s.roomId, { scene: "garden", ...MAILBOX_SPOT });
+    },
+  };
+}
+
+/** Three of each year-round crop and three fish in the Pantry. */
+async function stocked(s: Stage) {
+  const { roomId, people: { alice, bob } } = s;
+  for (let i = 0; i < PLOT_COUNT; i++) await (i % 2 ? bob : alice).client.plant(roomId, i, ["carrot", "tomato", "sunflower"][i % 3]);
+  await logFocus(s, 600);
+  const made = await alice.store.get(`rooms/${roomId}/plots`);
+  for (let i = 0; i < PLOT_COUNT; i++) await alice.client.harvest(roomId, i, made[i].id);
+  await ripe(s);
+  const again = await alice.store.get(`rooms/${roomId}/plots`);
+  for (let i = 0; i < 3; i++) await bob.client.harvest(roomId, i, again[i].id);
+  for (const [kind, size] of [["minnow", 8], ["perch", 30], ["pike", 82]] as const) await bob.client.keepFish(roomId, bob.client.newItemId(roomId), kind, size);
+}
+
+/** `alice` in front of the Merchant (or its trail), and `bob` out on the lawn, after `build`. The scenes start on a Wednesday. */
+function market(name: string, title: string, build: (s: Stage) => Promise<void>, clicks?: string[]): Scene {
+  return {
+    name,
+    title,
+    people: ["alice", "bob"],
+    clicks,
+    async build(s) {
+      const { roomId, keepOnline, people: { alice, bob } } = s;
+      await build(s);
+      await keepOnline();
+      await alice.client.walkTo(roomId, { scene: "garden", ...MERCHANT_SPOT });
+      await bob.client.walkTo(roomId, { scene: "garden", x: 72, y: 118 });
+    },
+  };
+}
+
+/** A Letter to `alice` from `bob`, sent `ago` ms back, with a carrot if `item`. */
+async function post(s: Stage, ago: number, item = false) {
+  const { roomId, people: { alice, bob } } = s;
+  await s.ago(ago, async () => {
+    if (item) await carrot(s);
+    const id = item ? Object.keys(await bob.store.get(`rooms/${roomId}/pantry`))[0] : undefined;
+    await bob.client.sendLetter(roomId, alice.uid, "Good morning.\nI saved you the first one.", id);
+  });
+}
+
+/** In the Pantry, oldest first: two carrots, a tomato, a sunflower and two fish, all seen in the Collection. */
+async function larder(s: Stage) {
+  const { roomId, people: { alice, bob } } = s;
+  const kinds = ["carrot", "carrot", "tomato", "sunflower"];
+  for (const [i, kind] of kinds.entries()) await (i % 2 ? bob : alice).client.plant(roomId, i, kind);
+  await logFocus(s, 600);
+  const made = await alice.store.get(`rooms/${roomId}/plots`);
+  for (let i = 0; i < kinds.length; i++) await alice.client.harvest(roomId, i, made[i].id);
+  await bob.client.keepFish(roomId, bob.client.newItemId(roomId), "minnow", 8);
+  await bob.client.keepFish(roomId, bob.client.newItemId(roomId), "perch", 31);
+  await bob.client.foundUpdate(roomId, "minnow", 8);
+  await bob.client.foundUpdate(roomId, "perch", 31);
+  await s.keepOnline();
+  await alice.client.seenFinds(roomId, ["carrot", "tomato", "sunflower", "minnow", "perch"]);
+}
+
+/** Two fish of `who`'s own, cooked into a Dish. */
+async function cookDish({ roomId, people: { alice, bob } }: Stage, who: typeof alice, kinds = ["minnow", "perch"]) {
+  const ids: string[] = [];
+  for (const kind of kinds) {
+    const id = who.client.newItemId(roomId);
+    await who.client.keepFish(roomId, id, kind, 20);
+    ids.push(id);
+  }
+  await who.client.cook(roomId, ids);
+  for (const p of [alice, bob]) await p.client.seenFinds(roomId, ["dish-skewers", "dish-mystery-stew"]);
+}
+
+/** `alice` cooks and serves `to`. */
+async function served(s: Stage, to: Name) {
+  const { roomId, people } = s;
+  await cookDish(s, people.alice);
+  const dish = Object.entries((await people.alice.store.get(`rooms/${roomId}/pantry`)) as Record<string, { kind: string }>).find(([, x]) => x.kind === "dish-skewers")![0];
+  await people.alice.client.serve(roomId, people[to].uid, dish);
+}
+
+// The Send tab is open from the start; pressing an open tab folds the panel on a phone.
+const SERVE = ['[aria-label="Physical"] [data-kind="serve"]'];
+
+/** `alice` on a Break at the Campfire with a Pantry to cook from, after `build`. */
+function atCampfire(name: string, title: string, clicks: string[], build?: (s: Stage) => Promise<void>): Scene {
+  return {
+    name,
+    title,
+    people: ["alice", "bob"],
+    clicks: ['[data-thing="campfire"]', ...clicks],
+    async build(s) {
+      await larder(s);
+      await build?.(s);
+      await s.keepOnline();
+      await s.people.alice.client.startBreak(s.roomId, "cook");
+    },
+  };
+}
+
+/** `alice` on a Break doing `activity`, `bob` in Focus. */
+async function onBreak({ roomId, people: { alice, bob } }: Stage, activity: BreakActivity) {
+  // The minigames start from the Arcade: the page picks one there, which opens its screen.
+  if (activity === "tower" || activity === "hop") activity = "arcade";
+  await bob.client.startFocus(roomId);
+  await alice.client.startBreak(roomId);
+  await alice.client.setBreakActivity(roomId, activity);
+}
+
+const ARCADE_GAME = ['.tab[data-tab="timer"]', '[data-go="arcade"]'];
+
+const HUG = ['[aria-label="Physical"] [data-kind="hug"]'];
+
+/** One scene per Break Activity. A new Activity doesn't type-check until it has a row here. */
+const breaks: Record<BreakActivity, { title: string; build?: Scene["build"]; clicks?: string[] }> = {
+  couch: { title: "on the Couch" },
+  football: { title: "kicking the Football", build: (s) => s.people.alice.client.kickFootball(s.roomId, 60, 120) },
+  stand: { title: "standing" },
+  desk: { title: "sitting at the Desk" },
+  fish: { title: "fishing at the Pond" },
+  cook: { title: "cooking at the Campfire" },
+  radio: { title: "at the Radio", build: (s) => s.people.alice.client.setRadio(s.roomId, 1) },
+  arcade: { title: "at the Arcade", clicks: ARCADE_GAME },
+  tower: { title: "playing the Tower", clicks: [...ARCADE_GAME, ".arcade-game:nth-of-type(1)"] },
+  hop: {
+    title: "playing Desk Hop",
+    build: async (s) => void (await s.people.alice.client.startHop(s.roomId, 1)),
+    clicks: [...ARCADE_GAME, ".arcade-game:nth-of-type(2)"],
+  },
+};
+
+/**
+ * The Saturday of `season`'s week, with `gifts` given in turn (an "item" gives the next thing in the Pantry), then
+ * everyone out on the lawn, or left in the Room.
+ */
+function festival(name: string, title: string, season: Season, people: Name[], gifts: (Name | [Name, GiftOf | "item"])[], o: { indoors?: true; theme?: RoomTheme; clicks?: string[] } = {}): Scene {
+  return {
+    name,
+    title,
+    people,
+    clicks: o.clicks,
+    async build(s) {
+      const { roomId, clock, keepOnline } = s;
+      clock.set(Date.parse(`${addDays(weekFor(SCENE_START.slice(0, 10), season), 5)}T14:00:00`));
+      await keepOnline();
+      await larder(s);
+      if (o.theme) await s.people.alice.client.setTheme(roomId, o.theme);
+      for (const g of gifts) {
+        if (typeof g === "string") continue;
+        const [who, gift] = g, { client, store } = s.people[who];
+        const id = Object.keys((await store.get(`rooms/${roomId}/pantry`)) ?? {})[0];
+        await client.takePart(roomId, gift === "item" ? { item: id } : gift);
+      }
+      await keepOnline();
+      const stand = [{ x: 24, y: 112 }, { x: 108, y: 120 }, { x: 62, y: 80 }, { x: 108, y: 90 }];
+      if (!o.indoors) for (const [i, who] of people.entries()) await s.people[who].client.walkTo(roomId, { scene: "garden", ...stand[i] });
+    },
+  };
+}
+const four: Name[] = ["alice", "bob", "cara", "dev"];
+
+/**
+ * The Room as `main` stored it, before anything on this branch: no time zones, Places, Garden or Letters, timers
+ * without `changedAt`, a Mug with no level and no Water Bottle of `bob`'s.
+ */
+async function oldRoom({ roomId, joinKey, clock, keepOnline, people: { alice, bob } }: Stage) {
+  const { store } = alice, now = clock.now(), a = alice.uid, b = bob.uid, pair = [a, b].sort().join("_");
+  const conn = (uid: string) => ({ [`old-${uid}`]: { device: "desktop", lastActive: now } });
+  await store.set(`rooms/${roomId}`, {
+    meta: { name: "Old Room", createdAt: now - 30 * 24 * HOUR, joinKey, theme: "office", jamLink: "https://example.org/jam" },
+    desks: { 0: a, 1: b },
+    members: {
+      [a]: { desk: "0", joinedAt: now - 30 * 24 * HOUR, joinKey, workingOn: "thesis", lastRead: { group: 1, [pair]: 1 } },
+      [b]: { desk: "1", joinedAt: now - 29 * 24 * HOUR, joinKey, lastSeen: now - HOUR },
+    },
+    connections: { [a]: conn(a), [b]: conn(b) },
+    mugs: { [a]: { level: 3, refilledAt: now - HOUR, drink: "tea" }, [b]: { refilledAt: now - HOUR } },
+    bottles: { [a]: { level: 2, refilledAt: now - HOUR } },
+    football: { x: 60, y: 120, by: a, at: now - HOUR, via: [{ x: 40, y: 100 }] },
+    tower: { layers: "7".repeat(17) + "51", seq: 4, by: b, at: now - HOUR, pulled: { layer: 3, slot: 1 }, best: 19 },
+    radio: { track: 2, by: a, at: now - 2 * HOUR, endsAt: now - HOUR },
+    events: {
+      "old-event-heart": { type: "action", from: b, to: a, kind: "heart", at: now - 3 * HOUR },
+      "old-event-fill": { type: "physical", from: b, to: a, kind: "fill-mug", drink: "tea", at: now - 2 * HOUR },
+      "old-event-smile": { type: "action", from: a, to: b, kind: "smile", at: now - 2 * HOUR },
+      "old-event-smile_r": { type: "reaction", from: b, to: a, kind: "aww", replyTo: "old-event-smile", at: now - HOUR },
+    },
+    timers: {
+      [a]: { phase: "none", focusMin: 50, breakMin: 10 },
+      [b]: { phase: "focus", startedAt: now - 10 * MIN, endsAt: now + 40 * MIN, focusMin: 50, breakMin: 10 },
+    },
+    focusLog: { [a]: { [`f${now - 3 * HOUR}`]: { s: now - 3 * HOUR, e: now - 2 * HOUR } } },
+    focusTotal: 1234,
+    chat: { group: { seq: 1, messages: { 0: { from: b, text: "hello, room", at: now - HOUR } } } },
+  });
+  await store.set(`pairChats/${roomId}/${pair}`, { seq: 1, messages: { 0: { from: b, text: "just us", at: now - HOUR } } });
+  await store.set(`hop/${roomId}`, { best: { [a]: 42 } });
+  await keepOnline();
+}
+
+export const scenes: Scene[] = [
+  outside("lofi", "spring", "rain", "Spring rain, Lofi night", "weather-rain"),
+  outside("christmas", "winter", "snow", "Snow, Cold Christmas", "weather-snow"),
+  outside("office", "autumn", "wind", "Autumn wind, the office", "weather-wind"),
+  outside("beach", "summer", "cloudy", "A cloudy summer day on the Beach", "weather-cloudy"),
+  outside("beach", "winter", "snow", "A snowy day on the Beach", "weather-frost"),
+  { name: "new-room", title: "A new Room, just you", people: ["alice"] },
+  {
+    name: "working",
+    title: "Two people working",
+    people: ["alice", "bob"],
+    async build({ roomId, ago, people: { alice, bob } }) {
+      await ago(12 * MIN, () => bob.client.startFocus(roomId));
+      await ago(4 * MIN, () => alice.client.startFocus(roomId));
+      await alice.client.setWorkingOn(roomId, "Thesis, chapter 2");
+      await bob.client.setWorkingOn(roomId, "Invoices");
+    },
+  },
+  ...Object.entries(breaks).map(([activity, b]): Scene => ({
+    name: `break-${activity}`,
+    title: `A Break, ${b.title}`,
+    people: ["alice", "bob"],
+    async build(stage) {
+      await onBreak(stage, activity as BreakActivity);
+      await b.build?.(stage);
+    },
+    clicks: b.clicks,
+  })),
+  {
+    name: "offline",
+    title: "A Member who is Offline",
+    people: ["alice", "bob"],
+    build: ({ ago, leave }) => ago(2 * HOUR, () => leave("bob")),
+  },
+  {
+    name: "serve-carrying",
+    title: "Carrying a Dish to someone's Desk",
+    people: ["alice", "bob"],
+    build: (s) => cookDish(s, s.people.alice),
+    clicks: SERVE,
+  },
+  {
+    name: "serve-picking",
+    title: "Choosing which Dish to serve",
+    people: ["alice", "bob"],
+    async build(s) {
+      await cookDish(s, s.people.alice);
+      await cookDish(s, s.people.alice, ["minnow", "carp", "trout"]);
+    },
+    clicks: [...SERVE, ".serve-pick"],
+  },
+  {
+    name: "serve-full",
+    title: "Serving waits: their Desk has a Dish",
+    people: ["alice", "bob"],
+    async build(s) {
+      await s.ago(HOUR, () => served(s, "bob"));
+      await s.ago(HOUR, () => served(s, "alice"));
+      await cookDish(s, s.people.alice, ["carp", "trout"]);
+      await s.keepOnline();
+    },
+  },
+  {
+    name: "serve-eaten-some",
+    title: "Dishes part eaten, two left and one",
+    people: ["alice", "bob"],
+    async build(s) {
+      await s.ago(HOUR, () => served(s, "bob"));
+      await s.ago(HOUR, () => served(s, "alice"));
+      await s.people.alice.client.bite(s.roomId);
+      await s.people.bob.client.bite(s.roomId);
+      await s.people.bob.client.bite(s.roomId);
+      await s.keepOnline();
+    },
+  },
+  {
+    name: "serve-offline",
+    title: "A Dish on the Desk of someone Offline",
+    people: ["alice", "bob"],
+    async build(s) {
+      await s.ago(2 * HOUR, () => s.leave("bob"));
+      await s.ago(HOUR, () => served(s, "bob"));
+      await s.keepOnline();
+    },
+  },
+  {
+    name: "full-inbox",
+    title: "A full Inbox",
+    people: ["alice", "bob", "cara"],
+    async build({ roomId, ago, people: { alice, bob, cara } }) {
+      await ago(3 * HOUR, async () => {
+        for (const kind of ["smile", "heart", "hug", "kiss", "drink-water", "marshmallow"] as const) await bob.client.sendAction(roomId, alice.uid, kind);
+        for (let i = 0; i < 12; i++) await cara.client.sendAction(roomId, alice.uid, "heart");
+      });
+      await ago(HOUR, async () => {
+        await bob.client.sendPhysical(roomId, alice.uid, "fill-mug", "coffee");
+        await cara.client.sendPhysical(roomId, alice.uid, "fill-water");
+        await cara.client.sendPhysical(roomId, alice.uid, "hug");
+      });
+    },
+  },
+  // Popups. The last click lands on the popup's own box: it waits until the popup is there.
+  { name: "popup-drink", title: "The Drink choice (attached bubble)", people: ["alice", "bob"], clicks: ['[data-name="refill machine"]', ".popup-bubble"] },
+  {
+    name: "popup-radio",
+    title: "The radio's tracks (attached bubble)",
+    people: ["alice", "bob"],
+    build: (s) => onBreak(s, "radio"),
+    clicks: ['[data-name="radio"]', ".popup-bubble"],
+  },
+  { name: "popup-arcade", title: "Choosing a minigame (detached modal)", people: ["alice", "bob"], build: (s) => onBreak(s, "couch"), clicks: [...ARCADE_GAME, ".popup-modal"] },
+  { name: "popup-scores", title: "Arcade high scores, with the Break offer (attached bubble)", people: ["alice"], clicks: ['[data-thing="arcade"]', ".popup-bubble"] },
+  { name: "popup-start-break", title: "Offering a Break from the Couch (attached bubble)", people: ["alice", "bob"], clicks: ['[data-thing="couch"]', ".popup-bubble"] },
+  {
+    name: "popup-reaction",
+    title: "Reacting to an Action (attached bubble)",
+    people: ["alice", "bob"],
+    build: ({ roomId, people: { alice, bob } }) => bob.client.sendAction(roomId, alice.uid, "hug"),
+    // The Inbox card opens first.
+    clicks: [".popup-close", '.bubbles button.bubble', ".popup-bubble"],
+  },
+  {
+    name: "standing-about",
+    title: "Two people standing about, no timer",
+    people: ["alice", "bob"],
+    async build({ roomId, people: { alice, bob } }) {
+      await alice.client.walkTo(roomId, { scene: "room", x: 60, y: 76 });
+      // Sent to the same spot, so they stand side by side.
+      await bob.client.walkTo(roomId, { scene: "room", x: 60, y: 76 });
+    },
+  },
+  {
+    name: "walking-mix",
+    title: "A Focus, a Break standing at a Place, and someone with no timer",
+    people: ["alice", "bob", "cara"],
+    async build({ roomId, people: { alice, bob, cara } }) {
+      await alice.client.startFocus(roomId);
+      await bob.client.startBreak(roomId);
+      await bob.client.walkTo(roomId, { scene: "room", x: 138, y: 100 });
+      await cara.client.walkTo(roomId, { scene: "room", x: 20, y: 70 });
+    },
+  },
+  {
+    name: "hug-floor",
+    title: "A Hug to someone standing on the floor, both on a Break",
+    people: ["alice", "bob"],
+    async build({ roomId, people: { alice, bob } }) {
+      await alice.client.startBreak(roomId);
+      await bob.client.startBreak(roomId);
+      await bob.client.walkTo(roomId, { scene: "room", x: 40, y: 90 });
+    },
+    clicks: HUG,
+  },
+  {
+    name: "hug-couch",
+    title: "A Hug on the Couch",
+    people: ["alice", "bob"],
+    async build({ roomId, people: { alice, bob } }) {
+      await alice.client.startBreak(roomId);
+      await bob.client.startBreak(roomId);
+    },
+    clicks: HUG,
+  },
+  {
+    name: "birthday",
+    title: "Two birthdays today",
+    people: ["alice", "bob", "cara"],
+    async build({ roomId, people: { alice, bob, cara } }) {
+      const today = SCENE_START.slice(5, 10);
+      await alice.client.setBirthday(roomId, today);
+      await bob.client.setBirthday(roomId, today);
+      await cara.client.setBirthday(roomId, "07-21");
+    },
+  },
+  garden("spring", "clear", "The Garden on a spring day"),
+  garden("summer", "cloudy", "The Garden, a cloudy summer day"),
+  garden("autumn", "rain", "The Garden in autumn rain"),
+  plots("farm-goods", "Eggs, milk and wool in the Pantry (detached modal)", farmGoods, ['[data-thing="pantry"]', ".popup-modal"]),
+  garden("winter", "snow", "The Garden under snow"),
+  farm("farm-spring", "The Farm on a spring day"),
+  farm("farm-summer", "The Farm, a cloudy summer day", { season: "summer", weather: "cloudy" }),
+  farm("farm-autumn", "The Farm in autumn rain", { season: "autumn", weather: "rain" }),
+  farm("farm-young", "A chick, still growing, with nothing in the Pantry for it (attached bubble)", { at: STANDS["hen-1"].spot, clicks: animalOpen("hen-1", "pet") }),
+  farm("farm-animal", "A calf that came over, and what it can be fed (attached bubble)", { at: STANDS["cow-1"].spot, build: snacks, clicks: animalOpen("cow-1", "pet") }),
+  farm("farm-ready", "Every animal grown and with something to give (attached bubble)", { at: STANDS["cow-1"].spot, build: (s) => logFocus(s, 400), clicks: animalOpen("cow-1") }),
+  farm("farm-collected", "A sheep just trimmed, the others still ready (attached bubble)", { at: STANDS["sheep-1"].spot, build: (s) => logFocus(s, 400), clicks: animalOpen("sheep-1", "collect") }),
+  farm("farm-fed", "A cow just fed its favourite (attached bubble)", { at: STANDS["cow-1"].spot, build: (s) => logFocus(s, 200).then(() => s.people.bob.client.collect(s.roomId, "cow-1", 0)).then(() => snacks(s)), clicks: animalOpen("cow-1", "feed-carrot") }),
+  farm("farm-full", "An egg waiting on a full Pantry (attached bubble)", { at: STANDS["hen-1"].spot, build: fullPantry, clicks: animalOpen("hen-1") }),
+  farm("farm-winter", "The Farm under snow", { season: "winter", weather: "snow" }),
+  market("merchant-wool", "What the Merchant makes of wool, last in its shop (detached modal)", farmGoods, ['[data-thing="merchant"]', '[data-act^="trade-desk-yarn"]']),
+  market("merchant-visiting", "The Merchant in the Garden", async () => {}),
+  market("merchant-offers", "The Merchant's offers, with a stocked Pantry (detached modal)", stocked, ['[data-thing="merchant"]', ".popup-modal"]),
+  market(
+    "merchant-bought",
+    "One offer traded for already",
+    async (s) => {
+      await stocked(s);
+      const { roomId, clock, people: { bob } } = s;
+      const tz: string = await bob.store.get(`rooms/${roomId}/meta/tz`);
+      const [offer] = merchantOn(roomId, dayOf(clock.now(), tz), tz).offers;
+      const left = Object.entries((await bob.store.get(`rooms/${roomId}/pantry`)) as Record<string, { kind: string; size?: number }>);
+      // The first offer asks only for year-round crops, all stocked.
+      const ids = offer.wants.map((want) => left.splice(left.findIndex(([, x]) => gives(want, x)), 1)[0][0]);
+      await bob.client.trade(roomId, offer.kind, ids);
+    },
+    ['[data-thing="merchant"]', ".popup-modal"],
+  ),
+  {
+    ...market("merchant-away", "A day the Merchant is away: its trail, and when it comes back", async () => {}, ['[data-thing="merchant"]', ".popup-bubble"]),
+    at: "2026-03-06T14:00:00",
+  },
+  {
+    // A winter Friday: the trail on snow.
+    ...market("merchant-away-winter", "The Merchant's trail on snow", async () => {}),
+    at: "2026-03-20T14:00:00",
+  },
+  { name: "decor-empty", title: "Decorations owned, none placed, and the list of places", people: ["alice", "bob"], build: everyPiece, clicks: ['.tab[data-tab="timer"]', '[data-go="decorate"]', ".popup-modal"] },
+  { name: "decor-full", title: "Every Decoration place filled", people: ["alice", "bob"], build: everyPlace },
+  {
+    name: "decor-garden",
+    title: "The Garden's Decorations",
+    people: ["alice", "bob"],
+    async build(s) {
+      await everyPlace(s);
+      await s.people.alice.client.walkTo(s.roomId, { scene: "garden", x: 56, y: 110 });
+    },
+  },
+  { name: "decor-choosing", title: "Choosing a Decoration (attached bubble)", people: ["alice", "bob"], build: everyPlace, clicks: ['[data-decor="wall-left"]', ".popup-bubble"] },
+  {
+    name: "decor-desk",
+    title: "Choosing my Desk's Decoration",
+    people: ["alice", "bob"],
+    build: everyPlace,
+    clicks: ['.tab[data-tab="timer"]', '[data-go="decorate"]', '[data-choice="desk"]', ".popup-bubble"],
+  },
+  festival("festival-picnic", "Blossom Picnic, everyone's things on the blanket", "spring", four, [["bob", "item"], ["cara", "item"], ["dev", "item"], ["alice", "item"]]),
+  festival("festival-lanterns", "Lantern Night, a wish read from its lantern (attached bubble)", "summer", four, [["bob", { wish: "A quiet week for all of us" }], ["cara", { wish: "Pass the exam!" }], ["dev", { wish: "More tomatoes" }]], { clicks: ['[data-lantern="uid-bob"]', ".popup-bubble"] }),
+  festival("festival-feast", "Harvest Feast, the long table", "autumn", ["alice", "bob", "cara"], [["bob", "item"], ["cara", "item"], ["alice", "item"]]),
+  festival("festival-snow", "Snow Day, the Room's snowman", "winter", four, [["bob", { part: "hat" }], ["cara", { part: "scarf" }], ["dev", { part: "nose" }], ["alice", { part: "arms" }]]),
+  festival("festival-nobody", "A festival nobody has joined yet, and what it takes (detached modal)", "winter", ["alice", "bob"], [], { clicks: ['[data-thing="festival"]', ".popup-modal"] }),
+  festival("festival-wishing", "Lantern Night, writing a wish (detached modal)", "summer", ["alice", "bob"], [["bob", { wish: "Sunshine" }]], { clicks: ['[data-thing="festival"]', ".popup-modal"] }),
+  festival("festival-bringing", "Choosing what to bring to the picnic (detached modal)", "spring", ["alice", "bob"], [], { clicks: ['[data-thing="festival"]', ".popup-modal"] }),
+  festival("festival-room", "The Room dressed for Lantern Night", "summer", ["alice", "bob"], [["bob", { wish: "Sunshine" }]], { indoors: true }),
+  festival("festival-room-office", "The office dressed for the Harvest Feast", "autumn", ["alice", "bob"], [], { indoors: true, theme: "office" }),
+  plots("garden-empty", "Six empty Plots, and the seeds (attached bubble)", async () => {}, ['[data-thing="plot-2"]', ".popup-bubble"]),
+  plots("garden-stages", "A crop at every stage, and a growing one's bubble", everyStage, ['[data-thing="plot-2"]', ".popup-bubble"]),
+  plots("garden-ripe", "Ripe crops, and the Harvest bubble", ripe, ['[data-thing="plot-2"]', ".popup-bubble"]),
+  plots(
+    "garden-watered",
+    "A watered crop, the day after rain",
+    async (s) => {
+      const { roomId, clock, keepOnline, people: { alice, bob } } = s;
+      // A rainy day followed by a dry one: planted before the rain, watered after it.
+      let rain = dayWith(roomId, "spring", "rain");
+      while (weatherOn(roomId, addDays(rain, 1)) === "rain") rain = addDays(rain, 1);
+      clock.set(Date.parse(`${addDays(rain, -1)}T14:00:00`));
+      await everyStage(s);
+      clock.advance(48 * HOUR);
+      await keepOnline();
+      const made = await bob.store.get(`rooms/${roomId}/plots`);
+      await alice.client.water(roomId, 1, made[1].id);
+    },
+    ['[data-thing="plot-2"]', ".popup-bubble"],
+  ),
+  seasonal("spring", "strawberry", "tulip"),
+  seasonal("summer", "corn", "blueberry"),
+  seasonal("autumn", "pumpkin", "grape"),
+  seasonal("winter", "snowdrop", "leek"),
+  plots("pantry-full", "A full Pantry, with ripe crops waiting (detached modal)", fullPantry, ['[data-thing="pantry"]', ".popup-modal"]),
+  atMailbox("letter-writing", "Writing a Letter, with a thing to enclose (detached modal)", carrot, ['[data-act="write"]', ".popup-modal textarea"]),
+  atMailbox("letter-coming", "A Letter on its way, in the Mailbox", (s) => post(s, 0), [".popup-modal"]),
+  {
+    name: "letter-arrived",
+    title: "A Letter has arrived: the Inbox, and the envelope by the Door",
+    people: ["alice", "bob"],
+    build: (s) => post(s, 24 * HOUR),
+  },
+  {
+    name: "letter-reading",
+    title: "Reading a Letter with something enclosed (detached modal)",
+    people: ["alice", "bob"],
+    build: (s) => post(s, 24 * HOUR, true),
+    clicks: ["[data-letter]", ".popup-modal .letter-item"],
+  },
+  { name: "collection-empty", title: "The Collection with nothing found (detached modal)", people: ["alice", "bob"], clicks: ['[data-thing="book"]', ".popup-modal"] },
+  {
+    name: "collection-some",
+    title: "The Collection, partly filled",
+    people: ["alice", "bob"],
+    async build(s) {
+      const { roomId, people: { alice, bob } } = s;
+      await s.ago(48 * HOUR, async () => {
+        await alice.client.landed(roomId, "minnow", 8);
+        await bob.client.landed(roomId, "pike", 82);
+      });
+      await ripe(s);
+      const made = await alice.store.get(`rooms/${roomId}/plots`);
+      await alice.client.harvest(roomId, 0, made[0].id);
+      await bob.client.harvest(roomId, 1, made[1].id);
+      await s.keepOnline();
+      await alice.client.seenFinds(roomId, ["minnow", "pike", "carrot", "tomato"]);
+    },
+    // The Inbox card isn't there to close: everything has been seen.
+    clicks: ['[data-thing="book"]', ".popup-modal"],
+  },
+  // Alice walks up to a ripe Plot and harvests the first carrot, before her own eyes.
+  plots("collection-find", "A first find, celebrated", ripe, ['[data-thing="plot-1"]', '[data-act="harvest"]', ".find-toast"]),
+  {
+    name: "collection-away",
+    title: "First finds made while you were away",
+    people: ["alice", "bob"],
+    async build(s) {
+      const { roomId, people: { bob } } = s;
+      await ripe(s);
+      const made = await bob.store.get(`rooms/${roomId}/plots`);
+      await s.keepOnline();
+      await bob.client.harvest(roomId, 0, made[0].id);
+      await bob.client.landed(roomId, "perch", 30);
+    },
+    clicks: [".popup-quiet"],
+  },
+  {
+    name: "fishing-waiting",
+    title: "Fishing: the line is out",
+    people: ["alice", "bob"],
+    build: (s) => onBreak(s, "fish"),
+    clicks: [".fish-cast"],
+  },
+  {
+    name: "fishing-bite",
+    title: "Fishing: a bite",
+    people: ["alice", "bob"],
+    build: (s) => onBreak(s, "fish"),
+    clicks: [".fishing-panel"],
+    fire: { kind: "pike" },
+  },
+  { name: "guide", title: "The guide (detached modal)", people: ["alice", "bob"], clicks: ['[aria-label="How to use Mitsein"]', ".popup-modal"] },
+  { name: "panel-folded", title: "The panel folded away", people: ["alice", "bob"], clicks: [".tab.fold"] },
+  { name: "music", title: "Playing music with no timer (bubble at the radio)", people: ["alice", "bob"], clicks: ['[data-name="radio"]', ".popup-bubble"] },
+  {
+    name: "fishing-reeling",
+    title: "Fishing: a fish on the line",
+    people: ["alice", "bob"],
+    build: (s) => onBreak(s, "fish"),
+    clicks: [".fishing-panel"],
+    fire: { kind: "pike", hooked: true },
+  },
+  {
+    name: "fishing-two",
+    title: "Two people fishing, one with a bite, and a catch on the sign",
+    people: ["alice", "bob"],
+    async build({ roomId, people: { alice, bob } }) {
+      await alice.client.startBreak(roomId, "fish");
+      await bob.client.startBreak(roomId, "fish");
+      await bob.client.landed(roomId, "pike", 82);
+      await bob.client.setFishing(roomId, "bite");
+    },
+  },
+  {
+    name: "fishing-catch",
+    title: "A catch, with a full Pantry",
+    people: ["alice", "bob"],
+    async build(s) {
+      await fullPantry(s);
+      await s.keepOnline();
+      await s.people.alice.client.startBreak(s.roomId, "fish");
+    },
+    clicks: [".fishing-panel"],
+    fire: { kind: "carp", size: 54 },
+  },
+  // The picks: a carrot and the tomato.
+  atCampfire("cook-farm", "Eggs and milk to cook with, and no wool (detached modal)", [".popup-modal"], farmGoods),
+  atCampfire("cooking-choosing", "At the Campfire, picking what goes in (detached modal)", [".cook-pick ul:nth-of-type(1) li:first-child button", ".cook-pick ul:nth-of-type(5) li:first-child button"]),
+  {
+    name: "cooking-two",
+    title: "Two people cooking at the Campfire",
+    people: ["alice", "bob"],
+    async build({ roomId, people: { alice, bob } }) {
+      await alice.client.startBreak(roomId, "cook");
+      await bob.client.startBreak(roomId, "cook");
+    },
+  },
+  atCampfire("cooking-dish", "A Dish just cooked, for the first time (detached modal)", [
+    ".cook-pick ul:nth-of-type(1) li:first-child button",
+    ".cook-pick ul:nth-of-type(5) li:first-child button",
+    '[data-act="cook"]',
+    ".cook-result",
+  ]),
+  atCampfire("cooking-known", "Recipes found, one picked from the list (detached modal)", ['[data-act="recipe-dish-garden-soup"]', ".recipes"], async ({ roomId, people: { alice, bob } }) => {
+    // Cooked with spares of their own, so the larder is still there.
+    for (const kinds of [["carrot", "tomato"], ["tomato", "sunflower"], ["minnow", "perch"]]) {
+      const ids: string[] = [];
+      for (const kind of kinds) {
+        const id = bob.client.newItemId(roomId);
+        await bob.store.set(`rooms/${roomId}/pantry/${id}`, { kind, by: bob.uid, at: bob.client.now(), ...(kind === "minnow" || kind === "perch" ? { size: 9 } : {}) });
+        ids.push(id);
+      }
+      await bob.client.cook(roomId, ids);
+    }
+    await alice.client.seenFinds(roomId, ["dish-garden-soup", "dish-tomato-salad", "dish-skewers"]);
+  }),
+  {
+    name: "apart",
+    title: "Bob in the Garden, you in the Room (try &as=bob)",
+    people: ["alice", "bob"],
+    build: ({ roomId, people: { bob } }) => bob.client.walkTo(roomId, { scene: "garden", ...GARDEN_DOOR_SPOT }),
+  },
+  {
+    name: "hug-garden",
+    title: "A Hug to someone out in the Garden",
+    people: ["alice", "bob"],
+    async build({ roomId, people: { alice, bob } }) {
+      await alice.client.startBreak(roomId);
+      await bob.client.startBreak(roomId);
+      await bob.client.walkTo(roomId, { scene: "garden", x: 66, y: 112 });
+    },
+    clicks: HUG,
+  },
+  {
+    name: "hug-farm",
+    title: "A Hug to someone at the Farm, two scenes away",
+    people: ["alice", "bob"],
+    async build({ roomId, people: { alice, bob } }) {
+      await alice.client.startBreak(roomId);
+      await bob.client.startBreak(roomId);
+      await bob.client.walkTo(roomId, { scene: "farm", x: 112, y: 112 });
+    },
+    clicks: HUG,
+  },
+  { name: "old-room", title: "A Room from before the Garden", people: ["alice", "bob"], build: oldRoom },
+  { name: "three", title: "Three Members", people: ["alice", "bob", "cara"], build: ({ roomId, people }) => people.cara.client.startFocus(roomId) },
+  { name: "four", title: "Four Members", people: ["alice", "bob", "cara", "dev"], build: ({ roomId, people }) => people.dev.client.startBreak(roomId) },
+];

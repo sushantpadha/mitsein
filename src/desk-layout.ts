@@ -1,6 +1,7 @@
 // Where everything stands in the Room, in Room px (176x144): the Desks for
 // each Member count, where each Character sits at its Desk, the Couch, the machines, and the routes a
 // Character walks between them. Pure geometry; the art is in assets.ts.
+import { register, registerPoint, signed } from "./layout-registry";
 export const ROOM_W = 176;
 export const ROOM_H = 144;
 /** The back wall's height; the floor starts below it. */
@@ -18,7 +19,7 @@ export const iso = (u: number, v: number) => ({ x: u - v + DESK_SHORT, y: (u + v
  * Named Desk anchors: where each prop sits on the left-hand Desk, as Desk-local (u, v) (see `iso`).
  * The right-hand Desk mirrors them. Everything drawn on a Desk places itself here.
  */
-export const propPlaces: Record<"plant" | "bottle" | "monitor" | "keyboard" | "mouse" | "notebook" | "mug", [number, number]> = {
+export const propPlaces: Record<"plant" | "bottle" | "monitor" | "keyboard" | "mouse" | "notebook" | "mug" | "cake" | "decor" | "dish", [number, number]> = {
   plant: [3.5, 2.5],
   bottle: [2, 10],
   monitor: [19, 0],
@@ -26,6 +27,12 @@ export const propPlaces: Record<"plant" | "bottle" | "monitor" | "keyboard" | "m
   mouse: [31, 11],
   notebook: [14.5, 9],
   mug: [31, 2],
+  // Only on a birthday: at the back edge, behind the Mug.
+  cake: [30.5, 0],
+  // A Decoration, if its Member chose one: behind the seat, between the plant and the monitor.
+  decor: [10, 1],
+  // A served Dish, until eaten: between the monitor and the keyboard.
+  dish: [24, 4],
 };
 
 type Pt = { x: number; y: number };
@@ -73,10 +80,16 @@ export const deskLayout = (count: number): DeskSpot[] => layouts[Math.min(Math.m
 
 /** The Couch drawing: top-left, size, and where its feet touch the floor. */
 export const COUCH = { x: (ROOM_W - 66) / 2, y: 106, w: 66, h: 24, feet: 128 };
+/** The middle Couch seat, from the Couch's top-left. Tunable. */
+export const COUCH_SEAT: Pt = { x: 25, y: -1 };
 /** Seat `k` of `n` people on the Couch (Character top-left). */
-export const couchSpot = (k: number, n: number): Pt => ({ x: Math.round(COUCH.x + 25 + (k - (n - 1) / 2) * 15), y: COUCH.y - 1 });
+export const couchSpot = (k: number, n: number): Pt => ({ x: Math.round(COUCH.x + COUCH_SEAT.x + (k - (n - 1) / 2) * 15), y: COUCH.y + COUCH_SEAT.y });
+/** The first Stand spot on each side, from the Couch's top-left (left) and top-right (right). Tunable. */
+export const STAND_LEFT: Pt = { x: -21, y: -2 };
+export const STAND_RIGHT: Pt = { x: 2, y: -2 };
 /** Standing beside the Couch: left, right, then further out. */
-export const standSpot = (k: number): Pt => ({ x: k % 2 ? COUCH.x + COUCH.w + 2 + (k >> 1) * 12 : COUCH.x - 21 - (k >> 1) * 12, y: COUCH.y - 2 });
+export const standSpot = (k: number): Pt =>
+  k % 2 ? { x: COUCH.x + COUCH.w + STAND_RIGHT.x + (k >> 1) * 12, y: COUCH.y + STAND_RIGHT.y } : { x: COUCH.x + STAND_LEFT.x - (k >> 1) * 12, y: COUCH.y + STAND_LEFT.y };
 /** Playing next to the Football (its feet at `ball`): left of it, right of it, then a step back. Never over the Couch or its Stand spots. */
 export function footballSpot(ball: Pt, k: number): Pt & { face: "left" | "right" } {
   const y = clamp(ball.y - 16 - (k >> 1) * 10, WALL, ROOM_H - 16);
@@ -89,10 +102,15 @@ export function footballSpot(ball: Pt, k: number): Pt & { face: "left" | "right"
 }
 /** The arcade cabinet's feet (bottom-centre): the lower-left floor, right of the corner plant and clear of the Couch, its Stand spots and every Desk layout. Tunable. */
 export const ARCADE: Pt = { x: 26, y: 137 };
+/** The head of the arcade queue (a Character's top-left), from the cabinet's feet. Tunable. */
+export const ARCADE_QUEUE: Pt = { x: 8, y: -17 };
 /** Members off playing a game stand in a queue to the cabinet's right, two rows deep, facing it. Tunable. */
-export const arcadeSpot = (k: number): Pt => ({ x: ARCADE.x + 8 + (k >> 1) * 14, y: ARCADE.y - 17 - (k % 2) * 11 });
+export const arcadeSpot = (k: number): Pt => ({ x: ARCADE.x + ARCADE_QUEUE.x + (k >> 1) * 14, y: ARCADE.y + ARCADE_QUEUE.y - (k % 2) * 11 });
 /** The radio's feet (bottom-centre): on the rug in front of the Couch's right end. Tunable. */
 export const RADIO: Pt = { x: 130, y: 138 };
+/** The Collection's book on its stand, by its feet, and where a Character stands to read it. Tunable. */
+export const BOOK: Pt = { x: 46, y: 143 };
+export const BOOK_SPOT: Pt = { x: 54, y: 127 };
 /** Fixed furniture feet, and where a Character stands to use the machines. */
 /** The Focus Plant's shelf on the back wall, right of the window: its bottom centre. Tunable. */
 export const FOCUS_PLANT = { x: 141, y: 30 };
@@ -104,6 +122,11 @@ export const WATER_SPOT: Pt = { x: 144, y: 32 };
 /** Where the drink stands while it fills (its top-left): under the Refill Machine's spout, at the Water Station's tap. Tunable. */
 export const REFILL_CUP: Pt = { x: 9, y: 36 };
 export const WATER_CUP: Pt = { x: 161, y: 39 };
+/** The floor's corner props, by their feet: the tall plants, and Cold Christmas's tree and gifts. Tunable. */
+export const TALL_PLANT_LEFT: Pt = { x: 9, y: ROOM_H - 4 };
+export const TALL_PLANT_RIGHT: Pt = { x: ROOM_W - 9, y: ROOM_H - 4 };
+export const XMAS_TREE: Pt = { x: 17, y: ROOM_H - 2 };
+export const GIFTS: Pt = { x: ROOM_W - 14, y: ROOM_H - 2 };
 
 const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
 const AISLE = { left: 4, right: ROOM_W - 20 };
@@ -189,6 +212,18 @@ export function roll(from: Pt, to: Pt, floor: Box, maxBounces = 2): Pt[] {
 /** A Character's painted pixels inside its 16x16 box (every Base fits): what a walk keeps off everything else. */
 export const BODY: Box = { x0: 1, y0: 2, x1: 15, y1: 16 };
 export const bodyAt = (p: Pt): Box => ({ x0: p.x + BODY.x0, y0: p.y + BODY.y0, x1: p.x + BODY.x1, y1: p.y + BODY.y1 });
+/** The z-index of something standing on the floor, by its feet's y: lower on screen draws in front. The 8 keeps seated Characters over their Desks and chairs. */
+export const floorZ = (feetY: number) => feetY + 8;
+/** A Character's z-index, from its top-left. */
+export const characterZ = (at: Pt) => floorZ(at.y + BODY.y1);
+/**
+ * The Football's z-index, its feet at `ball`. The Couch keeps its own feet's y, so that sitters draw over it; a Football
+ * further back that touches its drawing therefore goes just under that.
+ */
+export const footballZ = (ball: Pt) => {
+  const behindCouch = ball.y < COUCH.feet && ball.x + 4 > COUCH.x && ball.x - 3 < COUCH.x + COUCH.w;
+  return behindCouch ? Math.min(floorZ(ball.y), COUCH.feet - 1) : floorZ(ball.y);
+};
 
 /** The left-hand Desk drawing's solid pixels, Desk-local, as deskRows draws them: the top, its side under it, and the legs. */
 const deskSolid: Pt[] = (() => {
@@ -282,4 +317,94 @@ export function besideSpot(seat: Pt, hits: (b: Box) => number): Pt {
     if (p.x >= 0 && p.x <= ROOM_W - 16 && !hits(bodyAt(p))) return p;
   }
   return { x: seat.x + wall * 14, y: seat.y };
+}
+
+// What the Layout Editor (`?edit`) can move. In copy-block order.
+if (import.meta.env.DEV) {
+  const file = "src/desk-layout.ts";
+  for (const k of Object.keys(propPlaces) as (keyof typeof propPlaces)[])
+    register<[number, number]>({
+      type: "desk", name: k, file, group: "propPlaces",
+      get: () => propPlaces[k],
+      set: (v) => void Object.assign(propPlaces[k], v),
+      code: (v) => `  ${k}: [${v.join(", ")}],`,
+    });
+  register<number>({ type: "number", name: "SIT_IN", file, min: 0, max: 36, step: 1, get: getSitIn, set: setSitIn, code: (v) => `let SIT_IN = ${v};` });
+  register<typeof COUCH>({
+    type: "point", name: "COUCH", file, anchor: "topleft", layer: "furniture", el: "couch", also: "[data-rug]",
+    get: () => COUCH,
+    // Its feet and the Football's Couch block go with it, as they would in the code.
+    set({ x, y }) {
+      const dx = x - COUCH.x, dy = y - COUCH.y;
+      Object.assign(COUCH, { x, y, feet: COUCH.feet + dy });
+      Object.assign(COUCH_BLOCK, { x0: COUCH_BLOCK.x0 + dx, y0: COUCH_BLOCK.y0 + dy, x1: COUCH_BLOCK.x1 + dx, y1: COUCH_BLOCK.y1 + dy });
+    },
+    code: (c) => `export const COUCH = { x: ${signed("(ROOM_W - 66) / 2", c.x - (ROOM_W - 66) / 2)}, y: ${c.y}, w: ${c.w}, h: ${c.h}, feet: ${c.feet} };`,
+  });
+  register<Box>({
+    type: "box", name: "COUCH_BLOCK", file, color: "#f66",
+    get: () => COUCH_BLOCK,
+    set: (v) => void Object.assign(COUCH_BLOCK, v),
+    box: () => COUCH_BLOCK,
+    setEdge: (edge, v) => void (COUCH_BLOCK[edge] = v),
+    rel: (b, read) => {
+      const c = read<typeof COUCH>("COUCH");
+      return [b.x0 - c.x, b.y0 - c.y, b.x1 - c.x - c.w, b.y1 - c.feet];
+    },
+    code: (c) =>
+      `export const COUCH_BLOCK: Box = { x0: ${signed("COUCH.x", c.x0 - COUCH.x)}, y0: ${signed("COUCH.y", c.y0 - COUCH.y)}, ` +
+      `x1: ${signed("COUCH.x + COUCH.w", c.x1 - COUCH.x - COUCH.w)}, y1: ${signed("COUCH.feet", c.y1 - COUCH.feet)} };`,
+  });
+  register<typeof FLOOR_EDGE>({
+    type: "box", name: "FLOOR_EDGE", file, color: "#6f6",
+    get: () => FLOOR_EDGE,
+    set: (v) => void Object.assign(FLOOR_EDGE, v),
+    box: (c) => footballFloor(c.desksBottom),
+    setEdge(edge, v, c) {
+      if (edge === "x0") FLOOR_EDGE.side = Math.max(0, v);
+      else if (edge === "x1") FLOOR_EDGE.side = Math.max(0, ROOM_W - v);
+      else if (edge === "y0") FLOOR_EDGE.underDesks = v - c.desksBottom;
+      else FLOOR_EDGE.bottom = Math.max(0, ROOM_H - v);
+    },
+    code: (f) => `export const FLOOR_EDGE = { side: ${f.side}, underDesks: ${f.underDesks}, bottom: ${f.bottom} };`,
+  });
+  register<typeof KICK>({
+    type: "box", name: "KICK", file, color: "#c8f",
+    get: () => KICK,
+    set: (v) => void Object.assign(KICK, v),
+    box: ({ ball }) => ({ x0: ball.x - KICK.x, y0: ball.y - KICK.y, x1: ball.x + KICK.x, y1: ball.y + KICK.y }),
+    setEdge(edge, v, { ball }) {
+      const axis = edge[0] as "x" | "y";
+      KICK[axis] = Math.max(0, Math.round(edge[1] === "0" ? ball[axis] - v : v - ball[axis]));
+    },
+    code: (k) => `export const KICK = { x: ${k.x}, y: ${k.y} };`,
+  });
+
+  const pt = (decl: string) => (v: Pt) => `export const ${decl} = { x: ${v.x}, y: ${v.y} };`;
+  registerPoint("DESK_SIGN", DESK_SIGN, { anchor: "feet", el: "desk sign", size: [20, 7], origin: (c) => c.desk, code: pt("DESK_SIGN: Pt") });
+  registerPoint("FOCUS_PLANT", FOCUS_PLANT, { anchor: "feet", el: "focus plant" });
+  registerPoint("RADIO", RADIO, { anchor: "feet", el: "radio", code: pt("RADIO: Pt") });
+  registerPoint("ARCADE", ARCADE, { anchor: "feet", el: "arcade", code: pt("ARCADE: Pt") });
+  registerPoint("BOOK", BOOK, { anchor: "feet", el: "book", code: pt("BOOK: Pt") });
+  registerPoint("REFILL_MACHINE", REFILL_MACHINE, { anchor: "feet", el: "refill machine" });
+  registerPoint("WATER_STATION", WATER_STATION, { anchor: "feet", el: "water station" });
+  const corner = (name: string, v: Pt, el: string, x: (n: number) => string) =>
+    registerPoint(name, v, { anchor: "feet", el, code: (p) => `export const ${name}: Pt = { x: ${x(p.x)}, y: ${signed("ROOM_H", p.y - ROOM_H)} };` });
+  corner("TALL_PLANT_LEFT", TALL_PLANT_LEFT, "tall plant (left)", String);
+  corner("TALL_PLANT_RIGHT", TALL_PLANT_RIGHT, "tall plant (right)", (x) => signed("ROOM_W", x - ROOM_W));
+  corner("XMAS_TREE", XMAS_TREE, "christmas tree", String);
+  corner("GIFTS", GIFTS, "gifts", (x) => signed("ROOM_W", x - ROOM_W));
+
+  // Standing spots, seats and cups: Character or drink top-lefts, shown as boxes on the overlay.
+  const spot = (name: string, v: Pt, o: { origin?: () => Pt; size?: [number, number] } = {}) =>
+    registerPoint(name, v, { anchor: "topleft", layer: "spots", size: [16, 16], code: pt(`${name}: Pt`), ...o });
+  spot("REFILL_SPOT", REFILL_SPOT);
+  spot("BOOK_SPOT", BOOK_SPOT);
+  spot("WATER_SPOT", WATER_SPOT);
+  spot("REFILL_CUP", REFILL_CUP, { size: [6, 7] });
+  spot("WATER_CUP", WATER_CUP, { size: [5, 9] });
+  spot("COUCH_SEAT", COUCH_SEAT, { origin: () => COUCH });
+  spot("STAND_LEFT", STAND_LEFT, { origin: () => COUCH });
+  spot("STAND_RIGHT", STAND_RIGHT, { origin: () => ({ x: COUCH.x + COUCH.w, y: COUCH.y }) });
+  spot("ARCADE_QUEUE", ARCADE_QUEUE, { origin: () => ARCADE });
 }

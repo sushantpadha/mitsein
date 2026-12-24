@@ -1,12 +1,29 @@
 // Pure functions: raw Room state + who I am + `now` -> what the UI shows.
+import { shownDecor } from "./decor";
+import { festivalOn, type Festivals, type FestivalView } from "./festivals";
+import { merchantOn, type MerchantView } from "./merchant";
+import { isBirthday, validBirthday } from "./birthdays";
+import { dayOf, seasonOf, weatherOn, zoneOr, type Season, type Weather } from "./calendar";
+import type { LightPhase } from "./lighting";
 import { deskLayout, type DeskSpot } from "./desk-layout";
-import { deriveTimer, type BreakActivity, type Timer } from "./timers";
+import { deriveTimer, timerChangedAt, type BreakActivity, type Timer } from "./timers";
+import { AWAY_AFTER, whereAll, type Place, type Where } from "./places";
 import { focusSpans, type Span } from "./together";
+import { growCrop, PLOT_COUNT, type PantryItem, type PlotView, type RawCrop } from "./garden/growth";
 import type { RawRadio } from "./radio";
+import { lettersView, type LetterView } from "./letters";
+import type { RawCooking } from "./garden/cooking-client";
+import type { Found, RawFishing } from "./garden/fishing-client";
+import { herd, type Herded } from "./farm/herd";
+import type { FarmPlay } from "./farm/client";
+import { raise, type Raised } from "./farm/growth";
+import { animals, type Animal } from "./content/animals";
+import { newFinds, type NewFind } from "./finds";
 import { drinkOf, type DrinkKind } from "./drinks";
+import type { RawDish } from "./garden/serving-client";
 import { BOTTLE_FULL, CHAT_SIZE, EVENT_TTL, FRESH_TOWER, GROUP_CHAT, MUG_FULL, pairId, reactionKey, type ActionKind, type Character, type PhysicalKind, type ChatMessage, type Device, type RawChat, type RawEvent, type RawRoom, type RawTower, type RoomState, type RoomTheme } from "./room-client";
 
-export const AWAY_AFTER = 5 * 60_000;
+export { AWAY_AFTER };
 /** Where the Football rests before anyone has kicked it (Room px, its feet): right of the Couch and its Stand spot. */
 export const FOOTBALL_HOME = { x: 148, y: 118 };
 /** The most Actions in one Bundle; the next one of that sender and kind starts a new Bundle. */
@@ -26,6 +43,10 @@ export interface MemberView {
   manualAway: boolean;
   /** Their "Working on" line, if set. */
   workingOn?: string;
+  /** "MM-DD", if they set one in this Room. */
+  birthday?: string;
+  /** Today, in the Room's zone, is their birthday. */
+  isBirthday: boolean;
   /** When they were last here, if Offline and known. */
   lastSeen?: number;
   /** The device of their most recently active connection. */
@@ -36,6 +57,16 @@ export interface MemberView {
   /** What they do on a Break; "couch" when not on one. */
   activity: BreakActivity;
   timer: Timer;
+  /** Their Place, while it is newer than their last timer change. */
+  place?: Place;
+  /** What they show at the Pond, while fishing. */
+  fishing?: RawFishing;
+  /** Their spot at the Campfire, while cooking. */
+  cooking?: RawCooking;
+  /** Where their Character is now, the same for every Member. */
+  where: Where;
+  /** The Dish on their Desk, until it is eaten. */
+  dish?: RawDish;
   /** Unreacted Actions waiting over this Member, as Bundles. */
   pending: Bundle[];
 }
@@ -57,14 +88,27 @@ export interface PhysicalLine {
   from: string;
   fromName: string;
   kind: PhysicalKind;
+  /** The kind of Dish a serve carried. */
+  dish?: string;
   /** The Drink a Fill Mug carried; coffee when the event has none. */
   drink?: DrinkKind;
   count: number;
   latestAt: number;
 }
 
+export type AnimalView = Animal & Herded & Raised;
+
 export interface RoomView {
+  roomId: string;
   name: string;
+  /** The zone the Room's dates are in (UTC until it has one). */
+  tz: string;
+  /** Today there ("YYYY-MM-DD"), and its season and weather: the same for every Member. */
+  day: string;
+  season: Season;
+  weather: Weather;
+  /** A held Lighting phase (`?edit`); unset, each viewer's own clock decides. */
+  light?: LightPhase;
   theme: RoomTheme;
   /** The Room's shared Jam link, if a Member set one. */
   jamLink?: string;
@@ -90,6 +134,32 @@ export interface RoomView {
   focusTotal: number;
   /** The Room's radio pick, if any. */
   radio?: RawRadio;
+  /** The Garden's six Plots, in order; undefined is empty. */
+  plots: (PlotView | undefined)[];
+  /** The Farm's animals: who they are, where they stand now, and how they have grown. */
+  animals: AnimalView[];
+  /** The animal each Member last petted or played with. */
+  farmPlay: Record<string, FarmPlay>;
+  /** The shared Pantry, newest first. */
+  pantry: PantryItem[];
+  /** My Letters, latest opening first: from whom and when, never what they say. */
+  letters: LetterView[];
+  /** Everything ever found, by kind. */
+  found: Record<string, Found>;
+  /** The Decorations the Room owns, by kind. */
+  decorations: Record<string, { at: number; by: string }>;
+  /** Whether the Merchant is here today, its offers, and when it next comes. */
+  merchant: MerchantView;
+  /** This weekend's festival, on a Saturday or Sunday only; and everything stored of them. */
+  festival?: FestivalView;
+  festivals: Festivals;
+  /** What stands in each shared place (see decor.ts), and on each Member's Desk, by kind. */
+  decor: Record<string, string>;
+  deskDecor: Record<string, string>;
+  /** First finds I haven't been shown yet, oldest first. */
+  newFinds: NewFind[];
+  /** The biggest catch yet, for the Pond's sign. */
+  biggest?: { kind: string; size: number; by: string };
 }
 
 const towerOf = (t: RawTower | undefined): RoomView["tower"] =>
@@ -114,8 +184,18 @@ function presenceOf(room: RawRoom, uid: string, now: number) {
 }
 
 export function roomView(state: RoomState, me: string, now: number): RoomView {
-  const room = state.room;
-  if (!room) return { name: "", theme: "lofi", joinKey: "", members: [], events: [], inbox: [], physical: [], invitations: [], football: FOOTBALL_HOME, tower: towerOf(undefined), lastRead: {}, focusSpans: {}, focusTotal: 0 };
+  const room = state.room, roomId = state.roomId ?? "";
+  const tz = zoneOr(room?.meta.tz), day = dayOf(now, tz), season = seasonOf(day);
+  const date = { roomId, tz, day, season, weather: weatherOn(roomId, day) };
+  if (!room) return { ...date, name: "", theme: "lofi", joinKey: "", members: [], events: [], inbox: [], physical: [], invitations: [], football: FOOTBALL_HOME, tower: towerOf(undefined), lastRead: {}, focusSpans: {}, focusTotal: 0, plots: Array(PLOT_COUNT).fill(undefined), animals: [], farmPlay: {}, pantry: [], found: {}, decorations: {}, merchant: merchantOn(roomId, day, tz), festivals: {}, festival: festivalOn(day), decor: {}, deskDecor: {}, letters: [], newFinds: [] };
+  const sky = { roomId, tz, day, focusTotal: room.focusTotal ?? 0 };
+  const plots = Array.from({ length: PLOT_COUNT }, (_, i) => {
+    const crop = (room.plots as Record<number, RawCrop> | undefined)?.[i];
+    return crop ? growCrop(crop, sky) : undefined;
+  });
+  const pantry = Object.entries(room.pantry ?? {})
+    .map(([id, x]) => ({ ...x, id }))
+    .sort((a, b) => b.at - a.at || (a.id < b.id ? -1 : 1));
   const events: EventView[] = Object.entries(room.events ?? {})
     .map(([id, e]) => ({ ...e, id }))
     .sort((a, b) => a.at - b.at || (a.id < b.id ? -1 : 1));
@@ -149,6 +229,7 @@ export function roomView(state: RoomState, me: string, now: number): RoomView {
       const refilledAt = room.mugs?.[uid]?.refilledAt;
       const bottleAt = room.bottles?.[uid]?.refilledAt;
       const timer = deriveTimer(room.timers?.[uid], now);
+      const birthday = validBirthday(room.birthdays?.[uid]) ? room.birthdays![uid] : undefined;
       return {
         uid,
         name: profile?.name ?? "?",
@@ -159,6 +240,8 @@ export function roomView(state: RoomState, me: string, now: number): RoomView {
         ...p,
         manualAway: !!m.manualAway,
         workingOn: m.workingOn,
+        birthday,
+        isBirthday: isBirthday(birthday, day),
         mug: {
           ...vesselLevel(room.mugs?.[uid]?.level, MUG_FULL),
           cooled: p.presence === "offline",
@@ -168,6 +251,18 @@ export function roomView(state: RoomState, me: string, now: number): RoomView {
         },
         bottle: { ...vesselLevel(room.bottles?.[uid]?.level, BOTTLE_FULL), refilledAt: bottleAt },
         timer,
+        place: (room.places?.[uid]?.at ?? 0) > timerChangedAt(room.timers?.[uid], now) ? room.places![uid] : undefined,
+        // Stale once they stop: from another Break, or left by someone who has gone.
+        fishing:
+          timer.phase === "break" && room.timers?.[uid]?.activity === "fish" && p.presence !== "offline" && (room.fishing?.[uid]?.at ?? 0) >= timerChangedAt(room.timers?.[uid], now)
+            ? room.fishing![uid]
+            : undefined,
+        cooking:
+          timer.phase === "break" && room.timers?.[uid]?.activity === "cook" && p.presence !== "offline" && (room.cooking?.[uid]?.at ?? 0) >= timerChangedAt(room.timers?.[uid], now)
+            ? room.cooking![uid]
+            : undefined,
+        dish: room.dishes?.[uid],
+        where: undefined as unknown as Where,
         activity: timer.phase === "break" ? (room.timers?.[uid]?.activity ?? "couch") : "couch",
         pending: waiting(uid),
       };
@@ -175,6 +270,9 @@ export function roomView(state: RoomState, me: string, now: number): RoomView {
     .sort((a, b) => a.desk - b.desk);
   const spots = deskLayout(members.length);
   members.forEach((m, i) => (m.spot = spots[i]));
+  const wheres = whereAll(members, room.football ?? FOOTBALL_HOME, room.meta.theme ?? "lofi");
+  members.forEach((m, i) => (m.where = wheres[i]));
+  const stands = herd(roomId, members, now);
   const inbox = waiting(me);
   const clearedAt = room.members[me]?.inboxClearedAt ?? 0;
   const lines = new Map<string, PhysicalLine>();
@@ -182,10 +280,10 @@ export function roomView(state: RoomState, me: string, now: number): RoomView {
   for (const e of [...events].reverse()) {
     if (e.type !== "physical" || e.to !== me || e.at <= clearedAt || now - e.at >= EVENT_TTL || !room.members[e.from]) continue;
     const drink = e.kind === "fill-mug" ? drinkOf(e.drink) : undefined;
-    const key = `${e.from} ${e.kind} ${drink ?? ""}`;
+    const key = `${e.from} ${e.kind} ${drink ?? e.dish ?? ""}`;
     const line = lines.get(key);
     if (line) line.count++;
-    else lines.set(key, { from: e.from, fromName: state.profiles[e.from]?.name ?? "Someone", kind: e.kind, drink, count: 1, latestAt: e.at });
+    else lines.set(key, { from: e.from, fromName: state.profiles[e.from]?.name ?? "Someone", kind: e.kind, drink, dish: e.dish, count: 1, latestAt: e.at });
   }
   const physical = [...lines.values()];
   const myTimer = members.find((m) => m.isMe)?.timer;
@@ -200,7 +298,10 @@ export function roomView(state: RoomState, me: string, now: number): RoomView {
     const focusHost = members.find((o) => o.uid === m.timer.joinedFocusOf);
     if (m.timer.joinedFocusOf && (focusHost?.timer.phase !== "focus" || focusHost.timer.endsAt !== m.timer.endsAt)) delete m.timer.joinedFocusOf;
   }
-  return { name: room.meta.name, theme: room.meta.theme ?? "lofi", jamLink: room.meta.jamLink, joinKey: room.meta.joinKey, members, events, inbox, physical, invitations, football: room.football ?? FOOTBALL_HOME, tower: towerOf(room.tower), groupChat: room.chat?.group, lastRead: room.members[me]?.lastRead ?? {}, focusSpans: Object.fromEntries(members.map((m) => [m.uid, focusSpans(room.focusLog?.[m.uid], room.timers?.[m.uid], now)])), focusTotal: room.focusTotal ?? 0, radio: room.radio };
+  const [biggest] = Object.entries(room.found ?? {})
+    .flatMap(([kind, f]) => (f.size ? [{ kind, size: f.size, by: f.sizeBy!, at: f.at }] : []))
+    .sort((a, b) => b.size - a.size || a.at - b.at);
+  return { ...date, decorations: room.decorations ?? {}, merchant: merchantOn(roomId, day, tz, room.decorations), festivals: room.festivals ?? {}, festival: festivalOn(day, room.festivals), decor: shownDecor(room.decor), deskDecor: room.deskDecor ?? {}, found: room.found ?? {}, newFinds: newFinds(room.found, room.members[me]), biggest: biggest && { kind: biggest.kind, size: biggest.size, by: biggest.by }, name: room.meta.name, theme: room.meta.theme ?? "lofi", jamLink: room.meta.jamLink, joinKey: room.meta.joinKey, members, events, inbox, physical, invitations, football: room.football ?? FOOTBALL_HOME, tower: towerOf(room.tower), groupChat: room.chat?.group, lastRead: room.members[me]?.lastRead ?? {}, focusSpans: Object.fromEntries(members.map((m) => [m.uid, focusSpans(room.focusLog?.[m.uid], room.timers?.[m.uid], now)])), focusTotal: room.focusTotal ?? 0, radio: room.radio, plots, animals: animals.map((a) => ({ ...a, ...stands[a.id], ...raise(a, room.farm?.[a.id], sky) })), farmPlay: room.farmPlay ?? {}, pantry, letters: lettersView(state.letters, state.lettersRead, (u) => state.profiles[u]?.name ?? "Someone", now, clearedAt) };
 }
 
 /** A chat's messages, oldest first. */

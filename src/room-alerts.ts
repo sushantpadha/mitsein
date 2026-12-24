@@ -2,18 +2,21 @@
 // `roomAlerts` is pure; the per-device choices live in localStorage, like Sounds.
 import type { RoomView } from "./view-model";
 
-export type AlertKind = "online" | "break" | "invite";
+export type AlertKind = "online" | "break" | "invite" | "letter";
 export type AlertPrefs = Record<AlertKind, boolean>;
-export const alertLabels: Record<AlertKind, string> = { online: "comes Online", break: "starts a Break", invite: "invites me to a Break" };
+export const alertLabels: Record<AlertKind, string> = { online: "comes Online", break: "starts a Break", invite: "invites me to a Break", letter: "writes me a Letter that arrives" };
 /** An Offline gap shorter than this (a dropped connection) doesn't alert when they come back. */
 export const ONLINE_GAP = 5 * 60_000;
 const KEY = "mitsein.alerts";
-const none: AlertPrefs = { online: false, break: false, invite: false };
+const none: AlertPrefs = { online: false, break: false, invite: false, letter: false };
 
 /** What to alert about, going from `prev` to `next`. Nothing on the first view (`prev` null). */
 export function roomAlerts(prev: RoomView | null, next: RoomView, prefs: AlertPrefs, now: number): string[] {
   if (!prev) return [];
   const out: string[] = [];
+  // Only one I saw on its way: the first look at my Letters is history.
+  if (prefs.letter)
+    for (const l of next.letters) if (l.arrived && !l.read && prev.letters.some((p) => p.id === l.id && !p.arrived)) out.push(`A Letter from ${l.fromName} has arrived`);
   const invited = new Set<string>();
   if (prefs.invite)
     for (const i of next.invitations)

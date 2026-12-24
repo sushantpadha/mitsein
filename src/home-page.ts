@@ -3,6 +3,7 @@ import { h } from "./dom";
 import { demoRoom } from "./demo-room";
 
 const FEATURES = [
+  "Leave it open while you work: being there is enough. The rest is optional.",
   "Make a Room and invite up to three people with a link.",
   "Pick a cat, a dog or an octopus, with a colour and a few accessories.",
   "See who's around, who's focusing and who's taking a break.",

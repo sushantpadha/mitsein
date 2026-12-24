@@ -1,4 +1,4 @@
-// The Reaction popover and the "while you were away" Inbox card.
+// What goes in the Reaction popover and the "while you were away" Inbox card (popup.ts frames both).
 import { actionArt } from "./assets";
 import { actionIcon, ago } from "./room-scene";
 import { h } from "./dom";
@@ -6,6 +6,10 @@ import { drinkInfo, drinkOf, type DrinkKind } from "./drinks";
 import { reactionKinds, type PhysicalKind, type ReactionKind } from "./room-client";
 import { memberStyle } from "./theme";
 import type { Bundle, MemberView, PhysicalLine } from "./view-model";
+import type { LetterView } from "./letters";
+import { findName } from "./content/collection";
+import { dishName } from "./dish-view";
+import type { NewFind } from "./finds";
 
 const art = (kind: string) => actionArt[kind] ?? { label: kind };
 
@@ -21,31 +25,29 @@ function reactionButtons(onReact: (kind: ReactionKind) => void, what: string) {
 
 const describe = (kind: string, count: number) => `${art(kind).label}${count > 1 ? ` ×${count}` : ""}`;
 
-export function reactionPopover(kind: string, count: number, onReact: (k: ReactionKind) => void, onClose: () => void) {
+export function reactionPopover(kind: string, count: number, onReact: (k: ReactionKind) => void) {
   const what = describe(kind, count);
-  return h(
-    "div",
-    { class: "frame card", role: "dialog", "aria-label": `React to ${what}` },
-    h("p", {}, h("span", { class: "sticker" }, actionIcon(kind)), ` ${what} for you`),
-    reactionButtons(onReact, what),
-    h("button", { class: "btn small quiet", onclick: onClose }, "Close"),
-  );
+  const content = h("div", { class: "card" }, h("p", {}, h("span", { class: "sticker" }, actionIcon(kind)), ` ${what} for you`), reactionButtons(onReact, what));
+  return { label: `React to ${what}`, content };
 }
 
 /** "Alice got up to give you a hug", "Alice filled your Mug with cocoa" */
-export const physicalSentence = (from: string, kind: PhysicalKind, drink?: DrinkKind) =>
-  kind === "fill-mug" ? `${from} filled your Mug with ${drinkInfo[drinkOf(drink)].label}` : kind === "fill-water" ? `${from} refilled your Water Bottle` : `${from} got up to give you a ${kind}`;
+export const physicalSentence = (from: string, kind: PhysicalKind, drink?: DrinkKind, dish?: string) =>
+  kind === "serve" ? `${from} served you ${dishName(dish)}` : kind === "fill-mug" ? `${from} filled your Mug with ${drinkInfo[drinkOf(drink)].label}` : kind === "fill-water" ? `${from} refilled your Water Bottle` : `${from} got up to give you a ${kind}`;
 
 /** "Alice got up to give you a hug (x3) · 2m" */
 export const physicalText = (l: PhysicalLine, now: number) =>
-  `${physicalSentence(l.fromName, l.kind, l.drink)}${l.count > 1 ? ` (x${l.count})` : ""} · ${ago(now - l.latestAt).replace(" ago", "")}`;
+  `${physicalSentence(l.fromName, l.kind, l.drink, l.dish)}${l.count > 1 ? ` (x${l.count})` : ""} · ${ago(now - l.latestAt).replace(" ago", "")}`;
+
+/** "New in the Collection: Carrot, first found by Alice · 2h" */
+export const findText = (f: NewFind, name: (uid: string) => string, now: number) =>
+  `New in the Collection: ${findName(f.kind)}, first found by ${name(f.by)} · ${ago(now - f.at).replace(" ago", "")}`;
 
 /** `members` gives each sender's Member colour. */
-export function inboxCard(groups: Bundle[], physical: PhysicalLine[], members: readonly MemberView[], now: number, onReact: (ids: string[], k: ReactionKind) => void, onDismiss: () => void) {
+export function inboxCard(groups: Bundle[], physical: PhysicalLine[], members: readonly MemberView[], now: number, onReact: (ids: string[], k: ReactionKind) => void, onDismiss: () => void, letters: LetterView[] = [], onRead: (id: string) => void = () => {}, finds: NewFind[] = [], name: (uid: string) => string = () => "someone") {
   return h(
     "div",
-    { class: "frame card inbox", role: "dialog", "aria-label": "While you were away" },
-    h("h2", {}, "While you were away"),
+    { class: "card inbox" },
     h(
       "ul",
       { class: "inbox-list" },
@@ -54,6 +56,10 @@ export function inboxCard(groups: Bundle[], physical: PhysicalLine[], members: r
         return h("li", { style: memberStyle(members, g.from) }, h("p", {}, h("span", { class: "sticker" }, actionIcon(g.kind)), ` ${what}`), reactionButtons((k) => onReact(g.ids, k), what));
       }),
       ...physical.map((l) => h("li", {}, h("p", {}, physicalText(l, now)))),
+      ...letters.map((l) =>
+        h("li", { style: memberStyle(members, l.from) }, h("p", {}, `A Letter from ${l.fromName}`), h("button", { class: "btn small", "data-letter": l.id, "aria-label": `Read the Letter from ${l.fromName}`, onclick: () => onRead(l.id) }, "Read")),
+      ),
+      ...finds.map((f) => h("li", {}, h("p", {}, findText(f, name, now)))),
     ),
     groups.length > 1 ? h("div", {}, h("p", { class: "muted" }, "React to all:"), reactionButtons((k) => onReact(groups.flatMap((g) => g.ids), k), "everything")) : null,
     h("button", { class: "btn small", onclick: onDismiss }, "Dismiss"),

@@ -3,7 +3,7 @@
 // and my lastRead come with the Room view.
 import { h } from "./dom";
 import { memberStyle } from "./theme";
-import { client } from "./firebase";
+import { client } from "./client";
 import type { Panel } from "./panels";
 import { CHAT_MAX, type RawChat } from "./room-client";
 import { chatTabs, type RoomView } from "./view-model";
@@ -68,7 +68,8 @@ export function chatPanel(roomId: string, me: string, onUnread: (on: boolean) =>
       const last = t.messages[t.messages.length - 1];
       if (before !== undefined && t.seq > before && last) onMessage(last.from);
     }
-    const visible = el.isConnected && !el.ownerDocument.hidden;
+    // Not in another tab, nor in a folded panel.
+    const visible = el.getClientRects().length > 0 && !el.ownerDocument.hidden;
     if (!tabs.some((t) => t.id === selected)) selected = tabs[0]?.id ?? null;
     const current = tabs.find((t) => t.id === selected);
     // Every live pair gets a lastRead, so the chat is still found once archived.

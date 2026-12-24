@@ -3,11 +3,18 @@
 // the strip and panels. CSS does the switch; this file wires the parts.
 import type { User } from "firebase/auth";
 import { h, svg } from "./dom";
-import { client } from "./firebase";
+import { createPopups, type Popup } from "./popup";
+import { client } from "./client";
 import { inboxCard, physicalSentence, reactionPopover } from "./inbox";
+import { bitten } from "./dish-view";
+import { BITE_AT } from "./motion";
+import { sortFinds, type NewFind } from "./finds";
+import { farmCalls } from "./farm/calls";
+import { namer } from "./garden/names";
 import { notifier } from "./notifier";
 import { loadAlertPrefs, roomAlerts } from "./room-alerts";
 import { radioFor, trackLabel, tracks } from "./radio";
+import { playButton } from "./play-button";
 import { arcadeLines } from "./arcade-scores";
 import { timerSound, type SoundId } from "./sound-policy";
 import type { Timer } from "./timers";
@@ -25,7 +32,11 @@ import { atArcade } from "./timers";
 import { createStrip } from "./status-strip";
 import { createHopLauncher } from "./hop/launcher";
 import { roomView, type RoomView } from "./view-model";
-import { followKey, followStep } from "./follow";
+import { follower } from "./follow";
+import { floorTaps } from "./floor-tap";
+import { thingUser } from "./use-things";
+import { allThings, type GoId, type Thing, type ThingId } from "./things";
+import { wayOut } from "./ways";
 
 export const shareLink = (joinKey: string) => `${location.origin}${location.pathname}#/j/${joinKey}`;
 
@@ -58,28 +69,34 @@ export const store = {
 
 export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { gone(): void; signOut(): void }) {
   let state: RoomState | null = null;
+  let closed = false;
   let view: RoomView | null = null;
+  /** `view` as drawn, with anything `?edit` holds laid over it: what the Garden's popups show. */
+  let onScreen: RoomView | null = null;
   // Sounds. My own sips and refills from tapping my Mug or Bottle stay silent; the rest is told apart by what changed in the Room.
   const panel_ = { drinks: 0, drinkAt: 0, refillAt: 0 };
-  const hear = (sound: SoundId, by: string, viaMeTab = false) => {
+  const hear = (sound: SoundId, by: string, viaMeTab = false, soft = false, pitch?: number, as?: SoundId) => {
     const m = view?.members.find((x) => x.uid === by);
     sounds.event({
       sound,
       by,
       me: me.uid,
-      at: m ? (m.spot.atDesk.x + 8) / ROOM_W : undefined,
+      at: m ? (m.where.at.x + 8) / ROOM_W : undefined,
       viaMeTab,
+      soft,
+      pitch,
+      as,
       myFocus: view?.members.find((x) => x.isMe)?.timer.phase === "focus",
       visible: !document.hidden || !!pip,
     });
   };
-  type Snap = { phase: Timer; mug: number; bottle: number; mugAt?: number; bottleAt?: number };
+  type Snap = { phase: Timer; mug: number; bottle: number; mugAt?: number; bottleAt?: number; dish?: { id: string; bites: number } };
   let snap: Map<string, Snap> | null = null;
   let football: number | undefined;
   let towerSeq: number | undefined;
   /** Sounds for what changed in the Room since the last look. The first look is history. */
   function listen(v: RoomView, now: number) {
-    const next = new Map<string, Snap>(v.members.map((m) => [m.uid, { phase: m.timer, mug: m.mug.sips, bottle: m.bottle.sips, mugAt: m.mug.refilledAt, bottleAt: m.bottle.refilledAt }]));
+    const next = new Map<string, Snap>(v.members.map((m) => [m.uid, { phase: m.timer, mug: m.mug.sips, bottle: m.bottle.sips, mugAt: m.mug.refilledAt, bottleAt: m.bottle.refilledAt, dish: m.dish }]));
     const prev = snap;
     const ball = v.football.at;
     snap = next;
@@ -103,19 +120,21 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
         if (m.isMe && panel_.drinks > 0) (panel_.drinks--, (silent = true));
         hear("sip", m.uid, silent);
       }
+      // Heard as the spoon gets there, not as the plate is picked up.
+      if (bitten(a.dish, b.dish)) setTimeout(() => !closed && hear("eat", m.uid), BITE_AT);
     }
     for (const uid of prev.keys()) if (!next.has(uid)) hear("leave", uid);
     if (kicked && v.football.by) hear("kick", v.football.by);
   }
-  // Desk Hop plays over the Room stage (declared below).
-  const hopLauncher = createHopLauncher({ roomId, me: me.uid, host: () => stage, hear, onLeave: () => leaveGame() });
+  // Desk Hop plays over the Room stage (declared below), and asks for it as its game screen opens.
+  const hopLauncher = createHopLauncher({ roomId, me: me.uid, host: () => (cover(), stage), hear, onLeave: () => leaveGame() });
   const ctx = {
-    openArcade: () => openArcade(),
-    openRadio: () => popRadio(),
+    use: (id: GoId) => things.go(id),
+    scene: () => scene.shown(),
     following: () => following,
     follow: (uid: string | null) => {
       following = uid;
-      followSeen = null;
+      follow = follower();
       followRetryAt = 0;
       refresh();
     },
@@ -136,10 +155,11 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     fillMug(to: string, same: DrinkKind) {
       // Mid ask-walk (or any busy state): no second ask, and no popup up front.
       if (scene.busy(me.uid)) return;
+      covered = false;
       const send = (d: DrinkKind, failed?: () => void) =>
         void client.sendPhysical(roomId, to, "fill-mug", d).catch((e) => (console.warn("Not sent:", e), failed?.()));
       const asked = (d: DrinkKind) => (scene.endAsk(me.uid), send(d, () => scene.cancelAsk(me.uid)));
-      if (scene.startAsk(me.uid, to, (cancel) => pickDrink(asked, same, undefined, cancel))) refresh();
+      if (scene.startAsk(me.uid, to, (cancel) => pickDrink(asked, same, cancel))) refresh();
       else pickDrink((d) => send(d), same);
     },
   };
@@ -156,29 +176,28 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
   // Follow: I copy the followed Member's Focus, and what they do on a Break. Each new thing they do starts a catch-up
   // (join their Break, then match their Activity); what I pick myself afterwards stands until they change.
   let following: string | null = null;
-  let followSeen: string | null = null;
+  let follow = follower();
   let followBusy = false;
-  let followCatching = false;
   /** After a failed write, the next try waits until then. */
   let followRetryAt = 0;
   function followUp(v: RoomView) {
     const mine = v.members.find((m) => m.isMe);
     const them = v.members.find((m) => m.uid === following);
     if (!them || !mine) return void (following = null);
-    const key = followKey(them, hopLauncher.liveSeed());
-    if (key !== followSeen) ((followSeen = key), (followCatching = true));
-    if (!followCatching || followBusy || Date.now() < followRetryAt) return;
+    follow.see(them, hopLauncher.liveSeed());
+    if (followBusy || Date.now() < followRetryAt) return;
     // The view drops joinedBreakOf once the host has gone; the stored timer keeps it.
     const orphan = !!state?.room?.timers?.[them.uid]?.joinedBreakOf && !them.timer.joinedBreakOf;
-    const step = followStep(mine, them, !orphan);
+    const step = follow.step(mine, them, !orphan);
+    if (step === undefined) return;
     const done = (p: Promise<unknown>) => {
       followBusy = true;
       p.catch((e) => ((followRetryAt = Date.now() + 5000), console.warn("Not followed, trying again:", e))).finally(() => (followBusy = false));
     };
     if (step && "join" in step) return done(client.joinBreak(roomId, step.join));
     if (step && "joinFocus" in step) return done(client.joinFocus(roomId, step.joinFocus));
+    if (step && "walk" in step) return done(client.walkTo(roomId, step.walk));
     if (step) return done(client.setBreakActivity(roomId, step.activity));
-    followCatching = false;
     // Same Break and Activity: step into their game too.
     if (them.activity === "tower") openTower();
     else if (them.activity === "hop" && hopLauncher.liveSeed() !== null && !hopLauncher.isOpen()) hopLauncher.play();
@@ -196,6 +215,8 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     if (uid === me.uid) return;
     picked = uid;
     store.set(TARGET_KEY, uid);
+    // Folded away, the panel comes back to send them something.
+    if (isFolded()) return setFold(false), selectTab("actions");
     refresh();
   };
 
@@ -205,16 +226,27 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
   const panel = h("div", { class: "panel frame", role: "tabpanel" });
   panel.id = "room-panel";
   const tabButtons = (Object.keys(panels) as Tab[]).map((t) =>
-    h("button", { class: "tab", role: "tab", id: `tab-${t}`, "aria-controls": "room-panel", "data-tab": t, onclick: () => selectTab(t) }, t === "actions" ? "Send" : t[0].toUpperCase() + t.slice(1), h("span", { class: "dot", "aria-hidden": "true" })),
+    h("button", { class: "tab", role: "tab", id: `tab-${t}`, "aria-controls": "room-panel", "data-tab": t, onclick: () => pressTab(t) }, t === "actions" ? "Send" : t[0].toUpperCase() + t.slice(1), h("span", { class: "dot", "aria-hidden": "true" })),
   );
-  const tabbar = h("nav", { class: "tabbar", role: "tablist", "aria-label": "Panels" }, ...tabButtons);
-  const overlay = h("div", { class: "overlay" });
+  const foldButton = h("button", { type: "button", class: "tab fold", "aria-controls": "room-panel", onclick: () => toggleFold() }, h("i", { class: "chevron", "aria-hidden": "true" }));
+  const tabbar = h("nav", { class: "tabbar", "aria-label": "Panels" }, h("div", { class: "tabs", role: "tablist" }, ...tabButtons), foldButton);
   // The ⚙ sheet: everything set once (You, Sounds, Character, Room), out of the way of the panels.
   const gear = h("button", { class: "btn small", "aria-label": "Settings", "aria-haspopup": "dialog", onclick: () => openSheet() }, "⚙");
+  const help = h("button", { class: "btn small", "aria-label": "How to use Mitsein", title: "How to use Mitsein", "aria-haspopup": "dialog", onclick: () => openGuide() }, "?");
+  function openGuide() {
+    void import("./guide-ui").then(
+      (m) => {
+        if (closed) return;
+        const content = m.guide();
+        popups.modal({ title: "How to use Mitsein", content, focus: content });
+      },
+      (e) => console.warn("The guide didn't load:", e),
+    );
+  }
   const sheetBody = h("div", { class: "sheet-body" }, settings.el);
   const sheet = h(
     "div",
-    { class: "sheet", role: "dialog", "aria-modal": "true", "aria-label": "Settings", hidden: true, onkeydown: (e: KeyboardEvent) => e.key === "Escape" && closeSheet() },
+    { class: "sheet", role: "dialog", "aria-modal": "true", "aria-label": "Settings", hidden: true, onkeydown: (e: KeyboardEvent) => e.key === "Escape" && (e.preventDefault(), closeSheet()) },
     h("div", { class: "sheet-backdrop", onclick: () => closeSheet() }),
     h(
       "div",
@@ -223,7 +255,20 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
       sheetBody,
     ),
   );
+  /** Set once the sheet or a game screen has opened since I last set off for the machine. */
+  let covered = false;
+  /** The sheet or a game screen is opening: the popup goes, and a walk to the machine or a Plot no longer opens one. */
+  function cover() {
+    covered = true;
+    gardenAsk++;
+    garden?.cancel();
+    cancelBook();
+    cancelCook();
+    cancelDecor();
+    popups.close();
+  }
   function openSheet() {
+    cover();
     sheet.hidden = false;
     (sheet.querySelector(".sheet-head button") as HTMLElement).focus();
   }
@@ -232,7 +277,6 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     sheet.hidden = true;
     gear.focus();
   }
-  const closeOverlay = () => overlay.replaceChildren();
   // The Tower's game screen, while open.
   let tower: { card: TowerRoom; frame: GameFrame } | null = null;
   function closeTower() {
@@ -243,6 +287,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
   }
   function openTower() {
     if (tower) return;
+    cover();
     const frame = openGameFrame(stage, { title: "Tower", game: "tower", onBack: () => (closeTower(), leaveGame()) });
     const card = towerRoom({ me: me.uid, write: (t) => client.writeTower(roomId, t) });
     frame.body.append(card.el);
@@ -265,13 +310,13 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     if (!atArcade(mine.activity)) client.setBreakActivity(roomId, "arcade").catch((e) => ((arcadeAsked = false), console.warn("Activity not set:", e)));
     else refresh();
   }
-  /** Pops every minigame, each with its icon, beside the Arcade cabinet, with the high scores; or only the scores. */
-  function popArcade(scoresOnly = false) {
+  const arcadeScores = () =>
+    h("div", { class: "arcade-scores", tabindex: -1, "aria-label": "High scores" }, ...arcadeLines(view!.members, view!.tower.best, hopLauncher.best()).map((l) => h("p", {}, l)));
+  /** Pops every minigame, each with its icon, with the high scores. */
+  function popArcade() {
     if (!view) return;
-    closeDrinkPop();
-    const scores = h("div", { class: "arcade-scores", tabindex: -1, "aria-label": "High scores" }, ...arcadeLines(view.members, view.tower.best, hopLauncher.best()).map((l) => h("p", {}, l)));
     const play = (game: "tower" | "hop") => () => {
-      closeDrinkPop();
+      popup.close();
       client
         .setBreakActivity(roomId, game)
         .then(() => (game === "tower" ? openTower() : hopLauncher.play()))
@@ -279,75 +324,108 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     };
     const hop = hopLauncher.label();
     const games: ["tower" | "hop", string][] = [["tower", "Tower"], ["hop", hop.join ? hop.text : "Desk Hop"]];
-    drinkPop.setAttribute("aria-label", scoresOnly ? "Arcade high scores" : "Choose a minigame");
-    drinkPop.replaceChildren(
-      ...(scoresOnly ? [] : games).map(([g, label]) => h("button", { class: `btn small arcade-game${g === "hop" && hop.join ? " hop-join" : ""}`, onclick: play(g) }, h("span", { class: "arcade-icon", "aria-hidden": "true" }, svg(gameBadges[g])), label)),
-      scores,
+    const content = h(
+      "div",
+      { class: "popup-list" },
+      ...games.map(([g, label]) => h("button", { class: `btn small arcade-game${g === "hop" && hop.join ? " hop-join" : ""}`, onclick: play(g) }, h("span", { class: "arcade-icon", "aria-hidden": "true" }, svg(gameBadges[g])), label)),
+      arcadeScores(),
     );
-    drinkPop.classList.add("arcade-pop");
-    drinkPop.style.left = `${4 * sceneK}px`;
-    drinkPop.style.top = `${(ARCADE.y - 70) * sceneK}px`;
-    drinkPop.style.maxWidth = `${(ROOM_W - 8) * sceneK}px`;
-    drinkPop.hidden = false;
-    (drinkPop.firstElementChild as HTMLElement).focus();
+    const popup = popups.modal({ title: "Choose a minigame", content });
+    phased = { popup, phase: "break" };
   }
-  /** Pops the Lofi tracks beside the radio, the one I hear marked; picking one tunes me in and plays it for the Room. */
+  /**
+   * Pops the Lofi tracks beside the radio, with play and pause. On a Break it tunes me in, and a pick plays for everyone
+   * listening; otherwise it is only for me, and with no timer it offers a Break to listen on together.
+   */
   function popRadio() {
     const mine = view?.members.find((m) => m.isMe);
-    if (!mine || mine.timer.phase !== "break") return;
-    closeDrinkPop();
+    if (!mine) return;
+    if (mine.timer.phase !== "break") return popMyMusic(mine.timer.phase);
     const hearing = radioFor(mine, view!.radio);
+    if (!hearing) sounds.play();
     if (!hearing) client.setBreakActivity(roomId, "radio").catch((e) => console.warn("Radio:", e));
     const now = hearing?.track ?? 0;
+    const control = playButton(true);
     const play = (t: number) => () => {
-      closeDrinkPop();
+      popup.close();
+      sounds.play();
       if (t === now) return;
       (hearing ? Promise.resolve() : client.setBreakActivity(roomId, "radio")).then(() => client.setRadio(roomId, t)).catch((e) => console.warn("Radio:", e));
     };
-    drinkPop.setAttribute("aria-label", "Choose a track");
-    drinkPop.classList.add("arcade-pop");
-    drinkPop.replaceChildren(
-      ...tracks.map((_, t) => h("button", { class: `btn small radio-track${t === now ? " now" : ""}`, "aria-pressed": String(t === now), onclick: play(t) }, `${t === now ? "▶ " : ""}${trackLabel(t)}`)),
+    const content = h(
+      "div",
+      { class: "popup-list" },
+      control,
+      ...tracks.map((_, t) => trackButton(t, t === now, play(t))),
     );
-    drinkPop.style.left = `${Math.max(4, RADIO.x - 60) * sceneK}px`;
-    drinkPop.style.top = `${(RADIO.y - 90) * sceneK}px`;
-    drinkPop.style.maxWidth = `${(ROOM_W - 8) * sceneK}px`;
-    drinkPop.hidden = false;
-    ((drinkPop.querySelector(".now") ?? drinkPop.firstElementChild) as HTMLElement).focus();
+    const popup = popups.bubble({ target: thing("radio"), label: "Choose a track", content, focus: content.querySelector<HTMLElement>(".now"), onclose: control.dispose });
+    phased = { popup, phase: "break" };
   }
-  const react = (ids: string[], kind: ReactionKind) => {
-    closeInbox();
-    client.react(roomId, ids, kind).catch((e) => console.warn("Reaction not sent:", e));
+  const trackButton = (t: number, now: boolean, onclick: () => void) =>
+    h("button", { class: `btn small radio-track${now ? " now" : ""}`, "aria-pressed": String(now), onclick }, `${now ? "♪ " : ""}${trackLabel(t)}`);
+  function popMyMusic(phase: Timer["phase"]) {
+    const now = sounds.track(), control = playButton(true);
+    const content = h(
+      "div",
+      { class: "popup-list" },
+      control,
+      ...tracks.map((_, t) => trackButton(t, t === now, () => (popup.close(), sounds.play(t)))),
+      phase === "none"
+        ? h("button", { class: "btn small", onclick: () => (popup.close(), sounds.play(), client.startBreak(roomId, "radio").catch((e) => console.warn("Radio:", e))) }, "Listen together on a Break")
+        : null,
+    );
+    const popup = popups.bubble({ target: thing("radio"), label: "Music", content, onclose: control.dispose });
+    phased = { popup, phase };
+  }
+  /** The last popup that only makes sense in one timer phase: it closes when mine leaves it. */
+  let phased: { popup: Popup; phase: Timer["phase"] } | undefined;
+  /** A thing in the Room, for a popup to point at. */
+  const thing = (id: ThingId) => {
+    const el = scene.el.querySelector<HTMLElement>(`[data-thing="${id}"]`)!;
+    // Out of sight in another scene: point at the way there.
+    return el.getClientRects().length ? el : scene.el.querySelector<HTMLElement>(`[data-thing="${wayOut(scene.shown(), allThings().find((t) => t.id === id)!.scene).thing}"]`)!;
   };
+  /** The Farm's now-and-then calls: on while the Farm is the scene on screen. */
+  const calls = farmCalls({ animals: () => view?.animals ?? [], call: (species, pitch) => !closed && hear("farmCalls", "", false, true, pitch, species) });
   const scene = createScene({
     onSelect: select,
-    onRefill: () => refillMug(),
     onDrink: (v) => {
+      if (v === "dish") return void (scene.busy(me.uid) || scene.queueMotion(me.uid, v));
       const m = view?.members.find((x) => x.isMe);
       if (m && !scene.busy(me.uid) && (v === "mug" ? m.mug.sips : m.bottle.sips)) ctx.drink(v);
     },
-    onRefillBottle: () => {
-      if (scene.busy(me.uid)) return;
-      ctx.refill();
-      client.refillBottle(roomId).catch((e) => console.warn("Not refilled:", e));
-    },
-    onChoose: (cancel) => pickDrink(refillWith(cancel), myDrink(), undefined, cancel),
-    onPour: (by, vessel) => hear(vessel === "mug" ? "pour" : "fill", by),
-    onSip: (drink) => client.sip(roomId, drink).catch((e) => console.warn("Sip not saved:", e)),
-    onGame: openArcade,
-    onRadio: () => popRadio(),
-    onArcadeScores: () => popArcade(true),
+    onUse: (id) => things.use(id),
+    onDecor: (place) => things.place(place),
+    onLantern: (uid) => withGarden((g) => g.lantern(uid, scene.el.querySelector<HTMLElement>(`[data-lantern="${uid}"]`)!)),
+    // A bubble points at something in the scene just left. A tap not yet sent was meant for it too.
+    // The "Go to" list names the Door on screen; the view can change between the Room's updates.
+    onView: (s) => ((s === "farm" && !closed ? calls.start : calls.stop)(), popups.close(), taps.cancel(), queueMicrotask(() => view && panels.timer.update(view))),
+    onChoose: (cancel) => pickDrink(refillWith(cancel), myDrink(), cancel),
+    // The scene's motions run on after the screen closes: they mustn't write or be heard then.
+    onPour: (by, vessel) => !closed && hear(vessel === "mug" ? "pour" : "fill", by),
+    onSip: (drink) => !closed && (drink === "dish" ? client.bite(roomId) : client.sip(roomId, drink)).catch((e) => console.warn("Sip not saved:", e)),
+    onGestureEnd: (by, kind) => !closed && hear(kind === "kiss" ? "kissEnd" : "hugEnd", by),
+    onHear: (sound, by, pitch) => !closed && hear(sound, by, false, false, pitch),
+    onStep: (surface) => !closed && hear("footsteps", me.uid, false, surface === "grass"),
+    onServed: (by, to) => !closed && hear(to === me.uid ? "actionReceived" : "actionSent", by),
     onKick: (path) => client.kickFootball(roomId, path[path.length - 1].x, path[path.length - 1].y, path.slice(0, -1)).catch((e) => console.warn("Kick not sent:", e)),
     onBubble: (g) => {
-      inboxKey = null;
-      overlay.replaceChildren(reactionPopover(g.kind, g.count, (k) => react(g.ids, k), closeOverlay));
-      overlay.querySelector("button")?.focus();
+      const mine = scene.el.querySelector<HTMLElement>(".character-btn.me")!;
+      const react = (kind: ReactionKind) => {
+        popup.close();
+        mine.focus();
+        client.react(roomId, g.ids, kind).catch((e) => console.warn("Reaction not sent:", e));
+      };
+      const { label, content } = reactionPopover(g.kind, g.count, react);
+      const popup = popups.bubble({ target: mine, label, content });
     },
   });
+  function refillBottle() {
+    if (scene.occupied(me.uid)) return;
+    ctx.refill();
+    client.refillBottle(roomId).catch((e) => console.warn("Not refilled:", e));
+  }
   // The Drink choice pops out beside the coffee machine (a Refill Mug or Fill Mug asks for it).
-  let sceneK = 1;
-  let popFrom: HTMLElement | undefined;
-  const drinkPop = h("div", { class: "drink-pop", role: "group", "aria-label": "Choose drink", hidden: true, onkeydown: (e: KeyboardEvent) => e.key === "Escape" && closeDrinkPop() });
   /** With no activity in the Drink choice for this long, it refills the same Drink. */
   const AUTO_REFILL_MS = 60_000;
   let autoRefill: { timer: number; pick: () => void } | undefined;
@@ -356,57 +434,204 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     stopAutoRefill();
     autoRefill = { pick, timer: window.setTimeout(pick, AUTO_REFILL_MS) };
   };
-  for (const ev of ["pointerdown", "pointermove", "keydown", "wheel"]) drinkPop.addEventListener(ev, () => autoRefill && armAutoRefill(autoRefill.pick));
-  function closeDrinkPop() {
-    stopAutoRefill();
-    if (drinkPop.hidden) return;
-    drinkPop.hidden = true;
-    popFrom?.focus();
-    popFrom = undefined;
-    popCancel?.();
-    popCancel = undefined;
-  }
   /** Writes my refill; if that fails, cancels the trip. */
   function refillWith(cancel?: () => void) {
     return (d: DrinkKind) => void client.refill(roomId, d).catch((e) => (console.warn("Not refilled:", e), cancel?.()));
   }
   /** My Mug refill: walk to the machine and ask there; with no walk possible, ask at once. */
   function refillMug() {
-    if (scene.busy(me.uid)) return;
+    if (scene.occupied(me.uid)) return;
+    covered = false;
     if (scene.startRefill(me.uid)) refresh();
     else pickDrink(refillWith(), myDrink());
   }
-  let popCancel: (() => void) | undefined;
   const myDrink = () => view?.members.find((m) => m.isMe)?.mug.drink ?? "coffee";
-  /** Pops the Drink choice out at the coffee machine; `pick` gets the choice, `same` is what the Mug holds now (a big button refills it). `from` takes focus back on close. */
-  function pickDrink(pick: (d: DrinkKind) => void, same: DrinkKind, from?: HTMLElement, cancel?: () => void) {
-    // A popup already open is cancelled first, so its trip doesn't stay stuck at the machine.
-    closeDrinkPop();
-    popFrom = from;
-    popCancel = cancel;
-    const choose = (d: DrinkKind) => () => ((popCancel = undefined), closeDrinkPop(), pick(d));
-    drinkPop.setAttribute("aria-label", "Choose drink");
-    drinkPop.classList.remove("arcade-pop");
-    drinkPop.replaceChildren(
+  /** Pops the Drink choice out at the coffee machine; `pick` gets the choice, `same` is what the Mug holds now (a big button refills it). Closing it without a pick runs `cancel`. */
+  function pickDrink(pick: (d: DrinkKind) => void, same: DrinkKind, cancel?: () => void) {
+    // The Room screen has closed, or something is over it: no choice to offer.
+    if (closed || covered || !sheet.hidden || tower || hopLauncher.isOpen()) return cancel?.();
+    // Opening closes any popup already there, which cancels its trip so it doesn't stay stuck at the machine.
+    let popCancel = cancel;
+    const choose = (d: DrinkKind) => () => ((popCancel = undefined), popup.close(), pick(d));
+    const content = h(
+      "div",
+      { class: "drink-choice" },
       h("button", { class: "btn refill-same", onclick: choose(same) }, `Refill ${drinkInfo[same].label}`),
       ...drinkGroups.flatMap(([group, ds]) => [
         h("span", { class: "drink-group", "aria-hidden": "true" }, group),
         ...ds.map((d) => h("button", { class: "btn small", "aria-label": `${drinkName(d)}, ${group.toLowerCase()}`, onclick: choose(d) }, drinkName(d))),
       ]),
     );
-    drinkPop.style.left = `${22 * sceneK}px`;
-    drinkPop.style.top = `${4 * sceneK}px`;
-    drinkPop.style.maxWidth = `${(ROOM_W - 22) * sceneK}px`;
-    drinkPop.hidden = false;
-    (drinkPop.firstElementChild as HTMLElement).focus();
+    const popup: Popup = popups.bubble({ target: thing("refill"), side: "right", label: "Choose drink", content, onclose: () => (stopAutoRefill(), popCancel?.()) });
+    for (const ev of ["pointerdown", "pointermove", "keydown", "wheel"]) popup.el.addEventListener(ev, () => autoRefill && armAutoRefill(autoRefill.pick));
     armAutoRefill(choose(same));
   }
-  const sceneBox = h("div", { class: "scene-box" }, scene.el, drinkPop);
+  /** "Start a Break here", in a bubble by the thing; the Arcade's also has the high scores. */
+  function offerBreak(t: Thing, start: () => void) {
+    const content = h(
+      "div",
+      { class: "popup-list" },
+      h("button", { class: "btn small", onclick: () => (popup.close(), start()) }, "Start a Break here"),
+      t.id === "arcade" ? arcadeScores() : null,
+    );
+    const popup: Popup = popups.bubble({ target: thing(t.id), label: t.label, content });
+    phased = { popup, phase: "none" };
+  }
+  // The Garden's popups are their own chunk, fetched when a Plot or the Pantry is first used.
+  let garden: import("./garden/ui").GardenUi | undefined;
+  /** Bumped when something else is used meanwhile. */
+  let gardenAsk = 0;
+  function withGarden(f: (g: import("./garden/ui").GardenUi) => void) {
+    const ask = ++gardenAsk;
+    void import("./garden/ui").then((m) => {
+      if (closed || ask !== gardenAsk) return;
+      garden ??= m.gardenUi({ roomId, popups, view: () => onScreen, walking: (uid) => scene.walking(uid), target: thing, hear: (s, pitch) => !closed && hear(s, me.uid, false, false, pitch), mailbox: () => withLetters((l) => l.mailbox()), decorate: () => useDecor() });
+      f(garden);
+    }, (e) => console.warn("The Garden didn't load:", e));
+  }
+  const useGarden = (t: Thing) => withGarden((g) => g.use(t));
+  // Letters are their own chunk too, fetched when I have one or first use the Mailbox.
+  let letters: import("./garden/letters-ui").LettersUi | undefined;
+  function withLetters(f: (l: import("./garden/letters-ui").LettersUi) => void) {
+    if (letters) return f(letters);
+    void import("./garden/letters-ui").then((m) => {
+      if (closed) return;
+      letters ??= m.lettersUi({ roomId, popups, view: () => onScreen, scene: scene.el });
+      f(letters);
+    }, (e) => console.warn("Letters didn't load:", e));
+  }
+  /** Letters the Inbox card has opened for: only a new one opens it again. */
+  const mail = new Set<string>();
+  // The line at the Pond is its own chunk too, fetched when I first fish.
+  let angler: import("./garden/fishing-ui").FishingUi | undefined;
+  let anglerAsked = false;
+  function fishingUp() {
+    const mine = view?.members.find((m) => m.isMe);
+    if (angler) return angler.update();
+    if (anglerAsked || mine?.activity !== "fish") return;
+    anglerAsked = true;
+    void import("./garden/fishing-ui").then(
+      (m) => {
+        if (closed) return;
+        angler = m.fishingUi({ roomId, stage, view: () => view, walking: (uid) => scene.walking(uid), shown: () => scene.shown(), hear: (s) => hear(s, me.uid), dropTap: () => taps.drop(), mounted: crowd, changed: refresh });
+        angler.update();
+      },
+      (e) => (console.warn("Fishing didn't load:", e), (anglerAsked = false)),
+    );
+  }
+  // Cooking is a chunk of its own too, fetched when I first go to the Campfire to cook.
+  let cooking: import("./garden/cooking-ui").CookingUi | undefined;
+  /** Bumped when something else is used meanwhile. */
+  let cookAsk = 0;
+  const cancelCook = () => (cookAsk++, cooking?.cancel());
+  function useCampfire() {
+    const ask = ++cookAsk;
+    void import("./garden/cooking-ui").then((m) => {
+      if (closed || ask !== cookAsk) return;
+      cooking ??= m.cookingUi({ roomId, popups, view: () => onScreen, walking: (uid) => scene.walking(uid), hear: (s) => !closed && hear(s, me.uid) });
+      cooking.use();
+    }, (e) => console.warn("Cooking didn't load:", e));
+  }
+  // The Collection's book and its celebrations are a chunk of their own too, fetched when first needed.
+  let collection: import("./collection-ui").CollectionUi | undefined;
+  /** Bumped when something else is used meanwhile. */
+  let bookAsk = 0;
+  const cancelBook = () => (bookAsk++, collection?.cancel());
+  const withCollection = (f: (c: import("./collection-ui").CollectionUi) => void) =>
+    void import("./collection-ui").then((m) => {
+      if (closed) return;
+      collection ??= m.collectionUi({ roomId, popups, stage, view: () => onScreen, walking: (uid) => scene.walking(uid) });
+      f(collection);
+    }, (e) => console.warn("The Collection didn't load:", e));
+  function useBook() {
+    const ask = ++bookAsk;
+    withCollection((c) => ask === bookAsk && c.use());
+  }
+  // Decorating is a chunk of its own as well, fetched when first used.
+  let decorating: import("./decor-ui").DecorUi | undefined;
+  /** Bumped when something else is used meanwhile. */
+  let decorAsk = 0;
+  const cancelDecor = () => (decorAsk++, decorating?.cancel());
+  function useDecor(place?: string) {
+    const ask = ++decorAsk;
+    void import("./decor-ui").then((m) => {
+      if (closed || ask !== decorAsk) return;
+      decorating ??= m.decorUi({ roomId, popups, view: () => onScreen, walking: (uid) => scene.walking(uid), shown: () => scene.shown(), desk: () => thing("desk") });
+      decorating.use(place);
+    }, (e) => console.warn("Decorating didn't load:", e));
+  }
+  /** First finds waiting for the card, and every kind already celebrated or put there since the Room opened. */
+  let finds: NewFind[] = [];
+  let findsDone: Set<string> | undefined;
+  /** Something has joined the card that it hasn't been opened for yet. */
+  let findsNew = false;
+  /** Who found each, the card's way: redrawn once a departed finder's name is in. */
+  const finder = namer(() => view, () => {
+    if (inboxKey === null) return;
+    inboxKey = "";
+    showInbox();
+  });
+  /** Celebrates what is found before my eyes, and keeps the rest for the card. */
+  function newInCollection(v: RoomView, now: number) {
+    const mine = v.members.find((m) => m.isMe);
+    const covered = !sheet.hidden || !!tower || hopLauncher.isOpen();
+    const present = !covered && (!document.hidden || !!pip) && mine?.presence === "online";
+    // One still on its way to the server may yet be refused.
+    const news = v.newFinds.filter((f) => !client.findPending(roomId, f.kind));
+    const { celebrate, waiting } = sortFinds(news.filter((f) => !findsDone?.has(f.kind)), { now, present, first: !findsDone });
+    findsDone ??= new Set();
+    // The card's own stay until dismissed, as Actions do.
+    const carded = new Set(finds.map((f) => f.kind));
+    finds = [...news.filter((f) => carded.has(f.kind)), ...waiting];
+    for (const f of [...celebrate, ...waiting]) findsDone.add(f.kind);
+    if (celebrate.length) {
+      for (const f of celebrate) hear("find", f.by);
+      withCollection((c) => c.celebrate(celebrate));
+      client.seenFinds(roomId, celebrate.map((f) => f.kind)).catch((e) => console.warn("Find not marked seen:", e));
+    }
+    findsNew ||= waiting.length > 0;
+    // The card doesn't open for a find during my Focus, or over a game or the sheet: it opens after.
+    if (findsNew && finds.length && !covered && mine?.timer.phase !== "focus") ((findsNew = false), showInbox());
+    else if (inboxKey !== null) showInbox();
+  }
+  const things = thingUser({
+    roomId,
+    view: () => view,
+    scene: () => scene.shown(),
+    offer: offerBreak,
+    refill: { mug: refillMug, bottle: refillBottle },
+    radio: popRadio,
+    arcade: openArcade,
+    kick: () => scene.kick(),
+    garden: useGarden,
+    book: useBook,
+    decorate: useDecor,
+    fish: () => angler?.focus(),
+    cook: useCampfire,
+    onuse: () => (taps.cancel(), gardenAsk++, garden?.cancel(), cancelBook(), cancelCook(), cancelDecor()),
+  });
+  // A tap on the floor uses a thing near it, else walks my Character there. One on a popup's backdrop never reaches the scene.
+  const taps = floorTaps(scene.el, {
+    // A tap on the floor also calls off a Plot I was still walking to.
+    tap: (at, k) => {
+      gardenAsk++;
+      garden?.cancel();
+      cancelBook();
+      cancelCook();
+      cancelDecor();
+      return things.tap(at, k);
+    },
+  });
+  const sceneBox = h("div", { class: "scene-box" }, scene.el);
   /** Dev Effects viewer: held effects laid over the view the scene draws. */
   let devHolds: ((v: RoomView) => RoomView) | undefined;
   if (import.meta.env.DEV && new URLSearchParams(location.search).has("edit"))
-    void Promise.all([import("./layout-editor"), import("./effects-viewer"), import("./effect-holds"), import("./style-dev")]).then(([ed, fx, holds, style]) =>
-      ed.attachEditor(
+    void Promise.all([import("./layout-editor"), import("./effects-viewer"), import("./effect-holds"), import("./style-dev"), import("./world-controls"), import("./layout-registry")]).then(([ed, fx, holds, style, world, registry]) => {
+      // Each dev section holds its own values; both lie over the view here.
+      let effects = {}, held = {};
+      const lay = () => ((devHolds = (v) => holds.applyHolds(v, { ...effects, ...held })), refresh());
+      registry.registerSection("World", () => world.worldSection((hs) => ((held = hs), lay()), () => view?.members ?? []));
+      return ed.attachEditor(
         scene.el,
         h(
           "div",
@@ -416,13 +641,14 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
             scene,
             view: () => view ?? undefined,
             now: client.now,
-            hold: (hs) => ((devHolds = (v) => holds.applyHolds(v, hs)), refresh()),
+            hold: (hs) => ((effects = hs), lay()),
           }),
         ),
-      ),
-    );
+        scene.show,
+      );
+    });
   const strip = createStrip(stripEl, select, (m) => timerText(m.timer), (away) => void client.setManualAway(roomId, away).catch((e) => console.warn("Away not saved:", e)));
-  // Zoom steps away from the fitted scale; zoomed in, the Room scrolls inside its own box so the overlay stays put.
+  // Zoom steps away from the fitted scale; zoomed in, the Room scrolls inside its own box.
   let zoom = Math.min(ZOOM_MAX, Number(store.get(ZOOM_KEY)) || 0);
   // Pinch or Ctrl+wheel zooms; a plain wheel zooms too while the Room isn't scrolling. Reset shows only when zoomed.
   const zoomReset = h("button", { class: "btn small", "aria-label": "Reset zoom", hidden: true, onclick: () => setZoom(0) }, "⤢");
@@ -435,17 +661,53 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
   // "Join X's Break" offers float over the top of the stage.
   const banner = h("div", { class: "break-banner", role: "group", "aria-label": "Break invitations" });
   let bannerKey = "";
-  stage.append(h("div", { class: "scene-scroll" }, sceneBox), banner, overlay);
+  const music = playButton();
+  stage.append(h("div", { class: "scene-scroll" }, sceneBox), banner, music);
   const screen = h(
     "div",
     { class: "room-screen" },
-    h("header", { class: "room-header" }, h("a", { class: "btn small", href: "#/", "aria-label": "My Rooms" }, "◂"), title, jamChip, zoomReset, gear),
+    h("header", { class: "room-header" }, h("a", { class: "btn small", href: "#/", "aria-label": "My Rooms" }, "◂"), title, jamChip, zoomReset, help, gear),
     stage,
     h("aside", { class: "side" }, stripEl, panel, tabbar),
     sheet,
   );
   root.append(screen);
-  screen.addEventListener("pointerdown", (e) => !drinkPop.hidden && !drinkPop.contains(e.target as Node) && ((popFrom = undefined), closeDrinkPop()));
+  // The panel folds away: when I say so (kept on this device), and by itself on a phone while a popup or the fishing line
+  // is up. Then it comes back, unless I opened it meanwhile.
+  const FOLD_KEY = "mitsein:panel-folded";
+  let foldedByMe = store.get(FOLD_KEY) === "1", crowded = false, overruled = false, popped = false;
+  const phone = () => (stage.ownerDocument.defaultView?.innerWidth ?? innerWidth) < 600;
+  const isFolded = () => foldedByMe || (crowded && !overruled);
+  function drawFold() {
+    const on = isFolded();
+    screen.classList.toggle("folded", on);
+    // Only for a popup: the scene keeps its place, so nothing moves under the bubble or the finger.
+    screen.classList.toggle("steady", on && !foldedByMe && popped);
+    foldButton.setAttribute("aria-expanded", String(!on));
+    foldButton.setAttribute("aria-label", on ? "Show the panel" : "Hide the panel");
+    foldButton.title = on ? "Show the panel" : "Hide the panel";
+  }
+  function setFold(fold: boolean) {
+    foldedByMe = fold;
+    overruled = !fold && crowded;
+    store.set(FOLD_KEY, fold ? "1" : "");
+    drawFold();
+  }
+  const toggleFold = () => setFold(!isFolded());
+  /** Something on the Room wants the space: a popup, or the line at the Pond. */
+  function crowd() {
+    const next = phone() && (popped || !!screen.querySelector(":scope > .fishing-panel"));
+    if (next !== crowded) (crowded = next), (overruled = false);
+    drawFold();
+  }
+  /** A tab opens its panel; on a phone, the open one's tab closes it. */
+  function pressTab(t: Tab) {
+    if (isFolded()) setFold(false);
+    else if (t === tab && phone()) return setFold(true);
+    selectTab(t);
+  }
+  drawFold();
+  const popups = createPopups(screen, { scene: scene.el, area: stage, onopen: (open) => ((popped = open), crowd()), home: () => tabButtons.find((b) => b.dataset.tab === tab) ?? gear });
 
   function selectTab(t: Tab) {
     tab = t;
@@ -491,7 +753,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     sceneBox.style.setProperty("--scene-w", `${ROOM_W * k}px`);
     sceneBox.style.setProperty("--scene-h", `${ROOM_H * k}px`);
     scene.el.style.transform = `scale(${k})`;
-    sceneK = k;
+    popups.place();
   };
   const ro = new ResizeObserver(fit);
   ro.observe(stage);
@@ -509,13 +771,34 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     notifier.setTitle(`${view.name} · Mitsein`);
     listen(view, now);
     const mine = view.members.find((m) => m.isMe);
+    if (phased && mine?.timer.phase !== phased.phase) (phased.popup.close(), (phased = undefined));
     sounds.focus(mine?.timer.phase === "focus");
     sounds.radio(mine ? radioFor(mine, view.radio) : null);
-    scene.update(devHolds ? devHolds(view) : view, sel, now);
+    music.sync();
+    let shown = devHolds ? devHolds(view) : view;
+    if (import.meta.env.DEV) shown = angler?.overlay(shown) ?? shown;
+    onScreen = shown;
+    // So "Go to" and taps near it know a Merchant or festival `?edit` holds.
+    if (import.meta.env.DEV) (view.merchant = shown.merchant), (view.festival = shown.festival);
+    sounds.weather(!document.hidden || pip ? shown.weather : null);
+    scene.update(shown, sel, now);
     strip.update(view, sel, now);
     hopLauncher.update(view);
     if (following) followUp(view);
     for (const p of [...Object.values(panels), settings]) p.update(view);
+    garden?.update();
+    cooking?.update();
+    if (shown.letters.length || letters) withLetters((l) => l.update());
+    const news = view.letters.filter((l) => l.inbox && !mail.has(l.id));
+    // In a Focus nothing asks for attention: it waits for the Focus to end. A card already open just takes it in.
+    if (news.length && (mine?.timer.phase !== "focus" || inboxKey !== null)) (news.forEach((l) => mail.add(l.id)), showInbox());
+    collection?.update();
+    decorating?.update();
+    fishingUp();
+    newInCollection(view, now);
+    void client.backfillFinds(roomId, view.pantry, view.found);
+    // A bubble follows a Character that has moved.
+    popups.place();
     const inv = JSON.stringify(view.invitations.map((i) => i.host));
     if (inv !== bannerKey) {
       bannerKey = inv;
@@ -541,6 +824,8 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     } else if (arcadeAsked && (arcadeReached || atArcade(playing))) arcadeAsked = false;
   }
   const tick = setInterval(refresh, 1000);
+  // The Garden's drawing, fetched once nothing else is going on, so that going out doesn't wait for it.
+  (window.requestIdleCallback ?? ((f: () => void) => setTimeout(f, 2000)))(() => !closed && scene.preload());
 
   // Events already here when the Room opens are history; later ones animate.
   let seen: Set<string> | null = null;
@@ -570,21 +855,27 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
         if (e.to === me.uid) {
           if (e.type === "action" && e.kind === "drink-water") scene.queueMotion(me.uid, "bottle");
           const from = view.members.find((m) => m.uid === e.from)?.name ?? "Someone";
-          notifier.notify(e.type === "physical" ? physicalSentence(from, e.kind, e.drink) : `${from}: ${actionArt[e.kind]?.label ?? e.kind}`);
+          notifier.notify(e.type === "physical" ? physicalSentence(from, e.kind, e.drink, e.dish) : `${from}: ${actionArt[e.kind]?.label ?? e.kind}`);
         }
       }
     },
     () => opts.gone(),
   );
 
-  // The Inbox card shows on open and follows the Inbox until it empties or is dismissed.
+  // The Inbox card shows on open and follows the Inbox until it empties or is closed.
   let inboxKey: string | null = null;
+  let inboxPop: Popup | undefined;
+  const inboxBody = h("div", { tabindex: -1, role: "group", "aria-label": "Actions for you" });
   function showInbox() {
-    const key = JSON.stringify([view?.inbox.map((g) => g.ids), view?.physical]);
+    const posted = view?.letters.filter((l) => l.inbox) ?? [];
+    const key = JSON.stringify([view?.inbox.map((g) => g.ids), view?.physical, posted.map((l) => [l.id, l.fromName]), finds.map((f) => f.kind)]);
     if (key === inboxKey) return;
     inboxKey = key;
-    if (!view?.inbox.length && !view?.physical.length) return closeInbox();
-    overlay.replaceChildren(
+    if (!view || (!view.inbox.length && !view.physical.length && !posted.length && !finds.length)) return inboxPop?.close();
+    // Drawn here, they needn't open the card again.
+    if (finds.length) findsNew = false;
+    const held = inboxBody.contains(inboxBody.ownerDocument.activeElement);
+    inboxBody.replaceChildren(
       inboxCard(
         view.inbox,
         view.physical,
@@ -592,15 +883,20 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
         client.now(),
         (ids, k) => client.react(roomId, ids, k).catch((e) => console.warn("Reaction not sent:", e)),
         async () => {
-          closeInbox();
-          await client.dismissInbox(roomId);
+          inboxPop?.close();
+          const kinds = finds.map((f) => f.kind);
+          finds = [];
+          await Promise.all([client.dismissInbox(roomId), client.seenFinds(roomId, kinds)]);
         },
+        posted,
+        (id) => withLetters((l) => l.read(id)),
+        finds,
+        finder,
       ),
     );
-  }
-  function closeInbox() {
-    inboxKey = null;
-    closeOverlay();
+    // The button just used went with the old content.
+    if (held) inboxBody.focus();
+    inboxPop ??= popups.modal({ title: "While you were away", quiet: true, content: inboxBody, onclose: () => ((inboxPop = undefined), (inboxKey = null)) });
   }
   client.trimEvents(roomId).catch(() => {});
 
@@ -613,7 +909,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     presence.markActive();
   };
   const onVisible = () => {
-    if (document.hidden) return;
+    if (document.hidden) return void (pip || sounds.weather(null));
     lastActive = Date.now();
     presence.markActive();
   };
@@ -656,16 +952,24 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     requestAnimationFrame(fit);
   }
 
-  let closed = false;
   return () => {
     closed = true;
+    calls.stop();
+    garden?.dispose();
+    cooking?.dispose();
+    collection?.dispose();
+    decorating?.dispose();
+    angler?.dispose();
+    popups.dispose();
     pip?.close();
     stop();
     hopLauncher.dispose();
     closeTower();
     chat.dispose();
-    (clearInterval(tick), sounds.focus(false), sounds.radio(null));
+    (clearInterval(tick), sounds.stop());
+    music.dispose();
     ro.disconnect();
+    taps.dispose();
     for (const e of activity) removeEventListener(e, active);
     document.removeEventListener("visibilitychange", onVisible);
     notifier.setTitle("Mitsein");

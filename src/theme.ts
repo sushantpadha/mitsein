@@ -132,8 +132,10 @@ export const fonts: Record<FontId, { label: string; family: string; unit: number
   departure: { label: "Departure Mono", family: `"Departure Mono"`, unit: 11, lh: 14 },
   "press-start": { label: "Press Start 2P", family: `"Press Start 2P"`, unit: 8, lh: 12 },
 };
-/** The sizes a font stays crisp at: whole multiples of its grid, from 11 to 33 px. */
-export const fontSizes = (f: FontId) => [1, 2, 3, 4].map((k) => k * fonts[f].unit).filter((px) => px >= 11 && px <= 33);
+/** The sizes a font stays crisp at: whole multiples of its grid, from 11 px up to (not including) 24. */
+export const fontSizes = (f: FontId) => [1, 2].map((k) => k * fonts[f].unit).filter((px) => px >= 11 && px < 24);
+/** `size` if the font offers it, else the largest offered size under it, else the smallest. */
+const fitSize = (f: FontId, size: number) => fontSizes(f).filter((px) => px <= size).pop() ?? fontSizes(f)[0];
 
 export interface Look {
   font: FontId;
@@ -143,10 +145,10 @@ export interface Look {
 }
 export const DEFAULT_LOOK: Look = { font: "m6x11", size: 16, panels: "notes" };
 
-/** The CSS variables for a Look's type. A size off the font's grid falls back to its first size. */
+/** The CSS variables for a Look's type. A size the font doesn't offer falls back to one it does. */
 export function lookVars(l: Look): Record<string, string> {
   const f = fonts[l.font];
-  const size = fontSizes(l.font).includes(l.size) ? l.size : fontSizes(l.font)[0];
+  const size = fitSize(l.font, l.size);
   return { "--font": `${f.family}, ui-monospace, monospace`, "--fs": `${size}px`, "--fs-2": `${size * 2}px`, "--lh": `${(f.lh * size) / f.unit}px` };
 }
 
@@ -158,6 +160,7 @@ export function loadLook(): Look {
     const look = { ...DEFAULT_LOOK, ...saved };
     if (!(look.font in fonts)) look.font = DEFAULT_LOOK.font;
     if (!(look.panels in panelThemes)) look.panels = DEFAULT_LOOK.panels;
+    look.size = fitSize(look.font, look.size);
     return look;
   } catch {
     return { ...DEFAULT_LOOK };
@@ -194,7 +197,7 @@ export function applyLighting(phase: LightPhase, root: HTMLElement = document.do
 
 /** Saves and shows a new Look on this device. */
 export function setLook(l: Look, root: HTMLElement = document.documentElement) {
-  look = { ...l, size: fontSizes(l.font).includes(l.size) ? l.size : fontSizes(l.font)[0] };
+  look = { ...l, size: fitSize(l.font, l.size) };
   try {
     localStorage.setItem(LOOK_KEY, JSON.stringify(look));
   } catch {}

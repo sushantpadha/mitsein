@@ -1,18 +1,27 @@
 // The Send, Timer and Me panels. Each is built once and updated with the
 // latest view, so inputs keep focus while the Room streams changes.
-import { currentLook, fontSizes, fonts, panelThemes, setLook, type FontId, type PanelTheme } from "./theme";
+import { plotName } from "./garden/growth";
+import { currentLook, DEFAULT_LOOK, fontSizes, fonts, panelThemes, setLook, type FontId, type PanelTheme } from "./theme";
 import { WORKING_ON_MAX } from "./working-on";
 import { hoursText, togetherTime, weekStart } from "./together";
+import { birthdayPanel } from "./birthday-view";
 import { accessories, actionArt, baseNames, tints, type AccessoryPlace } from "./assets";
 import { h } from "./dom";
-import { client } from "./firebase";
+import { deviceZone } from "./calendar";
+import { client } from "./client";
 import { notifier } from "./notifier";
+import { draftKey } from "./letters";
 import { alertLabels, loadAlertPrefs, saveAlertPrefs, type AlertKind } from "./room-alerts";
 import { drinkInfo, drinkName, type DrinkKind } from "./drinks";
 import { actionKinds, BOTTLE_FULL, physicalKinds, type Character, type Vessel } from "./room-client";
+import { serveControls } from "./serve-ui";
 import { groups, soundIds, soundLabels, type SoundGroup } from "./sound-policy";
+import { easyCatch, setEasyCatch } from "./garden/easy";
 import { loopLabels, loops, sounds } from "./sounds";
-import { atArcade, type BreakActivity } from "./timers";
+import { atArcade } from "./timers";
+import type { SceneId } from "./layout-registry";
+import { canUse, goTo, leadsTo, type GoId } from "./things";
+import { sceneNames } from "./ways";
 import { actionIcon, characterSprite } from "./room-scene";
 import type { RoomView } from "./view-model";
 
@@ -39,10 +48,10 @@ export interface RoomContext {
   fillMug(to: string, same: DrinkKind): void;
   /** Refills my Mug: walk to the machine, ask which Drink there. */
   refillMug(): void;
-  /** Walks my Character to the Arcade (if not there) and pops the list of minigames. */
-  openArcade?(): void;
-  /** Tunes me in to the radio and pops its track list. */
-  openRadio?(): void;
+  /** Walks my Character to a thing and uses it (see use-things.ts). */
+  use?(id: GoId): void;
+  /** The scene on screen. */
+  scene?(): SceneId;
   /** Who I follow, if anyone: I copy their Break and Break Activity. */
   following?(): string | null;
   follow?(uid: string | null): void;
@@ -124,6 +133,13 @@ function roomSettings(ctx: RoomContext): Panel {
   const themes = ([["lofi", "Lofi night"], ["office", "Punder Meowfflin"], ["christmas", "Christmas"], ["beach", "Beach"]] as const).map(
     ([t, label]) => [t, h("button", { class: "btn small choice", onclick: () => client.setTheme(ctx.roomId, t).catch((e) => console.warn("Theme not set:", e)) }, label)] as const,
   );
+  const zone = h("select", { class: "input", "aria-label": "Time zone" });
+  let seenZone = "";
+  /** The zones this device knows, plus UTC, its own and the Room's. */
+  const zones = (now: string) => {
+    const known: string[] = (Intl as { supportedValuesOf?: (k: string) => string[] }).supportedValuesOf?.("timeZone") ?? [];
+    return [...new Set(["UTC", ...known, ...[deviceZone(), now].filter((z): z is string => !!z)])].sort();
+  };
   const say = (msg: string) => {
     status.textContent = msg;
     setTimeout(() => status.textContent === msg && (status.textContent = ""), 2500);
@@ -161,6 +177,20 @@ function roomSettings(ctx: RoomContext): Panel {
       h("button", { class: "btn small", type: "button", onclick: () => ((jam.value = ""), client.setJamLink(ctx.roomId, null).then(() => say("Jam link cleared."))) }, "Clear"),
     ),
     h("div", { class: "row" }, jamHost, joinJam),
+    h(
+      "form",
+      {
+        class: "row",
+        onsubmit: async (e: Event) => {
+          e.preventDefault();
+          await client.setTimeZone(ctx.roomId, zone.value).then(() => say("Time zone saved."), () => say("Time zone not saved."));
+        },
+      },
+      h("span", { class: "label" }, "Time zone"),
+      zone,
+      h("button", { class: "btn small", type: "submit" }, "Save"),
+    ),
+    h("p", { class: "muted" }, "Changing the time zone can change today's garden, farm, visitors and festival."),
     h("div", { class: "row", role: "group", "aria-label": "Room theme" }, h("span", { class: "label" }, "Theme"), ...themes.map(([, b]) => b)),
     h(
       "div",
@@ -176,6 +206,12 @@ function roomSettings(ctx: RoomContext): Panel {
       if (name.ownerDocument.activeElement !== name) name.value = v.name;
       for (const [t, b] of themes) b.setAttribute("aria-pressed", String(v.theme === t));
       link.value = ctx.shareLink(v.joinKey);
+      // An unsaved pick stays until the Room's own zone changes.
+      if (v.tz !== seenZone) {
+        seenZone = v.tz;
+        zone.replaceChildren(...zones(v.tz).map((z) => h("option", { value: z }, z)));
+        zone.value = v.tz;
+      }
       if (name.ownerDocument.activeElement !== jam) jam.value = v.jamLink ?? "";
       joinJam.hidden = jamHost.hidden = !v.jamLink;
       if (v.jamLink) {
@@ -183,6 +219,15 @@ function roomSettings(ctx: RoomContext): Panel {
         jamHost.textContent = (() => { try { return new URL(v.jamLink).host; } catch { return ""; } })();
       }
     },
+  };
+}
+
+/** Easy catch, saved on this device. */
+function fishingSection(): Panel {
+  const box = h("input", { type: "checkbox", checked: easyCatch(), onchange: () => setEasyCatch(box.checked) });
+  return {
+    el: section("Fishing", h("label", { class: "check" }, box, " Easy catch"), h("p", { class: "muted" }, "A wider net, slower fish and more time, for the same fish. Saved on this device.")),
+    update: () => void (box.checked = easyCatch()),
   };
 }
 
@@ -233,7 +278,7 @@ function soundsSection(): Panel {
       h("div", { class: "row" }, h("span", { class: "label" }, "Volume"), volume),
       h("div", { class: "row", role: "group", "aria-label": "Sound groups" }, ...groupBtns),
       h("div", { class: "row", role: "group", "aria-label": "Focus music loop" }, h("span", { class: "label" }, "Focus music"), ...loopBtns),
-      h("div", { class: "row" }, next, h("span", { class: "muted" }, "Lofi and Focus music play during your Focus.")),
+      h("div", { class: "row" }, next, h("span", { class: "muted" }, "Both play by themselves during your Focus. Play or pause any time with the button on the Room.")),
       h("details", { class: "advanced" }, h("summary", {}, "Advanced: each effect"), h("div", { class: "sound-list" }, ...effects.map((e) => h("div", { class: "sound-row" }, e.toggle, e.play)))),
   );
   return {
@@ -269,6 +314,7 @@ function appearanceSection(): Panel {
       h("div", { class: "row", role: "group", "aria-label": "Font" }, h("span", { class: "label" }, "Font"), ...fontBtns),
       sizeRow,
       h("div", { class: "row", role: "group", "aria-label": "Panels" }, h("span", { class: "label" }, "Panels"), ...panelBtns),
+      h("div", { class: "row" }, h("button", { class: "btn reset-look", onclick: () => (setLook({ ...DEFAULT_LOOK }), sync()) }, "Reset look")),
       h("p", { class: "muted" }, "Saved on this device."),
     ),
     update: () => {},
@@ -330,7 +376,12 @@ function account(ctx: RoomContext): Panel {
               onclick: async (e: Event) => {
                 const last = view?.members.length === 1;
                 if (!winOf(e).confirm(last ? "You're the last Member. Leaving deletes this Room. Leave?" : "Leave this Room? Your Desk will be freed.")) return;
+                const me = view?.members.find((m) => m.isMe)?.uid;
                 await client.leaveRoom(ctx.roomId);
+                // An unsent Letter goes with me.
+                try {
+                  if (me) localStorage.removeItem(draftKey(ctx.roomId, me));
+                } catch {}
               },
             },
             "Leave Room",
@@ -359,17 +410,18 @@ export function sendPanel(ctx: RoomContext): Panel {
     ),
   );
   const physLabel = { kiss: "Kiss", hug: "Hug", "fill-mug": "Fill Mug", "fill-water": "Fill water" };
-  const physButtons = physicalKinds.map((kind) =>
+  const serve = serveControls(ctx);
+  const physButtons = physicalKinds.filter((k) => k !== "serve").map((kind) =>
     h("button", { class: "btn small", "data-kind": kind, onclick: () => {
       if (!to) return;
       if (kind === "fill-mug") ctx.fillMug(to, sameDrink);
       else client.sendPhysical(ctx.roomId, to, kind).catch((err) => console.warn("Not sent:", err));
     } }, physLabel[kind]),
   );
-  const physRow = h("div", { class: "row", role: "group", "aria-label": "Physical" }, ...physButtons);
+  const physRow = h("div", { class: "row", role: "group", "aria-label": "Physical" }, ...physButtons, serve.button);
   const followBtn = h("button", { class: "btn small follow", onclick: () => ctx.follow?.(ctx.following?.() === to ? null : to) });
   return {
-    el: section("Send", heading, h("div", { class: "action-grid" }, ...buttons), h("hr", { class: "divider" }), physRow, h("div", { class: "row" }, followBtn)),
+    el: section("Send", heading, h("div", { class: "action-grid" }, ...buttons), h("hr", { class: "divider" }), physRow, ...serve.els, h("div", { class: "row" }, followBtn, serve.self)),
     update(view) {
       to = ctx.target();
       sameDrink = view.members.find((m) => m.uid === to)?.mug.drink ?? "coffee";
@@ -379,24 +431,25 @@ export function sendPanel(ctx: RoomContext): Panel {
         b.disabled = !name;
         b.setAttribute("aria-label", name ? `Send ${actionArt[b.dataset.kind!].label} to ${name}` : actionArt[b.dataset.kind!].label);
       }
-      // Both seated at their Desks (Away is fine; Offline is refused by the rules for a Kiss or Hug) and neither walking nor mid Physical Action.
-      const seated = (uid: string | undefined, offlineOk = false) => {
+      // In any phase, wherever they are (Away is fine; Offline is refused by the rules for a Kiss or Hug), with neither walking nor mid Physical Action.
+      const free = (uid: string | undefined, offlineOk = false) => {
         const m = view.members.find((x) => x.uid === uid);
-        return !!m && m.timer.phase !== "break" && (offlineOk || m.presence !== "offline") && !ctx.busy(m.uid);
+        return !!m && (offlineOk || m.presence !== "offline") && !ctx.busy(m.uid);
       };
       const recv = view.members.find((m) => m.uid === to);
       const followed = view.members.find((m) => m.uid === ctx.following?.())?.name;
       followBtn.hidden = !ctx.follow || (!name && !followed);
       followBtn.textContent = followed && (!name || ctx.following?.() === to) ? `Following ${followed} · Stop` : `Follow ${name}`;
       followBtn.setAttribute("aria-pressed", String(!!followed && ctx.following?.() === to));
-      followBtn.title = "Join their Focus or Break and do what they do on it";
-      const meFree = seated(view.members.find((m) => m.isMe)?.uid);
+      followBtn.title = "Join their Focus or Break, and go where they go on it";
+      serve.update(view, to);
+      const meFree = free(view.members.find((m) => m.isMe)?.uid);
       for (const b of physButtons) {
         const kind = b.dataset.kind as keyof typeof physLabel;
         const label = physLabel[kind];
         // A fill works on an Offline receiver. Fill Mug works on a full Mug too (a new Drink); Fill water not on a full Bottle.
         const full = kind === "fill-water" && recv?.bottle.sips === BOTTLE_FULL;
-        const can = !!name && meFree && seated(to!, kind.startsWith("fill-")) && !full;
+        const can = !!name && meFree && free(to!, kind.startsWith("fill-")) && !full;
         b.disabled = !can;
         b.setAttribute("aria-label", name ? `${label} ${name}: walk over${can ? "" : ", not now"}` : label);
       }
@@ -409,7 +462,7 @@ export function actionsPanel(ctx: RoomContext): Panel {
 }
 
 export function mePanel(ctx: RoomContext): Panel {
-  return stack(characterEditor(), soundsSection(), appearanceSection(), roomSettings(ctx), account(ctx));
+  return stack(characterEditor(), soundsSection(), fishingSection(), appearanceSection(), roomSettings(ctx), birthdayPanel(ctx), account(ctx));
 }
 
 
@@ -436,19 +489,9 @@ export function timerPanel(ctx: RoomContext): Panel {
     onchange: () => client.setWorkingOn(ctx.roomId, workingOn.value).catch((e) => console.warn("Not saved:", e)),
     onkeydown: (e: KeyboardEvent) => e.key === "Enter" && workingOn.blur(),
   });
-  const activities: [BreakActivity, string][] = [["couch", "Couch"], ["football", "Football"], ["stand", "Stand"], ["radio", "Radio"], ["arcade", "Play minigames"]];
-  const activityBtns = activities.map(([a, label]) =>
-    h(
-      "button",
-      {
-        class: "btn small",
-        "data-activity": a,
-        onclick: () => (a === "arcade" && ctx.openArcade ? ctx.openArcade() : a === "radio" && ctx.openRadio ? ctx.openRadio() : client.setBreakActivity(ctx.roomId, a).catch((e) => console.warn("Activity not set:", e))),
-      },
-      label,
-    ),
-  );
-  const activityRow = h("div", { class: "row", role: "group", "aria-label": "Break Activity" }, h("span", { class: "label" }, "On my Break"), ...activityBtns);
+  const goBtns = goTo.map(({ id, label }) => h("button", { class: "btn small", "data-go": id, onclick: () => ctx.use?.(id) }, label));
+  const goRow = h("div", { class: "row", role: "group", "aria-label": "Go to" }, h("span", { class: "label" }, "Go to"), ...goBtns);
+  const goNote = h("p", { class: "muted" });
   const focusLen = h("input", { class: "input num", type: "number", min: 1, max: 180, "aria-label": "Focus minutes" });
   const breakLen = h("input", { class: "input num", type: "number", min: 1, max: 60, "aria-label": "Break minutes" });
   const weekTotal = h("p", { class: "week-total" });
@@ -457,7 +500,7 @@ export function timerPanel(ctx: RoomContext): Panel {
   const el = h(
     "div",
     { class: "panel-stack" },
-    section("Timer", status, h("label", { class: "row working-on" }, h("span", { class: "label" }, "Working on"), workingOn), h("div", { class: "row timer-row" }, joinFocus, startFocus, startBreak, stop), activityRow),
+    section("Timer", status, h("label", { class: "row working-on" }, h("span", { class: "label" }, "Working on"), workingOn), h("div", { class: "row timer-row" }, joinFocus, startFocus, startBreak, stop), goRow, goNote),
     h(
       "details",
       { class: "advanced" },
@@ -502,14 +545,31 @@ export function timerPanel(ctx: RoomContext): Panel {
       // One big button for the likeliest next step; the rest stay small.
       const main = t.phase === "focus" ? startBreak : host && t.phase === "none" ? joinFocus : startFocus;
       for (const b of [joinFocus, startFocus, startBreak, stop]) b.className = b === main ? "btn primary big" : "btn small quiet";
-      activityRow.hidden = t.phase !== "break";
-      const pressed = atArcade(me.activity) ? "arcade" : me.activity;
-      for (const b of activityBtns) b.setAttribute("aria-pressed", String(b.dataset.activity === pressed));
+      const here = t.phase !== "break" ? "" : atArcade(me.activity) ? "arcade" : me.activity === "fish" ? "pond" : me.activity === "cook" ? "campfire" : me.activity;
+      goTo.forEach(({ id, label: named, when, only }, i) => {
+        const b = goBtns[i], can = canUse(when, t.phase);
+        // The list names the other scenes, and shows the things outside, by the scene on screen.
+        const seen = ctx.scene?.() ?? me.where.scene;
+        const label = id === "door" || id === "gate" ? sceneNames[leadsTo(id, seen)] : (id === "festival" && view.festival?.name) || named;
+        const plot = id.startsWith("plot-") ? Number(id.slice(5)) - 1 : undefined;
+        b.hidden = (!!only && seen !== only) || (id === "decorate" && !Object.keys(view.decorations).length) || (id === "merchant" && !view.merchant.here) || (id === "festival" && !view.festival);
+        b.textContent = label;
+        const said = plot === undefined ? label : plotName(plot, view.plots[plot]);
+        const why = can === "offer" ? `${label}: start a Break` : can === "no" ? `${label}, not during a Focus` : said;
+        b.disabled = can === "no";
+        b.setAttribute("aria-label", why);
+        b.title = why;
+        // A Refill is something done, not somewhere to be.
+        if (t.phase === "break" && id !== "refill" && id !== "water" && id !== "decorate") b.setAttribute("aria-pressed", String(b.dataset.go === here));
+        else b.removeAttribute("aria-pressed");
+      });
+      goNote.textContent = t.phase === "focus" ? "In a Focus you can only refill and play music." : "Couch, Football, Arcade, Pond and Campfire start a Break.";
+      goNote.hidden = t.phase === "break";
       if (workingOn.ownerDocument.activeElement !== workingOn) workingOn.value = me.workingOn ?? "";
       // Together time: my Focus overlapping the others', since Monday.
       const others = view.members.filter((m) => !m.isMe);
       week.hidden = !others.length;
-      const now = Date.now();
+      const now = client.now();
       const together = togetherTime(view.focusSpans[me.uid] ?? [], Object.fromEntries(others.map((m) => [m.uid, view.focusSpans[m.uid] ?? []])), weekStart(now), now);
       weekTotal.textContent = together.total ? `Focused together: ${hoursText(together.total)}` : "No Focus together yet this week.";
       const lines = together.total ? others.map((m) => `with ${m.name}: ${hoursText(together.withEach[m.uid] ?? 0)}`) : [];
