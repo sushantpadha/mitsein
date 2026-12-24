@@ -1,7 +1,7 @@
 // Pure: which sound plays, how loud and where, from the event and my settings.
 import type { Timer } from "./timers";
 
-export const soundIds = ["sip", "eat", "pour", "fill", "actionSent", "actionReceived", "reaction", "kiss", "hug", "kissEnd", "hugEnd", "kick", "whistle", "goal", "cheer", "block", "crash", "focusStart", "focusEnd", "breakStart", "breakEnd", "chat", "join", "leave", "footsteps", "hop", "bonk", "pickup", "revive", "cast", "bite", "reel", "slip", "catch", "splash", "plant", "water", "harvest", "drop", "stir", "ready", "hen", "cow", "sheep", "ball", "henEat", "cowEat", "sheepEat", "egg", "milk", "wool", "farmCalls", "find", "cue", "click", "cushion", "pot", "partyLofi", "partyOffice", "partyChristmas", "partyBeach"] as const;
+export const soundIds = ["sip", "eat", "pour", "fill", "actionSent", "actionReceived", "reaction", "kiss", "hug", "kissEnd", "hugEnd", "kick", "whistle", "goal", "cheer", "block", "crash", "focusStart", "focusEnd", "breakStart", "breakEnd", "chat", "join", "leave", "footsteps", "hop", "bonk", "pickup", "revive", "cast", "bite", "reel", "slip", "catch", "splash", "plant", "water", "harvest", "drop", "stir", "ready", "hen", "cow", "sheep", "ball", "henEat", "cowEat", "sheepEat", "egg", "milk", "wool", "farmCalls", "find", "cue", "click", "cushion", "pot", "pageTurn", "partyLofi", "partyOffice", "partyChristmas", "partyBeach"] as const;
 export type SoundId = (typeof soundIds)[number];
 export const soundLabels: Record<SoundId, string> = {
   sip: "Sip",
@@ -23,6 +23,7 @@ export const soundLabels: Record<SoundId, string> = {
   click: "Pool and Football: ball hits ball",
   cushion: "Pool and Football: cushion",
   pot: "Pool: ball potted",
+  pageTurn: "Book: page turn",
   block: "Tower block pulled",
   crash: "Tower falls",
   focusStart: "Focus start",

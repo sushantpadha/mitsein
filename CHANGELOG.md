@@ -18,6 +18,8 @@ All notable changes to Mitsein are recorded here. The format follows [Keep a Cha
 
 ### Changed
 
+- **Books open flat on a wide screen:** the Collection and the Merchant show two facing pages with a spine between them (a single page on a phone), turned a spread at a time with a leaf that folds over the spine, and a soft rustle you hear only on your own device ("Book: page turn" in Sounds).
+- **The menu of things to do always follows the welcome**, however you leave it, once nothing else is up. It has a "Later" button, and every activity and each Arcade game has "Try it out", which walks you there and starts it (offering a Break where it needs one). Open the list again with "Things to do" in the "?" guide.
 - The Collection and the Merchant are now books: one page at a time, with chapters on the first page, turned by the arrows, the arrow keys or a swipe. No more scrolling.
 - The guide, the walkthroughs, the home page and many notes are rewritten in a friendlier, plainer voice.
 - **Easier to read:** cream paper with darker text by day and a deeper night, one more pixel between letters, and more room between lines.

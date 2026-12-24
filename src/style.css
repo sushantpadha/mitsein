@@ -863,7 +863,7 @@ html.page-hidden .wx-cloud { animation: none; }
 @media (prefers-reduced-motion: reduce) { .merchant-eyes { animation: none; } }
 .offer-actions { display: flex; flex-wrap: wrap; gap: 4px; }
 
-/* A popup read like a book (book.ts): a leather cover, one page of paper, and the arrows at its foot. */
+/* A popup read like a book (book.ts): a leather cover, one page of paper (two facing pages, with a spine, where the popup layer is wide: `.wide`), and the arrows at its foot. */
 .popup:has(.book) { --cover: #4a3560; --cover-dark: #35254a; width: min(360px, 100% - 16px); background: var(--cover); border: 2px solid var(--frame); border-image: none; border-radius: 6px 10px 10px 6px; box-shadow: inset 10px 0 var(--cover-dark), inset 0 0 0 2px #d9a945; padding: 6px 8px 8px 16px; }
 .popup:has(.merchant-shop) { --cover: #2f5d50; --cover-dark: #21443b; }
 .popup:has(.book) .popup-title { color: #fff3e2; }
@@ -880,6 +880,16 @@ html.page-hidden .wx-cloud { animation: none; }
 .book-leaf.ahead { transform-origin: left; animation: book-turn 0.2s steps(5); }
 .book-leaf.behind { transform-origin: right; animation: book-turn 0.2s steps(5); }
 @keyframes book-turn { from { transform: scaleX(1); } }
+/* Open flat: the leaf is one page wide, hinged on the spine, and folds over it to the other side. */
+.popup:has(.book.wide) { width: min(660px, 100% - 16px); max-width: min(660px, 100% - 16px); }
+.book.wide .book-pages { grid-template-columns: 1fr 1fr; }
+.book.wide .book-page:nth-child(odd) { grid-area: 1 / 1; padding-right: 14px; }
+.book.wide .book-page:nth-child(even) { grid-area: 1 / 2; padding-left: 14px; }
+.book.wide .book-paper::before { content: ""; position: absolute; z-index: 1; left: 50%; top: 0; bottom: 0; width: 12px; margin-left: -6px; pointer-events: none; background: linear-gradient(90deg, #0000, #0002 40%, #0005 50%, #0002 60%, #0000); }
+.book.wide .book-leaf { right: auto; width: 50%; border-right: 0; background: var(--paper); box-shadow: inset -4px 0 0 #0003; }
+.book.wide .book-leaf.ahead { left: 50%; animation: book-flip 0.3s steps(6); }
+.book.wide .book-leaf.behind { left: 0; box-shadow: inset 4px 0 0 #0003; animation: book-flip 0.3s steps(6); }
+@keyframes book-flip { from { transform: scaleX(1); } to { transform: scaleX(-1); opacity: 0.4; } }
 @media (prefers-reduced-motion: reduce) { .book-leaf { display: none; } }
 .book-foot { display: flex; align-items: center; justify-content: space-between; padding: 0 4px 4px; background: var(--paper); color: var(--ink-soft); border: 2px solid var(--frame); border-top: 0; box-shadow: inset 8px 0 8px -8px #0006, inset -4px 0 0 -2px #0002; }
 .book-turn { width: 48px; height: 44px; display: grid; place-items: center; padding: 0; border: 0; background: none; color: var(--ink); cursor: pointer; }

@@ -12,7 +12,9 @@ export const menu = {
   title: "What would you like to see?",
   text: "That's all you need to get started. There's plenty more to do here when you feel like a break, so pick anything that catches your eye.",
   back: "Back to the list",
-  done: "Start exploring",
+  tryIt: "Try it out",
+  later: "Later",
+  again: "Find this list again in the ? guide, under Things to do.",
 };
 export const activities: Activity[] = [
   {

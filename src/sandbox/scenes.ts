@@ -566,6 +566,12 @@ export const scenes: Scene[] = [
   { name: "tour-basics", title: "The basics, from the first step (with a friend)", people: ["alice", "bob"], tour: true, clicks: [HELP, TOUR(basics.title)] },
   { name: "tour-basics-alone", title: "The basics, from the first step (alone)", people: ["alice"], tour: true, clicks: [HELP, TOUR(basics.title)] },
   { name: "tour-menu", title: "The menu of activities after the basics", people: ["alice", "bob"], tour: true, clicks: [HELP, TOUR(basics.title), ...Array(5).fill(".tour .btn.primary")] },
+  // The menu follows the welcome whichever way it ends: the basics skipped, or "I'll look around myself".
+  { name: "tour-menu-skipped", title: "The menu, after the basics were skipped", people: ["alice", "bob"], tour: true, clicks: [HELP, TOUR(basics.title), ".tour .row > .btn:last-child"] },
+  { name: "tour-menu-alone", title: "The menu, after \"I'll look around myself\"", people: ["alice"], tour: true, clicks: [".tour-welcome .row > .btn:not(.primary)"] },
+  // "Try it out": a Break is offered where one is needed, by the Door for the Garden's things and at the Arcade for a game.
+  { name: "tour-try-fishing", title: "The menu's Try it out for Fishing, with no Break running", people: ["alice", "bob"], tour: true, clicks: [".tour-welcome .row > .btn:not(.primary)", '[data-activity="fishing"]', ".tour-show .row > .btn.primary"] },
+  { name: "tour-try-pool", title: "The menu's Try it out for Pool, with no Break running", people: ["alice", "bob"], tour: true, clicks: [".tour-welcome .row > .btn:not(.primary)", '[data-activity="arcade"]', '[data-game="pool"]', ".tour-show .row > .btn.primary"] },
   // One scene for each demo in the menu.
   ...activities.map((a): Scene => ({ name: `tour-${a.id}`, title: `The menu's ${a.name} demo`, people: ["alice", "bob"], tour: true, clicks: [HELP, TOUR(basics.title), ...Array(5).fill(".tour .btn.primary"), `[data-activity="${a.id}"]`] })),
   { name: "tour-breaks", title: "A feature's walkthrough: Breaks and minigames", people: ["alice", "bob"], tour: true, clicks: [HELP, TOUR("Breaks and minigames")], build: (s) => onBreak(s, "couch") },
@@ -767,6 +773,7 @@ export const scenes: Scene[] = [
   market("merchant-wool", "What the Merchant makes of wool, last in its shop (detached modal)", farmGoods, ['[data-thing="merchant"]', '[data-act="open-desk-yarn"]', '[data-act^="trade-desk-yarn"]']),
   market("merchant-visiting", "The Merchant in the Garden", async () => {}),
   market("merchant-offers", "The Merchant's offers, with a stocked Pantry (detached modal)", stocked, ['[data-thing="merchant"]', ".popup-modal"]),
+  market("merchant-spread", "The Merchant's book turned past its first spread (detached modal)", stocked, ['[data-thing="merchant"]', '[aria-label="Next page"]', '[aria-label="Next page"]']),
   market("merchant-offer", "One of the Merchant's offers, on its own page (detached modal)", stocked, ['[data-thing="merchant"]', '[aria-label="Next page"]']),
   market("merchant-choose", "Choosing what to give the Merchant (detached modal)", stocked, ['[data-thing="merchant"]', '[data-act^="open-"]', '.book-page.on [data-act^="choose-"]']),
   market(
@@ -861,6 +868,7 @@ export const scenes: Scene[] = [
     build: (s) => post(s, 24 * HOUR, true),
     clicks: ["[data-letter]", ".popup-modal .letter-item"],
   },
+  { name: "collection-spread", title: "A spread of the Collection, a page turned (detached modal)", people: ["alice", "bob"], clicks: ['[data-thing="book"]', '[data-act="Fish"]', '[aria-label="Next page"]'] },
   { name: "collection-empty", title: "The Collection with nothing found (detached modal)", people: ["alice", "bob"], clicks: ['[data-thing="book"]', ".popup-modal"] },
   {
     name: "collection-some",

@@ -41,6 +41,7 @@ import { allThings, type GoId, type Thing, type ThingId } from "./things";
 import { wayOut } from "./ways";
 import { onWalkEnd } from "./walk-end";
 import { createTour, pointAt } from "./tour";
+import { noFestival } from "./content/tour";
 
 export const shareLink = (joinKey: string) => `${location.origin}${location.pathname}#/j/${joinKey}`;
 
@@ -252,7 +253,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     void import("./guide-ui").then(
       (m) => {
         if (closed) return;
-        const content = m.guide((title) => (popups.close(), void tour.start(title)));
+        const content = m.guide((title) => (popups.close(), void tour.start(title)), () => (popups.close(), void tour.menu()));
         popups.modal({ title: "How to use Mitsein", content, focus: content });
       },
       (e) => console.warn("The guide didn't load:", e),
@@ -327,16 +328,28 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
   }
   const arcadeScores = () =>
     h("div", { class: "arcade-scores", tabindex: -1, "aria-label": "High scores" }, ...arcadeLines(view!.members, view!.tower.best, hopLauncher.best()).map((l) => h("p", {}, l)));
+  type ArcadeGame = "tower" | "hop" | "pool" | "flick";
+  /** The game the menu's "Try it out" asked for, until the Arcade is reached. */
+  let wantGame: ArcadeGame | undefined;
+  /** True while "Try it out" is using a thing: that use must not drop the ask it is making. */
+  let trying = false;
+  const playGame = (game: ArcadeGame) =>
+    client
+      .setBreakActivity(roomId, game)
+      .then(() => (game === "tower" ? openTower() : game === "pool" ? pool.open() : game === "flick" ? flick.open() : hopLauncher.play()))
+      .catch((e) => console.warn("Activity not set:", e));
   /** Pops every minigame, each with its icon, with the high scores. */
   function popArcade() {
     if (!view) return;
-    type ArcadeGame = "tower" | "hop" | "pool" | "flick";
+    // The menu's "Try it out" asked for one game: no list, that game.
+    if (wantGame) {
+      const game = wantGame;
+      wantGame = undefined;
+      return playGame(game);
+    }
     const play = (game: ArcadeGame) => () => {
       popup.close();
-      client
-        .setBreakActivity(roomId, game)
-        .then(() => (game === "tower" ? openTower() : game === "pool" ? pool.open() : game === "flick" ? flick.open() : hopLauncher.play()))
-        .catch((e) => console.warn("Activity not set:", e));
+      playGame(game);
     };
     const hop = hopLauncher.label();
     const games: [ArcadeGame, string][] = [["tower", "Tower"], ["hop", hop.join ? hop.text : "Desk Hop"], ["pool", pool.label()], ["flick", flick.label()]];
@@ -612,9 +625,43 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
   const withCollection = (f: (c: import("./collection-ui").CollectionUi) => void) =>
     void import("./collection-ui").then((m) => {
       if (closed) return;
-      collection ??= m.collectionUi({ roomId, popups, stage, view: () => onScreen, walking: (uid) => scene.walking(uid) });
+      collection ??= m.collectionUi({ roomId, popups, stage, view: () => onScreen, walking: (uid) => scene.walking(uid), hear: (s) => !closed && hear(s, me.uid) });
       f(collection);
     }, (e) => console.warn("The Collection didn't load:", e));
+  /** The tome, opened for the menu's "Try it out": walks there like a tap, but is no tap for the secret. */
+  function openTome() {
+    gardenAsk++;
+    garden?.cancel();
+    cancelCook();
+    cancelDecor();
+    const ask = ++bookAsk, at = Date.now();
+    withCollection((c) => ask === bookAsk && c.use(at, 0));
+  }
+  /** What waits until I am in the Garden: the Merchant's trail, or a word about the festival. */
+  let inGarden: (() => void) | undefined;
+  const tryThing: Record<string, ThingId> = { garden: "door", farm: "farm-gate", fishing: "pond", cooking: "campfire", letters: "mailbox", merchant: "merchant", festivals: "festival" };
+  /** The menu's "Try it out": walks to it and uses it, as a tap would, offering a Break first where it needs one. */
+  function tryOut(id: string) {
+    const game = ({ tower: "tower", hop: "hop", pool: "pool", football: "flick" } as const)[id as "tower"];
+    const use = (t: ThingId) => {
+      trying = true;
+      try {
+        things.use(t);
+      } finally {
+        trying = false;
+      }
+    };
+    inGarden = undefined;
+    if (game) return ((wantGame = game), use("arcade"));
+    if (id === "collection") return openTome();
+    const t = tryThing[id];
+    if (!t) return;
+    const away = (id === "merchant" && !view?.merchant.here) || (id === "festivals" && !view?.festival);
+    if (!away) return use(t);
+    // Nothing to walk up to: go to the Garden, and say there when it comes.
+    use("door");
+    inGarden = id === "merchant" ? () => use("merchant") : () => void popups.modal({ title: "Festivals", content: h("p", {}, noFestival) });
+  }
   /** How long one show keeps the next away; `database.rules.json` has the same 15000. And how late a screen may still join. */
   const PARTY_MS = 15_000, PARTY_LATE = 3000;
   /** The tome's secret, set off for everyone. */
@@ -704,7 +751,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     decorate: useDecor,
     fish: () => angler?.focus(),
     cook: useCampfire,
-    onuse: () => (taps.cancel(), gardenAsk++, garden?.cancel(), cancelBook(), cancelCook(), cancelDecor()),
+    onuse: () => (trying || ((wantGame = undefined), (inGarden = undefined)), taps.cancel(), gardenAsk++, garden?.cancel(), cancelBook(), cancelCook(), cancelDecor()),
   });
   // A tap on the floor uses a thing near it, else walks my Character there. One on a popup's backdrop never reaches the scene.
   const taps = floorTaps(scene.el, {
@@ -822,6 +869,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     target: (id) =>
       pointAt(scene.el, scene.shown(), { "tab-timer": tabButtons[1], "tab-send": tabButtons[0], strip: stripEl, music, help, bell, gear }, id),
     closed: () => closed,
+    tryIt: (id) => tryOut(id),
   });
 
   function selectTab(t: Tab) {
@@ -886,6 +934,12 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     notifier.setTitle(`${view.name} · Mitsein`);
     listen(view, now);
     const mine = view.members.find((m) => m.isMe);
+    // `where` says so as soon as the walk begins: the Garden has to be on screen.
+    if (inGarden && mine?.where.scene === "garden" && scene.shown() === "garden" && !scene.walking(me.uid)) {
+      const then = inGarden;
+      inGarden = undefined;
+      then();
+    }
     if (phased && mine?.timer.phase !== phased.phase) (phased.popup.close(), (phased = undefined));
     sounds.focus(mine?.timer.phase === "focus");
     sounds.radio(mine ? radioFor(mine, view.radio) : null);

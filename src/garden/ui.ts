@@ -237,7 +237,7 @@ export function gardenUi(o: GardenUiOptions) {
   function merchant() {
     const view = o.view()!;
     if (view.merchant.here) {
-      const shop = merchantShop({ roomId: o.roomId, view: o.view, name, decorate: o.decorate });
+      const shop = merchantShop({ roomId: o.roomId, view: o.view, name, decorate: o.decorate, turned: () => o.hear("pageTurn") });
       return show((onclose) => o.popups.modal({ title: "Merchant", content: shop.el, onclose }), shop.draw);
     }
     const body = h("div", { class: "popup-list pond-sign", tabindex: -1, role: "group", "aria-label": "Snail's trail" });

@@ -35,6 +35,16 @@ describe("fishing, drink and eating sounds", () => {
   });
 });
 
+describe("the page turn", () => {
+  it("is a quiet rustle of noise, softer than any tone", () => {
+    expect(recipes.pageTurn.tones ?? []).toEqual([]);
+    expect(peak("pageTurn")).toBeLessThanOrEqual(0.15);
+    expect(soundLabels.pageTurn).toBe("Book: page turn");
+    const ev = { sound: "pageTurn", by: "me", me: "me", myFocus: false, visible: true } as const;
+    expect(soundPolicy(ev, defaultSettings()).play).toBe(true);
+  });
+});
+
 describe("a bite of a Dish", () => {
   it("is each bite less, the last one included, and not a Dish put down or swapped", () => {
     const dish = (bites: number, id = "a") => ({ id, bites });

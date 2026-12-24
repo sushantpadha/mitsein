@@ -19,11 +19,17 @@ interface Ctl {
   done(title: string): void;
   /** The popup now up, so that a Focus can close it. */
   opened(p: Popup): void;
+  /** The welcome or the basics are over: the menu comes when nothing else is up. */
+  later(): void;
+  /** "Try it out": starts the activity, or the game (by its own `id`) in the Arcade. */
+  tryIt(id: string): void;
 }
 
-/** The welcome, once. "Show me around" goes on to the basics; closing it any other way leaves the person to look around. */
+/** The welcome, once. "Show me around" goes on to the basics; closing it any other way leaves the person to look around, and on to the menu. */
 export function welcome(c: Ctl) {
+  let guided = false;
   const pick = (go: boolean) => () => {
+    guided = go;
     popup.close();
     if (!go) return;
     c.guided();
@@ -36,47 +42,52 @@ export function welcome(c: Ctl) {
     ...words.lines.map((l) => h("p", {}, l)),
     h("div", { class: "row" }, first, h("button", { class: "btn", type: "button", onclick: pick(false) }, words.alone)),
   );
-  const popup: Popup = c.popups.modal({ title: words.title, content, focus: first });
+  const popup: Popup = c.popups.modal({ title: words.title, content, focus: first, onclose: () => guided || c.later() });
   c.opened(popup);
 }
 
-/** After the basics: the optional activities, each opening a short animation with a way back to the list (at `back`). */
+/** After the welcome: the optional activities, each opening a short animation with a way back to the list (at `back`). */
 export function menu(c: Ctl, back?: string) {
   const tiles = activities.map((a) =>
     h("button", { class: "btn tour-tile", type: "button", "data-activity": a.id, onclick: () => (popup.close(), show(c, a)) }, h("span", { class: "tour-icon" }, svg(a.id === "arcade" ? furniture.arcade : demos[a.id].icon)), a.name),
   );
+  const later = h("button", { class: "btn", type: "button", onclick: () => popup.close() }, menuWords.later);
   const content = h(
     "div",
     { class: "tour-menu" },
     h("p", {}, menuWords.text),
     h("div", { class: "tour-tiles", role: "group", "aria-label": "Activities" }, ...tiles),
-    h("div", { class: "row" }, h("button", { class: "btn primary", type: "button", onclick: () => popup.close() }, menuWords.done)),
+    h("p", { class: "tour-again" }, menuWords.again),
+    h("div", { class: "row" }, later),
   );
-  const popup: Popup = c.popups.modal({ title: menuWords.title, content, focus: tiles[activities.findIndex((a) => a.id === back)] ?? tiles[0] });
+  const popup: Popup = c.popups.modal({ title: menuWords.title, content, focus: tiles[activities.findIndex((a) => a.id === back)] ?? later });
   c.opened(popup);
 }
 function show(c: Ctl, a: Activity) {
-  const back = h("button", { class: "btn primary", type: "button", onclick: () => (popup.close(), menu(c, a.id)) }, menuWords.back);
+  const back = h("button", { class: "btn", type: "button", onclick: () => (popup.close(), menu(c, a.id)) }, menuWords.back);
+  let current = a.games?.[0] ?? a;
+  const tryIt = h("button", { class: "btn primary", type: "button", onclick: () => (popup.close(), c.tryIt(current.id)) }, menuWords.tryIt);
   // Somewhere with several games has a button for each over the animation.
   const stage = h("div", { class: "tour-show" });
   const tabs = (a.games ?? []).map((g) => h("button", { class: "btn small", type: "button", "data-game": g.id, onclick: () => pick(g) }, g.name));
   const pick = (g: Activity) => {
+    current = g;
     tabs.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.game === g.id)));
     stage.replaceChildren(demo(g.id), h("p", {}, g.text));
   };
   pick(a.games?.[0] ?? a);
-  const content = h("div", { class: "tour-show" }, tabs.length ? h("div", { class: "tour-games", role: "group", "aria-label": "Games" }, ...tabs) : null, stage, h("div", { class: "row" }, back));
-  const popup: Popup = c.popups.modal({ title: a.name, content, focus: back });
+  const content = h("div", { class: "tour-show" }, tabs.length ? h("div", { class: "tour-games", role: "group", "aria-label": "Games" }, ...tabs) : null, stage, h("div", { class: "row" }, tryIt, back));
+  const popup: Popup = c.popups.modal({ title: a.name, content, focus: tryIt });
   c.opened(popup);
 }
 
-/** The steps of one guide section, one bubble at a time. The basics, read to the end, go on to the menu. */
+/** The steps of one guide section, one bubble at a time. The basics, however they end, go on to the menu. */
 export function walk(c: Ctl, title: string) {
   const steps = title === basics.title ? basicsSteps : walkthroughs[title];
   if (!steps?.length) return;
   const name = title === basics.title ? "The basics" : title;
   let at = 0;
-  let moving = false, read = false;
+  let moving = false;
   let current: Popup | undefined;
   const show = (): void => {
     const step = steps[at];
@@ -91,7 +102,7 @@ export function walk(c: Ctl, title: string) {
     const last = at === steps.length - 1;
     const go = (to: number) => () => ((at = to), (moving = true), show());
     const text = h("p", { id: `tour-text-${at}`, class: "tour-text" }, where.text);
-    const next = h("button", { class: "btn primary", type: "button", "aria-describedby": text.id, onclick: last ? () => ((read = true), popup.close()) : go(at + 1) }, last ? (title === basics.title ? "What else is there?" : "Done") : "Next");
+    const next = h("button", { class: "btn primary", type: "button", "aria-describedby": text.id, onclick: last ? () => popup.close() : go(at + 1) }, last ? (title === basics.title ? "What else is there?" : "Done") : "Next");
     const content = h(
       "div",
       { class: "tour" },
@@ -118,7 +129,7 @@ export function walk(c: Ctl, title: string) {
   };
   const finish = () => {
     c.done(title);
-    if (read && title === basics.title) menu(c);
+    if (title === basics.title) c.later();
   };
   show();
 }
