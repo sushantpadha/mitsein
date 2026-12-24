@@ -21,6 +21,12 @@ setInterval(() => applyLighting(lightPhase(new Date(now()))), 60_000);
 if (import.meta.env.DEV) void import("./style-dev").then((m) => m.applyStoredStyle());
 
 const root = document.getElementById("app")!;
+// The Garden and the popups load when first needed. One that can't (offline, or replaced by a newer deploy since this
+// page opened) won't load until the page does.
+addEventListener("vite:preloadError", () => {
+  if (document.querySelector(".reload-note")) return;
+  document.body.append(h("div", { class: "reload-note frame", role: "alert" }, h("p", {}, "Part of Mitsein didn't load. Check your connection, then reload."), h("button", { class: "btn small", onclick: () => location.reload() }, "Reload")));
+});
 const LAST_ROOM = "mitsein:lastRoom";
 let me: User | null = null;
 let firebase: ReturnType<typeof startFirebase>;

@@ -264,6 +264,8 @@ export function gardenUi(o: GardenUiOptions) {
     },
     /** Call with each new view. */
     update() {
+      // No chores in a Focus, even one that Following started.
+      if (open && o.view()?.members.find((m) => m.isMe)?.timer.phase === "focus") return open.popup.close();
       open?.draw();
     },
     dispose: cancel,

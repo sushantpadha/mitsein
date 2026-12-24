@@ -940,6 +940,9 @@ button.bubble { cursor: pointer; box-shadow: 0 0 0 1px var(--accent); }
 /* "While you were away" keeps out of a fight with a fish. */
 .stage.reeling .popup-quiet { visibility: hidden; }
 .stage.reeling, .stage.reeling *, .fishing-panel.reeling, .fishing-panel.reeling * { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+/* Over everything: a part of the app didn't load. */
+.reload-note { position: fixed; z-index: 70; left: 8px; right: 8px; bottom: 8px; margin: 0 auto; max-width: 40ch; display: flex; align-items: center; gap: 8px; }
+.reload-note p { margin: 0; flex: 1; }
 .stage-note { position: absolute; z-index: 6; left: 8px; right: 8px; top: 8px; margin: 0 auto; max-width: 36ch; text-align: center; pointer-events: none; }
 .pond-sign p { margin: 0; }
 

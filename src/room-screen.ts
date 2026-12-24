@@ -239,6 +239,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     gardenAsk++;
     garden?.cancel();
     cancelBook();
+    cancelCook();
     cancelDecor();
     popups.close();
   }
