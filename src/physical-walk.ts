@@ -1,12 +1,14 @@
 // Where a Kiss, Hug or Fill walks: where the giver stands, the way there and the way back. Pure; the scene plays it.
 import { besideSpot, bodyAt, COUCH, DESK_H, lowRoute, machineSpot, REFILL_SPOT, ROOM_W, solidCounter, steps, WATER_SPOT, type Box } from "./desk-layout";
-import { doorPorch, doorSpot, gardenFloor } from "./garden/layout";
+import { farmFloor } from "./farm/layout";
+import { gardenFloor } from "./garden/layout";
 import type { SceneId } from "./layout-registry";
 import { WALK_STEP } from "./motion";
 import { findPath, standable, nearest, type Floor } from "./paths";
 import { overlaps, roomFloor, sceneFloor, type Where } from "./places";
 import type { RoomTheme, Vessel } from "./room-client";
 import type { MemberView } from "./view-model";
+import { nextTo, wayOut } from "./ways";
 
 type Pt = { x: number; y: number };
 type Gesture = "kiss" | "hug";
@@ -20,22 +22,24 @@ export interface From {
   scene?: SceneId;
 }
 
-/** A point of a walk. One with a `scene` is reached through the Door, and the walk goes on in that scene. */
+/** A point of a walk. One with a `scene` is reached through a Door or Gate, and the walk goes on in that scene. */
 export type Leg = Pt & { scene?: SceneId };
 type End = { at: Pt; scene?: SceneId; couch?: boolean };
-/** A walk from `from` to `to`, by the Door if they are in different scenes. `room` is the Room's floor. */
+/** A walk from `from` to `to`, by each Door and Gate between their scenes. `room` is the Room's floor. */
 export function across(from: End, to: End, room: Floor): Leg[] {
   const a = from.scene ?? "room", b = to.scene ?? "room";
-  const floorOfScene = (s: SceneId) => (s === "garden" ? gardenFloor() : room);
+  const floorOfScene = (s: SceneId) => (s === "garden" ? gardenFloor() : s === "farm" ? farmFloor() : room);
   if (a === b) return wayRound(floorOfScene(a), from.at, !!from.couch, to.at, !!to.couch);
-  /** From `e` right up to its scene's Door, by the porch and straight up unless already along the back wall. */
-  const toDoor = (s: SceneId, e: End) => {
-    const f = floorOfScene(s), door = doorSpot(s);
-    if (s === "room" && e.at.y > 40) return [...wayRound(f, e.at, !!e.couch, nearest(f, doorPorch(s)), false), door];
-    return wayRound(f, e.at, !!e.couch, door, false);
+  /** From `e` right up to the way out of `s` for `next`; in the Room by the porch and straight up, unless already along the back wall. */
+  const toDoor = (s: SceneId, next: SceneId, e: End) => {
+    const f = floorOfScene(s), { spot, porch } = wayOut(s, next);
+    if (s === "room" && e.at.y > 40) return [...wayRound(f, e.at, !!e.couch, nearest(f, porch), false), spot];
+    return wayRound(f, e.at, !!e.couch, spot, false);
   };
-  const [first, ...rest] = toDoor(b, to).reverse();
-  return [...toDoor(a, from), { ...first, scene: b }, ...rest];
+  const next = nextTo(a, b), here = wayOut(next, a).spot;
+  // Through the scene between, or, in the last one, the way out of it backwards.
+  const [first, ...rest] = next === b ? toDoor(b, a, to).reverse() : across({ at: here, scene: next }, to, room);
+  return [...toDoor(a, b, from), { ...first, scene: next }, ...rest];
 }
 
 /** How many frames a Character takes to fade out at the Door, and again to fade in. */
@@ -56,8 +60,8 @@ export function frames(legs: Leg[], step: number): (Leg & { fade?: boolean })[] 
   return out;
 }
 
-/** How long a Kiss or Hug takes to walk up: longer between scenes, which is much further, with the fades at the Door. */
-export const walkUpMs = (cross: boolean) => (cross ? 4500 : 2000);
+/** How long a Kiss or Hug takes to walk up: longer by each Door or Gate on the way, for the distance and the fades there. */
+export const walkUpMs = (crossed: boolean | number) => [2000, 4500, 8000][Number(crossed)];
 /** The step that walks `path` in `ms` (60 ms a frame), at least the usual WALK_STEP. */
 export function pace(path: Leg[], ms: number) {
   if (!path.some((l) => l.scene)) return Math.max(WALK_STEP, frames(path, 1).length / 33);

@@ -22,10 +22,12 @@ import { applyLighting, memberColor, memberStyle } from "./theme";
 import { paintWeather, weatherSlot } from "./weather-view";
 import { drinkInfo, drinkName, drinkOf, type DrinkKind } from "./drinks";
 import { across, chosen, fillLegs, floorOf, frames, gestureCut, gestureReturn, gestureWalk, pace, walkUpMs, type From, type Leg } from "./physical-walk";
-import { doorSpot, GARDEN_DOOR, PLOTS, ROOM_DOOR } from "./garden/layout";
+import { FARM_GATE, GARDEN_GATE } from "./farm/layout";
+import { GARDEN_DOOR, PLOTS, ROOM_DOOR } from "./garden/layout";
 import type { SceneId } from "./layout-registry";
 import { roomFloor, type Where } from "./places";
 import { allThings, canUse, type ThingId } from "./things";
+import { crossings, sceneNames, wayOut } from "./ways";
 import { BOTTLE_FULL, MUG_FULL, type Character, type RoomTheme, type Vessel } from "./room-client";
 import type { EventView, MemberView, RoomView } from "./view-model";
 
@@ -474,10 +476,24 @@ export function createScene(handlers: SceneHandlers) {
   // The Door: on the Room's back wall, with who is outside over it, and in the Garden's house wall.
   const door = named(usable(stand(furniture.door, ROOM_DOOR.x, ROOM_DOOR.y), "door", "Door to the Garden", use("door")), "door");
   const doorOut = named(usable(stand(furniture.door, GARDEN_DOOR.x, GARDEN_DOOR.y), "garden-door", "Door to the Room", use("garden-door")), "garden door");
-  door.style.zIndex = doorOut.style.zIndex = "1";
-  doorOut.dataset.in = "garden";
-  const doorSign = h("div", { class: "door-sign", "aria-hidden": "true" });
-  let outsideKey = "";
+  // The Gate: in the Garden's back fence, with who is at the Farm over it, and in the Farm's front fence.
+  const gateOut = named(usable(stand(furniture.gate, GARDEN_GATE.x, GARDEN_GATE.y), "farm-gate", "Gate to the Farm", use("farm-gate")), "garden gate");
+  const gateBack = named(usable(stand(furniture.gate, FARM_GATE.x, FARM_GATE.y), "garden-gate", "Gate to the Garden", use("garden-gate")), "farm gate");
+  for (const way of [door, doorOut, gateOut, gateBack]) way.style.zIndex = "1";
+  doorOut.dataset.in = gateOut.dataset.in = "garden";
+  gateBack.dataset.in = "farm";
+  const sign = (scene?: SceneId) => h("div", { class: "door-sign", "data-in": scene, "aria-hidden": "true" });
+  const doorSign = sign(), gateSign = sign("garden");
+  const signKeys = new Map<HTMLElement, string>();
+  /** Names `who` over a Door or Gate, and in its label after `label`: "Outside: Bob". */
+  function post(sign: HTMLElement, way: HTMLElement, label: string, word: string, who: MemberView[], members: MemberView[], more = "") {
+    const key = JSON.stringify([more, who.map((m) => [m.name, m.desk, m.isMe])]);
+    if (signKeys.get(sign) === key) return;
+    signKeys.set(sign, key);
+    sign.replaceChildren(...who.map((m) => h("span", { style: memberStyle(members, m.uid) }, m.name)));
+    const names = new Intl.ListFormat("en-GB").format(who.map((m) => (m.isMe ? "you" : m.name)));
+    way.setAttribute("aria-label", `${label}${names ? `. ${word}: ${names}` : ""}${more}`);
+  }
   el.dataset.view = "room";
   const couch = named(usable(sprite(furniture.couch), "couch", "Couch", use("couch")), "couch");
   place(couch, COUCH.x, COUCH.y, COUCH.feet);
@@ -499,6 +515,9 @@ export function createScene(handlers: SceneHandlers) {
     door,
     doorSign,
     doorOut,
+    gateOut,
+    gateSign,
+    gateBack,
     light,
   );
   // The Garden's drawing is its own chunk, fetched when first needed. Until it arrives (or if it can't), the lawn is plain.
@@ -516,6 +535,23 @@ export function createScene(handlers: SceneHandlers) {
       (e) => (console.warn("The Garden didn't load:", e), setTimeout(() => (fetching = false), 10_000)),
     );
   }
+  // And the Farm's, fetched once I am a scene away from it.
+  let farm: import("./farm/scene").Farm | undefined;
+  let farmAsked = false;
+  function loadFarm() {
+    if (farmAsked) return;
+    farmAsked = true;
+    import("./farm/scene").then(
+      (m) => {
+        farm = m.farmScene();
+        el.prepend(...farm.els);
+        if (last) (farm.update(last), paintWeather(el, last));
+      },
+      (e) => (console.warn("The Farm didn't load:", e), setTimeout(() => (farmAsked = false), 10_000)),
+    );
+  }
+  /** Fetches the drawing of `scene`, and of the Farm from the Garden, as it is next door. */
+  const load = (scene: SceneId) => (scene !== "room" && loadGarden(), scene !== "room" && loadFarm());
   // The Decorations' drawing is a chunk too, fetched once the Room shows one.
   let decor: import("./decor-scene").DecorScene | undefined;
   let decorAsked = false;
@@ -578,17 +614,18 @@ export function createScene(handlers: SceneHandlers) {
   let mine = "";
   let held: SceneId | undefined;
   const shown = (): SceneId => held ?? parts.get(mine)?.scene ?? "room";
-  /** Shows the scene my Character is in. A focus left behind goes to the Door on this side. */
+  /** Shows the scene my Character is in. A focus left behind goes to the Door or Gate I came by. */
   function follow() {
     const scene = shown();
-    if (scene === "garden") loadGarden();
-    if (el.dataset.view === scene) return;
+    load(scene);
+    const was = el.dataset.view as SceneId;
+    if (was === scene) return;
     const focus = el.ownerDocument.activeElement as HTMLElement | null;
     el.dataset.view = scene;
     el.querySelector(".floor-mark")?.remove();
     handlers.onView?.(scene);
-    if (focus && el.contains(focus) && !focus.getClientRects().length) (scene === "garden" ? doorOut : door).focus({ preventScroll: true });
-    if (last) el.setAttribute("aria-label", `${last.name} ${scene === "garden" ? "Garden" : "Room"}`);
+    if (focus && el.contains(focus) && !focus.getClientRects().length) el.querySelector<HTMLElement>(`[data-thing="${wayOut(scene, was).thing}"]`)!.focus({ preventScroll: true });
+    if (last) el.setAttribute("aria-label", `${last.name} ${sceneNames[scene]}`);
   }
   function setScene(p: Parts, scene: SceneId) {
     p.scene = p.character.dataset.in = p.bubbles.dataset.in = scene;
@@ -669,14 +706,14 @@ export function createScene(handlers: SceneHandlers) {
     place(p.bubbles, at.x + 8, at.y - 9);
   }
 
-  /** Walks along `waypoints` a few px per frame (or fades there), by the Door where one says, then calls `then`. */
+  /** Walks along `waypoints` a few px per frame (or fades there), by the Door or Gate where one says, then calls `then`. */
   function walk(p: Parts, waypoints: Leg[], then?: () => void, step = WALK_STEP) {
     clearInterval(p.walk);
     p.walk = undefined;
     const end = waypoints[waypoints.length - 1];
     const trail = frames(waypoints, step);
     const goal = [...waypoints].reverse().find((q) => q.scene)?.scene;
-    if (goal === "garden") loadGarden();
+    if (goal) load(goal);
     const isAtDesk = (at: Pt) => !!p.atDesk && at.x === p.atDesk.x && at.y === p.atDesk.y;
     const arrive = () => {
       p.walk = undefined;
@@ -1087,8 +1124,8 @@ export function createScene(handlers: SceneHandlers) {
    */
   function goTo(p: Parts, w: Where, step?: number | ((path: Leg[]) => number), then?: () => void, tuned?: () => Pt[]) {
     const fromDesk = p.pose === "desk" || w.pose === "desk";
-    // The tuned routes are the Room's: out in the Garden every walk finds its way.
-    const free = w.placed || !!p.free || p.scene !== w.scene || w.scene === "garden";
+    // The tuned routes are the Room's: outside every walk finds its way.
+    const free = w.placed || !!p.free || p.scene !== w.scene || w.scene !== "room";
     const legs = !free && tuned ? tuned() : !free ? route(p.pos, w.at, fromDesk ? p.atDesk : undefined) : toward(p, w.at, w.scene, w.pose === "couch");
     p.goal = goalKey(w);
     p.pose = w.pose;
@@ -1303,7 +1340,7 @@ export function createScene(handlers: SceneHandlers) {
     update(view: RoomView, selected: string | null, now: number) {
       last = view;
       mine = view.members.find((m) => m.isMe)?.uid ?? "";
-      el.setAttribute("aria-label", `${view.name} ${shown() === "garden" ? "Garden" : "Room"}`);
+      el.setAttribute("aria-label", `${view.name} ${sceneNames[shown()]}`);
       if (view.theme !== theme) {
         theme = view.theme;
         bgEls.forEach((b) => b.remove());
@@ -1312,6 +1349,7 @@ export function createScene(handlers: SceneHandlers) {
         el.dataset.theme = theme;
       }
       garden?.update(view);
+      farm?.update(view);
       paintWeather(el, view);
       const seen = new Set<string>();
       for (const m of view.members) {
@@ -1467,16 +1505,12 @@ export function createScene(handlers: SceneHandlers) {
       dress(view);
       for (const check of gestures) check(view);
       follow();
-      // Who is outside, by the Door and in its name.
-      const outside = view.members.filter((m) => m.where.scene === "garden");
-      const key2 = JSON.stringify([view.festival?.name, outside.map((m) => [m.name, m.desk, m.isMe])]);
-      if (key2 !== outsideKey) {
-        outsideKey = key2;
-        doorSign.replaceChildren(...outside.map((m) => h("span", { style: memberStyle(view.members, m.uid) }, m.name)));
-        const names = new Intl.ListFormat("en-GB").format(outside.map((m) => (m.isMe ? "you" : m.name)));
-        door.setAttribute("aria-label", `Door to the Garden${names ? `. Outside: ${names}` : ""}${view.festival ? `. Festival: ${view.festival.name}` : ""}`);
-      }
+      // Who is outside, by the Door and in its name; and at the Farm, by the Gate.
+      const { members } = view;
+      post(doorSign, door, "Door to the Garden", "Outside", members.filter((m) => m.where.scene !== "room"), members, view.festival ? `. Festival: ${view.festival.name}` : "");
+      post(gateSign, gateOut, "Gate to the Farm", "There now", members.filter((m) => m.where.scene === "farm"), members);
       place(doorSign, ROOM_DOOR.x, ROOM_DOOR.y - spriteSize(furniture.door).h);
+      place(gateSign, GARDEN_GATE.x, GARDEN_GATE.y - spriteSize(furniture.gate).h);
 
       // The Football: rolls from its old spot through its bounces to its new one when kicked.
       const f = view.football;
@@ -1564,7 +1598,7 @@ export function createScene(handlers: SceneHandlers) {
     },
     /**
      * Plays a Physical Action from its event's `at`. A fill: see fillWalk. A Kiss or Hug: the giver walks to beside the
-     * receiver, wherever they are (~2 s; ~4.5 s between scenes), turns side-on and acts (~3.5 s, eyes shut for the last 1.5 s), both blush as one
+     * receiver, wherever they are (~2 s; longer between scenes, see walkUpMs), turns side-on and acts (~3.5 s, eyes shut for the last 1.5 s), both blush as one
      * heart floats up (~1 s) and the giver walks back (~2 s). Not played for a receiver who is Away, or once it's over; it
      * ends early if they move, change what they're doing, go Offline or leave.
      */
@@ -1588,8 +1622,8 @@ export function createScene(handlers: SceneHandlers) {
       const set = (p: Parts, act: string) => ((p.act = act), paint(p));
       const scene = rm.where.scene;
       // From the Members' scenes, so every viewer keeps the same times.
-      const cross = gm.where.scene !== scene;
-      const up = walkUpMs(cross), later = up - walkUpMs(false);
+      const cross = crossings(gm.where.scene, scene);
+      const up = walkUpMs(cross), later = up - walkUpMs(0);
       let done = false;
       const check = (v: RoomView) => void (gestureCut(v.members, e.from, rm) && finish());
       const finish = () => {
@@ -1634,7 +1668,7 @@ export function createScene(handlers: SceneHandlers) {
     },
     /**
      * Plays an Action or Reaction flying from sender to receiver, then popping. Uses where the Characters are now; to
-     * someone in the other scene it leaves and arrives by the Door.
+     * someone in another scene it leaves by the way there and arrives by the way in.
      */
     fly(e: EventView, _view?: RoomView) {
       const posOf = (uid: string) => {
@@ -1660,7 +1694,7 @@ export function createScene(handlers: SceneHandlers) {
         );
       };
       if (from.scene === to.scene) return shoot(from, to, to.scene, landed);
-      shoot(from, doorSpot(from.scene), from.scene, () => shoot(doorSpot(to.scene), to, to.scene, landed));
+      shoot(from, wayOut(from.scene, to.scene).spot, from.scene, () => shoot(wayOut(to.scene, from.scene).spot, to, to.scene, landed));
     },
   };
 }

@@ -13,14 +13,12 @@ export const ROOM_DOOR_SPOT: Pt = { x: 18, y: 28 };
 /** The same Door from outside, in the house wall. */
 export const GARDEN_DOOR: Pt = { x: 20, y: 41 };
 export const GARDEN_DOOR_SPOT: Pt = { x: 12, y: 30 };
-export const doorSpot = (scene: SceneId) => (scene === "garden" ? GARDEN_DOOR_SPOT : ROOM_DOOR_SPOT);
 /**
  * A step out from the Door on each side: where coming through leaves you. In the Room, walks to the Door also line up
  * here and go straight up, past the Refill Machine and the Desks, rather than all the way round them.
  */
 export const ROOM_DOOR_PORCH: Pt = { x: 16, y: 56 };
 export const GARDEN_DOOR_PORCH: Pt = { x: 12, y: 40 };
-export const doorPorch = (scene: SceneId) => (scene === "garden" ? GARDEN_DOOR_PORCH : ROOM_DOOR_PORCH);
 
 /** A Plot's soil, centred on each of `PLOTS`; its tender stands just below. */
 export const PLOT = { w: 16, h: 12 };

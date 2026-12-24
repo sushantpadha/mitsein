@@ -38,7 +38,7 @@ export interface Garden {
 }
 
 /** Where the lawn starts, under the house wall and fence. */
-const LINE = 38;
+export const LINE = 38;
 
 // The scenery's positions: the house with its doorstep, its window, the fence with the hedge behind it, the far trees,
 // the path's strips and stones, and what grows on the lawn.
@@ -47,7 +47,7 @@ const GARDEN_WINDOW: Pt = { x: 30, y: 20 };
 const FENCE: Pt = { x: 44, y: 27 };
 const TREELINE: Pt = { x: 44, y: 17 };
 const PATHS = [
-  { x: 14, y: 39, w: 14, h: 15 }, { x: 16, y: 46, w: 92, h: 10 }, { x: 96, y: 50, w: 12, h: 62 }, { x: 40, y: 112, w: 66, h: 7 },
+  { x: 14, y: 39, w: 14, h: 15 }, { x: 16, y: 46, w: 92, h: 10 }, { x: 96, y: 50, w: 12, h: 62 }, { x: 40, y: 112, w: 66, h: 7 }, { x: 101, y: 39, w: 12, h: 13 },
 ];
 const points = (...list: [number, number][]) => list.map(([x, y]) => ({ x, y }));
 const STONES = points([20, 42], [19, 49], [30, 50], [44, 49], [58, 51], [73, 50], [88, 49], [101, 56], [100, 68], [103, 80], [99, 92], [101, 104], [88, 114], [72, 115], [55, 114], [44, 115]);
@@ -73,7 +73,7 @@ if (import.meta.env.DEV) {
     list.forEach((p, i) => point(`${group}_${i + 1}`, p, `${one} ${i + 1}`, [6, 5], () => `  [${p.x}, ${p.y}], // ${i + 1}`, group));
 }
 
-const looks: Record<Season, { sky: string; grass: string; speck: [string, string]; path: string; stone: string; soil: [string, string, string] }> = {
+export const looks: Record<Season, { sky: string; grass: string; speck: [string, string]; path: string; stone: string; soil: [string, string, string] }> = {
   spring: { sky: "linear-gradient(#8ecdf0,#d9f1f7)", grass: "#86bb55", speck: ["#79ad4b", "#98ca63"], path: "#d8bd8c", stone: "#c4a576", soil: ["#a2804f", "#8f6e43", "#87985a"] },
   summer: { sky: "linear-gradient(#6fbdee,#c4e8f8)", grass: "#72a843", speck: ["#66993b", "#83b84e"], path: "#dcc08a", stone: "#c7a872", soil: ["#9a7a4a", "#87683e", "#7a8b45"] },
   autumn: { sky: "linear-gradient(#f2c28e,#f8e2bd)", grass: "#b39a4a", speck: ["#a48a3f", "#c4ab57"], path: "#d3b184", stone: "#ba976b", soil: ["#94703f", "#7f5e36", "#a38845"] },
@@ -101,19 +101,19 @@ const soil = Object.fromEntries(
   Object.entries(looks).map(([season, { soil: [s, f, e] }]) => [season, [EARTH, EARTH.map((r) => [...r].reverse().join(""))].map((rows) => pix(rows, { s, f, e }))]),
 ) as Record<Season, string[]>;
 
-const box = (x: number, y: number, w: number, hh: number, style: Partial<CSSStyleDeclaration> = {}) =>
+export const box = (x: number, y: number, w: number, hh: number, style: Partial<CSSStyleDeclaration> = {}) =>
   h("div", { class: "bg", style: { left: `${x}px`, top: `${y}px`, width: `${w}px`, height: `${hh}px`, ...style } });
-const sprite = (markup: string, x: number, y: number, z?: number) => {
+export const sprite = (markup: string, x: number, y: number, z?: number) => {
   const el = h("span", { class: "prop", style: { left: `${x}px`, top: `${y}px`, ...(z !== undefined && { zIndex: String(z) }) } });
   el.append(svg(markup));
   return el;
 };
 /** A sprite standing with its feet (bottom-centre) at x, y. */
-const stand = (markup: string, x: number, y: number) => {
+export const stand = (markup: string, x: number, y: number) => {
   const { w, h: hh } = spriteSize(markup);
   return sprite(markup, Math.round(x - w / 2), y - hh, floorZ(y));
 };
-const named = (el: HTMLElement, name: string) => ((el.dataset.name = name), el);
+export const named = (el: HTMLElement, name: string) => ((el.dataset.name = name), el);
 
 function draw(season: Season): HTMLElement[] {
   const look = looks[season], snow = season === "winter";
@@ -200,7 +200,7 @@ function draw(season: Season): HTMLElement[] {
 }
 
 /** The weather, over the whole scene: veil and clouds, what falls (in two halves, so enough of it), what has gathered. */
-function weather(): HTMLElement[] {
+export function weather(): HTMLElement[] {
   const veil = weatherSlot("veil", { x: 0, y: LINE, w: ROOM_W, h: ROOM_H - LINE }, "garden");
   const sky = weatherSlot("sky", { x: 0, y: 0, w: ROOM_W, h: 22 }, "garden");
   const air = [0, 1].map((i) => weatherSlot("air", { x: (i * ROOM_W) / 2, y: 0, w: ROOM_W / 2, h: ROOM_H }, "garden"));

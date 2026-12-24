@@ -4,6 +4,7 @@
 import { decorPlaces } from "../decor";
 import { ROOM_W } from "../desk-layout";
 import { gardenFloor, gardenSpots } from "../garden/layout";
+import { farmFloor, farmSpots } from "../farm/layout";
 import type { SceneId } from "../layout-registry";
 import { nearest } from "../paths";
 import { sceneFloor } from "../places";
@@ -47,7 +48,7 @@ function popupsOffScreen() {
   });
 }
 
-/** Every thing in the scene can be walked to, and a tap on its centre means it; so can every spot in the Garden. */
+/** Every thing in the scene can be walked to, and a tap on its centre means it; so can every spot in the Garden and on the Farm. */
 function things() {
   const scene = document.querySelector<HTMLElement>(".room-screen .scene");
   if (!scene) return [];
@@ -56,9 +57,11 @@ function things() {
   const view = (scene.dataset.view ?? "room") as SceneId;
   const floor = sceneFloor(view, c.desks, (scene.dataset.theme ?? "lofi") as RoomTheme);
   const frame = scene.getBoundingClientRect(), k = frame.width / ROOM_W;
-  const lawn = gardenFloor();
-  const spots = gardenSpots().flatMap(([name, s]) => (Math.hypot(nearest(lawn, s).x - s.x, nearest(lawn, s).y - s.y) > 2 ? [`Garden spot can't be stood on: ${name}`] : []));
+  const spots = ([["Garden", gardenFloor(), gardenSpots()], ["Farm", farmFloor(), farmSpots()]] as const).flatMap(([where, f, all]) =>
+    all.flatMap(([name, s]) => (Math.hypot(nearest(f, s).x - s.x, nearest(f, s).y - s.y) > 2 ? [`${where} spot can't be stood on: ${name}`] : [])),
+  );
   if (view === "garden" && !scene.querySelector('[data-name="pond"]')) spots.push("the Garden isn't drawn");
+  if (view === "farm" && !scene.querySelector('[data-name="barn"]')) spots.push("the Farm isn't drawn");
   return [...spots, ...sceneThings[view].flatMap((t) => {
     const out: string[] = [];
     const el = scene.querySelector<HTMLElement>(`[data-thing="${t.id}"]`);

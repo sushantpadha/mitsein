@@ -32,7 +32,8 @@ import { roomView, type RoomView } from "./view-model";
 import { follower } from "./follow";
 import { floorTaps } from "./floor-tap";
 import { thingUser } from "./use-things";
-import type { GoId, Thing, ThingId } from "./things";
+import { allThings, type GoId, type Thing, type ThingId } from "./things";
+import { wayOut } from "./ways";
 
 export const shareLink = (joinKey: string) => `${location.origin}${location.pathname}#/j/${joinKey}`;
 
@@ -373,8 +374,8 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
   /** A thing in the Room, for a popup to point at. */
   const thing = (id: ThingId) => {
     const el = scene.el.querySelector<HTMLElement>(`[data-thing="${id}"]`)!;
-    // Out of sight in the other scene: point at the Door I can see.
-    return el.getClientRects().length ? el : scene.el.querySelector<HTMLElement>(`[data-thing="${scene.shown() === "garden" ? "garden-door" : "door"}"]`)!;
+    // Out of sight in another scene: point at the way there.
+    return el.getClientRects().length ? el : scene.el.querySelector<HTMLElement>(`[data-thing="${wayOut(scene.shown(), allThings().find((t) => t.id === id)!.scene).thing}"]`)!;
   };
   const scene = createScene({
     onSelect: select,

@@ -2,6 +2,7 @@
 // this one table. Pure; boxes come from the live layout values. A new thing is a new row.
 import { furniture, spriteSize } from "./assets";
 import { CAMPFIRE, CAMPFIRE_SPOTS, FESTIVAL, FESTIVAL_SPOTS, FISHING_SPOTS, GARDEN_DOOR, GARDEN_DOOR_SPOT, MAILBOX, MAILBOX_SPOT, MERCHANT, MERCHANT_SPOT, PANTRY, PANTRY_SPOT, plotBox, plotSpot, PLOTS, POND, SIGN, SIGN_SPOT, ROOM_DOOR, ROOM_DOOR_SPOT } from "./garden/layout";
+import { FARM_GATE, FARM_GATE_SPOT, GARDEN_GATE, GARDEN_GATE_SPOT } from "./farm/layout";
 import { ARCADE, arcadeSpot, BOOK, BOOK_SPOT, COUCH, couchSpot, DESK_H, deskLayout, DESK_W, footballSpot, RADIO, REFILL_MACHINE, REFILL_SPOT, WATER_SPOT, WATER_STATION, type Box, type DeskSpot } from "./desk-layout";
 import { register, type SceneId } from "./layout-registry";
 import type { Vessel } from "./room-client";
@@ -25,7 +26,7 @@ export interface ThingCtx {
   desk: DeskSpot;
   ball: Pt;
 }
-export type ThingId = "campfire" | "couch" | "football" | "radio" | "arcade" | "refill" | "water" | "desk" | "book" | "door" | "garden-door" | "pantry" | "mailbox" | "merchant" | "festival" | "pond" | "sign" | `plot-${number}`;
+export type ThingId = "campfire" | "couch" | "football" | "radio" | "arcade" | "refill" | "water" | "desk" | "book" | "door" | "garden-door" | "farm-gate" | "garden-gate" | "pantry" | "mailbox" | "merchant" | "festival" | "pond" | "sign" | `plot-${number}`;
 export interface Thing {
   id: ThingId;
   scene: SceneId;
@@ -78,6 +79,7 @@ export const roomThings: Thing[] = [
 /** The Garden's things. Something with no use yet has no row, so it is only scenery. */
 export const gardenThings: Thing[] = [
   { id: "garden-door", scene: "garden", label: "Door to the Room", when: "walk", go: "room", box: () => onFeet(furniture.door, GARDEN_DOOR), spots: () => [GARDEN_DOOR_SPOT] },
+  { id: "farm-gate", scene: "garden", label: "Gate to the Farm", when: "walk", go: "farm", box: () => onFeet(furniture.gate, GARDEN_GATE), spots: () => [GARDEN_GATE_SPOT] },
   { id: "pond", scene: "garden", label: "Pond", when: "break", activity: "fish", box: () => ({ x0: POND.x, y0: POND.y, x1: POND.x + POND.w, y1: POND.y + POND.h }), spots: () => FISHING_SPOTS },
   { id: "campfire", scene: "garden", label: "Campfire", when: "break", activity: "cook", box: () => onFeet(furniture.campfire, CAMPFIRE), spots: () => CAMPFIRE_SPOTS },
   // Read from wherever you are.
@@ -90,23 +92,32 @@ export const gardenThings: Thing[] = [
   { id: "festival", scene: "garden", label: "Festival", when: "walk", box: () => ({ x0: FESTIVAL.x - 22, y0: FESTIVAL.y - 20, x1: FESTIVAL.x + 22, y1: FESTIVAL.y }), spots: () => FESTIVAL_SPOTS },
   ...PLOTS.map((p, i): Thing => ({ id: `plot-${i + 1}`, scene: "garden", label: `Plot ${i + 1}`, when: "walk", plot: i, box: () => plotBox(p), spots: () => [plotSpot(p)] })),
 ];
-export const sceneThings: Record<SceneId, Thing[]> = { room: roomThings, garden: gardenThings };
-export const allThings = () => [...roomThings, ...gardenThings];
+/** The Farm's things. */
+export const farmThings: Thing[] = [
+  { id: "garden-gate", scene: "farm", label: "Gate to the Garden", when: "walk", go: "garden", box: () => onFeet(furniture.gate, FARM_GATE), spots: () => [FARM_GATE_SPOT] },
+];
+export const sceneThings: Record<SceneId, Thing[]> = { room: roomThings, garden: gardenThings, farm: farmThings };
+export const allThings = () => Object.values(sceneThings).flat();
 
 /**
- * The "Go to" list, in order: the things, standing about, and the Door (named for where it leads from where I am),
- * then the Garden's things, listed only when I'm out there (the Pond and Campfire always: they can be gone to from inside).
+ * The "Go to" list, in order: the things, standing about, and the other two scenes (see `leadsTo`),
+ * then the Garden's and the Farm's things, each listed only when I'm there (the Pond and Campfire always: they can be gone to from inside).
  */
-export type GoId = ThingId | "stand" | "decorate";
-export const goTo: { id: GoId; label: string; when: When; outside?: boolean }[] = [
+export type GoId = ThingId | "stand" | "decorate" | "gate";
+export const goTo: { id: GoId; label: string; when: When; /** Listed only in this scene. */ only?: SceneId }[] = [
   ...(["couch", "football", "stand", "radio", "arcade", "refill", "water", "desk", "book", "door"] as const).map((id) =>
     id === "door" ? { id, label: "Garden", when: "walk" as const } : (roomThings.find((t) => t.id === id) ?? { id: "stand" as const, label: "Stand", when: "walk" as const }),
   ),
+  { id: "gate", label: "Farm", when: "walk" },
   // The sign is only read, so it isn't somewhere to go.
-  ...gardenThings.filter((t) => !t.go && t.id !== "sign").map(({ id, label, when }) => ({ id, label, when, outside: id !== "pond" && id !== "campfire" })),
+  ...gardenThings.filter((t) => !t.go && t.id !== "sign").map(({ id, label, when }) => ({ id, label, when, ...(id !== "pond" && id !== "campfire" && { only: "garden" as const }) })),
+  ...farmThings.filter((t) => !t.go).map(({ id, label, when }) => ({ id, label, when, only: "farm" as const })),
   // Every Decoration place, in one list. Shown once the Room owns a piece.
   { id: "decorate", label: "Decorate", when: "walk" },
 ];
+
+/** Where the "Go to" list's Door and Gate rows lead from `shown`: the two scenes that aren't on screen, the Room first. */
+export const leadsTo = (id: "door" | "gate", shown: SceneId): SceneId => (id === "door" ? (shown === "room" ? "garden" : "room") : shown === "farm" ? "garden" : "farm");
 
 /**
  * The thing a tap at `p` means: of those usable in `phase` within `reach` scene px, the nearest box, and of two it is

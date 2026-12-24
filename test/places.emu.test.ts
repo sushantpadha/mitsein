@@ -38,6 +38,7 @@ describe("Place rules", () => {
     const mine = ref(alice.db, `rooms/${roomId}/places/${alice.uid}`);
     await set(mine, place({ x: 0, y: 0 }));
     await set(mine, place({ scene: "garden", x: 160, y: 128 }));
+    await set(mine, place({ scene: "farm", x: 160, y: 128 }));
     const bad = [
       place({ x: -1 }), place({ x: 161 }), place({ y: -1 }), place({ y: 129 }), place({ x: 1.5 }), place({ y: "80" }),
       place({ scene: "attic" }), place({ at: Date.now() - 60_000 }), place({ at: Date.now() + 60_000 }), place({ extra: "x".repeat(1000) }),

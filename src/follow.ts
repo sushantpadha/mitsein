@@ -44,8 +44,8 @@ export function followStep(me: Doing, them: Doing, joinable = true, fresh = fals
     if (fresh || me.activity !== "stand" || !me.place || me.place.at < spot.at) return { walk: { scene: spot.scene, x: spot.x, y: spot.y } };
   }
   if (me.activity === them.activity) return null;
-  // "Stand" alone would bring back a Place I left in the Garden: walk to the Couch side instead.
-  if (them.activity === "stand" && !spot && me.place?.scene === "garden") return { walk: { scene: "room", ...standSpot(0) } };
+  // "Stand" alone would bring back a Place I left outside: walk to the Couch side instead.
+  if (them.activity === "stand" && !spot && me.place && me.place.scene !== "room") return { walk: { scene: "room", ...standSpot(0) } };
   return { activity: them.activity };
 }
 

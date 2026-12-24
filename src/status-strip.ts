@@ -6,6 +6,7 @@ import { drinkInfo } from "./drinks";
 import { characterSprite, presenceLabel } from "./room-scene";
 import { memberColor } from "./theme";
 import type { MemberView, RoomView } from "./view-model";
+import { whereabouts } from "./ways";
 
 interface Chip {
   /** The chip's frame; it holds `select` and, on my own chip, the Appear Away toggle. */
@@ -69,7 +70,7 @@ export function createStrip(el: HTMLElement, onSelect: (uid: string) => void, ti
         }
         c.name.textContent = m.isMe ? `${m.name} (you)` : m.name;
         const presence = presenceLabel(m, now);
-        const outside = m.where.scene === "garden" ? ", in the Garden" : "";
+        const outside = whereabouts(m.where.scene);
         c.presence.textContent = presence.replace("Offline, last here", "Offline ·") + outside;
         c.el.className = `chip presence-${m.presence} phase-${m.timer.phase}${selected === m.uid ? " selected" : ""}${m.isMe ? " me" : ""}`;
         c.device.replaceChildren(m.device && m.presence !== "offline" ? svg(icons[m.device]) : "");

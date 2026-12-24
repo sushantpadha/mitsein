@@ -1,0 +1,125 @@
+// Draws the Farm under the Characters: hills, barn, coop and fences by season, with the weather over it all. Its own
+// chunk: import it with `import()`. The Gate is in room-scene.ts. It shares the Garden's season colours and helpers.
+import { pix, spriteSize } from "../assets";
+import { floorZ, ROOM_H, ROOM_W } from "../desk-layout";
+import type { Season } from "../content/weather";
+import { h } from "../dom";
+import { bushes, flowers, treeline, trees, tufts } from "../garden/garden-art";
+import { box, LINE, looks, named, sprite, stand, weather } from "../garden/scene";
+import { register, type Pt } from "../layout-registry";
+import type { RoomView } from "../view-model";
+import { haystack, trough, weathercock } from "./farm-art";
+import { BARN, COOP, FARM_GATE, HAY, TROUGH } from "./layout";
+
+export interface Farm {
+  /** To go into the scene; each is marked as the Farm's. */
+  els: HTMLElement[];
+  update(view: RoomView): void;
+}
+
+// What grows about the grass, and the worn path from the Gate up the middle.
+const points = (...list: [number, number][]) => list.map(([x, y]) => ({ x, y }));
+const PATHS = [{ x: 62, y: 60, w: 12, h: 84 }, { x: 24, y: 58, w: 46, h: 8 }, { x: 68, y: 56, w: 80, h: 8 }];
+const FLOWERS = points([4, 70], [168, 100], [118, 128], [6, 128], [112, 100], [166, 66], [84, 128], [52, 130]);
+const TUFTS = points([10, 98], [56, 90], [80, 92], [116, 90], [164, 122], [24, 130], [128, 126], [104, 124], [170, 74], [50, 72]);
+const TREE: Pt = { x: 84, y: 40 };
+const BUSH: Pt = { x: 167, y: 134 };
+
+if (import.meta.env.DEV) {
+  const point = (name: string, v: Pt, el: string, size: [number, number], code: (p: Pt) => string, group?: string) =>
+    register<Pt>({ type: "point", name, file: "src/farm/scene.ts", scene: "farm", anchor: "topleft", layer: "furniture", el, size, group, get: () => v, set: (p) => void Object.assign(v, p), code });
+  PATHS.forEach((r, i) => point(`FARM_PATH_${i + 1}`, r, `farm path ${i + 1}`, [r.w, r.h], () => `{ x: ${r.x}, y: ${r.y}, w: ${r.w}, h: ${r.h} },`, "PATHS"));
+  for (const [group, one, list] of [["FLOWERS", "farm flowers", FLOWERS], ["TUFTS", "farm tuft", TUFTS]] as const)
+    list.forEach((p, i) => point(`FARM_${group}_${i + 1}`, p, `${one} ${i + 1}`, [6, 5], () => `[${p.x}, ${p.y}], // ${i + 1}`, group));
+}
+
+const hill = (x: number, y: number, w: number, color: string) => box(x, y, w, LINE - y, { background: color, borderRadius: "50% 50% 0 0" });
+const post = pix(["oo", "ww", "ww", "wW", "wW", "wW", "wW", "wW"], { w: "#c99a68", W: "#8a5f42" });
+
+/** A building `w` wide and `tall` high with its feet at `p`: plank walls under a gable, and what is on its front. */
+function building(name: string, p: Pt, w: number, tall: number, roof: number, colors: { wall: string; plank: string; roof: string; edge: string }, snow: boolean, ...front: HTMLElement[]) {
+  const el = h("div", { class: "bg", style: { left: `${p.x - w / 2}px`, top: `${p.y - tall}px`, width: `${w}px`, height: `${tall}px`, zIndex: String(floorZ(p.y)) } });
+  el.append(
+    box(2, roof - 1, w - 4, tall - roof + 1, { background: `repeating-linear-gradient(90deg,${colors.wall} 0 4px,${colors.plank} 4px 5px)`, boxShadow: "inset 0 0 0 1px #2a1c12" }),
+    box(0, 0, w, roof, { background: "#2a1c12", clipPath: "polygon(22% 0,78% 0,100% 100%,0 100%)" }),
+    box(1, 1, w - 2, roof - 2, {
+      background: snow ? "repeating-linear-gradient(#f4f8ff 0 3px,#d3dfee 3px 4px)" : `repeating-linear-gradient(${colors.roof} 0 3px,${colors.edge} 3px 4px)`,
+      clipPath: "polygon(22% 0,78% 0,100% 100%,0 100%)",
+    }),
+    ...front,
+  );
+  return named(el, name);
+}
+
+function draw(season: Season): HTMLElement[] {
+  const look = looks[season], snow = season === "winter";
+  const ground = box(0, LINE, ROOM_W, ROOM_H - LINE, {
+    background: `radial-gradient(circle,${look.speck[0]} 1px,transparent 1.3px) 0 0/11px 9px, radial-gradient(circle,${look.speck[1]} .8px,transparent 1.1px) 5px 4px/13px 11px, ${look.grass}`,
+  });
+  const cap = (x: number, y: number, w: number) => (snow ? [box(x, y, w, 1, { background: "#fff" })] : []);
+  // Across the back, a rail fence before the hills; along the front, a low one either side of the Gate.
+  const back = Array.from({ length: 12 }, (_, i) => 62 + i * 6).flatMap((x) => [sprite(post, x, 31), ...cap(x, 30, 2)]);
+  const front = Array.from({ length: 22 }, (_, i) => 3 + i * 8).filter((x) => x + 2 < FARM_GATE.x - 8 || (x > FARM_GATE.x + 8 && x < ROOM_W - 2));
+  const z = floorZ(ROOM_H);
+  const rail = (x: number, w: number) => [2, 5].map((dy) => box(x, 135 + dy, w, 1.5, { background: "#a8754a", zIndex: String(z) }));
+  const bloom = { spring: [flowers.pink, flowers.white], summer: [flowers.gold, flowers.white], autumn: [flowers.mushroom, flowers.gold], winter: [] }[season];
+  const barn = building(
+    "barn", BARN, 60, 52, 20, { wall: "#b8524a", plank: "#8f3a39", roof: "#7c5236", edge: "#5f3c28" }, snow,
+    // The hayloft, then the wide doors, open on the straw inside.
+    box(25, 9, 10, 9, { background: "#4a2f28", boxShadow: "0 0 0 1px #f3e9d2" }),
+    box(26, 14, 8, 4, { background: "#f0cf6a", borderRadius: "3px 3px 0 0" }),
+    box(17, 26, 26, 26, { background: "linear-gradient(#3a2622 60%,#8a6a3a)", boxShadow: "0 0 0 1px #f3e9d2" }),
+    ...[6, 45].map((x) => box(x, 27, 9, 24, { background: "linear-gradient(to top right,transparent 47%,#f3e9d2 47% 53%,transparent 53%), linear-gradient(to top left,transparent 47%,#f3e9d2 47% 53%,transparent 53%), #9c4440", boxShadow: "inset 0 0 0 1px #f3e9d2" })),
+  );
+  const coop = building(
+    "coop", COOP, 44, 36, 13, { wall: "#e3bd86", plank: "#c99a68", roof: "#5b86b5", edge: "#3f6290" }, snow,
+    box(6, 18, 9, 7, { background: "#8fc4e0", boxShadow: "0 0 0 1px #7c5236" }),
+    box(20, 19, 9, 12, { background: "#3a2622", borderRadius: "4px 4px 0 0", boxShadow: "0 0 0 1px #7c5236" }),
+    // The ramp down from the hatch, and the nest boxes.
+    box(19, 31, 11, 5, { background: "repeating-linear-gradient(#a8754a 0 1px,#7c5236 1px 2px)", clipPath: "polygon(12% 0,88% 0,100% 100%,0 100%)" }),
+    box(33, 24, 9, 7, { background: "#f0cf6a", boxShadow: "0 0 0 1px #7c5236" }),
+  );
+  const sky = box(0, 0, ROOM_W, LINE, { background: look.sky, overflow: "hidden" });
+  sky.append(hill(40, 16, 90, look.speck[0]), hill(104, 20, 96, look.speck[1]), hill(-20, 14, 90, look.grass));
+  return [
+    sky,
+    ...[66, 74, 112, 118, 100].map((x, i) => sprite(treeline[season], x, 21 + (i % 3))),
+    named(sprite(trees[season], TREE.x, TREE.y - 24), "farm tree"),
+    ...[2, 5].map((dy) => box(60, 31 + dy, 68, 1.5, { background: "#a8754a" })),
+    ...back,
+    ground,
+    ...PATHS.map((r, i) => named(box(r.x, r.y, r.w, r.h, { background: look.path, borderRadius: "5px", boxShadow: `0 0 0 1px ${look.stone}` }), `farm path ${i + 1}`)),
+    ...TUFTS.map((p, i) => named(sprite(tufts[season], p.x, p.y), `farm tuft ${i + 1}`)),
+    ...FLOWERS.flatMap((p, i) => (bloom.length ? [named(sprite(bloom[i % 2], p.x, p.y), `farm flowers ${i + 1}`)] : [])),
+    sprite(weathercock, BARN.x - 3, BARN.y - 58),
+    barn,
+    coop,
+    named(stand(haystack, HAY.x, HAY.y), "hay"),
+    ...(snow ? [sprite(pix(["..wwwwww..", "wwwwwwwwww"], { w: "#fff" }), HAY.x - 5, HAY.y - spriteSize(haystack).h, floorZ(HAY.y))] : []),
+    named(stand(trough, TROUGH.x, TROUGH.y), "trough"),
+    stand(bushes[season], BUSH.x, BUSH.y),
+    ...rail(0, FARM_GATE.x - 8),
+    ...rail(FARM_GATE.x + 8, ROOM_W - FARM_GATE.x - 8),
+    ...front.map((x) => sprite(post, x, 135, z)),
+  ];
+}
+
+export function farmScene(): Farm {
+  const layer = () => {
+    const el = h("div", { class: "garden-layer", "data-in": "farm" });
+    // No box of its own, so what stands in it stacks among the Characters by z-index.
+    el.style.display = "contents";
+    return el;
+  };
+  const ground = layer(), sky = layer();
+  sky.append(...weather());
+  let season: Season | undefined;
+  return {
+    els: [ground, sky],
+    update(view) {
+      if (view.season === season) return;
+      season = view.season;
+      ground.replaceChildren(...draw(season));
+    },
+  };
+}

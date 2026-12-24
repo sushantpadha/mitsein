@@ -2,12 +2,12 @@
 import { client } from "./client";
 import { placeAt } from "./decor";
 import { standSpot } from "./desk-layout";
-import { doorPorch } from "./garden/layout";
 import { landing } from "./places";
 import type { Vessel } from "./room-client";
 import type { SceneId } from "./layout-registry";
-import { allThings, canUse, goTo, pickThing, REACH, sceneThings, type GoId, type Thing, type ThingId } from "./things";
+import { allThings, canUse, goTo, leadsTo, pickThing, REACH, sceneThings, type GoId, type Thing, type ThingId } from "./things";
 import type { RoomView } from "./view-model";
+import { arrival } from "./ways";
 
 type Pt = { x: number; y: number };
 
@@ -42,18 +42,18 @@ export function thingUser(o: {
     const view = o.view(), me = view?.members.find((m) => m.isMe);
     if (!me) return;
     const { phase } = me.timer;
-    const outside = me.where.scene === "garden";
+    const outside = me.where.scene !== "room";
     const row = allThings().find((t) => t.id === id);
     const can = canUse((row ?? goTo.find((g) => g.id === id)!).when, phase);
     if (can === "no") return;
     o.onuse();
     if (id === "decorate") return o.decorate?.();
-    // Each Door goes its own way, however often it is tapped on the way there.
-    if (row?.go) return void (me.where.scene !== row.go && client.walkTo(o.roomId, { scene: row.go, ...doorPorch(row.go) }).catch(warn));
+    // Each Door and Gate goes its own way, however often it is tapped on the way there.
+    if (row?.go) return void (me.where.scene !== row.go && client.walkTo(o.roomId, { scene: row.go, ...arrival(me.where.scene, row.go) }).catch(warn));
     if (row && (row.plot !== undefined || row.id === "pantry" || row.id === "mailbox" || row.id === "merchant" || row.id === "festival" || row.id === "sign")) return o.garden?.(row);
     if (!row) {
       // From outside, or with a Place out there, standing means by the Couch again.
-      if (phase === "none" || outside || me.place?.scene === "garden") void client.walkTo(o.roomId, { scene: "room", ...standSpot(0) }).catch(warn);
+      if (phase === "none" || outside || (me.place && me.place.scene !== "room")) void client.walkTo(o.roomId, { scene: "room", ...standSpot(0) }).catch(warn);
       else if (me.activity !== "stand") void client.setBreakActivity(o.roomId, "stand").catch(warn);
       return;
     }
@@ -83,8 +83,15 @@ export function thingUser(o: {
     o.decorate?.(id);
   }
 
-  /** A "Go to" button. Its one Door row means the Door on screen, which stays the same one until the view changes. */
-  const go = (id: GoId) => use(id === "door" && o.scene?.() === "garden" ? "garden-door" : id);
+  /** A "Go to" button. Its Door and Gate rows mean what they are named for on the scene on screen, until the view changes. */
+  function go(id: GoId) {
+    if (id !== "door" && id !== "gate") return use(id);
+    const me = o.view()?.members.find((m) => m.isMe);
+    if (!me || canUse("walk", me.timer.phase) === "no") return;
+    const to = leadsTo(id, o.scene?.() ?? me.where.scene);
+    o.onuse();
+    if (me.where.scene !== to) void client.walkTo(o.roomId, { scene: to, ...arrival(me.where.scene, to) }).catch(warn);
+  }
 
   function offer(row: Thing) {
     o.offer(row, () => {

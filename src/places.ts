@@ -6,6 +6,7 @@ import {
   standSpot, TALL_PLANT_LEFT, TALL_PLANT_RIGHT, WATER_STATION, XMAS_TREE, type Box,
 } from "./desk-layout";
 import { spotFrom } from "./garden/fishing-client";
+import { farmFloor } from "./farm/layout";
 import { CAMPFIRE_FACES, CAMPFIRE_SPOTS, FISHING_FACES, FISHING_SPOTS, gardenFloor } from "./garden/layout";
 import type { SceneId } from "./layout-registry";
 import { floor, nearest, type Floor } from "./paths";
@@ -64,8 +65,8 @@ export function roomFloor(count: number, theme: RoomTheme): Floor {
   return floor(desks, boxes, [{ ...COUCH_BLOCK }]);
 }
 
-/** The solid map of either scene; `count` Desks and `theme` are the Room's. */
-export const sceneFloor = (scene: SceneId, count: number, theme: RoomTheme) => (scene === "garden" ? gardenFloor() : roomFloor(count, theme));
+/** The solid map of any scene; `count` Desks and `theme` are the Room's. */
+export const sceneFloor = (scene: SceneId, count: number, theme: RoomTheme) => (scene === "garden" ? gardenFloor() : scene === "farm" ? farmFloor() : roomFloor(count, theme));
 
 /** Two Characters this close hide each other. */
 export const overlaps = (a: Pt, b: Pt) => Math.abs(a.x - b.x) < 14 && Math.abs(a.y - b.y) < 10;
@@ -121,7 +122,7 @@ export function whereAll(members: MemberView[], football: Pt, theme: RoomTheme):
     !!m.place && m.presence === "online" && (m.timer.phase === "none" || (m.timer.phase === "break" && m.activity === "stand"));
   const placed = new Set(members.filter(counts));
   const out = new Map<MemberView, Where>(members.filter((m) => !placed.has(m)).map((m) => [m, usual(m, members, football, placed)]));
-  for (const scene of ["room", "garden"] as const) {
+  for (const scene of ["room", "garden", "farm"] as const) {
     const here = [...placed].filter((m) => m.place!.scene === scene);
     if (!here.length) continue;
     const f = sceneFloor(scene, members.length, theme);

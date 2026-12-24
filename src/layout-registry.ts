@@ -4,7 +4,7 @@
 
 export type Pt = { x: number; y: number };
 export type Box = { x0: number; y0: number; x1: number; y1: number };
-export type SceneId = "room" | "garden";
+export type SceneId = "room" | "garden" | "farm";
 
 /** What the editor reads off the live scene for values drawn relative to something in it. */
 export interface Ctx {

@@ -478,6 +478,25 @@ export const furniture = {
   chair: pix(["..oooo..", ".oddddo.", ".oddddo.", ".oooooo.", ".o....o."], { d: "#8a5a3b" }),
   couch: pix(couchRows(), { c: "#d98c6a", C: "#b56d50" }),
   // The Door, both sides: the Room's back wall and the house in the Garden.
+  /** The Gate between the Garden and the Farm, the same from both sides. */
+  gate: pix([
+    ".oo..........oo.",
+    "oppo........oppo",
+    "oppo........oppo",
+    "oppoooooooooopPo",
+    "oppwwwwwwwwwwpPo",
+    "oppoowoowoowopPo",
+    "opPowWowWowWopPo",
+    "opPowWowWowWopPo",
+    "opPwwwwwwwwwwpPo",
+    "opPowWowWowWopPo",
+    "opPowWowWoykopPo",
+    "opPowWowWowWopPo",
+    "opPwwwwwwwwwwpPo",
+    "opPoowoowoowopPo",
+    "opPo.oo.oo.oopPo",
+    "oooo........oooo",
+  ], { p: "#a8754a", P: "#7c5236", w: "#e3bd86", W: "#c99a68", y: "#ffd34d" }),
   door: pix([
     "ooooooooooooo",
     "offfffffffffo",

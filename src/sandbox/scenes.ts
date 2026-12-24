@@ -9,6 +9,7 @@ import { decorPlaces, fitting } from "../decor";
 import { gives, merchantOn } from "../merchant";
 import { weekFor } from "../festivals";
 import type { GiftOf } from "../garden/festival-client";
+import { FARM_GATE_PORCH } from "../farm/layout";
 import { GARDEN_DOOR_SPOT, MAILBOX_SPOT, MERCHANT_SPOT, plotSpot, PLOTS } from "../garden/layout";
 import { memoryServer } from "../memory-store";
 import { roomClient, type Character, type Presence, type RoomTheme } from "../room-client";
@@ -220,6 +221,25 @@ async function fullPantry(s: Stage) {
     for (let i = 0; i < PLOT_COUNT; i++) await alice.client.harvest(roomId, i, made[i].id);
   }
   await ripe(s);
+}
+
+/** `alice` and `bob` at the Farm on such an afternoon, after `build`. */
+function farm(name: string, title: string, o: { season?: Season; weather?: Weather; build?(s: Stage): Promise<void>; at?: { x: number; y: number }; clicks?: string[] } = {}): Scene {
+  return {
+    name,
+    title,
+    people: ["alice", "bob"],
+    clicks: o.clicks,
+    async build(s) {
+      const { roomId, clock, keepOnline, people: { alice, bob } } = s;
+      clock.set(Date.parse(`${dayWith(roomId, o.season ?? "spring", o.weather ?? "clear")}T14:00:00`));
+      await keepOnline();
+      await o.build?.(s);
+      await keepOnline();
+      await alice.client.walkTo(roomId, { scene: "farm", ...(o.at ?? FARM_GATE_PORCH) });
+      await bob.client.walkTo(roomId, { scene: "farm", x: 112, y: 112 });
+    },
+  };
 }
 
 /** A carrot grown by `bob` into the Pantry. */
@@ -637,6 +657,10 @@ export const scenes: Scene[] = [
   garden("summer", "cloudy", "The Garden, a cloudy summer day"),
   garden("autumn", "rain", "The Garden in autumn rain"),
   garden("winter", "snow", "The Garden under snow"),
+  farm("farm-spring", "The Farm on a spring day"),
+  farm("farm-summer", "The Farm, a cloudy summer day", { season: "summer", weather: "cloudy" }),
+  farm("farm-autumn", "The Farm in autumn rain", { season: "autumn", weather: "rain" }),
+  farm("farm-winter", "The Farm under snow", { season: "winter", weather: "snow" }),
   market("merchant-visiting", "The Merchant in the Garden", async () => {}),
   market("merchant-offers", "The Merchant's offers, with a stocked Pantry (detached modal)", stocked, ['[data-thing="merchant"]', ".popup-modal"]),
   market(
@@ -861,6 +885,17 @@ export const scenes: Scene[] = [
       await alice.client.startBreak(roomId);
       await bob.client.startBreak(roomId);
       await bob.client.walkTo(roomId, { scene: "garden", x: 66, y: 112 });
+    },
+    clicks: HUG,
+  },
+  {
+    name: "hug-farm",
+    title: "A Hug to someone at the Farm, two scenes away",
+    people: ["alice", "bob"],
+    async build({ roomId, people: { alice, bob } }) {
+      await alice.client.startBreak(roomId);
+      await bob.client.startBreak(roomId);
+      await bob.client.walkTo(roomId, { scene: "farm", x: 112, y: 112 });
     },
     clicks: HUG,
   },

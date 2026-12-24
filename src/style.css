@@ -199,9 +199,10 @@ h1, h2 { font-size: var(--fs); margin: 0.6em 0; }
 .scene svg { display: block; }
 /* One scene shows at a time: what is in the other one is gone, for screen readers and the keyboard too. */
 .scene[data-view="garden"] > :not([data-in="garden"], [data-in="both"], .floor-mark),
-.scene[data-view="room"] > [data-in="garden"] { display: none !important; }
-/* The lawn, should the Garden's drawing not load. */
-.scene[data-view="garden"] { background: #6f9e4a; }
+.scene[data-view="farm"] > :not([data-in="farm"], [data-in="both"], .floor-mark),
+.scene[data-view="room"] > :is([data-in="garden"], [data-in="farm"]) { display: none !important; }
+/* The grass, should the Garden's or the Farm's drawing not load. */
+.scene:is([data-view="garden"], [data-view="farm"]) { background: #6f9e4a; }
 /* Who is outside, by the Door. */
 .door-sign { position: absolute; transform: translate(-50%, -100%); display: grid; justify-items: center; font-size: 4px; line-height: 5px; white-space: nowrap; pointer-events: none; z-index: 2; }
 .door-sign span { max-width: 44px; overflow: hidden; text-overflow: ellipsis; padding: 0 1px; background: var(--frame); color: var(--member, var(--on-dark)); }

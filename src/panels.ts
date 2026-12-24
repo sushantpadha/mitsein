@@ -19,7 +19,8 @@ import { easyCatch, setEasyCatch } from "./garden/easy";
 import { loopLabels, loops, sounds } from "./sounds";
 import { atArcade } from "./timers";
 import type { SceneId } from "./layout-registry";
-import { canUse, goTo, type GoId } from "./things";
+import { canUse, goTo, leadsTo, type GoId } from "./things";
+import { sceneNames } from "./ways";
 import { actionIcon, characterSprite } from "./room-scene";
 import type { RoomView } from "./view-model";
 
@@ -517,13 +518,13 @@ export function timerPanel(ctx: RoomContext): Panel {
       const main = t.phase === "focus" ? startBreak : host && t.phase === "none" ? joinFocus : startFocus;
       for (const b of [joinFocus, startFocus, startBreak, stop]) b.className = b === main ? "btn primary big" : "btn small quiet";
       const here = t.phase !== "break" ? "" : atArcade(me.activity) ? "arcade" : me.activity === "fish" ? "pond" : me.activity === "cook" ? "campfire" : me.activity;
-      goTo.forEach(({ id, label: named, when, outside }, i) => {
+      goTo.forEach(({ id, label: named, when, only }, i) => {
         const b = goBtns[i], can = canUse(when, t.phase);
-        // The list names the Door, and shows the Garden's things, by the scene on screen.
+        // The list names the other scenes, and shows the things outside, by the scene on screen.
         const seen = ctx.scene?.() ?? me.where.scene;
-        const label = id === "door" && seen === "garden" ? "Room" : (id === "festival" && view.festival?.name) || named;
+        const label = id === "door" || id === "gate" ? sceneNames[leadsTo(id, seen)] : (id === "festival" && view.festival?.name) || named;
         const plot = id.startsWith("plot-") ? Number(id.slice(5)) - 1 : undefined;
-        b.hidden = (!!outside && seen !== "garden") || (id === "decorate" && !Object.keys(view.decorations).length) || (id === "merchant" && !view.merchant.here) || (id === "festival" && !view.festival);
+        b.hidden = (!!only && seen !== only) || (id === "decorate" && !Object.keys(view.decorations).length) || (id === "merchant" && !view.merchant.here) || (id === "festival" && !view.festival);
         b.textContent = label;
         const said = plot === undefined ? label : plotName(plot, view.plots[plot]);
         const why = can === "offer" ? `${label}: start a Break` : can === "no" ? `${label}, not during a Focus` : said;
