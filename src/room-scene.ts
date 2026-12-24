@@ -113,9 +113,9 @@ export interface SceneHandlers {
   onDrink(vessel: Vessel | "dish"): void;
   /** Tapped a thing itself (a tap near one comes through the floor, see floor-tap.ts), or activated it from the keyboard. */
   onUse?(id: ThingId): void;
-  /** Pressed a Decoration. */
   /** A lantern in the Garden was pressed. */
   onLantern?(uid: string): void;
+  /** Pressed a Decoration. */
   onDecor?(place: string): void;
   /** Tapped an Action bubble over my own Character. */
   onBubble(pending: MemberView["pending"][number]): void;
@@ -1458,16 +1458,12 @@ export function createScene(handlers: SceneHandlers) {
       follow();
       // Who is outside, by the Door and in its name.
       const outside = view.members.filter((m) => m.where.scene === "garden");
-      const key2 = JSON.stringify(outside.map((m) => [m.name, m.desk, m.isMe]));
+      const key2 = JSON.stringify([view.festival?.name, outside.map((m) => [m.name, m.desk, m.isMe])]);
       if (key2 !== outsideKey) {
         outsideKey = key2;
         doorSign.replaceChildren(...outside.map((m) => h("span", { style: memberStyle(view.members, m.uid) }, m.name)));
         const names = new Intl.ListFormat("en-GB").format(outside.map((m) => (m.isMe ? "you" : m.name)));
-        door.setAttribute("aria-label", `Door to the Garden${names ? `. Outside: ${names}` : ""}`);
-      }
-      if (view.festival) {
-        const label = door.getAttribute("aria-label")!.split(". Festival:")[0];
-        door.setAttribute("aria-label", `${label}. Festival: ${view.festival.name}`);
+        door.setAttribute("aria-label", `Door to the Garden${names ? `. Outside: ${names}` : ""}${view.festival ? `. Festival: ${view.festival.name}` : ""}`);
       }
       place(doorSign, ROOM_DOOR.x, ROOM_DOOR.y - spriteSize(furniture.door).h);
 

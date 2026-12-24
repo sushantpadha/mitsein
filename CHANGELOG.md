@@ -40,6 +40,7 @@ All notable changes to Mitsein are recorded here. The format follows [Keep a Cha
 
 - The Football draws behind or in front of Characters and furniture by where it stands, while rolling too.
 - Text no longer spills out of buttons and panels, in any font, on phones and wide screens.
+- If part of the app can't load (you are offline, or a newer version replaced it), a note offers to reload.
 - A Room you've closed no longer keeps taking sips from your Mug and Water Bottle.
 
 ## [v0.1.0] - 2026-12-16

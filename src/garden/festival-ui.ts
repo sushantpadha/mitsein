@@ -69,8 +69,9 @@ export function festivalPanel(o: { roomId: string; view(): RoomView | null; name
     const busy = !!pending;
     if (f.gift === "item") {
       if (!view.pantry.length) return [h("p", {}, "The Pantry is empty. Harvest, fish or cook something first.")];
-      for (const id of picked) if (!view.pantry.some((x) => x.id === id)) picked.delete(id);
-      const go = button("give", f.season === "spring" ? "Put it on the blanket" : "Put it on the table", () => void give({ item: [...picked][0] }, "give"), "btn small primary");
+      // Not while mine is on its way: it is out of the Pantry early, and back if refused.
+      if (!busy) for (const id of picked) if (!view.pantry.some((x) => x.id === id)) picked.delete(id);
+      const go = button("give", f.season === "spring" ? "Put it on the blanket" : "Put it on the table", () => void give({ item: [...picked][0] }, "give"), "btn small primary festival-give");
       go.disabled = busy || !picked.size;
       const list = itemList(view.pantry, { view, name: o.name, pick: { max: 1, chosen: picked, swap: true, onChange: () => ((note = ""), draw()) } });
       return [go, list];
