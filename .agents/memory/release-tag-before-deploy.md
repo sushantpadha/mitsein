@@ -8,7 +8,7 @@ metadata:
   modified: 2026-12-16T11:27:55.165Z
 ---
 
-The human wants each deploy tied to a new release tag. `v0.1.0` was cut and deployed on 2026-12-16; #43 tracks `v0.2.0`. Steps are in `docs/release.md`; changes accumulate in `CHANGELOG.md` under `[Unreleased]`.
+The human wants each deploy tied to a new release tag. See `docs/release.md` for the steps. Add changes to `[Unreleased]` in `CHANGELOG.md`.
 
 **Why:** the human asked (2026-12-15) to be reminded at deploy time so releases stay traceable.
 

@@ -1,7 +1,5 @@
 # Debugging, fixing and polishing the UI
 
-This page covers how to see a UI change in the real app, how to tune where things stand in the Room, and how to hand layout and art feedback to an agent. It applies to humans and agents alike.
-
 **Hard rule:** Never point a browser or script at production Firebase.
 
 ## Run the app locally
@@ -66,7 +64,7 @@ The checkboxes also toggle five outlines. Drag a box edge to change it; its labe
 
 Three more are off by default: blocked areas, the path to the pointer, and "Tap targets and where to stand" (each thing's tap box, the 22 CSS px around it that still counts, and its standing spot).
 
-The "Scene" picker chooses whose things are shown. Today there is only the Room.
+The "Scene" picker starts on "My view". You can also pick the Room, Garden or Farm.
 
 ### Registering something new
 
@@ -104,7 +102,7 @@ If you tweaked things and closed the chat, the agent can still read the saved st
 
 ## Where the layout lives in code
 
-Most placement questions end in `src/desk-layout.ts`. Its registrations, at the end of the file, are the list of what the editor changes. `WALL`, the back wall's height, is display-only.
+Room placements mostly live in `src/desk-layout.ts`. The Garden and Farm register placements in `src/garden/layout.ts` and `src/farm/layout.ts`. "Copy for Agent" names the file for each edit. `WALL`, the back wall's height, is display-only.
 
 The art itself is in `src/assets.ts`, and `src/room-scene.ts` draws the Room and handles stacking (everything on the floor gets `z-index` equal to its feet's `y`). Items the editor can note carry a `data-name` attribute there, and Desk props also carry `data-prop`.
 

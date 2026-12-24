@@ -98,4 +98,4 @@ Test through the Room client and view model, in three layers:
 - `test/store-contract.ts` holds both stores to the same behaviour. A new Store method needs a case there.
 - In memory, `person.db` throws: it checks no rules.
 - Assert on what another Member observes. Pass `now` instead of using fake timers.
-- The emulator database is never wiped, so assert on *this* Room, not on global lists.
+- Tests share the emulator database during a run. Assert on the Room created by your test.

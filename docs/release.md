@@ -15,7 +15,7 @@ Every production deploy ships under a new release tag, `vMAJOR.MINOR.PATCH`. The
    scripts/release.sh vX.Y.Z
    ```
 
-   It checks that you are on a clean, pushed `main`, runs `tsc`, the tests and the build, and fails if the dev sign-in is in `dist`. After you confirm, it dates the changelog, commits `Release vX.Y.Z`, tags, pushes the tag and creates the GitHub release from the changelog section.
+   It checks that you are on a clean, pushed `main`, runs `tsc`, the tests and the build, and fails if the dev sign-in is in `dist`. After you confirm, it dates the changelog, commits `Release vX.Y.Z`, tags, pushes `main` and the tag, and creates the GitHub release from the changelog section.
 5. Deploy: `scripts/deploy.sh`. It deploys the database rules, then the Pages site.
 
 Pick the version: bump the minor for new features or visible UI changes, the patch for fixes only. Stay on `0.x` until the human calls the app stable.
