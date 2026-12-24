@@ -23,8 +23,6 @@ export function thingUser(o: {
   radio(): void;
   arcade(): void;
   kick(): void;
-  /** The Football, taken up: its popup, with the penalty shootout in it. */
-  football?(): void;
   /** The penalty shootout's screen: take up the Football and open it. */
   shootout?(): void;
   /** An animal, a Plot, the Pantry, the Mailbox, the Merchant or the festival: walk there and open it. The Pond's sign: read it. */
@@ -79,7 +77,7 @@ export function thingUser(o: {
       if (me.activity !== "cook") void client.setBreakActivity(o.roomId, "cook").catch(warn);
       return o.cook?.();
     }
-    if (row.activity !== me.activity) void client.setBreakActivity(o.roomId, row.activity!).then(() => row.activity === "football" && o.football?.()).catch(warn);
+    if (row.activity !== me.activity) void client.setBreakActivity(o.roomId, row.activity!).catch(warn);
     else if (row.activity === "football") o.kick();
     else if (row.activity === "fish") o.fish?.();
   }

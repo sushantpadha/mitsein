@@ -81,12 +81,23 @@ export type Step = "settle" | "skip" | "end" | "abandon" | null;
 export function nextStep(s: RawShootout, me: string, available: Available, now: number): Step {
   if (s.phase !== "play" || !s.turn) return null;
   const m = matchOf(s);
-  if (standing(m).over) return "end";
-  // A team with nobody left ends it, whoever notices (a Member watching, too).
-  if (emptyTeams(m, available).length) return "abandon";
-  if (!s.teams?.[me]) return null;
+  const player = !!s.teams?.[me];
+  // A Member only watching may end it once the turn has waited too long, so a match nobody plays on can't stick.
+  const mayEnd = player || now > s.turn.at + TUNING.turnMs;
+  if (standing(m).over) return mayEnd ? "end" : null;
+  // A team with nobody left ends it.
+  if (emptyTeams(m, available).length) return mayEnd ? "abandon" : null;
+  if (!player) return null;
   if (s.turn.kicked && s.turn.dived) return "settle";
   return stalled(s.turn, available, now) ? "skip" : null;
+}
+
+/** How long a Member who has gone Offline still counts as here, so a dropped connection doesn't cost them their turn. */
+export const OFFLINE_GRACE_MS = 20_000;
+/** Whether a Member can take a turn: not on a Focus (that counts at once), and not Offline for longer than the grace. */
+export function isAvailable(m: { presence: string; lastSeen?: number; timer: { phase: string } } | undefined, now: number): boolean {
+  if (!m || m.timer.phase === "focus") return false;
+  return m.presence !== "offline" || (m.lastSeen !== undefined && now - m.lastSeen <= OFFLINE_GRACE_MS);
 }
 
 export interface ShootoutView {

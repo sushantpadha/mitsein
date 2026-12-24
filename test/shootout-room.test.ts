@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { advance, roomWith } from "./memory-people";
 import { act, blueScores, playOut, redScores, stateOf, type Choose, type Player } from "../src/shootout/sim";
 import { TUNING } from "../src/shootout/kick";
-import { matchOf, nextStep, shootoutView, shotsOf } from "../src/shootout/play";
+import { isAvailable, matchOf, nextStep, OFFLINE_GRACE_MS, shootoutView, shotsOf } from "../src/shootout/play";
 import { standing, type Team } from "../src/team-match";
 
 const everyone = () => true;
@@ -153,18 +153,44 @@ describe("nobody gets stuck", () => {
     expect(shotsOf(end)[0]).toMatchObject({ col: 1, row: 1, power: 60 });
   });
 
-  it("times out a Member who is online but doesn't pick, and doesn't ask them again for that shot", async () => {
-    const { roomId, by } = await lobby({ alice: "red", bob: "blue", cara: "blue" });
+  it("hands on to someone else when an online Member times out, and doesn't ask them again for that shot", async () => {
+    const { roomId, by } = await lobby({ alice: "red", bob: "blue", cara: "red" });
     await by.alice.client.startShootout(roomId, everyone);
     const s0 = await stateOf(by.alice, roomId);
     expect(nextStep(s0, by.alice.uid, everyone, by.alice.client.now())).toBeNull();
     advance(TUNING.turnMs + 1000);
     expect(nextStep(s0, by.alice.uid, everyone, by.alice.client.now())).toBe("skip");
-    await act(by.bob, roomId, everyone, redScores);
+    await act(by.cara, roomId, everyone, redScores);
     const s1 = await stateOf(by.alice, roomId);
-    // Alice (kicker, the only red) and the keeper both owed a pick; both timed out, so red is left with nobody: it ends.
-    expect(s1.phase).toBe("over");
-    expect(s1.abandoned).toBe(true);
+    expect(s1.phase).toBe("play");
+    expect(s1.turn).toMatchObject({ n: 1, kicker: by.cara.uid });
+    expect(s1.turn!.out).toMatchObject({ [by.alice.uid]: true });
+  });
+
+  it("a slow but online player in a 1v1 holds the match up rather than ending it", async () => {
+    const { roomId, by } = await lobby({ alice: "red", bob: "blue" });
+    await by.alice.client.startShootout(roomId, everyone);
+    const s0 = await stateOf(by.alice, roomId);
+    advance(TUNING.turnMs + 1000);
+    expect(nextStep(s0, by.bob.uid, everyone, by.bob.client.now())).toBe("skip");
+    await act(by.bob, roomId, everyone, redScores);
+    expect(await stateOf(by.bob, roomId)).toEqual(s0);
+    // They can still kick, and the match goes on.
+    expect(await act(by.alice, roomId, everyone, redScores)).toBe(true);
+    // Those playing can call it off.
+    await by.bob.client.endShootout(roomId, true);
+    expect((await stateOf(by.bob, roomId)).phase).toBe("over");
+  });
+
+  it("a Member only watching ends a stuck match only once its turn has waited too long", async () => {
+    const { roomId, by } = await lobby({ alice: "red", bob: "blue" }, ["alice", "bob", "cara"]);
+    await by.alice.client.startShootout(roomId, everyone);
+    const s = await stateOf(by.cara, roomId);
+    const nobody = () => false;
+    expect(nextStep(s, by.cara.uid, nobody, by.cara.client.now())).toBeNull();
+    expect(nextStep(s, by.alice.uid, nobody, by.alice.client.now())).toBe("abandon");
+    advance(TUNING.turnMs + 1000);
+    expect(nextStep(s, by.cara.uid, nobody, by.cara.client.now())).toBe("abandon");
   });
 
   it("ends with no winner when a team is left empty, seen even by someone only watching", async () => {
@@ -201,6 +227,20 @@ describe("nobody gets stuck", () => {
     const results = await Promise.allSettled([by.alice.client.settleShootout(roomId, s1, everyone), by.bob.client.settleShootout(roomId, s1, everyone)]);
     expect(results.filter((r) => r.status === "fulfilled" && r.value).length).toBe(1);
     expect(shotsOf(await stateOf(by.alice, roomId))).toHaveLength(1);
+  });
+});
+
+describe("who counts as here", () => {
+  const m = (presence: string, phase = "break", lastSeen?: number) => ({ presence, lastSeen, timer: { phase } });
+  it("gives Offline a short grace, but a Focus counts at once", () => {
+    expect(isAvailable(m("online"), 1000)).toBe(true);
+    expect(isAvailable(m("away"), 1000)).toBe(true);
+    expect(isAvailable(m("offline", "none", 1000), 1000 + OFFLINE_GRACE_MS)).toBe(true);
+    expect(isAvailable(m("offline", "none", 1000), 1001 + OFFLINE_GRACE_MS)).toBe(false);
+    expect(isAvailable(m("offline"), 1000)).toBe(false);
+    expect(isAvailable(m("online", "focus"), 1000)).toBe(false);
+    expect(isAvailable(m("offline", "focus", 990), 1000)).toBe(false);
+    expect(isAvailable(undefined, 1000)).toBe(false);
   });
 });
 

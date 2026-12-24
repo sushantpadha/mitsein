@@ -5,7 +5,7 @@ import { openGameFrame, type GameFrame } from "../game-frame";
 import type { SoundId } from "../sound-policy";
 import type { RoomView } from "../view-model";
 import { shootoutScreen, type ShootoutScreen } from "./game";
-import { nextStep, type Available, type RawShootout } from "./play";
+import { isAvailable, nextStep, type Available, type RawShootout } from "./play";
 
 export interface ShootoutLauncher {
   /** Opens the game screen: the lobby, or the match to watch or play. */
@@ -37,11 +37,8 @@ export function createShootoutLauncher(o: ShootoutOpts): ShootoutLauncher {
   let tried = "";
   let triedAt = 0;
 
-  /** Who can take a turn: here and not on a Focus. */
-  const available: Available = (uid) => {
-    const m = view?.members.find((x) => x.uid === uid);
-    return !!m && m.presence !== "offline" && m.timer.phase !== "focus";
-  };
+  /** Who can take a turn: here (or only just gone) and not on a Focus. */
+  const available: Available = (uid) => isAvailable(view?.members.find((x) => x.uid === uid), client.now());
   const warn = (what: string) => (e: unknown) => console.warn(`Shootout: ${what}:`, e);
 
   /** Every Member's screen runs this: the rules let only one write of each kind land. */

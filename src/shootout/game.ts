@@ -96,7 +96,8 @@ export function shootoutScreen(o: { me: string; actions: ShootoutActions }): Sho
   const status = h("p", { class: "so-status", "aria-live": "polite" });
   const mark = h("span", { class: "so-mark" });
   const sweet = h("span", { class: "so-sweet" });
-  const meter = h("div", { class: "so-meter", role: "img", "aria-label": "Power meter: stop the marker in the green" }, sweet, mark);
+  const meter = h("div", { class: "so-meter", role: "meter", "aria-label": "Kick power: stop it in the green", "aria-valuemin": "0", "aria-valuemax": "100", "aria-valuenow": "0" }, sweet, mark);
+  const powerText = (p: number) => `${p}, ${inSweetSpot(p) ? "in the green" : p > TUNING.sweet.to ? "too hard" : "too soft"}`;
   const go = h("button", { class: "btn primary so-go", type: "button", onclick: () => commit() }, "Kick!");
   const stop = h("button", { class: "btn small quiet so-end", type: "button", onclick: () => endMatch() }, "End the match");
   const controls = h("div", { class: "so-controls" }, meter, go);
@@ -125,7 +126,7 @@ export function shootoutScreen(o: { me: string; actions: ShootoutActions }): Sho
     if (same(now, c)) return commit();
     if (owe === "kick") {
       aim = c;
-      if (!meterStart) meterStart = performance.now();
+      meterStart = performance.now();
     } else dive = c;
     message = "";
     draw();
@@ -167,8 +168,8 @@ export function shootoutScreen(o: { me: string; actions: ShootoutActions }): Sho
     const owe = myTurn();
     if (!owe) return;
     if (owe === "kick") {
+      if (!same(aim, c)) meterStart = performance.now();
       aim = c;
-      if (!meterStart) meterStart = performance.now();
     } else dive = c;
     message = "";
     draw();
@@ -325,7 +326,10 @@ export function shootoutScreen(o: { me: string; actions: ShootoutActions }): Sho
     cancelAnimationFrame(raf);
     if (myTurn() !== "kick" || !aim || !meterStart) return;
     const frame = () => {
-      mark.style.left = `${meterAt(performance.now() - meterStart)}%`;
+      const p = meterAt(performance.now() - meterStart);
+      mark.style.left = `${p}%`;
+      meter.setAttribute("aria-valuenow", String(p));
+      meter.setAttribute("aria-valuetext", powerText(p));
       raf = requestAnimationFrame(frame);
     };
     raf = requestAnimationFrame(frame);

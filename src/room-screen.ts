@@ -468,13 +468,6 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     for (const ev of ["pointerdown", "pointermove", "keydown", "wheel"]) popup.el.addEventListener(ev, () => autoRefill && armAutoRefill(autoRefill.pick));
     armAutoRefill(choose(same));
   }
-  /** The Football, taken up: tapping it again kicks it; this starts or joins a penalty shootout. */
-  function popFootball() {
-    if (view?.members.find((m) => m.isMe)?.activity !== "football") return;
-    const content = h("div", { class: "popup-list" }, h("button", { class: "btn small", onclick: () => (popup.close(), openShootout()) }, shootout.label()), h("p", { class: "muted" }, "Or tap the ball to kick it about."));
-    const popup: Popup = popups.bubble({ target: thing("football"), label: "Football", content });
-    phased = { popup, phase: "break" };
-  }
   /** Opens the shootout's screen at the Football, taking it up first if I'm elsewhere. */
   function openShootout() {
     const mine = view?.members.find((m) => m.isMe);
@@ -619,7 +612,6 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     radio: popRadio,
     arcade: openArcade,
     kick: () => scene.kick(),
-    football: popFootball,
     shootout: openShootout,
     garden: useGarden,
     book: useBook,
@@ -641,6 +633,32 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     },
   });
   const sceneBox = h("div", { class: "scene-box" }, scene.el);
+  // While I'm at the Football, a small button beside the ball opens the shootout. It takes no focus and covers only itself.
+  const shootBtn = h("button", { class: "btn small shootout-open", type: "button", hidden: true, onclick: () => openShootout() }, "Penalty shootout");
+  sceneBox.append(shootBtn);
+  let shootRaf = 0;
+  /** Shows or hides the button, and keeps it beside the ball, left of it if there is room, else right, inside the scene. */
+  function syncShootBtn() {
+    const mine = view?.members.find((m) => m.isMe);
+    const ball = scene.el.querySelector<HTMLElement>(".football");
+    const show = !closed && !!ball && mine?.timer.phase === "break" && mine.activity === "football" && !shootout.isOpen() && scene.shown() === "room";
+    shootBtn.hidden = !show;
+    if (!show) return void (shootRaf = 0);
+    const label = shootout.label();
+    if (shootBtn.textContent !== label) shootBtn.textContent = label;
+    const box = sceneBox.getBoundingClientRect(), b = ball!.getBoundingClientRect(), w = shootBtn.offsetWidth, hh = shootBtn.offsetHeight;
+    const clamp = (v: number, hi: number) => Math.round(Math.max(2, Math.min(v, hi - 2)));
+    const left = b.left - box.left - w - 6;
+    const x = clamp(left >= 2 ? left : b.right - box.left + 6, box.width - w);
+    const y = clamp(b.top - box.top + b.height / 2 - hh / 2, box.height - hh);
+    shootBtn.style.left = `${x}px`;
+    shootBtn.style.top = `${y}px`;
+    // The ball rolls when kicked: follow it.
+    if (!shootRaf) shootRaf = requestAnimationFrame(function again() {
+      shootRaf = 0;
+      syncShootBtn();
+    });
+  }
   /** Dev Effects viewer: held effects laid over the view the scene draws. */
   let devHolds: ((v: RoomView) => RoomView) | undefined;
   if (import.meta.env.DEV && new URLSearchParams(location.search).has("edit"))
@@ -802,6 +820,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     strip.update(view, sel, now);
     hopLauncher.update(view);
     shootout.update(view);
+    syncShootBtn();
     if (following) followUp(view);
     for (const p of [...Object.values(panels), settings]) p.update(view);
     garden?.update();
@@ -986,6 +1005,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     stop();
     hopLauncher.dispose();
     shootout.dispose();
+    cancelAnimationFrame(shootRaf);
     closeTower();
     chat.dispose();
     (clearInterval(tick), sounds.stop());

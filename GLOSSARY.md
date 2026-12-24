@@ -230,7 +230,7 @@ The one ball in the Room, near the Couch, that Members on a Break can kick aroun
 _Avoid_: Ball, soccer ball, toy
 
 **Shootout**:
-A penalty minigame between two Teams, started from the Football's popup. Red and Blue each have at least one Member; uneven sides are fine. The kicker picks where to aim and stops a power meter, a keeper from the other Team picks where to dive, and both are revealed together. Kickers and keepers rotate within their Team. Each Team kicks 3 times a Round, a tied Round goes to one more kick each, and the first Team to win 2 of 3 Rounds wins. Members who aren't playing can watch. A Member who starts a Focus or goes Offline is skipped; a Team left empty ends it with no winner.
+A penalty minigame between two Teams, started from a button beside the Football. Red and Blue each have at least one Member; uneven sides are fine. The kicker picks where to aim and stops a power meter, a keeper from the other Team picks where to dive, and both are revealed together. Kickers and keepers rotate within their Team. Each Team kicks 3 times a Round, a tied Round goes to one more kick each, and the first Team to win 2 of 3 Rounds wins. Members who aren't playing can watch. A Member who starts a Focus or goes Offline is skipped; a Team left empty ends it with no winner.
 _Avoid_: Penalty game, shoot-out (as a name), Football minigame
 
 **Team**:

@@ -125,20 +125,22 @@ describe("stuck turns", () => {
     expect((await stateOf(keeper, roomId)).turn).toMatchObject({ n: turn.n + 1, kicker: bystander.uid });
   });
 
-  it("a keeper who starts a Focus can be skipped, though connected", async () => {
+  it("a kicker who starts a Focus can be skipped, though connected", async () => {
     const { roomId, turn, keeper, kicker, bystander } = await started();
     for (const p of [kicker, keeper]) await p.client.connect(roomId, "desktop").markActive();
-    const next = { n: turn.n + 1, k: turn.k, kicker: turn.kicker, keeper: bystander.uid, at: serverTimestamp() };
-    await expect(set(ref(kicker.db, `${base(roomId)}/state/turn`), next)).rejects.toThrow(denied);
-    await keeper.client.startFocus(roomId);
-    await set(ref(kicker.db, `${base(roomId)}/state/turn`), next);
+    const next = { n: turn.n + 1, k: turn.k, kicker: bystander.uid, keeper: turn.keeper, at: serverTimestamp() };
+    await expect(set(ref(keeper.db, `${base(roomId)}/state/turn`), next)).rejects.toThrow(denied);
+    await kicker.client.startFocus(roomId);
+    await set(ref(keeper.db, `${base(roomId)}/state/turn`), next);
   });
 
-  it("a Member not playing can end it, and a stranger cannot", async () => {
-    const { roomId, dev } = await started();
+  it("a Member on a team can end it; a spectator or a stranger cannot, while the turn is fresh", async () => {
+    const { roomId, dev, bystander } = await started();
     const stranger = await signInAs("mallory");
-    await expect(set(ref(stranger.db, `${base(roomId)}/state/phase`), "over")).rejects.toThrow(denied);
-    await dev.client.endShootout(roomId, true);
+    for (const p of [stranger, dev]) await expect(set(ref(p.db, `${base(roomId)}/state/phase`), "over")).rejects.toThrow(denied);
+    await expect(update(ref(dev.db), { [`${base(roomId)}/state/phase`]: "over", [`${base(roomId)}/state/abandoned`]: true })).rejects.toThrow(denied);
+    await expect(dev.client.endShootout(roomId, true)).rejects.toThrow(denied);
+    await bystander.client.endShootout(roomId, true);
     expect(await stateOf(dev, roomId)).toMatchObject({ phase: "over", abandoned: true });
   });
 });
@@ -192,12 +194,94 @@ describe("settling a shot", () => {
   it("the turn only moves on once both picks are in", async () => {
     const { roomId, turn, bystander, kicker, keeper } = await started();
     for (const p of [kicker, keeper, bystander]) await p.client.connect(roomId, "desktop").markActive();
-    const next = { n: turn.n + 1, k: turn.k + 1, kicker: turn.kicker, keeper: turn.keeper, at: serverTimestamp() };
-    await expect(set(ref(bystander.db, `${base(roomId)}/state/turn`), next)).rejects.toThrow(denied);
+    const next = { n: turn.n + 1, k: turn.k + 1, kicker: turn.keeper, keeper: turn.kicker, at: serverTimestamp() };
+    const withShot = { [`${base(roomId)}/state/shots/${turn.k}`]: { team: "red", kicker: turn.kicker, keeper: turn.keeper, col: 0, row: 0, power: 60, dcol: 0, drow: 1, outcome: "saved" }, [`${base(roomId)}/state/turn`]: next };
+    await expect(update(ref(bystander.db), withShot)).rejects.toThrow(denied);
     await kicker.client.shootoutKick(roomId, turn, { col: 0, row: 0, power: 60 });
-    await expect(set(ref(bystander.db, `${base(roomId)}/state/turn`), next)).rejects.toThrow(denied);
+    await expect(update(ref(bystander.db), withShot)).rejects.toThrow(denied);
     await keeper.client.shootoutDive(roomId, turn, { col: 0, row: 1 });
-    await set(ref(bystander.db, `${base(roomId)}/state/turn`), next);
+    await update(ref(bystander.db), withShot);
+  });
+});
+
+describe("what the rules refuse that fair play would", () => {
+  const shotOf = (turn: RawTurn, over: Record<string, unknown> = {}) => ({ team: "red", kicker: turn.kicker, keeper: turn.keeper, col: 0, row: 0, power: 60, dcol: 2, drow: 1, outcome: "goal", ...over });
+
+  it("a turn can't move on without its shot being recorded, which would erase a goal", async () => {
+    const { roomId, turn, kicker, keeper, bystander } = await started();
+    await kicker.client.shootoutKick(roomId, turn, { col: 0, row: 0, power: 60 });
+    await keeper.client.shootoutDive(roomId, turn, { col: 2, row: 1 });
+    const next = { n: turn.n + 1, k: turn.k + 1, kicker: turn.keeper, keeper: turn.kicker, at: serverTimestamp() };
+    for (const p of [bystander, kicker, keeper]) await expect(set(ref(p.db, `${base(roomId)}/state/turn`), next)).rejects.toThrow(denied);
+    // With the shot in the same update it goes through.
+    await update(ref(bystander.db), { [`${base(roomId)}/state/shots/0`]: shotOf(turn), [`${base(roomId)}/state/turn`]: next });
+    expect(shotsOf(await stateOf(kicker, roomId))).toHaveLength(1);
+  });
+
+  it("a turn can move on once its shot is already there", async () => {
+    const { roomId, turn, kicker, keeper, bystander } = await started();
+    await kicker.client.shootoutKick(roomId, turn, { col: 0, row: 0, power: 60 });
+    await keeper.client.shootoutDive(roomId, turn, { col: 2, row: 1 });
+    await set(ref(bystander.db, `${base(roomId)}/state/shots/0`), shotOf(turn));
+    await set(ref(bystander.db, `${base(roomId)}/state/turn`), { n: turn.n + 1, k: turn.k + 1, kicker: turn.keeper, keeper: turn.kicker, at: serverTimestamp() });
+  });
+
+  it("the next kicker and keeper are on different teams, whichever way the turn changes", async () => {
+    const { roomId, turn, kicker, keeper, bystander } = await started();
+    const sameTeam = { n: turn.n + 1, k: turn.k, kicker: kicker.uid, keeper: bystander.uid, at: serverTimestamp() };
+    // A skip, with everyone Offline here so the rules allow it, naming two of red.
+    await expect(set(ref(bystander.db, `${base(roomId)}/state/turn`), sameTeam)).rejects.toThrow(denied);
+    await kicker.client.shootoutKick(roomId, turn, { col: 0, row: 0, power: 60 });
+    await keeper.client.shootoutDive(roomId, turn, { col: 2, row: 1 });
+    const bad = { n: turn.n + 1, k: turn.k + 1, kicker: kicker.uid, keeper: bystander.uid, at: serverTimestamp() };
+    await expect(update(ref(bystander.db), { [`${base(roomId)}/state/shots/0`]: shotOf(turn), [`${base(roomId)}/state/turn`]: bad })).rejects.toThrow(denied);
+    expect(shotsOf(await stateOf(kicker, roomId))).toHaveLength(0);
+  });
+
+  it("a pick can't be marked as in without it", async () => {
+    const { roomId, turn, kicker, keeper } = await started();
+    await expect(set(ref(kicker.db, `${base(roomId)}/state/turn/kicked`), true)).rejects.toThrow(denied);
+    await expect(set(ref(keeper.db, `${base(roomId)}/state/turn/dived`), true)).rejects.toThrow(denied);
+    // Nor with a pick for another shot.
+    await expect(update(ref(kicker.db), kickPicks(roomId, turn, { k: 2 }))).rejects.toThrow(denied);
+    await expect(update(ref(keeper.db), divePicks(roomId, turn, { k: 2 }))).rejects.toThrow(denied);
+    await kicker.client.shootoutKick(roomId, turn, { col: 0, row: 0, power: 60 });
+    await keeper.client.shootoutDive(roomId, turn, { col: 1, row: 1 });
+    expect(await stateOf(kicker, roomId)).toMatchObject({ turn: { kicked: true, dived: true } });
+  });
+
+  it("each Member writes only their own team, whether there is a lobby, none, or the last match is over", async () => {
+    const { roomId, people } = await roomWith("alice", "bob");
+    const [alice, bob] = people;
+    const whole = (uid: string) => ({ phase: "lobby", teams: { [uid]: "red" } });
+    // No shootout yet.
+    await expect(set(ref(bob.db, `${base(roomId)}/state`), whole(alice.uid))).rejects.toThrow(denied);
+    await expect(update(ref(bob.db, `${base(roomId)}/state`), { [`teams/${alice.uid}`]: "red" })).rejects.toThrow(denied);
+    await alice.client.chooseShootoutTeam(roomId, "red");
+    await bob.client.chooseShootoutTeam(roomId, "blue");
+    await alice.client.startShootout(roomId, everyone);
+    await alice.client.endShootout(roomId, true);
+    // Over.
+    await expect(set(ref(bob.db, `${base(roomId)}/state`), whole(alice.uid))).rejects.toThrow(denied);
+    await expect(update(ref(bob.db, `${base(roomId)}/state`), { phase: "lobby", [`teams/${alice.uid}`]: "blue" })).rejects.toThrow(denied);
+    // Opening the lobby again is allowed and leaves everyone's team alone.
+    await bob.client.openShootoutLobby(roomId);
+    expect((await stateOf(alice, roomId)).teams).toEqual({ [alice.uid]: "red", [bob.uid]: "blue" });
+  });
+
+  it("play starts only with a first turn between a kicker and a keeper on different teams", async () => {
+    const { roomId, people } = await roomWith("alice", "bob", "cara");
+    const [alice, bob, cara] = people;
+    await alice.client.chooseShootoutTeam(roomId, "red");
+    await cara.client.chooseShootoutTeam(roomId, "red");
+    await bob.client.chooseShootoutTeam(roomId, "blue");
+    const turn = (kicker: string, keeper: string) => ({ n: 0, k: 0, kicker, keeper, at: serverTimestamp() });
+    const s = (t?: object) => ({ [`${base(roomId)}/state/phase`]: "play", ...(t ? { [`${base(roomId)}/state/turn`]: t } : {}) });
+    await expect(update(ref(alice.db), s())).rejects.toThrow(denied);
+    await expect(update(ref(alice.db), s(turn(alice.uid, cara.uid)))).rejects.toThrow(denied);
+    // A turn without going to play.
+    await expect(update(ref(alice.db), { [`${base(roomId)}/state/turn`]: turn(alice.uid, bob.uid) })).rejects.toThrow(denied);
+    await update(ref(alice.db), s(turn(alice.uid, bob.uid)));
   });
 });
 

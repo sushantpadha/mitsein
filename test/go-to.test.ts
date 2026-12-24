@@ -38,6 +38,17 @@ async function using(who: Person, roomId: string) {
 }
 
 describe("Using things", () => {
+  it("taking up the Football takes one tap and the next one kicks, with nothing popping up between", async () => {
+    const { roomId, alice } = await two();
+    await alice.client.startBreak(roomId);
+    const a = await using(alice, roomId);
+    await a.use("football");
+    expect(a.did).toEqual([]);
+    expect((await seen(alice, roomId, alice)).activity).toBe("football");
+    await a.use("football");
+    expect(a.did).toEqual(["kick"]);
+  });
+
   it("each Break Activity is seen by the other Member", async () => {
     const { roomId, alice, bob } = await two();
     await alice.client.startBreak(roomId);

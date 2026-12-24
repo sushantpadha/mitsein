@@ -25,7 +25,9 @@ export function shootoutClient(store: Store, uid: () => string) {
       const s = await read(roomId);
       if (s.phase === "lobby") return;
       if (s.phase === "play") throw new Error("a shootout is on");
-      await store.update({ [state(roomId)]: { phase: "lobby", ...(s.teams ? { teams: s.teams } : {}) }, [picks(roomId)]: null });
+      // The teams stay, as each Member's own entry; what the last match left is cleared.
+      const clear = s.phase === "over" ? { [`${state(roomId)}/shots`]: null, [`${state(roomId)}/turn`]: null, [`${state(roomId)}/abandoned`]: null } : {};
+      await store.update({ [`${state(roomId)}/phase`]: "lobby", ...clear, [picks(roomId)]: null });
     },
 
     /** Puts me on a team, or off with null, opening the lobby if need be. Only before the match starts. */
@@ -93,10 +95,19 @@ export function shootoutClient(store: Store, uid: () => string) {
         if (!t.dived) out[t.keeper] = true;
       }
       const stays = (u: string) => !!((t.kicked && u === t.kicker) || (t.dived && u === t.keeper));
-      const next = pickTurn(matchOf(s), (u) => (available(u) && !out[u]) || stays(u));
-      if (!next) return client.endShootout(roomId, true);
+      const m = matchOf(s);
+      // Replace those timed out where someone else can take over; with nobody to replace them, keep waiting for them.
+      const timedOut = [out, { ...t.out, ...(!t.kicked && out[t.kicker] ? { [t.kicker]: true as const } : {}) }, { ...t.out, ...(!t.dived && out[t.keeper] ? { [t.keeper]: true as const } : {}) }];
+      const options = timedOut.map((o) => ({ o, turn: pickTurn(m, (u) => (available(u) && !o[u]) || stays(u)) }));
+      const chosen = options.find((x) => x.turn);
+      if (!chosen) {
+        // Nobody left on a team ends it; someone merely slow, with no one to take their place, holds it up.
+        if (!pickTurn(m, (u) => available(u) || stays(u))) return client.endShootout(roomId, true);
+        return;
+      }
+      const next = chosen.turn!;
       const turn = turnOf({ kicker: t.kicked ? t.kicker : next.kicker, keeper: t.dived ? t.keeper : next.keeper }, t.n + 1, t.k, {
-        ...(Object.keys(out).length ? { out } : {}),
+        ...(Object.keys(chosen.o).length ? { out: chosen.o } : {}),
         ...(t.kicked ? { kicked: true as const } : {}),
         ...(t.dived ? { dived: true as const } : {}),
       });
