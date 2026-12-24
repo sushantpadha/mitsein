@@ -475,6 +475,8 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     store.set(TARGET_KEY, uid);
     const name = view.members.find((m) => m.uid === uid)?.name ?? "them";
     const menu = sendPanel(ctx);
+    // Kiss and Hug are in both groups, and the panel's own divider is hidden here.
+    menu.el.querySelector('[aria-label="Physical"]')?.before(h("p", { class: "muted" }, "Or walk over:"));
     const content = h("div", { class: "send-menu" }, menu.el);
     // A send that finishes there closes the menu; one that asks for more (a Dish, a Drink) keeps or replaces it.
     content.addEventListener("click", (e) => {

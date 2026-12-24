@@ -12,7 +12,7 @@ All notable changes to Mitsein are recorded here. The format follows [Keep a Cha
 - **Arcade:** Pool, a minigame for two teams on one table, from the Arcade's "Choose a minigame" list. Red and Blue take 5 shots each a round (a round ends sooner when a team clears the table, and a level round goes to one more shot each), best of 3 rounds, with the same lobby and winner screen as the shootout. Drag back from the white ball to aim and set the power, or use the arrow keys and Enter; a dotted guide line shows what the shot touches first. The shooter's screen works out the roll and every screen shows that result. It has no place in the Room yet. Sounds are in Effects.
 
 - **A bell in the top bar** lists the last 20 things sent to you this session (who, what, when), and any Action still waiting for your Reaction, with a React button. A dot on the bell shows something new and clears when you open it. In a Focus there is only the dot.
-- **Tap a friend's Character** to open the send menu on them, the same buttons as the Send tab. It starts no walk, works by keyboard and on a phone, and closes with Escape.
+- **Tap a friend's Character** to open the send menu on them, with everything the Send tab can send them. It starts no walk, works by keyboard and on a phone, and closes with Escape.
 
 ### Changed
 

@@ -1134,6 +1134,8 @@ html.page-hidden .wx-cloud { animation: none; }
 .send-menu .action-grid { gap: 2px; margin-bottom: 6px; }
 .send-menu .btn.action { padding: 3px 2px; gap: 1px; }
 .send-menu .row { gap: 4px; margin-bottom: 4px; }
-.send-menu .panel-section .row:not(:has(> :not(.btn.small, .label))):not(#x), .send-menu .panel-section .row:not(:has(> :not(.btn.small, .label))):has(> .label) { grid-template-columns: repeat(3, 1fr); }
+.send-menu .panel-section .row.row.row:not(:has(> :not(.btn.small, .label))) { grid-template-columns: repeat(3, 1fr); }
 .send-menu .row > .btn { min-width: 0; padding-inline: 2px; }
 .send-menu .muted { margin: 2px 0; }
+/* That one is about me, not them; the Send tab has it. */
+.send-menu [data-serve="self"] { display: none; }

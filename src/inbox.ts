@@ -79,6 +79,9 @@ export const sentAnnounce = sentSentence;
  */
 export function sentCard(items: readonly SentItem[], waiting: Bundle[], members: readonly MemberView[], now: number, onReact: (g: Bundle) => void) {
   const time = (at: number) => ago(Math.max(0, now - at)).replace(" ago", "");
+  // A waiting Action shows once, in its row with the button; once I react it moves to the list.
+  const held = new Set(waiting.flatMap((g) => g.ids));
+  const rest = items.filter((i) => !held.has(i.id));
   return h(
     "div",
     { class: "card sent" },
@@ -92,18 +95,20 @@ export function sentCard(items: readonly SentItem[], waiting: Bundle[], members:
               "div",
               { class: "sent-row", style: memberStyle(members, g.from) },
               h("span", { class: "sticker" }, actionIcon(g.kind)),
-              h("span", { class: "sent-what" }, what),
+              h("span", { class: "sent-what" }, `${what} · ${time(g.latestAt)}`),
               h("button", { class: "btn small", "data-bundle": g.ids[0], "aria-label": `React to ${what}`, onclick: () => onReact(g) }, "React"),
             );
           }),
         )
       : null,
-    items.length
+    rest.length
       ? h(
           "ul",
           { class: "inbox-list sent-list", "aria-label": "Sent to you this session" },
-          ...items.map((i) => h("li", { style: memberStyle(members, i.from) }, h("p", {}, actionArt[i.kind]?.icon ? h("span", { class: "sticker" }, actionIcon(i.kind)) : null, ` ${sentSentence(i)} · ${time(i.at)}`))),
+          ...rest.map((i) => h("li", { style: memberStyle(members, i.from) }, h("p", {}, actionArt[i.kind]?.icon ? h("span", { class: "sticker" }, actionIcon(i.kind)) : null, ` ${sentSentence(i)} · ${time(i.at)}`))),
         )
-      : h("p", { class: "muted" }, "Nothing sent to you yet this session."),
+      : waiting.length
+        ? null
+        : h("p", { class: "muted" }, "Nothing sent to you yet this session."),
   );
 }
