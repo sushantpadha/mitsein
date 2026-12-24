@@ -9,6 +9,7 @@ import { produce, stages, unknownItem } from "../content/crop-art";
 import { floorZ, ROOM_H, ROOM_W } from "../desk-layout";
 import { h, svg } from "../dom";
 import type { Season } from "../content/weather";
+import type { SoundId } from "../sound-policy";
 import type { MemberView, RoomView } from "../view-model";
 import { weatherSlot } from "../weather-view";
 import { register, type Pt, type SceneId } from "../layout-registry";
@@ -25,8 +26,8 @@ export interface GardenHandlers {
   use(id: `plot-${number}` | "pantry" | "mailbox" | "merchant" | "festival" | "pond" | "sign" | "campfire"): void;
   /** A lantern was pressed: whose wish it is. */
   lantern(uid: string): void;
-  /** Plays `uid`'s working motion toward `x` in `scene` once their Character has walked there, then calls `then`. */
-  chore(uid: string | undefined, scene: SceneId, x: number, then: () => void): void;
+  /** Plays `uid`'s working motion toward `x` in `scene` once their Character has walked there, then calls `then`; `sound` is heard with it. */
+  chore(uid: string | undefined, scene: SceneId, x: number, then: () => void, sound?: SoundId): void;
 }
 
 export interface Garden {
@@ -346,7 +347,7 @@ export function gardenScene(on: GardenHandlers): Garden {
         const art = p && (stages[p.kind as keyof typeof stages]?.[STAGES.indexOf(p.stage)] ?? unknownItem);
         el.querySelector(".plot-crop")!.replaceChildren(...(art ? [svg(art)] : []), ...(p?.stage === "ripe" ? [h("i", { class: "glint" }), h("i", { class: "glint" })] : []));
       });
-      if (last) for (const chore of choresBetween(last, view)) on.chore(chore.uid, "garden", PLOTS[chore.plot].x, () => effect(plots[chore.plot], chore));
+      if (last) for (const chore of choresBetween(last, view)) on.chore(chore.uid, "garden", PLOTS[chore.plot].x, () => effect(plots[chore.plot], chore), chore.kind);
       last = view;
       label(view);
     },

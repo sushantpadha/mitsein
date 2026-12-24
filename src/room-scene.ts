@@ -4,6 +4,8 @@
 // logical area scaled by a whole number. Elements are kept per Member and
 // updated in place, so animations survive the once-a-second refresh.
 // Stacking: what stands on the floor gets z-index from its feet's y (floorZ).
+import { cookSounds } from "./garden/chores";
+import type { SoundId } from "./sound-policy";
 import { deskParty } from "./birthday-view";
 import { deskDish, foodColor, plate } from "./dish-view";
 import { accessoryArt, actionArt, bases, blushSprite, deskProps, furniture, gifts, icons, motionArt, profileArt, profiles, sideAccessoryArt, spriteSize, gameBadges, xmasTree, type AccessoryPlace } from "./assets";
@@ -21,7 +23,7 @@ import { lightPhase } from "./lighting";
 import { applyLighting, memberColor, memberStyle } from "./theme";
 import { paintWeather, weatherSlot } from "./weather-view";
 import { drinkInfo, drinkName, drinkOf, type DrinkKind } from "./drinks";
-import { across, chosen, fillLegs, floorOf, frames, gestureCut, gestureReturn, gestureWalk, pace, walkUpMs, type From, type Leg } from "./physical-walk";
+import { across, chosen, fillLegs, floorOf, footfall, frames, gestureCut, gestureReturn, gestureWalk, pace, walkUpMs, type From, type Leg, type Surface } from "./physical-walk";
 import { FARM_GATE, GARDEN_GATE } from "./farm/layout";
 import { GARDEN_DOOR, ROOM_DOOR } from "./garden/layout";
 import type { SceneId } from "./layout-registry";
@@ -131,6 +133,10 @@ export interface SceneHandlers {
   onPour?(by: string, drink: Vessel): void;
   /** A Kiss or Hug has just ended, not cut short; the giver has yet to walk back. */
   onGestureEnd?(by: string, kind: "kiss" | "hug"): void;
+  /** Something in the scene on screen to be heard, as I see it happen. */
+  onHear?(sound: SoundId, by: string): void;
+  /** My Character's foot comes down, mid walk. */
+  onStep?(surface: Surface): void;
   /** Another scene came on screen. */
   onView?(scene: SceneId): void;
   /** My Character stopped at the coffee machine and needs the Drink choice; `cancel` sends it home. */
@@ -426,6 +432,8 @@ interface Parts {
   /** A running walk interval or trip pause timeout. */
   walk?: number;
   walking: boolean;
+  /** Frames walked without stopping, for the footsteps. */
+  stride: number;
   fading: boolean;
   mugAt?: number;
   bottleAt?: number;
@@ -596,12 +604,21 @@ export function createScene(handlers: SceneHandlers) {
       p.deskTop.setAttribute("aria-label", `${m.isMe ? "Your Desk" : `${m.name}'s Desk, select ${m.name}`}${name ? `, with: ${name}` : ""}`);
     }
   }
-  /** A working motion at a Plot or an animal, `x` across `scene`: once `uid`'s Character has walked there, it turns to it and stoops; then `then`. */
-  function chore(uid: string | undefined, scene: SceneId, x: number, then: () => void, tries = 0) {
+  /** Calls `then` once `uid`'s Character, if there is one, has stopped walking. */
+  function arrived(uid: string | undefined, then: (p: Parts | undefined) => void, tries = 0) {
     // After this update has set them walking.
     setTimeout(() => {
       const p = uid ? parts.get(uid) : undefined;
-      if (p && p.walk !== undefined && tries < 100) return void setTimeout(() => chore(uid, scene, x, then, tries + 1), 150);
+      if (p && p.walk !== undefined && tries < 100) return void setTimeout(() => arrived(uid, then, tries + 1), 150);
+      then(p);
+    });
+  }
+  /**
+   * A working motion at a Plot or an animal, `x` across `scene`: once `uid`'s Character has walked there, it turns to it and
+   * stoops; then `then`, and `sound` for whoever is looking at that scene.
+   */
+  function chore(uid: string | undefined, scene: SceneId, x: number, then: () => void, sound?: SoundId) {
+    arrived(uid, (p) => {
       // Only while that scene is on screen: a class left on a hidden Character would play when I next came out.
       if (p && p.scene === scene && shown() === scene) {
         const dx = x - (p.pos.x + 8);
@@ -610,6 +627,7 @@ export function createScene(handlers: SceneHandlers) {
         replay(p.sprite, "stooping");
       }
       then();
+      if (sound && shown() === scene) handlers.onHear?.(sound, uid ?? "");
     });
   }
   /** My uid, and the scene `?edit` holds on screen instead of my Character's. */
@@ -685,7 +703,7 @@ export function createScene(handlers: SceneHandlers) {
     p = {
       desk, sign, party, dish, deskTop, chair, character, sprite: h("span"), tag, badge, badgeKey: "", mug, bottle, bubbles, marshmallow, paws, held, carry,
       deskKey: "", spriteKey: "", bubbleKey: "", pose: "desk", face: "front", state: "", act: "", phys: false, pos: m.spot.atDesk,
-      walking: false, fading: false, seen: false, awayMs: 0, scene: "room", rod,
+      walking: false, stride: 0, fading: false, seen: false, awayMs: 0, scene: "room", rod,
     };
     character.dataset.in = bubbles.dataset.in = "room";
     character.prepend(p.sprite);
@@ -734,6 +752,8 @@ export function createScene(handlers: SceneHandlers) {
       p.walk = window.setTimeout(arrive, 400);
       return;
     }
+    // A walk that replaces one under way keeps its step.
+    if (!p.walking) p.stride = 0;
     p.walking = true;
     let i = 0;
     p.walk = window.setInterval(() => {
@@ -745,6 +765,8 @@ export function createScene(handlers: SceneHandlers) {
       }
       p.fading = !!f.fade;
       if (f.scene && f.scene !== p.scene) setScene(p, f.scene);
+      const step = footfall(p.stride++, p.pos, f, p.scene);
+      if (step && p === parts.get(mine)) handlers.onStep?.(step);
       put(p, f);
       paint(p);
     }, 60);
@@ -1340,6 +1362,8 @@ export function createScene(handlers: SceneHandlers) {
       parts.get(uid)?.ask?.home();
     },
     update(view: RoomView, selected: string | null, now: number) {
+      for (const { sound, by } of cookSounds(last, view))
+        arrived(by, (p) => p?.pose === "cook" && p.scene === "garden" && shown() === "garden" && handlers.onHear?.(sound, by));
       last = view;
       mine = view.members.find((m) => m.isMe)?.uid ?? "";
       el.setAttribute("aria-label", `${view.name} ${sceneNames[shown()]}`);
@@ -1665,8 +1689,8 @@ export function createScene(handlers: SceneHandlers) {
         set(recv, "blushing");
         // From where they touch: the giver's front edge, at mouth height.
         pop("heart", { x: spot.x - side * (kind === "hug" ? 6 : 7), y: spot.y + 7 }, "action", scene);
-        // Not for someone who opens the Room once it has ended.
-        if (now() - e.at < later + 6500) handlers.onGestureEnd?.(e.from, kind);
+        // Not for someone in another scene, or who opens the Room once it has ended.
+        if (shown() === scene && now() - e.at < later + 6500) handlers.onGestureEnd?.(e.from, kind);
       });
       step(later + 6500, finish);
     },

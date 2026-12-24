@@ -55,6 +55,20 @@ describe("The Farm's rules", () => {
     expect(await bob.client.collect(roomId, "cow-1", 0)).toBe("gone");
   });
 
+  it("feed once more after the time zone moves the day forward, and not again on the way back", async () => {
+    const { roomId, alice, bob } = await farm();
+    const [a, b] = [await carrot(alice, roomId, 0), await carrot(alice, roomId, 1)];
+    await alice.client.setTimeZone(roomId, "Etc/GMT+12");
+    expect(await alice.client.feed(roomId, "sheep-1", a)).toBe("fed");
+    // 26 hours ahead, so always a later day.
+    await bob.client.setTimeZone(roomId, "Pacific/Kiritimati");
+    await alice.see(roomId, (v) => v.tz === "Pacific/Kiritimati" && v.animals.some((x) => x.id === "sheep-1" && !x.fed));
+    expect(await alice.client.feed(roomId, "sheep-1", b)).toBe("fed");
+    await bob.client.setTimeZone(roomId, "Etc/GMT+12");
+    await alice.see(roomId, (v) => v.tz === "Etc/GMT+12" && v.animals.some((x) => x.id === "sheep-1" && x.fed));
+    expect(await bob.client.feed(roomId, "sheep-1", a)).toBe("done");
+  });
+
   it("two who collect or feed at once: one lands, the other is told", async () => {
     const { roomId, alice, bob } = await farm();
     const [a, b] = [await carrot(alice, roomId, 0), await carrot(alice, roomId, 1)];

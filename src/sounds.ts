@@ -2,7 +2,7 @@
 // Nothing here decides *whether* a sound plays: that is sound-policy.ts.
 import { now } from "./clock";
 import type { Weather } from "./content/weather";
-import { bedPlays, defaultSettings, groups, soundIds, soundPolicy, weatherSound, type SoundEvent, type SoundId, type SoundSettings } from "./sound-policy";
+import { bedPlays, defaultSettings, groups, musicState, soundIds, soundPolicy, weatherSound, type SoundEvent, type SoundId, type SoundSettings } from "./sound-policy";
 
 const KEY = "mitsein:sounds";
 
@@ -52,6 +52,8 @@ export const recipes: Record<SoundId, Recipe> = {
   chat: { tones: [note(1200, 0, 0.05, "sine", 0.4), note(1500, 0.06, 0.07, "sine", 0.3)] },
   join: { tones: [note(440, 0, 0.1, "triangle"), note(587, 0.1, 0.1, "triangle"), note(740, 0.2, 0.2, "triangle")] },
   leave: { tones: [note(740, 0, 0.1, "triangle"), note(587, 0.1, 0.1, "triangle"), note(440, 0.2, 0.25, "triangle")] },
+  // Low and short: it repeats for as long as I walk.
+  footsteps: { tones: [{ f: [170, 90], at: 0, dur: 0.05, gain: 0.14 }], noise: [{ at: 0, dur: 0.035, f: [650], gain: 0.12 }] },
   hop: { tones: [{ f: [320, 560], at: 0, dur: 0.07, type: "square", gain: 0.18 }] },
   bonk: { tones: [{ f: [220, 70], at: 0, dur: 0.18, type: "triangle", gain: 0.6 }], noise: [{ at: 0, dur: 0.06, f: [700], gain: 0.3 }] },
   pickup: { tones: [note(988, 0, 0.06, "square", 0.18), note(1319, 0.06, 0.12, "square", 0.18)] },
@@ -63,6 +65,12 @@ export const recipes: Record<SoundId, Recipe> = {
   // The notes wait for the splash to pass.
   catch: { tones: [note(659, 0.12, 0.1, "triangle", 0.55), note(880, 0.22, 0.1, "triangle", 0.55), note(1319, 0.32, 0.25, "triangle", 0.5)] },
   splash: { noise: [{ at: 0, dur: 0.18, f: [900, 2800], gain: 0.85 }, { at: 0.1, dur: 0.14, f: [2400, 1500], gain: 0.4 }], tones: [{ f: [500, 1100], at: 0, dur: 0.1, gain: 0.3 }] },
+  plant: { tones: [{ f: [200, 110], at: 0, dur: 0.1, gain: 0.55 }, { f: [260, 150], at: 0.13, dur: 0.08, gain: 0.35 }], noise: [{ at: 0, dur: 0.16, f: [600, 350], gain: 0.3 }] },
+  water: { noise: [{ at: 0, dur: 0.45, f: [3200, 2200], gain: 0.2 }], tones: [{ f: [700, 1100], at: 0.08, dur: 0.06, gain: 0.2 }, { f: [850, 1300], at: 0.22, dur: 0.06, gain: 0.2 }, { f: [650, 1000], at: 0.36, dur: 0.07, gain: 0.18 }] },
+  harvest: { noise: [{ at: 0, dur: 0.14, f: [1100, 2600], gain: 0.3 }], tones: [note(523, 0.1, 0.08, "triangle", 0.35), note(784, 0.18, 0.16, "triangle", 0.35)] },
+  drop: { tones: [{ f: [520, 160], at: 0, dur: 0.12, gain: 0.5 }, { f: [300, 600], at: 0.13, dur: 0.06, gain: 0.2 }], noise: [{ at: 0.02, dur: 0.12, f: [900], gain: 0.2 }] },
+  stir: { noise: [{ at: 0, dur: 0.3, f: [500, 1100], gain: 0.25 }, { at: 0.32, dur: 0.3, f: [1100, 500], gain: 0.25 }], tones: [{ f: [240, 320], at: 0.1, dur: 0.07, gain: 0.15 }, { f: [280, 380], at: 0.45, dur: 0.07, gain: 0.15 }] },
+  ready: { tones: [note(1047, 0, 0.1, "triangle", 0.3), note(1319, 0.12, 0.1, "triangle", 0.3), note(1568, 0.24, 0.35, "sine", 0.35)] },
   find: { tones: [note(784, 0, 0.09, "triangle", 0.3), note(1175, 0.09, 0.09, "triangle", 0.3), note(1568, 0.18, 0.09, "triangle", 0.3), note(2093, 0.27, 0.3, "sine", 0.25)] },
   // Only the preview button: the weather itself is a recorded loop (see bed).
   weather: { noise: [{ at: 0, dur: 0.9, f: [1600, 700], gain: 0.35 }] },
@@ -192,6 +200,35 @@ let radio: { track: number; at?: number } | null = null;
 /** The play/pause button: null until it is pressed, when the music looks after itself (see bedPlays). */
 let wanted: boolean | null = null;
 let musicEl: HTMLAudioElement | null = null;
+/** How the music's track is getting on (see musicState). */
+const music = { sounding: false, failed: false, blocked: false };
+function heard(next: Partial<typeof music>) {
+  const keys = Object.keys(next) as (keyof typeof music)[];
+  if (keys.every((k) => music[k] === next[k])) return;
+  Object.assign(music, next);
+  listeners.forEach((l) => l());
+}
+/** Drops a track that failed to load, so that the next bed() asks for it again. */
+function forgetFailure() {
+  if (!music.failed) return;
+  music.failed = false;
+  musicEl!.removeAttribute("src");
+  musicEl!.load();
+}
+function newMusic() {
+  const el = new Audio();
+  el.preload = "none";
+  el.addEventListener("ended", () => sounds.nextTrack());
+  // A new source drops the old one's queued events; the checks here catch any that are late anyway.
+  el.addEventListener("play", () => heard({ blocked: false }));
+  el.addEventListener("playing", () => !el.paused && el.readyState >= 3 && heard({ sounding: true, failed: false, blocked: false }));
+  const dry = () => el.readyState < 3 && heard({ sounding: false });
+  el.addEventListener("waiting", dry);
+  el.addEventListener("stalled", dry);
+  el.addEventListener("pause", () => el.paused && heard({ sounding: false }));
+  el.addEventListener("error", () => el.error && heard({ sounding: false, failed: true }));
+  return el;
+}
 let ambientEl: HTMLAudioElement | null = null;
 /** The weather outside, while its Room is on screen. */
 let outside: Weather | null = null;
@@ -218,24 +255,32 @@ function joinRadio() {
 
 function bed() {
   weatherBed();
-  const music = bedPlays("music", settings, focusing, !!radio, wanted);
+  const tune = bedPlays("music", settings, focusing, !!radio, wanted);
   const ambient = bedPlays("ambient", settings, focusing, false, wanted);
-  if (music) {
-    if (!musicEl) {
-      musicEl = new Audio();
-      musicEl.preload = "none";
-      musicEl.addEventListener("ended", () => sounds.nextTrack());
-    }
+  if (tune) {
+    musicEl ??= newMusic();
     const src = new URL(file(tracks[radio ? radio.track : track]), location.href).href;
     // The Radio loops its pick and joins it where the others are; my Focus music moves on.
     musicEl.loop = !!radio;
     if (musicEl.src !== src) {
       musicEl.src = src;
+      music.sounding = music.failed = false;
       musicEl.addEventListener("loadedmetadata", joinRadio, { once: true });
     }
     musicEl.volume = settings.volume;
-    if (musicEl.paused) (joinRadio(), void musicEl.play().catch(() => {})); // refused before a gesture: the next tick retries
-  } else musicEl?.pause();
+    // Refused before a gesture: the next tick retries. A failed load waits for a press.
+    if (musicEl.paused && !music.failed) {
+      joinRadio();
+      void musicEl.play().catch((e) => {
+        if (musicEl!.src !== src) return;
+        if (e?.name === "NotAllowedError") heard({ blocked: true });
+        else if (e?.name === "NotSupportedError") heard({ failed: true });
+      });
+    }
+  } else {
+    music.sounding = false;
+    musicEl?.pause();
+  }
   if (ambient) {
     if (!ambientEl) {
       ambientEl = new Audio();
@@ -275,10 +320,13 @@ export const sounds = {
   /** The Lofi track that plays, or would: the Radio's on a Radio Break, else my own. */
   track: () => radio?.track ?? track,
   playing: () => bedPlays("music", settings, focusing, !!radio, wanted),
+  state: () => musicState(sounds.playing(), music),
   /** The play button. Turns up whatever kept the music silent. Works at any time, for this device only. */
   play(next = track) {
     wanted = true;
     track = next;
+    music.blocked = false;
+    forgetFailure();
     if (!settings.groups.music || settings.volume <= 0)
       return sounds.set({ ...settings, volume: settings.volume || defaultSettings().volume, groups: { ...settings.groups, music: true } });
     bed();
@@ -294,6 +342,8 @@ export const sounds = {
   stop() {
     wanted = radio = outside = null;
     focusing = false;
+    music.blocked = false;
+    forgetFailure();
     bed();
   },
   loop: () => loop,

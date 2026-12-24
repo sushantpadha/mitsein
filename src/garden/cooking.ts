@@ -59,6 +59,9 @@ export function prune(chosen: Set<string>, items: { id: string }[], busy: boolea
   return gone.length > 0;
 }
 
+/** Whether something new went into the pot. */
+export const dropped = (was: Set<string>, now: Set<string>) => [...now].some((id) => !was.has(id));
+
 const slotName = (slot: Ingredient) => (slot === "any-fish" ? "Any fish" : slot === "any-flower" ? "Any flower" : (cropOf(slot)?.name ?? fishOf(slot)?.name ?? goodOf(slot)?.name ?? slot));
 /** What goes into `kind`, in words: "Carrot ×2, Sunflower". */
 export function goesIn(kind: DishKind): string {

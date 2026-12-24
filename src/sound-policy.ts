@@ -2,7 +2,7 @@
 import type { Weather } from "./content/weather";
 import type { Timer } from "./timers";
 
-export const soundIds = ["sip", "pour", "fill", "actionSent", "actionReceived", "reaction", "kiss", "hug", "kissEnd", "hugEnd", "kick", "block", "crash", "focusStart", "focusEnd", "breakStart", "breakEnd", "chat", "join", "leave", "hop", "bonk", "pickup", "revive", "cast", "bite", "reel", "slip", "catch", "splash", "find", "weather"] as const;
+export const soundIds = ["sip", "pour", "fill", "actionSent", "actionReceived", "reaction", "kiss", "hug", "kissEnd", "hugEnd", "kick", "block", "crash", "focusStart", "focusEnd", "breakStart", "breakEnd", "chat", "join", "leave", "footsteps", "hop", "bonk", "pickup", "revive", "cast", "bite", "reel", "slip", "catch", "splash", "plant", "water", "harvest", "drop", "stir", "ready", "find", "weather"] as const;
 export type SoundId = (typeof soundIds)[number];
 export const soundLabels: Record<SoundId, string> = {
   sip: "Sip",
@@ -25,6 +25,7 @@ export const soundLabels: Record<SoundId, string> = {
   chat: "New message",
   join: "Member joins",
   leave: "Member leaves",
+  footsteps: "Footsteps",
   hop: "Desk Hop: hop",
   bonk: "Desk Hop: knocked",
   pickup: "Desk Hop: pickup",
@@ -35,6 +36,12 @@ export const soundLabels: Record<SoundId, string> = {
   slip: "Fishing: a missed pull",
   catch: "Fishing: catch",
   splash: "Fishing: splash",
+  plant: "Garden: plant",
+  water: "Garden: water",
+  harvest: "Garden: harvest",
+  drop: "Cooking: into the pot",
+  stir: "Cooking: stir",
+  ready: "Cooking: Dish ready",
   find: "New in the Collection",
   weather: "Rain and wind outside",
 };
@@ -61,6 +68,14 @@ export const defaultSettings = (): SoundSettings => ({ volume: 0.3, groups: { ef
 export const bedPlays = (group: "music" | "ambient", s: SoundSettings, myFocus: boolean, radio = false, wanted: boolean | null = null) =>
   (group === "music" ? (wanted ?? (myFocus || radio)) : myFocus && wanted !== false) && s.groups[group] && s.volume > 0;
 
+export type MusicState = "off" | "loading" | "playing" | "failed";
+/**
+ * What the music button shows. `on` is bedPlays for music, `sounding` that the track is heard now, `failed` that it
+ * didn't load, and `blocked` that the browser wants a tap before it will play.
+ */
+export const musicState = (on: boolean, music: { sounding: boolean; failed: boolean; blocked: boolean }): MusicState =>
+  !on ? "off" : music.failed ? "failed" : music.sounding ? "playing" : music.blocked ? "off" : "loading";
+
 /** The weather you can hear, by its loop in public/audio; snow and the rest are silent. */
 const weatherLoops: Partial<Record<Weather, "rain" | "wind">> = { rain: "rain", wind: "wind" };
 /** How loud the weather is under the master volume. */
@@ -77,6 +92,8 @@ export function weatherSound(weather: Weather | null, s: SoundSettings, myFocus:
 export const OTHERS_GAIN = 0.5;
 /** How far a sound pans at the Room's edge. */
 export const MAX_PAN = 0.8;
+/** How much quieter a `soft` sound is: footsteps on the grass. */
+export const SOFT_GAIN = 0.5;
 
 export interface SoundEvent {
   sound: SoundId;
@@ -91,6 +108,8 @@ export interface SoundEvent {
   myFocus: boolean;
   /** The tab (or Pop out window) is showing. */
   visible: boolean;
+  /** Muffled: see SOFT_GAIN. */
+  soft?: boolean;
 }
 
 export interface Playback {
@@ -108,7 +127,7 @@ export function soundPolicy(e: SoundEvent, s: SoundSettings): Playback {
   // In a Focus, only my own timer ringing gets through.
   if (e.myFocus && !(mine && timerSounds.includes(e.sound))) return SILENT;
   const pan = mine ? 0 : Math.max(-1, Math.min(1, (e.at ?? 0.5) * 2 - 1)) * MAX_PAN;
-  return { play: true, volume: Math.min(1, s.volume) * (mine ? 1 : OTHERS_GAIN), pan };
+  return { play: true, volume: Math.min(1, s.volume) * (mine ? 1 : OTHERS_GAIN) * (e.soft ? SOFT_GAIN : 1), pan };
 }
 
 /** The sound for a Member's timer going from `prev` to `next` at `now`, if any. */

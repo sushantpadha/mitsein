@@ -72,7 +72,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
   let onScreen: RoomView | null = null;
   // Sounds. My own sips and refills from tapping my Mug or Bottle stay silent; the rest is told apart by what changed in the Room.
   const panel_ = { drinks: 0, drinkAt: 0, refillAt: 0 };
-  const hear = (sound: SoundId, by: string, viaMeTab = false) => {
+  const hear = (sound: SoundId, by: string, viaMeTab = false, soft = false) => {
     const m = view?.members.find((x) => x.uid === by);
     sounds.event({
       sound,
@@ -80,6 +80,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
       me: me.uid,
       at: m ? (m.where.at.x + 8) / ROOM_W : undefined,
       viaMeTab,
+      soft,
       myFocus: view?.members.find((x) => x.isMe)?.timer.phase === "focus",
       visible: !document.hidden || !!pip,
     });
@@ -395,6 +396,8 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     onPour: (by, vessel) => !closed && hear(vessel === "mug" ? "pour" : "fill", by),
     onSip: (drink) => !closed && (drink === "dish" ? client.bite(roomId) : client.sip(roomId, drink)).catch((e) => console.warn("Sip not saved:", e)),
     onGestureEnd: (by, kind) => !closed && hear(kind === "kiss" ? "kissEnd" : "hugEnd", by),
+    onHear: (sound, by) => !closed && hear(sound, by),
+    onStep: (surface) => !closed && hear("footsteps", me.uid, false, surface === "grass"),
     onServed: (by, to) => !closed && hear(to === me.uid ? "actionReceived" : "actionSent", by),
     onKick: (path) => client.kickFootball(roomId, path[path.length - 1].x, path[path.length - 1].y, path.slice(0, -1)).catch((e) => console.warn("Kick not sent:", e)),
     onBubble: (g) => {
@@ -516,7 +519,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     const ask = ++cookAsk;
     void import("./garden/cooking-ui").then((m) => {
       if (closed || ask !== cookAsk) return;
-      cooking ??= m.cookingUi({ roomId, popups, view: () => onScreen, walking: (uid) => scene.walking(uid) });
+      cooking ??= m.cookingUi({ roomId, popups, view: () => onScreen, walking: (uid) => scene.walking(uid), hear: (s) => !closed && hear(s, me.uid) });
       cooking.use();
     }, (e) => console.warn("Cooking didn't load:", e));
   }

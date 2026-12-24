@@ -7,8 +7,10 @@ All notable changes to Mitsein are recorded here. The format follows [Keep a Cha
 ### Added
 
 - A Kiss and a Hug each make a small sound when they end, for everyone who sees them (not when cut short). Each has its own switch in Settings, Sounds.
+- Sounds for planting, watering and harvesting, and for filling the pot, stirring and a finished Dish.
+- Quiet footsteps while your Character walks, softer on the grass of the Garden and the Farm (Settings, Sounds: "Footsteps").
 - Seasons and weather: each week is a new season and each day has its own weather, the same for everyone in the Room, shown through the window in every theme. Rain and wind can be heard outside your own Focus (Settings, Sounds, Advanced: "Rain and wind outside").
-- A Room now has a time zone for its dates: its creator's, or for an older Room that of the first Member to open it. Any Member can change it in Settings, which can change today's garden, visitors and festival. A watered Plot can be watered again if the day moves forward.
+- A Room now has a time zone for its dates: its creator's, or for an older Room that of the first Member to open it. Any Member can change it in Settings, which can change today's garden, visitors and festival. If the day moves forward, a watered Plot can be watered again and a fed animal fed again.
 - **Reset look** button in Settings, Appearance: back to the default font, size and panels.
 - Birthdays: set a day and month in Settings, which only Members of that Room can see. On the day, your Desk gets a cake and a banner. 29 February is celebrated on the 28th in other years.
 - Walking: with no timer or on a Break, tap the floor and your Character walks there, around the furniture. Everyone in the Room sees it. Starting or ending a timer, or going Away, sends it back.
@@ -27,7 +29,6 @@ All notable changes to Mitsein are recorded here. The format follows [Keep a Cha
 - Eight seasonal crops, two each season beside carrot, tomato and sunflower: strawberry and tulip in spring, corn and blueberry in summer, pumpkin and grapes in autumn, snowdrop and leek in winter. What is planted keeps growing when the season turns.
 - Cooking at the Campfire, on a Break: put two or three things from the Pantry in the pot, in any order, and get a Dish. Twelve recipes, and a Mystery Stew for any other mix. Recipes the Room has found are listed, with the ones you can make now marked; Dishes have their own part of the Collection. Others see you stirring.
 - Serve a Dish: carry one from the Pantry to someone's Desk (Send, "Serve"), whether they are Online, Away or Offline, or serve yourself. They eat it in three bites, on their own as they sit there or by tapping it, and a Desk takes the next one when it is gone.
-
 - The Farm: a third place to walk to, through a Gate in the Garden's fence (or "Go to: Farm"), with the Garden's season, weather and Lighting. Kiss, Hug, Fill, Serve and Follow work across the Room, the Garden and the Farm.
 - Seven animals at the Farm: the hens Pip, Dot and Maple, the cows Clover and Bramble, and the sheep Wisp and Fern. They amble about and come over to whoever walks up. Pet them or play with them as often as you like, whenever you can walk; everyone at the Farm sees it.
 - The animals grow with the whole Room's Focus time. A hen has an egg every 100 minutes, a cow milk every 200 and a sheep wool every 360. Feed each once a day from the Pantry to bring the next one 20 minutes closer, or 40 with its favourite. Only food that is safe for that animal is offered. Nothing is ever hungry, ill or lost, and what an animal has waits until someone collects it.
@@ -35,7 +36,7 @@ All notable changes to Mitsein are recorded here. The format follows [Keep a Cha
 - Three woollen Decorations. Each visit, the Merchant offers one the Room doesn't have yet for wool, beside the usual three offers.
 - The Collection has a Farm part for eggs, milk and wool.
 - How to use Mitsein: a **?** button in the Room. It starts with the little you need to hang out, then has a part for each side quest and minigame.
-- A play and pause button for the music, always in the corner of the Room, with or without a timer. It is for you alone. The Radio has it too, with the track list.
+- A play and pause button for the music, a treble clef, always in the corner of the Room, with or without a timer. It is struck through when off, pulses while a track loads, and says when one didn't load. It is for you alone. The Radio has it too, with the track list.
 - The side panel folds away: tap its arrow, or on a phone the open tab. On a phone it also makes room by itself while a popup or the fishing line is up, and comes back after.
 
 ### Changed

@@ -6,7 +6,7 @@ import { dishes, type Dish, type DishKind } from "../content/recipes";
 import { h, svg } from "../dom";
 import type { Popup, Popups } from "../popup";
 import type { RoomView } from "../view-model";
-import { cookable, goesIn, makeFrom, POT_MAX, POT_MIN, prune } from "./cooking";
+import { cookable, dropped, goesIn, makeFrom, POT_MAX, POT_MIN, prune } from "./cooking";
 import { namer } from "./names";
 import { itemList } from "./ui";
 
@@ -16,6 +16,7 @@ export interface CookingUiOptions {
   view(): RoomView | null;
   /** Whether a Member's Character is on its way somewhere. */
   walking(uid: string): boolean;
+  hear(sound: "drop" | "ready"): void;
 }
 export type CookingUi = ReturnType<typeof cookingUi>;
 
@@ -33,6 +34,12 @@ export function cookingUi(o: CookingUiOptions) {
   function pot() {
     const body = h("div", { class: "cooking", tabindex: -1, role: "group", "aria-label": "Cooking pot" });
     const chosen = new Set<string>();
+    let inPot = new Set<string>();
+    /** After I pick: hears what went in. */
+    const fill = () => {
+      if (dropped(inPot, chosen)) o.hear("drop");
+      inPot = new Set(chosen);
+    };
     let note = "", busy = false, shown = "";
     let made: { kind: DishKind; first: boolean } | undefined;
     const focus = (act: string | undefined) => ((act && body.querySelector<HTMLElement>(`[data-act="${act}"]:not(:disabled)`)) || body).focus({ preventScroll: true });
@@ -45,7 +52,7 @@ export function cookingUi(o: CookingUiOptions) {
       client.cook(o.roomId, [...chosen]).then(
         (r) => {
           busy = false;
-          if (r.result === "cooked") ((made = r), chosen.clear());
+          if (r.result === "cooked") ((made = r), chosen.clear(), body.isConnected && o.hear("ready"));
           else note = "Someone used that first. Nothing was cooked, and what's left is still in the Pantry.";
           draw(true);
           if (body.isConnected) focus(made ? "again" : "cook");
@@ -87,6 +94,7 @@ export function cookingUi(o: CookingUiOptions) {
         const pick = () => {
           chosen.clear();
           for (const x of from) chosen.add(x.id);
+          fill();
           note = "";
           draw(true);
           focus("cook");
@@ -106,7 +114,7 @@ export function cookingUi(o: CookingUiOptions) {
       // Picked, then used by someone else.
       if (prune(chosen, items, busy)) note ||= "Someone used something you had picked.";
       const picked = [...chosen].flatMap((id) => items.find((x) => x.id === id) ?? []);
-      const pick = { max: POT_MAX, chosen, onChange: () => ((note = ""), draw(true)) };
+      const pick = { max: POT_MAX, chosen, onChange: () => (fill(), (note = ""), draw(true)) };
       const go = button("cook", busy ? "Cooking…" : "Cook", "btn primary cook-go", cook);
       go.disabled = busy || picked.length < POT_MIN;
       return [

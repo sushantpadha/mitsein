@@ -176,6 +176,31 @@ describe("Feeding", () => {
     expect(await animal(alice, roomId, "hen-1")).toMatchObject({ left: 100, fed: true });
   });
 
+  it("follows a change of the Room's time zone: once more if the day moves forward, none on the way back, and growth stays", async () => {
+    const { roomId, alice, bob } = await two();
+    const [one, two_, three] = [await stock(alice, roomId, "carrot"), await stock(alice, roomId, "carrot"), await stock(alice, roomId, "carrot")];
+    await focus(alice, roomId, 50);
+    // 26 hours apart, so the second is always at least a day ahead.
+    const behind = "Etc/GMT+12", ahead = "Pacific/Kiritimati";
+    /** Alice changes the zone; what Bob's open screen then shows. */
+    const move = async (tz: string) => (await alice.client.setTimeZone(roomId, tz), (await bob.see(roomId, (v) => v.tz === tz, now)).animals.find((a) => a.id === "sheep-1")!);
+    await move(behind);
+    expect(await alice.client.feed(roomId, "sheep-1", one)).toBe("fed");
+    const { left } = await animal(bob, roomId, "sheep-1");
+    expect(await move(ahead)).toMatchObject({ fed: false, left });
+    expect(await bob.client.feed(roomId, "sheep-1", two_)).toBe("fed");
+    const after = (await animal(bob, roomId, "sheep-1")).left;
+    expect(after).toBeLessThan(left);
+    // Back a day: it stays fed until the Room's day passes the one it was fed on.
+    expect(await move(behind)).toMatchObject({ fed: true, left: after });
+    expect(await bob.client.feed(roomId, "sheep-1", three)).toBe("done");
+    expect(await move(ahead)).toMatchObject({ fed: true, left: after });
+    await move(behind);
+    advance(3 * DAY);
+    expect(await animal(bob, roomId, "sheep-1")).toMatchObject({ fed: false, left: after });
+    expect(await bob.client.feed(roomId, "sheep-1", three)).toBe("fed");
+  });
+
   it("takes nothing that isn't good for it", async () => {
     const { roomId, alice } = await two();
     for (const [id, kind, more] of [["cow-1", "leek"], ["hen-1", "tulip"], ["sheep-1", "snowdrop"], ["sheep-1", "corn"], ["cow-1", "carrot", { size: 8 }]] as [AnimalId, string, object?][]) {
