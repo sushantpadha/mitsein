@@ -14,8 +14,10 @@ import { FARM_GATE_PORCH, STANDS } from "../farm/layout";
 import { GARDEN_DOOR_SPOT, MAILBOX_SPOT, MERCHANT_SPOT, plotSpot, PLOTS } from "../garden/layout";
 import { memoryServer } from "../memory-store";
 import { roomClient, type Character, type Presence, type RoomTheme } from "../room-client";
+import type { RawTurn } from "../shootout/play";
 import type { BreakActivity } from "../timers";
 import type { ForcedFish } from "../garden/fishing-ui";
+import { playOut, redScores } from "../shootout/sim";
 
 /** Marks sandbox code, so `scripts/doctor.sh` can check it isn't in a production build. */
 export const SANDBOX_MARKER = "mitsein-sandbox";
@@ -411,6 +413,18 @@ async function onBreak({ roomId, people: { alice, bob } }: Stage, activity: Brea
 }
 
 const ARCADE_GAME = ['.tab[data-tab="timer"]', '[data-go="arcade"]'];
+
+const SHOOTOUT_GO = ['.tab[data-tab="timer"]', '[data-go="shootout"]'];
+
+/** Everyone on a Break at the Football, and the teams picked. */
+async function shootoutTeams({ roomId, people }: Stage, red: Name[], blue: Name[]) {
+  for (const p of Object.values(people)) {
+    await p.client.startBreak(roomId);
+    await p.client.setBreakActivity(roomId, "football");
+  }
+  for (const [team, names] of [["red", red], ["blue", blue]] as const) for (const n of names) await people[n].client.chooseShootoutTeam(roomId, team);
+}
+const allHere = () => true;
 
 const HUG = ['[aria-label="Physical"] [data-kind="hug"]'];
 
@@ -851,6 +865,40 @@ export const scenes: Scene[] = [
     build: (s) => onBreak(s, "fish"),
     clicks: [".fishing-panel"],
     fire: { kind: "pike" },
+  },
+  { name: "shootout-lobby", title: "Penalty shootout: the lobby, Red and Blue with one watching", people: ["alice", "bob", "cara", "dev"], build: (s) => shootoutTeams(s, ["alice", "cara"], ["bob"]), clicks: SHOOTOUT_GO },
+  {
+    name: "shootout-kick",
+    title: "Penalty shootout: your kick, aim picked and the power meter running",
+    people: ["alice", "bob", "cara"],
+    async build(s) {
+      await shootoutTeams(s, ["alice", "cara"], ["bob"]);
+      await s.people.alice.client.startShootout(s.roomId, allHere);
+    },
+    clicks: [...SHOOTOUT_GO, '[aria-label="high middle"]'],
+  },
+  {
+    name: "shootout-keeper",
+    title: "Penalty shootout: the keeper's pick, the kick already in but hidden",
+    people: ["bob", "alice", "cara"],
+    async build(s) {
+      await shootoutTeams(s, ["alice", "cara"], ["bob"]);
+      await s.people.alice.client.startShootout(s.roomId, allHere);
+      const turn = (await s.people.alice.store.get(`shootout/${s.roomId}/state/turn`)) as RawTurn;
+      await s.people[turn.kicker === s.people.alice.uid ? "alice" : "cara"].client.shootoutKick(s.roomId, turn, { col: 2, row: 1, power: 60 });
+    },
+    clicks: [...SHOOTOUT_GO, '[aria-label="low left"]'],
+  },
+  {
+    name: "shootout-winner",
+    title: "Penalty shootout: the winner screen, Red over Blue",
+    people: ["alice", "bob", "cara"],
+    async build(s) {
+      await shootoutTeams(s, ["alice", "cara"], ["bob"]);
+      await s.people.alice.client.startShootout(s.roomId, allHere);
+      await playOut(Object.values(s.people), s.roomId, allHere, redScores);
+    },
+    clicks: SHOOTOUT_GO,
   },
   { name: "guide", title: "The guide (detached modal)", people: ["alice", "bob"], clicks: ['[aria-label="How to use Mitsein"]', ".popup-modal"] },
   { name: "panel-folded", title: "The panel folded away", people: ["alice", "bob"], clicks: [".tab.fold"] },

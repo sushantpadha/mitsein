@@ -62,7 +62,7 @@ describe("What is allowed when", () => {
 
   it("puts each thing in its row", () => {
     expect(Object.fromEntries(goTo.map((g) => [g.id, g.when]))).toEqual({
-      couch: "break", football: "break", radio: "always", arcade: "break", refill: "always", water: "always", desk: "walk", book: "walk", stand: "walk", door: "walk", gate: "walk",
+      couch: "break", football: "break", shootout: "break", radio: "always", arcade: "break", refill: "always", water: "always", desk: "walk", book: "walk", stand: "walk", door: "walk", gate: "walk",
       ...Object.fromEntries(animals.map((a) => [`animal-${a.id}`, "walk"])),
       decorate: "walk",
       // The Garden's: listed only out there, but for the Pond.

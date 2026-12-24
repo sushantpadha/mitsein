@@ -1,7 +1,7 @@
 // Pure: which sound plays, how loud and where, from the event and my settings.
 import type { Timer } from "./timers";
 
-export const soundIds = ["sip", "eat", "pour", "fill", "actionSent", "actionReceived", "reaction", "kiss", "hug", "kissEnd", "hugEnd", "kick", "block", "crash", "focusStart", "focusEnd", "breakStart", "breakEnd", "chat", "join", "leave", "footsteps", "hop", "bonk", "pickup", "revive", "cast", "bite", "reel", "slip", "catch", "splash", "plant", "water", "harvest", "drop", "stir", "ready", "hen", "cow", "sheep", "ball", "henEat", "cowEat", "sheepEat", "egg", "milk", "wool", "farmCalls", "find"] as const;
+export const soundIds = ["sip", "eat", "pour", "fill", "actionSent", "actionReceived", "reaction", "kiss", "hug", "kissEnd", "hugEnd", "kick", "whistle", "goal", "save", "miss", "cheer", "block", "crash", "focusStart", "focusEnd", "breakStart", "breakEnd", "chat", "join", "leave", "footsteps", "hop", "bonk", "pickup", "revive", "cast", "bite", "reel", "slip", "catch", "splash", "plant", "water", "harvest", "drop", "stir", "ready", "hen", "cow", "sheep", "ball", "henEat", "cowEat", "sheepEat", "egg", "milk", "wool", "farmCalls", "find"] as const;
 export type SoundId = (typeof soundIds)[number];
 export const soundLabels: Record<SoundId, string> = {
   sip: "Sip",
@@ -16,6 +16,11 @@ export const soundLabels: Record<SoundId, string> = {
   kissEnd: "Kiss: end",
   hugEnd: "Hug: end",
   kick: "Football kick",
+  whistle: "Shootout: whistle",
+  goal: "Shootout: goal",
+  save: "Shootout: save",
+  miss: "Shootout: over the bar",
+  cheer: "Shootout: full time",
   block: "Tower block pulled",
   crash: "Tower falls",
   focusStart: "Focus start",
