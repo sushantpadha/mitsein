@@ -53,3 +53,11 @@ export function rotate(roster: string[], available: (uid: string) => boolean, hi
   const away = (u: string) => (roster.indexOf(u) - last - 1 + roster.length) % roster.length;
   return open.filter((u) => count(u) === fewest).sort((a, b) => away(a) - away(b))[0];
 }
+
+/**
+ * What a screen does when the shot log goes from the `shown` shots it has played out to `count`: "play" the newest one,
+ * or "drop" the replay under way because the log got shorter (a rematch clears it, and so does a refused shot). The
+ * screen must then take `count` as shown: keeping the old match's count made every shot of a rematch jump to its end.
+ */
+export const shotNews = (shown: number | undefined, count: number): "play" | "drop" | null =>
+  shown === undefined || count === shown ? null : count > shown ? "play" : "drop";

@@ -9,7 +9,7 @@
 // players, then pull back and let go.", and "Goal!" over the pitch.
 import { h } from "../dom";
 import type { SoundId } from "../sound-policy";
-import { teamName, type Available, type Team } from "../team-match";
+import { shotNews, teamName, type Available, type Team } from "../team-match";
 import { endButton, teamLobby, teamOver, teamTag } from "../team-match-ui";
 import type { RoomView } from "../view-model";
 import { aimToward, BALL, dirOf, FRAME_EVERY, GY0, GY1, numberOf, PLAYERS, pullLength, radiusOf, inside, roll, strengthOfPull, teamOfId, TUNING, type Aim, type Body, type Rolled } from "./physics";
@@ -572,11 +572,10 @@ export function flickScreen(o: { me: string; actions: FlickActions }): FlickScre
     available = a;
     fv = flickView(s, o.me);
     const shots = shotsOf(s);
-    if (shown === undefined) shown = shots.length;
-    else if (shots.length > shown) {
-      shown = shots.length;
-      if (fv.last && fv.lastBefore) play(fv.last, fv.lastBefore);
-    }
+    const news = shotNews(shown, shots.length);
+    shown = shots.length;
+    if (news === "drop") (cancelAnimationFrame(raf), (reveal = null));
+    else if (news === "play" && fv.last && fv.lastBefore) play(fv.last, fv.lastBefore);
     if (phase !== undefined && phase !== fv.phase) {
       if (fv.phase === "play" && phase === "lobby") actions.hear("whistle", o.me);
       if (fv.phase === "over" && phase === "play" && !fv.abandoned) setTimeout(() => actions.hear("cheer", o.me), calm() ? 0 : 1200);

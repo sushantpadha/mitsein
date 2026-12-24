@@ -9,7 +9,7 @@
 // and "Hold to power up, let go to shoot" on the slider.
 import { h } from "../dom";
 import type { SoundId } from "../sound-policy";
-import { teamName, type Available, type Team } from "../team-match";
+import { shotNews, teamName, type Available, type Team } from "../team-match";
 import { endButton, teamLobby, teamOver } from "../team-match-ui";
 import type { RoomView } from "../view-model";
 import { aimToward, ballsOf, dirOf, FRAME_EVERY, placeCue, POCKETS, roll, sweepPower, TUNING, type Aim, type Ball, type Group, type Rolled } from "./physics";
@@ -481,11 +481,10 @@ export function poolScreen(o: { me: string; actions: PoolActions }): PoolScreen 
     available = a;
     pv = poolView(s, o.me);
     const shots = shotsOf(s);
-    if (shown === undefined) shown = shots.length;
-    else if (shots.length > shown) {
-      shown = shots.length;
-      if (pv.last && pv.lastBefore) play(pv.last, pv.lastBefore);
-    }
+    const news = shotNews(shown, shots.length);
+    shown = shots.length;
+    if (news === "drop") (cancelAnimationFrame(raf), (reveal = null));
+    else if (news === "play" && pv.last && pv.lastBefore) play(pv.last, pv.lastBefore);
     if (phase !== undefined && phase !== pv.phase) {
       if (pv.phase === "play" && phase === "lobby") actions.hear("whistle", o.me);
       if (pv.phase === "over" && phase === "play" && !pv.abandoned) setTimeout(() => actions.hear("cheer", o.me), calm() ? 0 : 1200);

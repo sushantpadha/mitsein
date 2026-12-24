@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canStart, isAvailable, OFFLINE_GRACE_MS, rosters, rotate, type Team } from "../src/team-match";
+import { canStart, isAvailable, OFFLINE_GRACE_MS, rosters, rotate, shotNews, type Team } from "../src/team-match";
 
 const lobby = (red: string[], blue: string[]) => ({ ...Object.fromEntries(red.map((u) => [u, "red" as Team])), ...Object.fromEntries(blue.map((u) => [u, "blue" as Team])) });
 
@@ -46,5 +46,17 @@ describe("who is here", () => {
     expect(isAvailable(here("offline", "none", 1000), 1001 + OFFLINE_GRACE_MS)).toBe(false);
     expect(isAvailable(here("online", "focus"), 0)).toBe(false);
     expect(isAvailable(undefined, 0)).toBe(false);
+  });
+});
+
+describe("playing out the shot log", () => {
+  it("plays each new shot, and those of a rematch too, but not what was there when the screen opened", () => {
+    let shown: number | undefined;
+    const news = [5, 6, 6, 0, 1, 2].map((count) => {
+      const n = shotNews(shown, count);
+      shown = count;
+      return n;
+    });
+    expect(news).toEqual([null, "play", null, "drop", "play", "play"]);
   });
 });
