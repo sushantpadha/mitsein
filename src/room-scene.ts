@@ -12,13 +12,12 @@ import { accessoryArt, actionArt, bases, blushSprite, deskProps, furniture, gift
 import { machinePlan, motions, nextMotion, TOP_UP_MS, WALK_STEP, type MachinePlan, type Motion } from "./motion";
 import {
   besideSpot, type Box, COUCH, DESK_H, DESK_W, footballFloor, iso, kickTarget, propPlaces, REFILL_CUP, REFILL_MACHINE, REFILL_SPOT, ROOM_H, ROOM_W, roll, route, ARCADE,
-  WALL, WATER_CUP, WATER_SPOT, WATER_STATION, characterZ, floorZ, footballZ, lowRoute, machineSpot, sweep, DESK_SIGN, FOCUS_PLANT, RADIO, BOOK, GIFTS, TALL_PLANT_LEFT, TALL_PLANT_RIGHT, XMAS_TREE,
+  WALL, WATER_CUP, WATER_SPOT, WATER_STATION, characterZ, floorZ, footballZ, lowRoute, machineSpot, sweep, DESK_SIGN, RADIO, BOOK, GIFTS, TALL_PLANT_LEFT, TALL_PLANT_RIGHT, XMAS_TREE,
 } from "./desk-layout";
 import { signText } from "./working-on";
 import { vivid } from "./things-look";
 import { h, svg } from "./dom";
 import { atArcade } from "./timers";
-import { plantLabel, plantStage } from "./focus-plant";
 import { radioFor, trackLabel } from "./radio";
 import { lightPhase } from "./lighting";
 import { applyLighting, memberColor, memberStyle } from "./theme";
@@ -510,9 +509,6 @@ export function createScene(handlers: SceneHandlers) {
   el.dataset.view = "room";
   const couch = named(usable(sprite(furniture.couch), "couch", "Couch", use("couch")), "couch");
   place(couch, COUCH.x, COUCH.y, COUCH.feet);
-  // The Focus Plant: its sprite changes with the Room's total Focus (see update).
-  let plantKey = -1;
-  const focusPlant = named(h("span", { class: "focus-plant", role: "img" }), "focus plant");
   let theme: RoomTheme = "lofi";
   let bgEls = backdrops[theme]();
   el.append(
@@ -522,7 +518,6 @@ export function createScene(handlers: SceneHandlers) {
     couch,
     ball,
     arcade,
-    focusPlant,
     radio,
     book,
     door,
@@ -1594,16 +1589,6 @@ export function createScene(handlers: SceneHandlers) {
         ballAt = { x: f.x, y: f.y };
       }
       ball.setAttribute("aria-label", myKickable() ? "Football. Kick it" : "Football");
-      const stage = plantStage(view.focusTotal);
-      if (stage !== plantKey) {
-        plantKey = stage;
-        const art = furniture.focusPlant[stage];
-        const { w, h: hh } = spriteSize(art);
-        focusPlant.replaceChildren(svg(art));
-        place(focusPlant, Math.round(FOCUS_PLANT.x - w / 2), FOCUS_PLANT.y - hh, floorZ(FOCUS_PLANT.y));
-      }
-      focusPlant.setAttribute("aria-label", plantLabel(view.focusTotal));
-      focusPlant.title = plantLabel(view.focusTotal);
       // The radio bobs while anyone listens; its label says what I hear, or how to tune in.
       const me = view.members.find((m) => m.isMe);
       const hearing = me && radioFor(me, view.radio);

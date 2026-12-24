@@ -92,7 +92,7 @@ describe("Scenery has a thin, grey outline", () => {
   });
 
   it("the Room's, the Garden's and the Farm's objects that can't be used are scenery", () => {
-    for (const markup of [furniture.tallPlant, ...furniture.focusPlant, xmasTree, gifts, houseWindow, haystack, trough, weathercock, pumpkin, ...Object.values(garlands), ...Object.values(ornaments)])
+    for (const markup of [furniture.tallPlant, xmasTree, gifts, houseWindow, haystack, trough, weathercock, pumpkin, ...Object.values(garlands), ...Object.values(ornaments)])
       expect(markup).toContain('data-edge="thin"');
   });
 });

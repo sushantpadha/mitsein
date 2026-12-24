@@ -6,7 +6,7 @@ import { h, svg } from "./dom";
 import { LEDGES, ROOM_BUNTING } from "./garden/layout";
 import type { RoomView } from "./view-model";
 
-/** Lengths of bunting, from the Door to the Focus Plant. */
+/** Lengths of bunting along the back wall. */
 const LENGTHS = 8;
 
 export function festivalRoom() {

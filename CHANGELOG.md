@@ -14,6 +14,10 @@ All notable changes to Mitsein are recorded here. The format follows [Keep a Cha
 
 - **Farm:** Pet shows a paw stroking the animal's head. Play throws a ball that the animal fetches and brings back, the same on every screen. Pet and Play wait until it is back.
 
+### Removed
+
+- The Focus Plant on the shelf by the window. Crops and animals still grow with the Room's Focus time.
+
 ## [v0.2.0] - 2026-12-24
 
 The Room opens up: you can walk around it, out to a Garden, and on to a Farm.

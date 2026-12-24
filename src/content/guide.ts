@@ -42,7 +42,7 @@ export const quests: Topic[] = [
       "Set your own Focus and Break lengths in Timer. Joining someone shares their end time.",
       "\"Working on\" puts a short line on your chip and a sign on your Desk.",
       "Follow (tap a friend, then Send) joins their Focus and Breaks and goes where they go.",
-      "This week, in Timer, adds up the time you focused together. The plant by the window grows with everyone's Focus, and so do the crops in the Garden.",
+      "This week, in Timer, adds up the time you focused together. Crops in the Garden grow with everyone's Focus.",
       "In a Focus you can still refill, sip, play music and chat. Walking and games wait for the Break.",
     ],
   },

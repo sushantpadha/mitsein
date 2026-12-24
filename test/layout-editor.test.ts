@@ -51,7 +51,6 @@ const DEFAULTS = {
   FLOOR_EDGE: { side: 1, underDesks: -2, bottom: 2 },
   KICK: { x: 65, y: 32 },
   DESK_SIGN: { x: 35, y: -5 },
-  FOCUS_PLANT: { x: 141, y: 30 },
   REACH: 22,
   RADIO: { x: 130, y: 138 },
   ARCADE: { x: 26, y: 137 },
@@ -140,9 +139,9 @@ describe("copy block by value type", () => {
     expect(changed({ KICK: { x: 70, y: 30 } })).toContain("export const KICK = { x: 70, y: 30 };");
   });
   it("writes points as the code declares them", () => {
-    const t = changed({ RADIO: { x: 100, y: 130 }, FOCUS_PLANT: { x: 140, y: 31 }, TALL_PLANT_RIGHT: { x: 160, y: 140 }, STAND_LEFT: { x: -23, y: -2 } });
+    const t = changed({ RADIO: { x: 100, y: 130 }, WATER_STATION: { x: 162, y: 47 }, TALL_PLANT_RIGHT: { x: 160, y: 140 }, STAND_LEFT: { x: -23, y: -2 } });
     expect(t).toContain("export const RADIO: Pt = { x: 100, y: 130 };");
-    expect(t).toContain("export const FOCUS_PLANT = { x: 140, y: 31 };");
+    expect(t).toContain("export const WATER_STATION = { x: 162, y: 47 };");
     expect(t).toContain("export const TALL_PLANT_RIGHT: Pt = { x: ROOM_W - 16, y: ROOM_H - 4 };");
     expect(t).toContain("export const STAND_LEFT: Pt = { x: -23, y: -2 };");
     expect(t).not.toContain("COUCH_BLOCK");
