@@ -53,7 +53,7 @@ export const quests: Topic[] = [
     points: [
       "Smiles, Hearts and Marshmallows fly across the Room. For a Kiss, a Hug or a refill your Character walks over.",
       "Tap your Mug or Water Bottle to sip. Tap the coffee machine or the water station to refill: your Character gets the drink from your Desk first.",
-      "Tap a friend's Character to open a menu of what you can send. The side panel folds away meanwhile. The bell at the top lists the last 20 things sent to you this session and what waits for your Reaction; a dot means something new, and a Focus gets only the dot.",
+      "Tap a friend's Character to open a menu of what you can send. The side panel folds away meanwhile. The bell at the top lists the last 20 things sent to you this session and what waits for your Reaction; it turns gold and counts what is new, and a Focus gets only a red dot.",
       "Anything sent while you were away waits for you, and you can react to it.",
       "Chat has a private tab for each pair, and a group once there are three of you.",
     ],

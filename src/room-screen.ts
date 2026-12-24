@@ -21,7 +21,7 @@ import { timerSound, type SoundId } from "./sound-policy";
 import type { Timer } from "./timers";
 import { sounds } from "./sounds";
 import { actionsPanel, mePanel, sendPanel, timerPanel, timerText, type Panel } from "./panels";
-import { actionArt, gameBadges } from "./assets";
+import { actionArt, gameBadges, icons } from "./assets";
 import { chatPanel } from "./chat-panel";
 import { towerRoom, type TowerRoom } from "./tower-room";
 import { openGameFrame, type GameFrame } from "./game-frame";
@@ -242,10 +242,10 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
   // The ⚙ sheet: everything set once (You, Sounds, Character, Room), out of the way of the panels.
   const gear = h("button", { class: "btn small", "aria-label": "Settings", "aria-haspopup": "dialog", onclick: () => openSheet() }, "⚙");
   const help = h("button", { class: "btn small", "aria-label": "How to use Mitsein", title: "How to use Mitsein", "aria-haspopup": "dialog", onclick: () => openGuide() }, "?");
-  // The bell: what was sent to me this session, and the dot for what I haven't seen. Nothing here pops up by itself.
+  // The bell: what was sent to me this session. Gold with a count for what I haven't seen, or with a bare dot in a Focus. Nothing here pops up by itself.
   const sent = sentLog();
   const bellDot = h("span", { class: "dot", "aria-hidden": "true" });
-  const bell = h("button", { class: "btn small bell", "aria-label": "Sent to you", title: "Sent to you", "aria-haspopup": "dialog", onclick: () => openBell() }, "🔔", bellDot);
+  const bell = h("button", { class: "btn small bell", "aria-label": "Sent to you", title: "Sent to you", "aria-haspopup": "dialog", onclick: () => openBell() }, svg(icons.bell), svg(icons.bellNew), bellDot);
   /** Tells a screen reader of an arrival; never in a Focus. */
   const sentSays = h("div", { class: "sr-only", role: "status", "aria-live": "polite" });
   function openGuide() {
@@ -445,6 +445,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
   function drawBell() {
     const n = sent.unread();
     bell.classList.toggle("unread", n > 0);
+    bellDot.textContent = n && view?.members.find((m) => m.isMe)?.timer.phase !== "focus" ? String(n) : "";
     bell.setAttribute("aria-label", n ? `Sent to you, ${n} new` : "Sent to you");
     if (!bellPop || !view) return;
     const waiting = view.members.find((m) => m.isMe)?.pending ?? [];

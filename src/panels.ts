@@ -421,8 +421,10 @@ export function sendPanel(ctx: RoomContext): Panel {
   );
   const physRow = h("div", { class: "row", role: "group", "aria-label": "Physical" }, ...physButtons, serve.button);
   const followBtn = h("button", { class: "btn small follow", onclick: () => ctx.follow?.(ctx.following?.() === to ? null : to) });
+  const el = section("Send", heading, h("div", { class: "action-grid" }, ...buttons), h("hr", { class: "divider" }), physRow, ...serve.els, h("div", { class: "row" }, followBtn, serve.self));
+  el.classList.add("send-panel");
   return {
-    el: section("Send", heading, h("div", { class: "action-grid" }, ...buttons), h("hr", { class: "divider" }), physRow, ...serve.els, h("div", { class: "row" }, followBtn, serve.self)),
+    el,
     update(view) {
       to = ctx.target();
       sameDrink = view.members.find((m) => m.uid === to)?.mug.drink ?? "coffee";

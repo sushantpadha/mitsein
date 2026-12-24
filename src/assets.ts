@@ -641,7 +641,12 @@ export const motionArt = {
   ],
 };
 
+const bell = ["................", ".......oo.......", "......oyyo......", ".....oyyyyo.....", "....oywyyyyo....", "....oywyyyyo....", "....oywyyyyo....", "....oyyyyyyo....", "...oywyyyyyYo...", "...oyyyyyyyYo...", "..oyyyyyyyyYYo..", ".oYYYYYYYYYYYYo.", ".oooooooooooooo.", "......oYYo......", ".......oo.......", "................"];
+
 export const icons = {
+  // The top bar's bell, 16x16: dull with nothing new, gold with something.
+  bell: pix(bell, { y: "#a39c93", Y: "#7d766e", w: "#bdb6ac" }),
+  bellNew: pix(bell, { y: "#ffd34d", Y: "#e0a92a" }),
   // The music button's beamed eighth notes, 12x15, and what is drawn over them on the same grid: a strike for off,
   // three dots for loading, a "!" for a track that didn't load.
   notes: pix(["........bbbb", ".....bbbbbbb", "...bbbbbbbbb", "...bbbbbb..b", "...bbb.....b", "...b.......b", "...b.......b", "...b.......b", "...b.......b", "...b.......b", ".bbb.....bbb", "bbbb....bbbb", "bbbb....bbbb", ".bb......bb.", "............"]),
