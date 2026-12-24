@@ -104,6 +104,7 @@ function load(): SoundSettings {
     const s = JSON.parse(localStorage.getItem(KEY) ?? "null");
     if (!s || typeof s !== "object") return d;
     return {
+      ambience: (s.ambience ?? s.groups?.ambient) !== false,
       volume: typeof s.volume === "number" ? Math.max(0, Math.min(1, s.volume)) : d.volume,
       groups: { ...d.groups, ...Object.fromEntries(groups.filter((g) => typeof s.groups?.[g] === "boolean").map((g) => [g, s.groups[g]])) },
       off: Array.isArray(s.off) ? s.off.filter((x: unknown) => soundIds.includes(x as SoundId)) : [],
@@ -270,7 +271,46 @@ function bed() {
   }
 }
 
+function ambience(name: string) {
+  const c = context();
+  if (!c || c.state !== "running" || settings.ambience === false || !settings.volume || document.hidden) return;
+  const abort = new AbortController();
+  const gain = c.createGain();
+  gain.gain.value = settings.volume;
+  gain.connect(c.destination);
+  let source: AudioBufferSourceNode | undefined;
+  const stop = () => {
+    if (abort.signal.aborted) return;
+    abort.abort();
+    listeners.delete(adjust);
+    document.removeEventListener("visibilitychange", stop);
+    source?.stop();
+    gain.disconnect();
+  };
+  const adjust = () => {
+    if (settings.ambience === false || !settings.volume) stop();
+    else gain.gain.value = settings.volume;
+  };
+  listeners.add(adjust);
+  document.addEventListener("visibilitychange", stop);
+  void fetch(file(name), { signal: abort.signal })
+    .then(r => r.arrayBuffer()).then(bytes => c.decodeAudioData(bytes))
+    .then(buffer => {
+      if (abort.signal.aborted) return;
+      source = c.createBufferSource();
+      source.buffer = buffer;
+      source.connect(gain);
+      source.onended = stop;
+      source.start();
+    }).catch(e => {
+      if (!abort.signal.aborted) console.warn("Ambience unavailable", e);
+      stop();
+    });
+  return stop;
+}
+
 export const sounds = {
+  ambience,
   unlock,
   /** Tell the audio whether I am in a Focus; called every tick. */
   focus(on: boolean) {

@@ -167,7 +167,7 @@ export interface RawHop {
 
 /** Everything a Member's client streams about one Room. */
 /** The Room's backdrop: Lofi night (the default), the Punder Meowfflin office, Cold Christmas or Beach. */
-export type RoomTheme = "lofi" | "office" | "christmas" | "beach";
+export type RoomTheme = "lofi" | "office" | "christmas" | "beach" | "rooftop";
 
 export interface RoomState {
   /** Which Room; the client sets it, and the weather is seeded by it. */

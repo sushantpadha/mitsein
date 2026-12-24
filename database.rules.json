@@ -121,7 +121,7 @@
             ".validate": "newData.isString() && newData.val().matches(/^[A-Za-z0-9_+-]+(\\/[A-Za-z0-9_+-]+)*$/) && newData.val().length <= 64"
           },
           "theme": {
-            ".validate": "newData.val() == 'lofi' || newData.val() == 'office' || newData.val() == 'christmas' || newData.val() == 'beach'"
+            ".validate": "newData.val() == 'lofi' || newData.val() == 'office' || newData.val() == 'christmas' || newData.val() == 'beach' || newData.val() == 'rooftop'"
           },
           "jamLink": {
             ".validate": "newData.isString() && newData.val().matches(/^https:\\/\\/[^ ]+$/) && newData.val().length <= 500"

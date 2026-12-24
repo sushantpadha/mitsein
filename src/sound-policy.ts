@@ -71,6 +71,7 @@ export type SoundGroup = (typeof groups)[number];
 export const groupOf = (_: SoundId): SoundGroup => "effects";
 
 export interface SoundSettings {
+  ambience?: boolean;
   /** Master volume, 0..1. */
   volume: number;
   groups: Record<SoundGroup, boolean>;

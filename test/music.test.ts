@@ -183,12 +183,12 @@ describe("the music's state", () => {
 });
 
 describe("saved settings", () => {
-  it("keep volume, switches and switched-off effects, and drop ambient and weather", async () => {
+  it("keep the former ambient mute and drop the retired weather effect", async () => {
     vi.resetModules();
     const saved = { volume: 0.7, groups: { effects: false, music: true, ambient: false }, off: ["sip", "weather", "nope"] };
     vi.stubGlobal("localStorage", { getItem: () => JSON.stringify(saved), setItem: () => {} });
     const { sounds: fresh } = await import("../src/sounds");
-    expect(fresh.settings()).toEqual({ volume: 0.7, groups: { effects: false, music: true }, off: ["sip"] });
+    expect(fresh.settings()).toEqual({ ambience: false, volume: 0.7, groups: { effects: false, music: true }, off: ["sip"] });
     vi.unstubAllGlobals();
   });
 });

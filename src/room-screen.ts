@@ -421,6 +421,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     onPour: (by, vessel) => !closed && hear(vessel === "mug" ? "pour" : "fill", by),
     onSip: (drink) => !closed && (drink === "dish" ? client.bite(roomId) : client.sip(roomId, drink)).catch((e) => console.warn("Sip not saved:", e)),
     onGestureEnd: (by, kind) => !closed && hear(kind === "kiss" ? "kissEnd" : "hugEnd", by),
+    onAmbience: sounds.ambience,
     onHear: (sound, by, pitch) => !closed && hear(sound, by, false, false, pitch),
     onStep: (surface) => !closed && hear("footsteps", me.uid, false, surface === "grass"),
     onServed: (by, to) => !closed && hear(to === me.uid ? "actionReceived" : "actionSent", by),

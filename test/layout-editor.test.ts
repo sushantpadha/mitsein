@@ -85,6 +85,7 @@ const DEFAULTS = {
   LANTERNS_1: { x: 52, y: 6 }, LANTERNS_2: { x: 70, y: 13 }, LANTERNS_3: { x: 108, y: 5 }, LANTERNS_4: { x: 124, y: 13 }, LANTERNS_5: { x: 140, y: 4 }, LANTERNS_6: { x: 158, y: 12 }, LANTERNS_7: { x: 82, y: 2 }, LANTERNS_8: { x: 46, y: 14 },
   BUNTING_1: { x: 46, y: 25 }, BUNTING_2: { x: 101, y: 25 }, FESTIVAL_SIDES_1: { x: 44, y: 142 }, FESTIVAL_SIDES_2: { x: 93, y: 142 },
   LEDGES_LOFI_1: { x: 61, y: 32 }, LEDGES_LOFI_2: { x: 115, y: 32 }, LEDGES_OFFICE_1: { x: 62, y: 33 }, LEDGES_OFFICE_2: { x: 114, y: 33 },
+  LEDGES_ROOFTOP_1: { x: 65, y: 32 }, LEDGES_ROOFTOP_2: { x: 112, y: 32 },
   LEDGES_CHRISTMAS_1: { x: 61, y: 32 }, LEDGES_CHRISTMAS_2: { x: 115, y: 32 }, LEDGES_BEACH_1: { x: 60, y: 46 }, LEDGES_BEACH_2: { x: 116, y: 46 }, TREE: { x: 163, y: 46 }, BUSH: { x: 167, y: 140 },
   // The Gate and the Farm (src/farm/layout.ts).
   GARDEN_GATE: { x: 107, y: 40 }, GARDEN_GATE_SPOT: { x: 99, y: 30 }, GARDEN_GATE_PORCH: { x: 99, y: 38 }, PATH_5: { x: 101, y: 39, w: 12, h: 13 },

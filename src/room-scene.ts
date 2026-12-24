@@ -22,6 +22,7 @@ import { h, svg } from "./dom";
 import { atArcade } from "./timers";
 import { radioFor, trackLabel } from "./radio";
 import { lightPhase } from "./lighting";
+import { rooftop, rooftopVisits } from "./rooftop";
 import { applyLighting, memberColor, memberStyle } from "./theme";
 import { paintWeather, weatherSlot } from "./weather-view";
 import { drinkInfo, drinkOf, type DrinkKind } from "./drinks";
@@ -137,6 +138,7 @@ export interface SceneHandlers {
   /** A Kiss or Hug has just ended, not cut short; the giver has yet to walk back. */
   onGestureEnd?(by: string, kind: "kiss" | "hug"): void;
   /** Something in the scene on screen to be heard, as I see it happen. */
+  onAmbience?(name: string): (() => void) | undefined;
   onHear?(sound: SoundId, by: string, pitch?: number): void;
   /** My Character's foot comes down, mid walk. */
   onStep?(surface: Surface): void;
@@ -355,6 +357,7 @@ const backdrops: Record<RoomTheme, () => HTMLElement[]> = {
     named(stand(xmasTree, XMAS_TREE.x, XMAS_TREE.y), "christmas tree"),
     named(stand(gifts, GIFTS.x, GIFTS.y), "gifts"),
   ],
+  rooftop: () => [rooftop(), ...plants()],
   beach: () => [...beach(), ...plants()],
 };
 
@@ -520,6 +523,7 @@ export function createScene(handlers: SceneHandlers) {
   const couch = named(usable(sprite(furniture.couch), "couch", "Couch", use("couch")), "couch");
   place(couch, COUCH.x, COUCH.y, COUCH.feet);
   let theme: RoomTheme = "lofi";
+  let stopVisits: (() => void) | undefined;
   let bgEls = backdrops[theme]();
   el.append(
     ...bgEls,
@@ -652,6 +656,8 @@ export function createScene(handlers: SceneHandlers) {
     if (was === scene) return;
     const focus = el.ownerDocument.activeElement as HTMLElement | null;
     el.dataset.view = scene;
+    stopVisits?.();
+    stopVisits = theme === "rooftop" && scene === "room" ? rooftopVisits(bgEls[0], handlers.onAmbience) : undefined;
     el.querySelector(".floor-mark")?.remove();
     handlers.onView?.(scene);
     if (focus && el.contains(focus) && !focus.getClientRects().length) el.querySelector<HTMLElement>(`[data-thing="${wayOut(scene, was).thing}"]`)!.focus({ preventScroll: true });
@@ -1409,6 +1415,8 @@ export function createScene(handlers: SceneHandlers) {
         bgEls = backdrops[theme]();
         el.prepend(...bgEls);
         el.dataset.theme = theme;
+        stopVisits?.();
+        stopVisits = theme === "rooftop" && shown() === "room" ? rooftopVisits(bgEls[0], handlers.onAmbience) : undefined;
       }
       garden?.update(view);
       farm?.update(view);
@@ -1606,6 +1614,7 @@ export function createScene(handlers: SceneHandlers) {
     },
     /** Stops listening for the glow switch; the scene is going. */
     dispose() {
+      stopVisits?.();
       stopGlow();
       copies.stop();
     },

@@ -128,7 +128,7 @@ function roomSettings(ctx: RoomContext): Panel {
   const jam = h("input", { class: "input", type: "url", placeholder: "https:// link for a shared jam", maxLength: 500, "aria-label": "Jam link" });
   const jamHost = h("span", { class: "muted" });
   const joinJam = h("a", { class: "btn small", target: "_blank", rel: "noopener noreferrer", hidden: true }, "Join jam");
-  const themes = ([["lofi", "Lofi night"], ["office", "Punder Meowfflin"], ["christmas", "Christmas"], ["beach", "Beach"]] as const).map(
+  const themes = ([["lofi", "Lofi night"], ["office", "Punder Meowfflin"], ["christmas", "Christmas"], ["beach", "Beach"], ["rooftop", "Rooftop"]] as const).map(
     ([t, label]) => [t, h("button", { class: "btn small choice", onclick: () => client.setTheme(ctx.roomId, t).catch((e) => console.warn("Theme not set:", e)) }, label)] as const,
   );
   const zone = h("select", { class: "input", "aria-label": "Time zone" });
@@ -248,6 +248,10 @@ function soundsSection(): Panel {
   const groupBtns = groups.map((g) =>
     h("button", { class: "btn small", "data-group": g, onclick: () => sounds.set({ ...sounds.settings(), groups: { ...sounds.settings().groups, [g]: !sounds.settings().groups[g] } }) }, groupLabel[g]),
   );
+  const ambience = h("button", { class: "btn small", onclick: () => {
+    const s = sounds.settings();
+    sounds.set({ ...s, ambience: s.ambience === false });
+  } }, "Ambience");
   const effects = soundIds.map((id) => ({
     id,
     toggle: h(
@@ -269,6 +273,7 @@ function soundsSection(): Panel {
     const s = sounds.settings();
     next.title = `Now: ${sounds.trackName()}`;
     volume.value = String(Math.round(s.volume * 100));
+    ambience.setAttribute("aria-pressed", String(s.ambience !== false));
     for (const b of groupBtns) b.setAttribute("aria-pressed", String(s.groups[b.dataset.group as SoundGroup]));
     for (const e of effects) e.toggle.setAttribute("aria-pressed", String(!s.off.includes(e.id)));
   };
@@ -278,7 +283,7 @@ function soundsSection(): Panel {
   const el = section(
       "Sounds",
       h("div", { class: "row" }, h("span", { class: "label" }, "Volume"), volume),
-      h("div", { class: "row", role: "group", "aria-label": "Sound groups" }, ...groupBtns),
+      h("div", { class: "row", role: "group", "aria-label": "Sound groups" }, ...groupBtns, ambience),
       h("div", { class: "row" }, next, h("span", { class: "muted" }, "The music plays by itself during your Focus. Play or pause any time with the button on the Room.")),
       h("details", { class: "advanced" }, h("summary", {}, "Advanced: each effect"), h("div", { class: "sound-list" }, ...effects.map((e) => h("div", { class: "sound-row" }, e.toggle, e.play)))),
   );

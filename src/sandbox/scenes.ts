@@ -566,6 +566,13 @@ export const scenes: Scene[] = [
   { name: "tour-basics-alone", title: "The basics, from the first step (alone)", people: ["alice"], tour: true, clicks: [HELP, TOUR(basics.title)] },
   { name: "tour-breaks", title: "A feature's walkthrough: Breaks and minigames", people: ["alice", "bob"], tour: true, clicks: [HELP, TOUR("Breaks and minigames")], build: (s) => onBreak(s, "couch") },
   {
+    name: "rooftop", title: "Rooftop at dusk", people: ["alice", "bob"], at: "2026-03-04T18:30:00",
+    async build({ roomId, people: { alice } }) {
+      await alice.client.setTheme(roomId, "rooftop");
+      await alice.client.startFocus(roomId);
+    },
+  },
+  {
     name: "working",
     title: "Two people working",
     people: ["alice", "bob"],
