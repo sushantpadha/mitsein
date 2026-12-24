@@ -37,6 +37,7 @@ import { floorTaps } from "./floor-tap";
 import { thingUser } from "./use-things";
 import { allThings, type GoId, type Thing, type ThingId } from "./things";
 import { wayOut } from "./ways";
+import { createTour, localKeys, pointAt } from "./tour";
 
 export const shareLink = (joinKey: string) => `${location.origin}${location.pathname}#/j/${joinKey}`;
 
@@ -239,7 +240,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     void import("./guide-ui").then(
       (m) => {
         if (closed) return;
-        const content = m.guide();
+        const content = m.guide((title) => (popups.close(), void tour.start(title)));
         popups.modal({ title: "How to use Mitsein", content, focus: content });
       },
       (e) => console.warn("The guide didn't load:", e),
@@ -728,6 +729,24 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
   drawFold();
   const popups = createPopups(screen, { scene: scene.el, area: stage, onopen: (open) => ((popped = open), crowd()), home: () => tabButtons.find((b) => b.dataset.tab === tab) ?? gear });
 
+  // The first-time welcome and the walkthroughs: only they know when one is due (src/tour.ts).
+  const tour = createTour({
+    uid: me.uid,
+    popups,
+    storage: { get: store.get, set: store.set, keys: localKeys },
+    joinedAt: () => state?.room?.members?.[me.uid]?.joinedAt,
+    now: client.now,
+    calm: () => !popups.busy() && sheet.hidden && !tower && !hopLauncher.isOpen() && !shootout.isOpen() && !stage.querySelector(".game-frame, .fishing-panel") && !screen.querySelector(":scope > .fishing-panel"),
+    here: () => {
+      const m = view?.members.find((x) => x.isMe);
+      return view && m && { scene: scene.shown(), phase: m.timer.phase, activity: m.timer.phase === "break" ? m.activity : undefined, others: view.members.length - 1, merchant: view.merchant.here, festival: !!view.festival, found: Object.keys(view.found).length > 0 };
+    },
+    alone: () => !view?.members.some((m) => !m.isMe),
+    target: (id) =>
+      pointAt(scene.el, scene.shown(), { "tab-timer": tabButtons[1], "tab-send": tabButtons[0], strip: stripEl, music, help, gear }, id),
+    closed: () => closed,
+  });
+
   function selectTab(t: Tab) {
     tab = t;
     store.set(TAB_KEY, t);
@@ -819,6 +838,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     void client.backfillFinds(roomId, view.pantry, view.found);
     // A bubble follows a Character that has moved.
     popups.place();
+    tour.see();
     const inv = JSON.stringify(view.invitations.map((i) => i.host));
     if (inv !== bannerKey) {
       bannerKey = inv;
