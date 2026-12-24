@@ -12,7 +12,7 @@ import type { SoundId } from "../sound-policy";
 import { teamName, type Available, type Team } from "../team-match";
 import { endButton, teamLobby, teamOver, teamTag } from "../team-match-ui";
 import type { RoomView } from "../view-model";
-import { aimToward, BALL, dirOf, FRAME_EVERY, GY0, GY1, numberOf, PLAYERS, pullLength, radiusOf, roll, strengthOfPull, teamOfId, TUNING, type Aim, type Body, type Rolled } from "./physics";
+import { aimToward, BALL, dirOf, FRAME_EVERY, GY0, GY1, numberOf, PLAYERS, pullLength, radiusOf, inside, roll, strengthOfPull, teamOfId, TUNING, type Aim, type Body, type Rolled } from "./physics";
 import { flickView, shotsOf, type FlickView, type RawFlick, type RawShot } from "./play";
 import "./flick.css";
 
@@ -56,12 +56,6 @@ const hash = (x: number, y: number) => {
   return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
 };
 
-/** The pitch's outline as a distance: negative inside, positive outside, in px from the playfield's corner. */
-function outside(x: number, y: number): number {
-  // The corners are alike, so the nearest one is enough.
-  const c = TUNING.cut, cx = Math.min(x, P.w - x), cy = Math.min(y, P.h - y);
-  return Math.max(-x, x - P.w, -y, y - P.h, (c.x * c.y - cx * c.y - cy * c.x) / Math.hypot(c.x, c.y));
-}
 const inNet = (x: number, y: number) => y > GY0 && y < GY1 && (x < 0 ? x > -TUNING.goal.depth : x > P.w && x < P.w + TUNING.goal.depth);
 
 export function flickScreen(o: { me: string; actions: FlickActions }): FlickScreen {
@@ -151,7 +145,7 @@ export function flickScreen(o: { me: string; actions: FlickActions }): FlickScre
     for (let py = 0; py < H; py++) {
       for (let px = 0; px < W; px++) {
         const x = px + 0.5 - MX, y = py + 0.5 - MY;
-        const v = outside(x, y);
+        const v = -inside(x, y);
         let col: string;
         if (v <= 0) {
           col = Math.floor(x / 20) % 2 ? "#4aa864" : "#3f9a58";
@@ -171,7 +165,7 @@ export function flickScreen(o: { me: string; actions: FlickActions }): FlickScre
     // Markings: the halfway line, the centre circle and spot, and each goal's boxes.
     c.fillStyle = "rgba(244,241,232,0.85)";
     const line = (x: number, y: number, w: number, hh: number) => c.fillRect(MX + x, MY + y, w, hh);
-    line(P.w / 2 - 0.5, 0, 1, P.h);
+    line(P.w / 2 - 0.5, TUNING.bulge.depth, 1, P.h - 2 * TUNING.bulge.depth);
     for (let a = 0; a < 360; a += 2) c.fillRect(Math.round(MX + P.w / 2 + Math.cos((a * Math.PI) / 180) * 20), Math.round(MY + P.h / 2 + Math.sin((a * Math.PI) / 180) * 20), 1, 1);
     c.fillRect(MX + P.w / 2 - 1, MY + P.h / 2 - 1, 2, 2);
     for (const side of [0, 1]) {

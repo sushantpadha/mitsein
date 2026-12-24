@@ -426,7 +426,7 @@ const football: Demo = {
   still: 2.6,
   build() {
     const man = (team: string) => h("i", { class: `demo-man ${team}` });
-    const me = man("red"), others = [["red", 14, 28], ["red", 40, 13], ["blue", 112, 34], ["blue", 86, 44], ["blue", 70, 14]].map(([team, x, y]) => ({ el: man(team as string), x: x as number, y: y as number }));
+    const me = man("red"), others = [["red", 14, 28], ["red", 40, 13], ["blue", 112, 34], ["blue", 86, 44], ["blue", 97, 26]].map(([team, x, y]) => ({ el: man(team as string), x: x as number, y: y as number }));
     const ball = h("i", { class: "demo-football" }), pull = h("i", { class: "demo-pull" }), tip = h("i", { class: "demo-tip" }), cheer = h("b", { class: "demo-goal" }, "GOAL!");
     // In line: my player, the ball, the side it comes off, and the goal.
     const M = [34, 43], B = [54, 30], S = [91, 5.5], G = [128, 30], A = Math.atan2(S[1] - B[1], S[0] - B[0]);

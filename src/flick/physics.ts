@@ -4,7 +4,8 @@
 // can't split the screens. Positions are in pitch px from the playfield's top-left corner. Every number the human tunes
 // by playing is in `TUNING`.
 //
-// The pitch is a rectangle with its four corners cut off at 45 degrees, so a ball can be banked off a corner. A goal sits
+// The pitch is a rectangle with its four corners cut off and a bulge pushing in from the middle of each long side, so a
+// ball can be banked off them but seldom straight in. A goal sits
 // in the middle of each short side (left is Red's, right is Blue's) with a net behind it. Players can't enter a goal; the
 // ball can. Ids: 0 is the ball, 1 to 3 Red's players, 4 to 6 Blue's.
 import type { Team } from "../team-match";
@@ -17,6 +18,11 @@ export const TUNING = {
    * driven along the side comes back up the pitch, where a 45 degree corner would drop it across the goal's mouth.
    */
   cut: { x: 24, y: 42 },
+  /**
+   * The bulge in the middle of each long side: how far it reaches in, and half its width at the side and at its tip. It
+   * stands in the way of a ball banked toward the far goal from a team's own half.
+   */
+  bulge: { depth: 34, base: 20, tip: 9 },
   /** The goal's mouth, and how deep its net is behind the line (px). */
   goal: { w: 32, depth: 12 },
   /** The net slopes down toward its back (px/s^2), so a ball over the line but not yet fully in rolls in rather than hanging on the line. */
@@ -93,7 +99,7 @@ export const teamOfId = (id: number): Team | null => (id >= 1 && id <= 3 ? "red"
 export const numberOf = (id: number) => ((id - 1) % 3) + 1;
 export const radiusOf = (id: number) => (id === BALL ? TUNING.ball.r : TUNING.player.r);
 
-const { pitch: P, cut: C, goal: G } = TUNING;
+const { pitch: P, cut: C, bulge: U, goal: G } = TUNING;
 /** The goal's mouth on the goal line: from `GY0` to `GY1`. */
 export const GY0 = (P.h - G.w) / 2;
 export const GY1 = (P.h + G.w) / 2;
@@ -105,18 +111,32 @@ interface Seg {
   by: number;
 }
 const seg = (ax: number, ay: number, bx: number, by: number): Seg => ({ ax, ay, bx, by });
-/** The pitch's outline, but for the goal mouths: every body bounces off these. */
+/** The outline as a polygon, clockwise from the top left. The goal mouths are part of its two short sides. */
+export const OUTLINE: [number, number][] = [
+  [C.x, 0], [P.w / 2 - U.base, 0], [P.w / 2 - U.tip, U.depth], [P.w / 2 + U.tip, U.depth], [P.w / 2 + U.base, 0], [P.w - C.x, 0],
+  [P.w, C.y], [P.w, P.h - C.y],
+  [P.w - C.x, P.h], [P.w / 2 + U.base, P.h], [P.w / 2 + U.tip, P.h - U.depth], [P.w / 2 - U.tip, P.h - U.depth], [P.w / 2 - U.base, P.h], [C.x, P.h],
+  [0, P.h - C.y], [0, C.y],
+];
+const SIDES: Seg[] = OUTLINE.map(([x, y], i) => seg(x, y, ...OUTLINE[(i + 1) % OUTLINE.length]));
+/** How far a point is inside the outline (px); negative outside it. */
+export function inside(x: number, y: number): number {
+  let near = Infinity, within = false;
+  for (const s of SIDES) {
+    const dx = s.bx - s.ax, dy = s.by - s.ay;
+    const t = Math.min(1, Math.max(0, ((x - s.ax) * dx + (y - s.ay) * dy) / (dx * dx + dy * dy)));
+    near = Math.min(near, Math.hypot(x - s.ax - dx * t, y - s.ay - dy * t));
+    if (s.ay > y !== s.by > y && x < s.ax + (dx * (y - s.ay)) / dy) within = !within;
+  }
+  return within ? near : -near;
+}
+/** The outline, but for the goal mouths: every body bounces off these. */
 const WALLS: Seg[] = [
-  seg(C.x, 0, P.w - C.x, 0),
-  seg(P.w - C.x, 0, P.w, C.y),
+  ...SIDES.filter((s) => s.ax !== s.bx),
   seg(P.w, C.y, P.w, GY0),
   seg(P.w, GY1, P.w, P.h - C.y),
-  seg(P.w, P.h - C.y, P.w - C.x, P.h),
-  seg(P.w - C.x, P.h, C.x, P.h),
-  seg(C.x, P.h, 0, P.h - C.y),
   seg(0, P.h - C.y, 0, GY1),
   seg(0, GY0, 0, C.y),
-  seg(0, C.y, C.x, 0),
 ];
 /** The goal lines: they stop a player but not the ball. */
 const MOUTHS: Seg[] = [seg(0, GY0, 0, GY1), seg(P.w, GY0, P.w, GY1)];
@@ -130,8 +150,6 @@ const NETS: Seg[] = [
   seg(P.w + G.depth, GY1, P.w, GY1),
 ];
 export const wallsFor = (id: number): Seg[] => (id === BALL ? [...WALLS, ...NETS] : [...WALLS, ...MOUTHS]);
-/** The outline as a polygon, for drawing. */
-export const OUTLINE: [number, number][] = [[C.x, 0], [P.w - C.x, 0], [P.w, C.y], [P.w, P.h - C.y], [P.w - C.x, P.h], [C.x, P.h], [0, P.h - C.y], [0, C.y]];
 
 const round1 = (n: number) => Math.round(n * 10) / 10;
 export const angleOf = (ang: number) => (ang / 3600) * 2 * Math.PI;
