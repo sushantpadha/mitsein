@@ -41,7 +41,7 @@ type Pt = { x: number; y: number };
 
 export function characterSprite(c: Character | undefined) {
   const el = h("span", { class: "sprite character", style: { color: c?.tint ?? "#f2c48d" } });
-  const base = c?.base && c.base in bases ? c.base : "cat";
+  const base = c?.base && Object.hasOwn(bases, c.base) ? c.base : "cat";
   // One body group: the Base, blush and Accessories share every motion (see style.css `.body`).
   const body = h("span", { class: "body" });
   el.append(body);

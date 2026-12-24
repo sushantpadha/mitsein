@@ -24,6 +24,10 @@ All notable changes to Mitsein are recorded here. The format follows [Keep a Cha
 
 - **Farm:** Pet shows a paw stroking the animal's head. Play throws a ball that the animal fetches and brings back, the same on every screen. Pet and Play wait until it is back.
 
+### Fixed
+
+- A profile saved with an Accessory that doesn't exist can no longer stop the Room from drawing for everyone.
+
 ### Removed
 
 - The Focus Plant on the shelf by the window. Crops and animals still grow with the Room's Focus time.
