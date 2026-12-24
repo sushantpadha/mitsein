@@ -94,7 +94,7 @@ export const quests: Topic[] = [
     points: [
       "Press Cast and wait. When something bites, tap.",
       "The fish swims from side to side. Tap when it is over the net, the light patch. Each good tap pulls it in; the gold middle counts twice.",
-      "Three pulls land most fish, four a strong one. Miss three times and it gets away, but you lose nothing.",
+      "Three pulls land most fish, four a strong one. Time is short, and a miss costs some of it. If the fish gets away, you lose nothing.",
       `There are ${Object.keys(fish).length} kinds. Which ones bite depends on the season, the weather and the time of day.`,
       "Easy catch, in Settings, gives a wider net, slower fish and more time.",
     ],

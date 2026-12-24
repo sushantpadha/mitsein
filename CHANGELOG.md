@@ -4,59 +4,54 @@ All notable changes to Mitsein are recorded here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+## [v0.2.0] - TBD
+
+The Room opens up: you can walk around it, out to a Garden, and on to a Farm.
+
 ### Added
 
-- A Kiss and a Hug each make a small sound when they end, for everyone who sees them (not when cut short). Each has its own switch in Settings, Sounds.
-- Sounds for planting, watering and harvesting, and for filling the pot, stirring and a finished Dish.
-- Sounds at the Farm: a call from the hen, cow or sheep you pet (higher from the young), a bounce for the ball, each kind's own way of eating a snack, and one each for an egg, milk and wool. Now and then, while you look at the Farm, an animal calls on its own. Each has its own switch in Settings, Sounds.
-- Quiet footsteps while your Character walks, softer on the grass of the Garden and the Farm (Settings, Sounds: "Footsteps").
-- Seasons and weather: each week is a new season and each day has its own weather, the same for everyone in the Room, shown through the window in every theme. Rain and wind can be heard outside your own Focus (Settings, Sounds, Advanced: "Rain and wind outside").
-- A Room now has a time zone for its dates: its creator's, or for an older Room that of the first Member to open it. Any Member can change it in Settings, which can change today's garden, farm, visitors and festival. If the day moves forward, a watered Plot can be watered again and a fed animal fed again.
-- **Reset look** button in Settings, Appearance: back to the default font, size and panels.
-- Birthdays: set a day and month in Settings, which only Members of that Room can see. On the day, your Desk gets a cake and a banner. 29 February is celebrated on the 28th in other years.
-- Walking: with no timer or on a Break, tap the floor and your Character walks there, around the furniture. Everyone in the Room sees it. Starting or ending a timer, or going Away, sends it back.
-- Tap a thing to walk over and use it: the Couch, Football, Radio, Arcade, Refill Machine, Water Station or your own Desk. A tap close to one counts. With no timer, the Couch, Football and Arcade offer to start a Break there; the Radio plays music, and can start one to listen together.
-- Sit at your own Desk on a Break.
-- A Kiss or Hug walks to wherever the other person is: their Desk, the Couch or the open floor. You then go back to where you were.
-- Follow also walks you over to stand beside them when they tap the floor on a Break.
-- The Garden: tap the Door on the Room's back wall (or "Go to: Garden") to walk outside, with no timer or on a Break. Your view follows you, the Room shows who is out, and it has its own season, weather and Lighting. Starting a Focus brings you back. Actions, Kisses, Hugs and Fills work from either side of the Door.
-- Six Plots in the Garden. Plant carrot, tomato or sunflower seeds, free; they grow with the whole Room's Focus time. Water each once a day (it helps more on someone else's), or let the rain do it. A ripe crop waits until someone harvests it into the shared Pantry, a crate by the house, which holds 60 items and shows who grew each.
-- Fishing at the Pond, on a Break: cast, wait for a bite, tap to hook it, then tap (thumb, mouse, Space or Enter) whenever it swims over the net, which slides slowly to and fro. The fish on the line is a random colour each cast. Three good taps land most fish, a perfect one counts twice, and it speeds up with each. A bar shows the time left, 12 seconds; a miss takes off 3. Sixteen kinds, which depend on the season, weather and time of day. Keep a catch in the Pantry or let it go; a miss costs nothing, and a catch still in hand when you stop goes to the Pantry if there is room. Others see you waiting, getting a bite and holding up the catch, and the Pond's sign shows the biggest one and who caught it. **Easy catch** (Settings, saved on the device) makes it gentler, for the same fish.
-- Letters: write up to 500 characters to another Member at the Garden's Mailbox, and tuck in one thing from the Pantry. It opens at their next 06:00 that is at least four hours away; they see it coming and from whom, and nobody can read it early or in their place. Arrival raises the Mailbox flag, shows by the Door and in the Inbox, and can alert you (Settings). Letters can be kept or deleted.
-- The Collection: a book in the Room (walk to it, or "Go to: Collection") with every crop and fish anyone in the Room has found, who found it first and when, and the biggest fish. The rest are shapes with a hint. A first find is celebrated for those there, and waits in "While you were away" for the others. What was already in the Pantry is counted.
-- Decorations: nine places in the Room and the Garden, and one on each Desk, for pieces the Room owns (wall pieces, rugs, lamps, Garden and Desk pieces). Use "Go to: Decorate", or tap a wall, lamp or Garden piece, to choose or take down; taking down keeps the piece. Pieces come from the Merchant, and four from the festivals.
-- Festivals: Saturday and Sunday (the Room's time zone) are a Blossom Picnic, Lantern Night, Harvest Feast or Snow Day, by the season. The Garden and Room are dressed for it, and each Member can take part once: bring something from the Pantry to the blanket or the long table, release a lantern with a wish everyone in the Room can read, or add a piece to the snowman. The first to take part wins the Room that festival's Decoration.
-- The Merchant: a snail with a shop on its shell, in the Garden every Wednesday and Thursday. It offers three Decorations, the same for everyone in the Room, each for one to three things from the Pantry (crops, fish or Dishes); you choose which to give. A piece the Room has isn't offered again. On other days its trail says when it comes back.
-- Eight seasonal crops, two each season beside carrot, tomato and sunflower: strawberry and tulip in spring, corn and blueberry in summer, pumpkin and grapes in autumn, snowdrop and leek in winter. What is planted keeps growing when the season turns.
-- Cooking at the Campfire, on a Break: put two or three things from the Pantry in the pot, in any order, and get a Dish. Twelve recipes, and a Mystery Stew for any other mix. Recipes the Room has found are listed, with the ones you can make now marked; Dishes have their own part of the Collection. Others see you stirring.
-- Serve a Dish: carry one from the Pantry to someone's Desk (Send, "Serve"), whether they are Online, Away or Offline, or serve yourself. They eat it in three bites, on their own as they sit there or by tapping it, and a Desk takes the next one when it is gone.
-- The Farm: a third place to walk to, through a Gate in the Garden's fence (or "Go to: Farm"), with the Garden's season, weather and Lighting. Kiss, Hug, Fill, Serve and Follow work across the Room, the Garden and the Farm.
-- Seven animals at the Farm: the hens Pip, Dot and Maple, the cows Clover and Bramble, and the sheep Wisp and Fern. They amble about and come over to whoever walks up. Pet them or play with them as often as you like, whenever you can walk; everyone at the Farm sees it.
-- The animals grow with the whole Room's Focus time. A hen has an egg every 100 minutes, a cow milk every 200 and a sheep wool every 360. Feed each once a day from the Pantry to bring the next one 20 minutes closer, or 40 with its favourite. Only food that is safe for that animal is offered. Nothing is ever hungry, ill or lost, and what an animal has waits until someone collects it.
-- Four recipes with eggs and milk: custard, tomato omelette, strawberry milkshake and corn bread. That makes sixteen.
-- Three woollen Decorations. Each visit, the Merchant offers one the Room doesn't have yet for wool, beside the usual three offers.
-- The Collection has a Farm part for eggs, milk and wool.
-- How to use Mitsein: a **?** button in the Room. It starts with the little you need to hang out, then has a part for each side quest and minigame.
-- A play and pause button for the music, a pair of beamed notes, always in the corner of the Room, with or without a timer. It is struck through when off, pulses while a track loads, and says when one didn't load. It is for you alone. The Radio has it too, with the track list.
-- The side panel folds away: tap its arrow, or on a phone the open tab. On a phone it also makes room by itself while a popup or the fishing line is up, and comes back after.
+- **Walking:** with no timer or on a Break, tap the floor and your Character walks there, around the furniture. Tap a thing (the Couch, Football, Radio, Arcade, Refill Machine, Water Station or your own Desk) to walk over and use it. With no timer, the Couch, Football and Arcade offer to start a Break there. Everyone in the Room sees where you are.
+- **Garden:** a second scene, through the Door on the Room's back wall. Actions, Kisses, Hugs, Fills and Follow work across scenes, and a Focus brings you back to your Desk.
+- **Farm:** a third scene, through a Gate in the Garden's fence, with three hens, two cows and two sheep. Pet them or play with them as often as you like. They grow with the whole Room's Focus time, then give an egg every 100 minutes, milk every 200 or wool every 360. Feed each once a day from the Pantry to bring the next one 20 minutes closer, or 40 with its favourite food. They are never hungry or ill, and what they give waits until someone collects it.
+- **Growing:** six Plots in the Garden, with free seeds. Crops grow with the whole Room's Focus time. Water each once a day, which helps more on someone else's, or let the rain do it. Nothing wilts. Carrot, tomato and sunflower grow all year, and each season adds two more crops.
+- **Pantry:** a crate by the house that the whole Room shares. It holds 60 items and shows who grew, caught, cooked or collected each.
+- **Fishing:** on a Break, cast at the Pond, tap when something bites, then tap whenever the fish is over the sliding net. Three good taps land most fish, and a perfect one counts twice. You have 12 seconds, and a miss takes off 3. The season, weather and time of day decide which of the 16 kinds bite. **Easy catch** in Settings gives a wider net, slower fish and more time.
+- **Cooking:** on a Break, put two or three things from the Pantry in the pot at the Campfire. There are 16 recipes to find, and any other mix makes a Mystery Stew.
+- **Serving a Dish:** carry one to someone's Desk from the Send tab, or serve yourself. It takes three bites, and your Character lifts the plate for each. Tap your Dish to take one.
+- **Letters:** write up to 500 characters to another Member at the Mailbox, and tuck in something from the Pantry. A Letter opens at the reader's next 06:00 that is at least four hours away. Nobody can read it earlier or in their place.
+- **Collection:** a book in the Room with every crop, fish, Dish and Farm item the Room has found, who found each first, and hints for the rest.
+- **Merchant:** a snail with a shop on its shell, in the Garden on Wednesdays and Thursdays. It trades Decorations for things from the Pantry, and one woollen piece for wool.
+- **Decorations:** pieces the Room owns, for nine places in the Room and the Garden and one on each Desk. Use "Go to: Decorate" or tap a place to put one up. Taking a piece down keeps it.
+- **Festivals:** each weekend is a Blossom Picnic, Lantern Night, Harvest Feast or Snow Day, by the season. Each Member can take part once, and the first to do so wins the Room a Decoration.
+- **Seasons and weather:** each week is a new season and each day has its own weather, the same for everyone in the Room. You can see it through the window, and hear rain and wind outside your own Focus.
+- **Room time zone:** it sets when the Room's day starts. A new Room takes its creator's, and an older one that of the first Member to open it. Any Member can change it in Settings.
+- **Birthdays:** set a day and month in Settings, which only Members of that Room can see. On the day, your Desk gets a cake and a banner.
+- **Music button:** play or pause the music from the corner of the Room, with or without a timer. It is for you alone, and it shows when a track is loading or didn't load.
+- **Guide:** a **?** button in the Room opens "How to use Mitsein". It starts with the little you need to hang out, then covers each side quest and minigame.
+- **Folding side panel:** tap its arrow, or on a phone the open tab. On a phone it also makes way for popups and the fishing line, and comes back after.
+- **Sounds** for footsteps, the end of a Kiss or a Hug, eating, planting, cooking, fishing and the Farm. Each has its own switch in Settings.
+- **Reset look** in Settings, Appearance: back to the default font, size and panels.
 
 ### Changed
 
-- Eating a Dish lifts the plate off the Desk for each bite, with a sound as the spoon reaches the mouth. A tap takes the bite at once.
-- Fishing and drink sounds are louder and clearer, and fishing has a splash when the line lands, a fish is caught or one gets away (Settings, Sounds, Advanced: "Fishing: splash").
-- All walking has one speed, between the old floor walks and the slower trips to the machines.
-- The Break Activity buttons are now a "Go to" list, there with or without a timer, and it works from the keyboard. During a Focus only the Refill Machine, Water Station and Radio can be used.
-- A Refill works from wherever you are, the Couch included: your Character goes to your Desk for the Mug or Water Bottle, then to the machine.
-- Kiss, Hug and Fill work on a Break too, and a Fill Mug walks from wherever you are.
+- The Break Activity buttons are now a "Go to" list. It is there with or without a timer and works from the keyboard. During a Focus you can still use the Refill Machine, Water Station and Radio.
+- Kiss, Hug and Fill work on a Break too, and your Character walks to wherever the other person is.
+- Follow also takes you to stand beside someone who walks somewhere on a Break.
+- A Refill works from wherever you are. Your Character fetches the Mug or Water Bottle from your Desk, then goes to the machine.
+- All walking has one speed.
 - With no timer, tapping the Arcade shows the high scores together with the offer to start a Break.
-- Popups share two looks: a bubble pointing at the coffee machine, the radio or your Character, and a titled box for the Arcade. A ✕ button, Escape or a tap outside closes them, and that tap does nothing else. "While you were away" is a titled box at the top of the Room that blocks nothing; ✕ or Escape closes it.
-- Text sizes of 24 px and up are gone. A device that had one saved gets the nearest smaller size.
+- Popups share two looks: a bubble that points at a thing, and a titled box. A close button, Escape or a tap outside closes them. "While you were away" is now a box at the top of the Room that doesn't block anything.
+- Drink sounds are louder.
+
+### Removed
+
+- Text sizes of 24 px and up. A device that had one saved gets the nearest smaller size.
 
 ### Fixed
 
 - The Football draws behind or in front of Characters and furniture by where it stands, while rolling too.
 - Text no longer spills out of buttons and panels, in any font, on phones and wide screens.
-- If part of the app can't load (you are offline, or a newer version replaced it), a note offers to reload.
+- If part of the app can't load, because you are offline or a newer version replaced it, a note offers to reload.
 - A Room you've closed no longer keeps taking sips from your Mug and Water Bottle.
 
 ## [v0.1.0] - 2026-12-16

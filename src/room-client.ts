@@ -69,7 +69,7 @@ export type RawEvent =
   | { type: "reaction"; from: string; to: string; kind: ReactionKind; at: number; replyTo: string };
 
 export interface RawRoom {
-  meta: { name: string; createdAt: number; joinKey: string; theme?: RoomTheme; jamLink?: string; /** The IANA zone the Room's dates are in. Set once. */ tz?: string };
+  meta: { name: string; createdAt: number; joinKey: string; theme?: RoomTheme; jamLink?: string; /** The IANA zone the Room's dates are in. Any Member can change it. */ tz?: string };
   desks: Record<string, string> | string[];
   members: Record<string, RawMember>;
   connections?: Record<string, Record<string, RawConnection>>;
