@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { roomWith } from "./memory-people";
 import { act, bluePots, redPots, playOut, stateOf, type Choose, type Player } from "../src/pool/sim";
-import { clearsTable, isAvailable, matchOf, nextStep, OFFLINE_GRACE_MS, pointsOf, poolView, shotsOf, tablesOf, type RawPool, type RawShot } from "../src/pool/play";
-import { cleared, fromStored, rack, roll, toStored, TUNING } from "../src/pool/physics";
-import { standing, type Team } from "../src/team-match";
+import { isAvailable, nextStep, OFFLINE_GRACE_MS, outcomesOf, poolView, shotsOf, standingOf, turnAfter, type RawPool, type RawShot } from "../src/pool/play";
+import { fromStored, rack, roll, toStored, TUNING, type Ball } from "../src/pool/physics";
+import type { Team } from "../src/team-match";
 
 const everyone = () => true;
 const lobby = async (teams: Record<string, Team>, seatOrder = Object.keys(teams)) => {
@@ -11,15 +11,19 @@ const lobby = async (teams: Record<string, Team>, seatOrder = Object.keys(teams)
   for (const p of people) if (teams[p.name]) await p.client.choosePoolTeam(roomId, teams[p.name]);
   return { roomId, people: people as (Player & { name: string })[], by: Object.fromEntries(people.map((p) => [p.name, p])) as Record<string, Player & { name: string }> };
 };
-const shot = (team: Team, kicker: string, balls: { id: number; x: number; y: number }[], potted: number[] = []): RawShot => ({
+/** A stored shot: the table it left (the balls named, plus the white at its start), what fell in order, and the first ball hit. */
+const shot = (team: Team, kicker: string, left: number[], potted: number[] = [], first?: number, cue?: { x: number; y: number }, ang = 0): RawShot => ({
   team,
   kicker,
-  ang: 0,
+  ang,
   pw: 50,
-  pos: toStored(balls),
-  ...(potted.length ? { potted: Object.fromEntries(potted.map((i) => [i, true as const])) } : {}),
+  pos: toStored([{ id: 0, x: 60, y: 60 }, ...left.filter((i) => i).map((id, n) => ({ id, x: 100 + n * 8, y: 20 + (n % 4) * 25 }))]),
+  ...(potted.length ? { potted: Object.fromEntries(potted.map((id, i) => [id, i + 1])) } : {}),
+  ...(first !== undefined ? { first } : {}),
+  ...(cue ? { cue: { x: cue.x * 10, y: cue.y * 10 } } : {}),
 });
-const cueOnly = [{ id: 0, x: 40, y: 40 }];
+const all = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15];
+const without = (...gone: number[]) => all.filter((i) => !gone.includes(i));
 
 describe("a pool match in the lobby", () => {
   it("opens when someone picks a team, and starts with red shooting", async () => {
@@ -35,48 +39,90 @@ describe("a pool match in the lobby", () => {
   });
 });
 
-describe("the table between shots", () => {
+describe("the rules, derived from the stored shots", () => {
   const a = "a", b = "b";
-  const mk = (shots: RawShot[]): RawPool => ({ phase: "play", teams: { [a]: "red", [b]: "blue" }, shots: shots as unknown as RawPool["shots"] });
+  const mk = (...shots: RawShot[]): RawPool => ({ phase: "play", teams: { [a]: "red", [b]: "blue" }, shots: shots as unknown as RawPool["shots"] });
+  const breakNothing = shot("red", a, all, [], 1);
+  /** Red broke, then blue potted the 10: blue has the stripes, red the solids. */
+  const grouped = [breakNothing, shot("blue", b, without(10), [10], 10)];
 
-  it("starts as a fresh rack, then carries each shot's balls to the next", () => {
-    expect(tablesOf(mk([]))).toEqual([rack()]);
-    const left = [{ id: 0, x: 50, y: 20 }, { id: 3, x: 90, y: 30 }];
-    const t = tablesOf(mk([shot("red", a, left, [1, 2, 4, 5, 6])]));
-    expect(t).toHaveLength(2);
-    expect(t[0]).toEqual(rack());
-    expect(t[1]).toEqual(left);
+  it("starts as a fresh rack with the table open, and passes the turn after a quiet break", () => {
+    expect(standingOf(mk()).table).toEqual(rack());
+    const [o] = outcomesOf(mk(breakNothing));
+    expect(o).toMatchObject({ foul: null, again: false, next: "blue", inHand: false, assigned: null });
+    expect(standingOf(mk(breakNothing)).open).toBe(true);
   });
 
-  it("scores each ball potted, not the cue ball, and counts a clear", () => {
-    const x = shot("red", a, cueOnly, [0, 1, 2, 3, 4, 5, 6]);
-    expect(pointsOf(x)).toBe(6);
-    expect(clearsTable(x)).toBe(true);
-    expect(pointsOf(shot("red", a, [{ id: 0, x: 40, y: 40 }, { id: 2, x: 9, y: 9 }], [0]))).toBe(0);
-    expect(clearsTable(shot("red", a, [{ id: 0, x: 40, y: 40 }, { id: 2, x: 9, y: 9 }]))).toBe(false);
+  it("a pot on the break keeps the table open and the same player shooting", () => {
+    const [o] = outcomesOf(mk(shot("red", a, without(12), [12], 1)));
+    expect(o).toMatchObject({ again: true, next: "red", assigned: null });
+    expect(standingOf(mk(shot("red", a, without(12), [12], 1))).groups).toEqual({});
   });
 
-  it("sets a fresh rack after the table is cleared, so the team still owed its shot has balls to shoot at", () => {
-    const s = mk([shot("red", a, cueOnly, [1, 2, 3, 4, 5, 6])]);
-    expect(matchOf(s).shots[0]).toMatchObject({ points: 6, clears: true });
-    expect(tablesOf(s)[1]).toEqual(rack());
+  it("the first legal pot after the break gives a group, and the other team the other", () => {
+    const st = standingOf(mk(...grouped));
+    expect(st.groups).toEqual({ blue: "stripe", red: "solid" });
+    expect(st.open).toBe(false);
+    expect(outcomesOf(mk(...grouped))[1]).toMatchObject({ assigned: "stripe", again: true, next: "blue" });
   });
 
-  it("ends the round after equal shots when a team clears, and the next round starts on a fresh rack", () => {
-    const left = [{ id: 0, x: 60, y: 40 }, { id: 6, x: 100, y: 40 }];
-    const s = mk([shot("red", a, cueOnly, [1, 2, 3, 4, 5, 6]), shot("blue", b, left, [1, 2, 3, 4, 5])]);
-    const st = standing(matchOf(s));
-    expect(st.rounds[0]).toMatchObject({ winner: "red", cleared: true });
-    expect(st.current?.index).toBe(1);
-    // Blue's shot left a ball, but the round is over, so round 2 is a fresh rack.
-    expect(tablesOf(s)[2]).toEqual(rack());
+  it("potting only the other group's ball, or nothing, passes the turn", () => {
+    const o = outcomesOf(mk(...grouped, shot("blue", b, without(10, 3), [3], 10)))[2];
+    expect(o).toMatchObject({ foul: null, again: false, next: "red" });
+    expect(outcomesOf(mk(...grouped, shot("blue", b, without(10), [], 11)))[2]).toMatchObject({ foul: null, again: false, next: "red" });
   });
 
-  it("a level round after a clear goes to one more shot each, on a fresh rack", () => {
-    const s = mk([shot("red", a, cueOnly, [1, 2, 3]), shot("blue", b, cueOnly, [1, 2, 3])]);
-    const st = standing(matchOf(s));
-    expect(st.current).toMatchObject({ index: 0, suddenDeath: true });
-    expect(tablesOf(s)[2]).toEqual(rack());
+  it("a wrong first ball, a lost white or no hit is a foul, and the other team has the white in hand", () => {
+    for (const x of [shot("blue", b, without(10), [], 3), shot("blue", b, without(10), [], 8), shot("blue", b, without(10), [], undefined), shot("blue", b, without(10, 11), [0, 11], 11)]) {
+      const o = outcomesOf(mk(...grouped, x))[2];
+      expect(o.foul, JSON.stringify(x)).toBeTruthy();
+      expect(o).toMatchObject({ again: false, next: "red", inHand: true });
+      expect(o.note).toMatch(/Foul/);
+    }
+    // A pot of your own with a foul still hands the turn over.
+    expect(outcomesOf(mk(...grouped, shot("blue", b, without(10, 11), [11], 3)))[2]).toMatchObject({ again: false, next: "red", inHand: true });
+  });
+
+  it("on an open table only the 8 is a wrong first ball", () => {
+    expect(outcomesOf(mk(breakNothing, shot("blue", b, all, [], 9)))[1].foul).toBeNull();
+    expect(outcomesOf(mk(breakNothing, shot("blue", b, all, [], 8)))[1].foul).toMatch(/8/);
+  });
+
+  it("the white ball goes where the other team put it, and the shot is taken from there", () => {
+    const o = outcomesOf(mk(...grouped, shot("blue", b, without(10), [], 3), shot("red", a, without(10), [], 3, { x: 70, y: 30 })))[3];
+    expect(o.before.find((x) => x.id === 0)).toMatchObject({ x: 70, y: 30 });
+    expect(o.foul).toBeNull();
+  });
+
+  /** Red has the solids and none are left: blue then red's shot at the 8. */
+  const solidsGone = [...grouped, shot("blue", b, [8, 9, 11, 12, 13, 14, 15], [1, 2, 3, 4, 5, 6, 7], 9)];
+  it("potting the 8 wins once your group is gone and there is no foul", () => {
+    const st = standingOf(mk(...solidsGone, shot("red", a, [9, 11, 12, 13, 14, 15], [8], 8)));
+    expect(st.winner).toBe("red");
+  });
+  it("potting the 8 too soon, or with a foul, loses", () => {
+    expect(standingOf(mk(...grouped, shot("red", a, without(10, 8), [8], 8))).winner).toBe("blue");
+    expect(standingOf(mk(...solidsGone, shot("red", a, [9, 11, 12, 13, 14, 15], [8, 0], 8))).winner).toBe("blue");
+    expect(standingOf(mk(...solidsGone, shot("red", a, [9, 11, 12, 13, 14, 15], [8], 9))).winner).toBe("blue");
+  });
+  it("an 8 on the break goes back to its spot and decides nothing", () => {
+    const st = standingOf(mk(shot("red", a, without(8), [8], 1)));
+    expect(st.winner).toBeNull();
+    expect(st.table.some((x: Ball) => x.id === 8)).toBe(true);
+  });
+
+  it("the same player shoots again after a legal pot, else the other team's players take turns", () => {
+    const three: RawPool = { phase: "play", teams: { a: "red", b: "blue", c: "blue", d: "red" }, shots: [] };
+    const next = (s: RawPool) => turnAfter(s, everyone)!;
+    const st = (...x: RawShot[]): RawPool => ({ ...three, shots: x as unknown as RawPool["shots"] });
+    expect(next(st(shot("red", "a", without(12), [12], 1)))).toMatchObject({ team: "red", kicker: "a" });
+    const first = next(st(shot("red", "a", all, [], 1)));
+    expect(first.team).toBe("blue");
+    const second = next(st(shot("red", "a", all, [], 1), shot("blue", first.kicker, all, [], 1)));
+    expect(second).toMatchObject({ team: "red" });
+    const third = next(st(shot("red", "a", all, [], 1), shot("blue", first.kicker, all, [], 1), shot("red", second.kicker, all, [], 1)));
+    expect(third.team).toBe("blue");
+    expect(third.kicker).not.toBe(first.kicker);
   });
 });
 
@@ -87,16 +133,13 @@ describe("playing it through", () => {
     ["2v2", { alice: "red", bob: "blue", cara: "red", dev: "blue" }, redPots, "red"],
   ];
   for (const [name, teams, choose, winner] of cases) {
-    it(`${name} plays through to a winner, the same on every screen, with equal shots`, async () => {
+    it(`${name} plays through to a winner, the same on every screen, `, async () => {
       const { roomId, people } = await lobby(teams);
       await people[0].client.startPool(roomId, everyone);
       const end = await playOut(people, roomId, everyone, choose);
       expect(end.phase).toBe("over");
       expect(end.abandoned).toBeUndefined();
-      const st = standing(matchOf(end));
-      expect(st.winner).toBe(winner);
-      // Each team has had the same number of shots in every round.
-      for (const r of st.rounds.filter((x) => x.winner)) expect(r.shots.red.length).toBe(r.shots.blue.length);
+      expect(standingOf(end).winner).toBe(winner);
       for (const p of people) {
         const v = poolView(await stateOf(p, roomId), p.uid);
         expect(v.winner).toBe(winner);
@@ -111,14 +154,14 @@ describe("playing it through", () => {
   it("stores a shot's aim, power, balls and what fell, which replay to the same table", async () => {
     const { roomId, people } = await lobby({ alice: "red", bob: "blue" });
     await people[0].client.startPool(roomId, everyone);
-    expect(await act(people[0], roomId, everyone, () => ({ ang: 30, pw: 80 }))).toBe(true);
+    expect(await act(people[0], roomId, everyone, () => ({ aim: { ang: 30, pw: 80 } }))).toBe(true);
     const s = await stateOf(people[1], roomId);
     const [x] = shotsOf(s);
     expect(x).toMatchObject({ team: "red", kicker: people[0].uid, ang: 30, pw: 80 });
     const again = roll(rack(), { ang: x.ang, pw: x.pw });
     expect(fromStored(x.pos)).toEqual(again.balls);
     expect(Object.keys(x.potted ?? {}).map(Number).sort()).toEqual([...again.potted].sort());
-    expect(cleared(fromStored(x.pos))).toBe(false);
+    expect(x.first).toBe(again.first);
     // The turn moved on to blue in the same write.
     expect(s.turn).toMatchObject({ n: 1, k: 1, kicker: people[1].uid });
   });

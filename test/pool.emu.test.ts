@@ -30,7 +30,7 @@ const shotBody = (turn: RawTurn, over: Record<string, unknown> = {}) => ({
   ang: 120,
   pw: 55,
   pos: { 0: { x: 380, y: 400 }, 3: { x: 900, y: 300 } },
-  potted: { 1: true, 2: true },
+  potted: { 1: 1, 2: 2 },
   ...over,
 });
 /** The write a shooter makes: the shot and the turn moving on to `next`. */
@@ -127,6 +127,28 @@ describe("only the shooter shoots", () => {
     await expect(set(ref(shooter.db, `${base(roomId)}/state/shots/${turn.k}`), shotBody(turn))).rejects.toThrow(denied);
   });
 
+  it("the same shooter may shoot again, a teammate may not take it, and 16 balls fit", async () => {
+    const { roomId, turn, shooter, teammate } = await started();
+    const rack = Object.fromEntries(Array.from({ length: 16 }, (_, i) => [i, { x: 400 + i * 100, y: 300 + i * 40 }]));
+    await update(ref(shooter.db), shoot(roomId, turn, shooter.uid, shotBody(turn, { pos: rack, potted: {}, first: 1 })));
+    const s = await stateOf(shooter, roomId);
+    expect(s.turn).toMatchObject({ k: 1, kicker: shooter.uid });
+    const again = s.turn!;
+    await expect(update(ref(teammate.db), shoot(roomId, again, teammate.uid))).rejects.toThrow(denied);
+    await update(ref(shooter.db), shoot(roomId, again, shooter.uid));
+    expect(shotsOf(await stateOf(shooter, roomId))).toHaveLength(2);
+  });
+
+  it("a match is capped at 300 shots", async () => {
+    const { roomId, turn, shooter, bob } = await started();
+    const put = async (path: string, v: number) => expect((await fetch(`http://127.0.0.1:9000/${base(roomId)}/state/turn/${path}.json?ns=demo-mitsein-default-rtdb`, { method: "PUT", headers: { Authorization: "Bearer owner" }, body: String(v) })).ok).toBe(true);
+    await put("k", 299);
+    const last = { ...turn, k: 299 };
+    await update(ref(shooter.db), shoot(roomId, last, shooter.uid));
+    await put("k", 300);
+    await expect(update(ref(shooter.db), shoot(roomId, { ...turn, k: 300 }, shooter.uid))).rejects.toThrow(denied);
+  });
+
   it("the turn moves one step, to someone on a team", async () => {
     const { roomId, turn, shooter, bob, dev } = await started();
     for (const moved of [{ n: turn.n + 2 }, { k: turn.k + 2 }, { n: turn.n }, { k: turn.k }]) await expect(update(ref(shooter.db), shoot(roomId, turn, bob.uid, shotBody(turn), moved))).rejects.toThrow(denied);
@@ -141,16 +163,16 @@ describe("only the shooter shoots", () => {
     const { roomId, turn, shooter, bob } = await started();
     const ball = (x: number, y: number) => ({ x, y });
     const bad: [string, Record<string, unknown>][] = [
-      ["a ball past the right cushion", { pos: { 0: ball(380, 400), 3: ball(1571, 300) } }],
+      ["a ball past the right cushion", { pos: { 0: ball(380, 400), 3: ball(2371, 300) } }],
       ["a ball past the left cushion", { pos: { 0: ball(29, 400) } }],
-      ["a ball below the table", { pos: { 0: ball(380, 771) } }],
+      ["a ball below the table", { pos: { 0: ball(380, 1171) } }],
       ["a ball off the top", { pos: { 0: ball(380, -5) } }],
       ["a fractional position", { pos: { 0: ball(380.5, 400) } }],
       ["a position that is text", { pos: { 0: { x: "380", y: 400 } } }],
       ["no cue ball", { pos: { 3: ball(900, 300) } }],
       ["a ball with no y", { pos: { 0: { x: 380 } } }],
       ["a ball with a stray field", { pos: { 0: { x: 380, y: 400, z: 1 } } }],
-      ["an eighth ball", { pos: { 0: ball(380, 400), 7: ball(900, 300) } }],
+      ["a seventeenth ball", { pos: { 0: ball(380, 400), 16: ball(900, 300) } }],
       ["a ball named with text", { pos: { 0: ball(380, 400), cue: ball(900, 300) } }],
       ["no balls at all", { pos: null }],
       ["an angle of 3600", { ang: 3600 }],
@@ -159,16 +181,23 @@ describe("only the shooter shoots", () => {
       ["no power", { pw: 0 }],
       ["too much power", { pw: 101 }],
       ["a power that is text", { pw: "50" }],
-      ["a potted ball that is not a ball", { potted: { 9: true } }],
+      ["a potted ball that is not a ball", { potted: { 16: 1 } }],
+      ["a potted ball in true form", { potted: { 1: true } }],
+      ["a potted order of 0", { potted: { 1: 0 } }],
+      ["a potted order of 17", { potted: { 1: 17 } }],
+      ["a first ball of 0", { first: 0 }],
+      ["a first ball of 16", { first: 16 }],
+      ["a cue ball placed off the table", { cue: ball(2371, 400) }],
+      ["a cue ball with a stray field", { cue: { x: 400, y: 400, z: 1 } }],
       ["a potted ball marked false", { potted: { 1: false } }],
-      ["a potted ball still on the table", { potted: { 3: true } }],
+      ["a potted ball still on the table", { potted: { 3: 1 } }],
     ];
     for (const [what, over] of bad) {
       await expect(update(ref(shooter.db), shoot(roomId, turn, bob.uid, shotBody(turn, over))), what).rejects.toThrow(denied);
     }
     expect(shotsOf(await stateOf(bob, roomId))).toHaveLength(0);
     // The cue ball may be potted (it goes back to its start), and a table can be cleared.
-    await update(ref(shooter.db), shoot(roomId, turn, bob.uid, shotBody(turn, { pos: { 0: ball(380, 400) }, potted: { 0: true, 1: true, 2: true, 3: true } })));
+    await update(ref(shooter.db), shoot(roomId, turn, bob.uid, shotBody(turn, { pos: { 0: ball(380, 400) }, potted: { 0: 1, 1: 2, 2: 3, 3: 4 }, first: 3, cue: ball(400, 600) })));
     expect(shotsOf(await stateOf(bob, roomId))).toHaveLength(1);
   });
 
