@@ -5,6 +5,7 @@
 // updated in place, so animations survive the once-a-second refresh.
 // Stacking: what stands on the floor gets z-index from its feet's y (floorZ).
 import { deskParty } from "./birthday-view";
+import { deskDish, foodColor, plate } from "./dish-view";
 import { accessoryArt, actionArt, bases, blushSprite, deskProps, furniture, gifts, icons, motionArt, profileArt, profiles, sideAccessoryArt, spriteSize, gameBadges, xmasTree, type AccessoryPlace } from "./assets";
 import { machinePlan, motions, nextMotion, TOP_UP_MS, TRIP_STEP, type MachinePlan, type Motion } from "./motion";
 import {
@@ -109,7 +110,7 @@ export const WALKUP_MS = 8500;
 export interface SceneHandlers {
   onSelect(uid: string): void;
   /** Tapped my own Mug or Water Bottle: take a sip. */
-  onDrink(vessel: Vessel): void;
+  onDrink(vessel: Vessel | "dish"): void;
   /** Tapped a thing itself (a tap near one comes through the floor, see floor-tap.ts), or activated it from the keyboard. */
   onUse?(id: ThingId): void;
   /** Pressed a Decoration. */
@@ -118,8 +119,10 @@ export interface SceneHandlers {
   onBubble(pending: MemberView["pending"][number]): void;
   /** A kick of the Football while my Break Activity is Football (see `kick`): its roll, bounce points then resting spot (Room px, its feet). */
   onKick?(path: Pt[]): void;
-  /** My Character's working motion took a sip from my Mug or Water Bottle. */
-  onSip?(drink: Vessel): void;
+  /** My Character's working motion took a sip from my Mug or Water Bottle, or a bite of my Dish. */
+  onSip?(drink: Vessel | "dish"): void;
+  /** Someone's Dish is set down on `to`'s Desk. */
+  onServed?(by: string, to: string): void;
   /** Someone's drink starts to fill at the machine. */
   onPour?(by: string, drink: Vessel): void;
   /** Another scene came on screen. */
@@ -130,7 +133,7 @@ export interface SceneHandlers {
 
 /** The Desk prop each working motion reaches for. */
 const motionProp: Record<Motion, keyof typeof propPlaces> = {
-  typing: "keyboard", still: "keyboard", notebook: "notebook", mug: "mug", bottle: "bottle", plant: "plant",
+  typing: "keyboard", still: "keyboard", notebook: "notebook", mug: "mug", bottle: "bottle", plant: "plant", dish: "dish",
 };
 /**
  * How far a seated Character reaches toward its Desk, from its top-left on the left-hand Desk (mirrored on the right):
@@ -435,6 +438,10 @@ interface Parts {
   atDesk?: Pt;
   /** Sips last seen, to play a drink when someone else's level drops. */
   sips?: { mug: number; bottle: number };
+  /** The Dish on the Desk, its bites last seen and its colour. */
+  dish: ReturnType<typeof deskDish>;
+  bites?: number;
+  food?: string;
   /** An angler's rod and catch, or a cook's spoon, drawn by the Garden. */
   rod: HTMLElement;
 }
@@ -599,7 +606,8 @@ export function createScene(handlers: SceneHandlers) {
     }
     const held = h("span", { class: "held", "aria-hidden": "true" });
     const party = deskParty();
-    const desk = h("div", { class: "desk" }, deskTop, mug, bottle, ...party.els);
+    const dish = deskDish(() => (m.isMe ? handlers.onDrink("dish") : handlers.onSelect(m.uid)));
+    const desk = h("div", { class: "desk" }, deskTop, mug, bottle, ...party.els, dish.el);
     const chair = named(sprite(furniture.chair, "chair"), "chair");
     const tag = h("span", { class: "name-tag" });
     const sign = h("span", { class: "desk-sign", "data-name": "desk sign", hidden: true });
@@ -614,7 +622,7 @@ export function createScene(handlers: SceneHandlers) {
     }
     const bubbles = h("div", { class: "bubbles" });
     p = {
-      desk, sign, party, deskTop, chair, character, sprite: h("span"), tag, badge, badgeKey: "", mug, bottle, bubbles, marshmallow, paws, held, carry,
+      desk, sign, party, dish, deskTop, chair, character, sprite: h("span"), tag, badge, badgeKey: "", mug, bottle, bubbles, marshmallow, paws, held, carry,
       deskKey: "", spriteKey: "", bubbleKey: "", pose: "desk", face: "front", state: "", act: "", phys: false, pos: m.spot.atDesk,
       walking: false, fading: false, seen: false, awayMs: 0, scene: "room", rod,
     };
@@ -808,6 +816,11 @@ export function createScene(handlers: SceneHandlers) {
       px += (atDesk.x + 8 - px) * TYPING_IN;
       py += (atDesk.y + 8 - py) * TYPING_IN;
     }
+    if (motion === "dish") {
+      // Eating: as sipping, with a spoonful at the mouth.
+      px = atDesk.x + (mirror ? 16 - REACH.mouth.x : REACH.mouth.x);
+      py = atDesk.y + REACH.mouth.y + spriteSize(motionArt.spoon).h / 2;
+    }
     if (motion === "mug" || motion === "bottle") {
       // Sipping: the paws hold the drink up at the mouth, at its foot.
       px = atDesk.x + (mirror ? 16 - REACH.mouth.x : REACH.mouth.x);
@@ -825,6 +838,9 @@ export function createScene(handlers: SceneHandlers) {
       if (motion === "mug") setMug(s, m.mug);
       else setBottle(s, m.bottle);
       hold([s], icons[motion], atDesk.y + REACH.mouth.y + spriteSize(icons[motion]).h / 2, atDesk.x + (mirror ? 16 - REACH.mouth.x : REACH.mouth.x));
+    } else if (motion === "dish") {
+      p.held.style.color = p.food ?? "";
+      hold([svg(motionArt.spoon)], motionArt.spoon, py, px);
     } else if (motion === "notebook") {
       // The notebook lies behind the Character, so it turns side-on to write: no paws in front, the page on the Desk behind.
       p.writing = true;
@@ -849,17 +865,17 @@ export function createScene(handlers: SceneHandlers) {
     // With reduced motion the chain still runs and sips, so levels stay honest, but it shows as sitting still.
     if (motion !== p.motion) show(p, m, reducedMotion() ? "still" : motion);
     p.motion = motion;
-    if (motion === "mug" || motion === "bottle") drink(p);
+    if (motion === "mug" || motion === "bottle" || motion === "dish") drink(p);
     p.motionTimer = window.setTimeout(() => {
       const m = last?.members.find((x) => x.uid === uid);
       if (!m) return;
       p.awayMs = motion === "typing" ? 0 : p.awayMs + motions[motion].ms;
       // Only my client picks drinks; everyone else sees my level drop and plays it then.
-      const can = (k: Motion) => (k === "mug" || k === "bottle" ? m.isMe && m[k].sips > 0 : true);
+      const can = (k: Motion) => (k === "mug" || k === "bottle" ? m.isMe && m[k].sips > 0 : k === "dish" ? m.isMe && !p.dish.el.hidden : true);
       const q = p.queued;
       p.queued = undefined;
       const next = q && can(q) ? q : nextMotion(motion, p.awayMs, can);
-      if (next === "mug" || next === "bottle") handlers.onSip?.(next);
+      if (next === "mug" || next === "bottle" || next === "dish") handlers.onSip?.(next);
       play(p, uid, next);
     }, motions[motion].ms);
   }
@@ -970,6 +986,67 @@ export function createScene(handlers: SceneHandlers) {
       snap(spot, faceRecv);
       undo = () => {};
       putDown();
+    });
+    step(homeAt, finish);
+  }
+
+  /**
+   * A served Dish from its event's `at`: the giver carries it from wherever they are to beside the receiver's chair,
+   * sets it down (it shows on the Desk from then) and walks home, at a Fill's pace. Not played for an Away receiver, or
+   * once it's over; it ends early if the event goes (a refused write).
+   */
+  function serveWalk(e: EventView & { type: "physical" }, view: RoomView, now: () => number) {
+    const giver = parts.get(e.from), recv = parts.get(e.to);
+    const gm = view.members.find((m) => m.uid === e.from), rm = view.members.find((m) => m.uid === e.to);
+    const skip = () => void shownFull.add(e.id);
+    if (!giver || !recv || !gm || !rm || giver.phys || recv.phys || rm.presence === "away") return skip();
+    // A trip of their own under way is dropped.
+    giver.trip?.();
+    const floor = floorOf(view.members, e.from);
+    const legs = fillLegs("mug", gm, rm, view.members, view.theme, fromOf(giver));
+    const { spot } = legs;
+    const putDownAt = frames(legs.there, TRIP_STEP).length * 60, homeAt = putDownAt + 500, endMs = homeAt + frames(legs.home, TRIP_STEP).length * 60;
+    if (now() - e.at > endMs) return skip();
+    giver.phys = recv.phys = giver.giving = true;
+    rest(giver, gm);
+    rest(recv, rm);
+    if (!legs.seated) (giver.free = true), (giver.pose = "stand");
+    const carried = plate(e.dish ?? "", 3);
+    giver.carry.className = "carry carry-dish";
+    giver.carry.replaceChildren(carried);
+    let done = false;
+    const check = (v: RoomView) => void ((v.events.some((x) => x.id === e.id) && [e.from, e.to].every((uid) => v.members.some((m) => m.uid === uid))) || finish());
+    const putDown = () => {
+      carried.remove();
+      skip();
+      const m = last?.members.find((x) => x.uid === e.to);
+      if (m) recv.dish.update(m, false);
+    };
+    const finish = () => {
+      if (done) return;
+      done = true;
+      gestures.delete(check);
+      putDown();
+      recv.phys = false;
+      const mine = giver.where!;
+      const inside = giver.scene === "room" && mine.scene === "room";
+      const onTime = giver.scene === "room" && giver.pos.x === spot.x && giver.pos.y === spot.y && goalKey(mine) === goalKey(gm.where);
+      goHome(giver, mine, TRIP_STEP, () => (onTime ? legs.home : inside && mine.pose === "desk" ? lowRoute(giver.pos, mine.at, floor.all, floor.all, floor.without(e.from)) : toward(giver, mine.at, mine.scene)));
+    };
+    gestures.add(check);
+    // Each step runs at its time from `at`; a tab woken from the background past the end just goes home.
+    const step = (t: number, f: () => void) => setTimeout(() => !done && (now() - e.at > endMs ? finish() : f()), Math.max(0, e.at + t - now()));
+    step(0, () => walk(giver, legs.there, undefined, TRIP_STEP));
+    step(putDownAt, () => {
+      clearInterval(giver.walk);
+      giver.walk = undefined;
+      giver.walking = giver.fading = false;
+      setScene(giver, "room");
+      put(giver, spot);
+      giver.face = spot.x < rm.spot.atDesk.x ? "right" : "left";
+      paint(giver);
+      putDown();
+      handlers.onServed?.(e.from, e.to);
     });
     step(homeAt, finish);
   }
@@ -1273,9 +1350,18 @@ export function createScene(handlers: SceneHandlers) {
         const seated = p.pose === "desk" && !busy(p) && m.presence === "online";
         const dropped = (["mug", "bottle"] as const).find((k) => p.sips && m[k].sips < p.sips[k] && p.motion !== k);
         p.sips = { mug: m.mug.sips, bottle: m.bottle.sips };
+        // A Dish on its way shows once put down.
+        const coming = m.presence !== "away" && view.events.some((e) => e.type === "physical" && e.kind === "serve" && e.to === m.uid && e.at === m.dish?.at && !shownFull.has(e.id) && now - e.at < FILL_HOLD_MAX);
+        p.dish.update(m, coming);
+        const bites = m.dish?.bites ?? 0;
+        const bitten = p.bites !== undefined && bites < p.bites && p.motion !== "dish";
+        p.bites = bites;
+        if (m.dish) p.food = foodColor(m.dish.kind);
         if (!seated) rest(p, m);
         else if (dropped) play(p, m.uid, dropped);
+        else if (bitten) play(p, m.uid, "dish");
         else if (!p.motion) play(p, m.uid, "typing");
+        p.dish.label(m, !!p.motion);
 
         p.state = `presence-${m.presence}${m.timer.phase === "break" ? " on-break" : ""}${m.isMe ? " me" : ""}${selected === m.uid ? " selected" : ""}`;
         paint(p);
@@ -1454,6 +1540,7 @@ export function createScene(handlers: SceneHandlers) {
       const giver = parts.get(e.from), recv = parts.get(e.to);
       const gm = view.members.find((m) => m.uid === e.from), rm = view.members.find((m) => m.uid === e.to);
       if (e.kind === "fill-mug" || e.kind === "fill-water") return fillWalk(e, view, now);
+      if (e.type === "physical" && e.kind === "serve") return serveWalk(e, view, now);
       if (!giver || !recv || !gm || !rm || giver.phys || recv.phys || recv.trip || rm.presence !== "online" || now() - e.at > WALKUP_MS) return;
       const kind = e.kind as "kiss" | "hug";
       // A trip of their own under way is dropped.

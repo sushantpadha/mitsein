@@ -339,6 +339,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
   const scene = createScene({
     onSelect: select,
     onDrink: (v) => {
+      if (v === "dish") return void (scene.busy(me.uid) || scene.queueMotion(me.uid, v));
       const m = view?.members.find((x) => x.isMe);
       if (m && !scene.busy(me.uid) && (v === "mug" ? m.mug.sips : m.bottle.sips)) ctx.drink(v);
     },
@@ -350,7 +351,8 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     onChoose: (cancel) => pickDrink(refillWith(cancel), myDrink(), cancel),
     // The scene's motions run on after the screen closes: they mustn't write or be heard then.
     onPour: (by, vessel) => !closed && hear(vessel === "mug" ? "pour" : "fill", by),
-    onSip: (drink) => !closed && client.sip(roomId, drink).catch((e) => console.warn("Sip not saved:", e)),
+    onSip: (drink) => !closed && (drink === "dish" ? client.bite(roomId) : client.sip(roomId, drink)).catch((e) => console.warn("Sip not saved:", e)),
+    onServed: (by, to) => !closed && hear(to === me.uid ? "actionReceived" : "actionSent", by),
     onKick: (path) => client.kickFootball(roomId, path[path.length - 1].x, path[path.length - 1].y, path.slice(0, -1)).catch((e) => console.warn("Kick not sent:", e)),
     onBubble: (g) => {
       const mine = scene.el.querySelector<HTMLElement>(".character-btn.me")!;
@@ -760,7 +762,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
         if (e.to === me.uid) {
           if (e.type === "action" && e.kind === "drink-water") scene.queueMotion(me.uid, "bottle");
           const from = view.members.find((m) => m.uid === e.from)?.name ?? "Someone";
-          notifier.notify(e.type === "physical" ? physicalSentence(from, e.kind, e.drink) : `${from}: ${actionArt[e.kind]?.label ?? e.kind}`);
+          notifier.notify(e.type === "physical" ? physicalSentence(from, e.kind, e.drink, e.dish) : `${from}: ${actionArt[e.kind]?.label ?? e.kind}`);
         }
       }
     },

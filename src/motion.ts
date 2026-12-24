@@ -13,6 +13,8 @@ export const motions = {
   mug: { share: 0.016, ms: 3000 },
   bottle: { share: 0.017, ms: 3000 },
   plant: { share: 0.05, ms: 6000 },
+  /** A bite of a served Dish, as rare as a sip. Only picked with a Dish on the Desk. */
+  dish: { share: 0.016, ms: 3000 },
   still: { share: 0.08, ms: 3000 },
 } as const;
 export type Motion = keyof typeof motions;
@@ -25,7 +27,6 @@ const RETURN_MS = 12_000;
 const others = (Object.keys(motions) as Motion[]).filter((m) => m !== "typing");
 // Picked by plays, not time: share over duration.
 const weight = (m: Motion) => motions[m].share / motions[m].ms;
-const totalWeight = others.reduce((s, m) => s + weight(m), 0);
 
 /**
  * The motion after `cur`, which has just ended. `awayMs` is the time since Typing last ended.
@@ -34,8 +35,10 @@ const totalWeight = others.reduce((s, m) => s + weight(m), 0);
 export function nextMotion(cur: Motion, awayMs: number, can: (m: Motion) => boolean, rand = Math.random): Motion {
   const back = cur === "typing" ? rand() >= LEAVE : rand() < awayMs / RETURN_MS;
   if (back) return "typing";
-  let r = rand() * totalWeight;
-  const pick = others.find((m) => (r -= weight(m)) < 0) ?? others[others.length - 1];
+  // With no Dish the other motions keep their tuned odds, so it isn't in the draw at all.
+  const pool = can("dish") ? others : others.filter((m) => m !== "dish");
+  let r = rand() * pool.reduce((s, m) => s + weight(m), 0);
+  const pick = pool.find((m) => (r -= weight(m)) < 0) ?? pool[pool.length - 1];
   return can(pick) ? pick : "typing";
 }
 

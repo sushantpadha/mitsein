@@ -14,6 +14,7 @@ import type { Envelope } from "./letters";
 import { lettersClient, watchLetters } from "./letters-client";
 import { fishingClient, type Found, type RawFishing } from "./garden/fishing-client";
 import { cookingClient, type RawCooking } from "./garden/cooking-client";
+import { servingClient, type RawDish } from "./garden/serving-client";
 import type { PantryItem, RawCrop } from "./garden/growth";
 import { collectionClient, trackingFinds } from "./collection-client";
 import { decorClient } from "./decor-client";
@@ -56,11 +57,11 @@ export type ActionKind = (typeof actionKinds)[number];
 export const reactionKinds = ["aww", "haha", "thanks", "return-it"] as const;
 export type ReactionKind = (typeof reactionKinds)[number];
 /** Physical Actions: the sender's Character walks over to do them. A separate list from `actionKinds`. */
-export const physicalKinds = ["kiss", "hug", "fill-mug", "fill-water"] as const;
+export const physicalKinds = ["kiss", "hug", "fill-mug", "fill-water", "serve"] as const;
 export type PhysicalKind = (typeof physicalKinds)[number];
 export type RawEvent =
   | { type: "action"; from: string; to: string; kind: ActionKind; at: number }
-  | { type: "physical"; from: string; to: string; kind: PhysicalKind; at: number; drink?: DrinkKind }
+  | { type: "physical"; from: string; to: string; kind: PhysicalKind; at: number; drink?: DrinkKind; /** The kind of Dish served. */ dish?: string }
   | { type: "reaction"; from: string; to: string; kind: ReactionKind; at: number; replyTo: string };
 
 export interface RawRoom {
@@ -95,6 +96,8 @@ export interface RawRoom {
   /** What each angler shows at the Pond. */
   fishing?: Record<string, RawFishing>;
   cooking?: Record<string, RawCooking>;
+  /** The Dish on each Member's Desk. */
+  dishes?: Record<string, RawDish>;
   /** Everything ever found in the Room, by kind. */
   found?: Record<string, Found>;
   /** The Decorations the Room owns, by kind. */
@@ -196,7 +199,7 @@ export const reactionKey = (actionId: string) => `${actionId}_r`;
 export const defaultCharacter: Character = { base: "cat", tint: "#f2c48d", head: "", face: "", neck: "" };
 
 /** Per-Member branches of a Room, cleared when a Member leaves. */
-const memberParts = ["members", "connections", "mugs", "bottles", "timers", "focusLog", "places", "birthdays", "fishing", "cooking", "deskDecor"];
+const memberParts = ["members", "connections", "mugs", "bottles", "timers", "focusLog", "places", "birthdays", "fishing", "cooking", "dishes", "deskDecor"];
 
 export type RoomErrorCode = "full" | "invalid-link" | "already-member";
 export class RoomError extends Error {
@@ -287,6 +290,7 @@ export function roomClient(auth: SignedIn, raw: Store, zone: () => string | unde
     /** The server's clock, as best this client knows it. */
     now,
     ...gardenClient(store, uid),
+    ...servingClient(store, uid),
     ...merchantClient(store, uid),
     ...lettersClient(store, uid),
     ...fishing,
@@ -621,7 +625,7 @@ export function roomClient(auth: SignedIn, raw: Store, zone: () => string | unde
      * Sends a Physical Action. The rules refuse a Kiss or Hug while the receiver is Offline; a fill also fills their Mug or
      * Water Bottle in the same write. Fill Mug carries `drink` (default: my own Mug's) and works on a full Mug.
      */
-    async sendPhysical(roomId: string, to: string, kind: PhysicalKind, drink?: DrinkKind) {
+    async sendPhysical(roomId: string, to: string, kind: Exclude<PhysicalKind, "serve">, drink?: DrinkKind) {
       if (to === uid()) throw new Error("can't send an Action to yourself");
       const vessel: Vessel | null = kind === "fill-mug" ? "mug" : kind === "fill-water" ? "bottle" : null;
       const d = vessel === "mug" ? (drink ?? (await myDrink(roomId))) : undefined;

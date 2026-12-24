@@ -19,7 +19,7 @@ export const iso = (u: number, v: number) => ({ x: u - v + DESK_SHORT, y: (u + v
  * Named Desk anchors: where each prop sits on the left-hand Desk, as Desk-local (u, v) (see `iso`).
  * The right-hand Desk mirrors them. Everything drawn on a Desk places itself here.
  */
-export const propPlaces: Record<"plant" | "bottle" | "monitor" | "keyboard" | "mouse" | "notebook" | "mug" | "cake" | "decor", [number, number]> = {
+export const propPlaces: Record<"plant" | "bottle" | "monitor" | "keyboard" | "mouse" | "notebook" | "mug" | "cake" | "decor" | "dish", [number, number]> = {
   plant: [3.5, 2.5],
   bottle: [2, 10],
   monitor: [19, 0],
@@ -27,10 +27,12 @@ export const propPlaces: Record<"plant" | "bottle" | "monitor" | "keyboard" | "m
   mouse: [31, 11],
   notebook: [14.5, 9],
   mug: [31, 2],
-  // Only on a birthday: at the back edge, behind the Mug. The front right corner stays free for a Dish.
+  // Only on a birthday: at the back edge, behind the Mug. The front right corner is the Dish's.
   cake: [30.5, 0],
   // A Decoration, if its Member chose one: behind the seat, between the plant and the monitor.
   decor: [10, 1],
+  // A served Dish, until eaten: the front right corner.
+  dish: [36, 8],
 };
 
 type Pt = { x: number; y: number };
