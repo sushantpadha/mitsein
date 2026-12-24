@@ -1528,7 +1528,7 @@ export function createScene(handlers: SceneHandlers) {
         p.sign.hidden = !sign;
         p.party.update(m);
         p.sign.title = m.workingOn ? `${m.isMe ? "You are" : `${m.name} is`} working on: ${m.workingOn}` : "";
-        const game = m.timer.phase === "break" && (m.activity === "tower" || m.activity === "hop" || m.activity === "pool" || m.activity === "shootout") ? m.activity : "";
+        const game = m.timer.phase === "break" && (m.activity === "tower" || m.activity === "hop" || m.activity === "pool" || m.activity === "flick") ? m.activity : "";
         if (game !== p.badgeKey) {
           p.badgeKey = game;
           p.badge.replaceChildren(...(game ? [svg(gameBadges[game])] : []));

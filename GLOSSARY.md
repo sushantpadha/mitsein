@@ -218,7 +218,7 @@ The sofa at the bottom of the Room where Characters sit during a Break.
 _Avoid_: Sofa, lounge, Break spot
 
 **Break Activity**:
-What a Character does during a Break: sit on the Couch (the default), play with the Football, stand (beside the Couch, or at its Place), sit at its own Desk, listen to the Radio, play minigames at the Arcade (picking one, then the Tower, Desk Hop, Pool or a Shootout), fish at the Pond, or cook at the Campfire. Tapping the matching thing, or picking it under "Go to", walks there; a Follower takes it up too.
+What a Character does during a Break: sit on the Couch (the default), play with the Football, stand (beside the Couch, or at its Place), sit at its own Desk, listen to the Radio, play minigames at the Arcade (picking one, then the Tower, Desk Hop, Pool or a Football match), fish at the Pond, or cook at the Campfire. Tapping the matching thing, or picking it under "Go to", walks there; a Follower takes it up too.
 _Avoid_: Action (that is a gesture sent to another Member), break action
 
 **Place**:
@@ -226,27 +226,23 @@ Where a Member last sent their Character, in the Room, the Garden or the Farm, b
 _Avoid_: Position, location, waypoint
 
 **Football**:
-The one ball in the Room, near the Couch, that Members on a Break can kick around. The Shootout is separate, at the Arcade.
+The one ball in the Room, near the Couch, that Members on a Break can kick around. It is not the Football match: that is the Arcade's minigame of the same name, with its own ball, pitch and players, and the two share nothing.
 _Avoid_: Ball, soccer ball, toy
 
-**Shootout**:
-A penalty minigame between two Teams, picked from the Arcade's list. Red and Blue each have at least one Member; uneven sides are fine. The kicker picks where to aim and stops a power meter, a keeper from the other Team picks where to dive, and both are revealed together. Kickers and keepers rotate within their Team. Each Team kicks 3 times a Round, a tied Round goes to one more kick each, and the first Team to win 2 of 3 Rounds wins. Members who aren't playing can watch. A Member who starts a Focus or goes Offline is skipped; a Team left empty ends it with no winner.
-_Avoid_: Penalty game, shoot-out (as a name), Football minigame
+**Football match**:
+A flicking minigame between two Teams, called "Football" in the Arcade's list (`flick` in code and data, to keep it apart from the Football in the Room). The pitch has its four corners cut off at 45 degrees, so a ball can be banked off them, and a goal in the middle of each short side. Each Team has 3 round players and there is one smaller, lighter ball. The Teams take one flick each, always: the Member whose turn it is picks any of their Team's three players, pulls back from it and lets go, and it goes the opposite way, harder the further they pull. Letting go close to the player cancels. A ball fully over a goal line scores for the Team attacking that goal, own goals included; then everything returns to the kick-off layout and the Team that conceded flicks first. The first Team to 3 goals wins; after 120 flicks the Team ahead wins, and if level the next goal does. At 200 flicks it is called off with no winner. Members rotate within a Team, and one who starts a Focus or goes Offline is skipped. The flicker's screen works out the roll and stores where everything ended; goals, turns and the winner come from the stored flicks. A Team left empty ends it with no winner. Members who aren't playing can watch.
+_Avoid_: Shootout, Penalty game, Flick game (as a name players see), Football (alone: that is the ball in the Room)
 
 **Team**:
-Red or Blue, in a Shootout or a Pool match. A Member picks one in the lobby before it starts, and keeps it until the match ends. Both games use the same Teams and winner screen.
+Red or Blue, in a Football match or a Pool match. A Member picks one in the lobby before it starts, and keeps it until the match ends. Both games use the same Teams and winner screen.
 _Avoid_: Side, party (that is Desk Hop's Chain)
-
-**Round**:
-A match's unit of scoring in a Shootout: each Team takes 3 kicks, and the Team that scored more wins the Round. A level Round goes on one kick at a time until one Team is ahead. Pool has no Rounds: one frame is the match.
-_Avoid_: Set, half
 
 **Pool**:
 A minigame for two Teams at one table, picked from the Arcade's list: eight ball with solids and stripes. The first ball legally potted after the break gives that Team its group. Potting a ball of your group means the same Member shoots again; otherwise the other Team shoots, and Members rotate within a Team. A foul (the white ball potted, nothing hit, or the wrong ball hit first) gives the other Team the white ball in hand. Clearing your group and then potting the 8 ball wins; potting it earlier loses. The shooter aims with the mouse or a finger and stops a fast strength slider by letting go. The shooter's screen works out the roll and stores it, and fouls and the winner are worked out from the stored shots, so every screen shows the same table. One frame is the match.
 _Avoid_: Billiards, snooker
 
 **Arcade**:
-The cabinet in the Room's lower-left corner. Members whose Break Activity is minigames stand beside it, with their game's icon overhead once they pick one. Tapping it pops the list of minigames (the Tower, Desk Hop, Pool and the Shootout); while the game itself plays in its own game screen.
+The cabinet in the Room's lower-left corner. Members whose Break Activity is minigames stand beside it, with their game's icon overhead once they pick one. Tapping it pops the list of minigames (the Tower, Desk Hop, Pool and the Football match); while the game itself plays in its own game screen.
 _Avoid_: Game Door, game corner
 
 **Tower Room**:

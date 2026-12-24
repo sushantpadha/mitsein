@@ -24,7 +24,7 @@ import type { PantryItem, RawCrop } from "./garden/growth";
 import { collectionClient, trackingFinds } from "./collection-client";
 import { decorClient } from "./decor-client";
 import { poolClient } from "./pool/client";
-import { shootoutClient } from "./shootout/client";
+import { flickClient } from "./flick/client";
 
 export type Base = "cat" | "dog" | "octopus";
 export interface Character {
@@ -80,6 +80,8 @@ export interface RawRoom {
   mugs?: Record<string, { level?: number; refilledAt: number; drink?: DrinkKind }>;
   bottles?: Record<string, { level?: number; refilledAt: number }>;
   /** The one Football: where it rests (Room px, its feet), who kicked it last and when. */
+  /** The last time someone set off the tome's secret (party.ts). */
+  party?: { by: string; at: number };
   football?: { x: number; y: number; by: string; at: number; via?: { x: number; y: number }[] };
   /** The Tower: absent until its first pull, which reads as a fresh Tower. */
   tower?: RawTower;
@@ -316,7 +318,7 @@ export function roomClient(auth: SignedIn, raw: Store, zone: () => string | unde
     findPending,
     ...collectionClient(store, uid),
     ...decorClient(store, uid),
-    ...shootoutClient(store, uid),
+    ...flickClient(store, uid),
     ...poolClient(store, uid),
 
     /** Creates the profile on first sign-in. */
@@ -437,7 +439,7 @@ export function roomClient(auth: SignedIn, raw: Store, zone: () => string | unde
           changes[`rooms/${roomId}`] = null;
           changes[`pairChats/${roomId}`] = null;
           changes[`hop/${roomId}`] = null;
-          changes[`shootout/${roomId}`] = null;
+          changes[`flick/${roomId}`] = null;
           changes[`pool/${roomId}`] = null;
           changes[`letters/${roomId}`] = null;
           changes[`joinKeys/${room.meta.joinKey}`] = null;
@@ -528,6 +530,9 @@ export function roomClient(auth: SignedIn, raw: Store, zone: () => string | unde
       if (rolled || timer.activity !== "radio") throw new Error("not on a Radio Break");
       await store.set(`rooms/${roomId}/radio`, { track, by: uid(), at: serverTimestamp(), endsAt: timer.endsAt });
     },
+
+    /** Sets off the tome's secret for everyone in the Room; refused within 15 seconds of the last. */
+    startParty: (roomId: string): Promise<void> => store.set(`rooms/${roomId}/party`, { by: uid(), at: serverTimestamp() }),
 
     async kickFootball(roomId: string, x: number, y: number, via: { x: number; y: number }[] = []): Promise<void> {
       const me = uid();

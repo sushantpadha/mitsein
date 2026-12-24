@@ -22,7 +22,7 @@ To start, open [Mitsein](https://sushantpadha.github.io/mitsein/), sign in with 
 - **Gestures.** Send a Heart, walk over for a Hug, or refill someone's Mug. A bell lists what you were sent.
 - **Chat and Letters.** Every pair has a private chat. A Letter opens the next morning.
 - **Music.** Lofi tracks play during your Focus, or whenever you press the notes button.
-- **Arcade.** Four minigames for a Break: the Tower, Desk Hop, Pool and a penalty shootout.
+- **Arcade.** Four minigames for a Break: the Tower, Desk Hop, Pool and Football, where two teams flick a ball round a pitch.
 - **Garden and Farm.** Grow crops, fish, cook, and look after hens, cows and sheep. Nothing wilts or goes hungry.
 - **Things to find.** There is a Collection to fill, a Merchant who visits midweek, and a festival each season.
 - **Looks.** Choose the Room's theme, the panels and the font. Light follows your clock, and weather and seasons change.

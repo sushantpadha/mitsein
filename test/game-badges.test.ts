@@ -3,7 +3,7 @@ import { gameBadges } from "../src/assets";
 import { isBold, silhouette } from "../src/outline";
 
 describe("the team games' badges", () => {
-  it.each(["pool", "shootout"] as const)("%s is dark and whole all round its silhouette", (g) => {
+  it.each(["pool", "flick"] as const)("%s is dark and whole all round its silhouette", (g) => {
     expect(silhouette(gameBadges[g]).filter((c) => !isBold(c))).toEqual([]);
   });
 });

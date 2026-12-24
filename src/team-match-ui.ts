@@ -1,9 +1,9 @@
-// The parts of a team game's screen that every game shares: the scoreboard, the lobby, the winner card and the End
-// button. A game's own file draws its table and its bar. Each takes what it shows and calls back; nothing here reads
+// The parts of a team game's screen that every game shares: the lobby, the winner card and the End button. A game's
+// own file draws its table, its scoreboard and its bar. Each takes what it shows and calls back; nothing here reads
 // the database.
 import { h } from "./dom";
 import { characterSprite } from "./room-scene";
-import { canStart, otherTeam, teamName, TEAMS, type Available, type Lobby, type MatchConfig, type Phase, type Standing, type Team } from "./team-match";
+import { canStart, otherTeam, teamName, TEAMS, type Available, type Lobby, type Phase, type Team } from "./team-match";
 import type { MemberView, RoomView } from "./view-model";
 import "./team-match.css";
 
@@ -12,39 +12,6 @@ export const teamTag = (t: Team) => h("span", { class: `tm-tag team-${t}` }, tea
 /** A Character with a name under it. */
 export const personTag = (m: MemberView | undefined, team: Team | undefined, label: string) =>
   h("span", { class: `tm-body${team ? ` team-${team}` : ""}` }, h("span", { class: "tm-sprite" }, m ? characterSprite(m.character) : ""), h("span", { class: "tm-name" }, label));
-
-export interface BoardView {
-  phase: Phase | "none";
-  standing: Standing;
-  /** The team shooting now. */
-  up: Team | null;
-}
-/** What the scoreboard calls a shot that scored, one that didn't, and none yet (also for screen readers). */
-export interface ShotWords {
-  hit: string;
-  miss: string;
-  none: string;
-}
-
-/** The scoreboard: each team's rounds won, this round's shots and its score. Empty in the lobby. */
-export function drawBoard(board: HTMLElement, sv: BoardView, config: MatchConfig, words: ShotWords) {
-  if (sv.phase === "none" || sv.phase === "lobby") return board.replaceChildren();
-  const s = sv.standing;
-  const round = s.current ?? s.rounds[s.rounds.length - 1];
-  const side = (t: Team) => {
-    const shots = round.shots[t];
-    const pips = Array.from({ length: Math.max(config.perRound, shots.length) }, (_, i) => (i < shots.length ? (shots[i].points ? "●" : "✕") : "○"));
-    return h(
-      "div",
-      { class: `tm-side team-${t}${sv.up === t && sv.phase === "play" ? " up" : ""}` },
-      teamTag(t),
-      h("span", { class: "tm-rounds", "aria-label": `${teamName(t)} has won ${s.wins[t]} of ${config.roundsToWin} rounds` }, `${s.wins[t]} won`),
-      h("span", { class: "tm-pips", "aria-label": `${teamName(t)} this round: ${shots.map((x) => (x.points ? words.hit : words.miss)).join(", ") || words.none}` }, pips.join(" ")),
-      h("span", { class: "tm-score" }, String(round.score[t])),
-    );
-  };
-  board.replaceChildren(side("red"), h("span", { class: "tm-round" }, `Round ${round.index + 1}`, round.suddenDeath ? h("small", {}, "one more each") : ""), side("blue"));
-}
 
 export interface LobbyActions {
   join(team: Team | null): void;
@@ -106,9 +73,12 @@ export function teamLobby(o: { title: string; rules: string; actions: LobbyActio
 
 export interface OverShow {
   teams: Record<Team, string[]>;
-  standing: Standing;
   winner: Team | null;
   abandoned: boolean;
+  /** What a game adds under the winner: its score. */
+  detail?: string;
+  /** What to say, in place of "A team was left with nobody playing", when a match is called off. */
+  calledOff?: string;
   nameOf(uid: string): string;
 }
 /** The winner card, or "Called off" when a team was left with nobody playing. */
@@ -119,13 +89,12 @@ export function teamOver(o: { actions: { again(): void; back(): void } }) {
     update(a: OverShow) {
       const w = a.winner;
       const names = (t: Team) => a.teams[t].map(a.nameOf).join(", ") || "nobody";
-      const rows = a.standing.rounds.filter((r) => r.winner).map((r) => h("li", {}, `Round ${r.index + 1}: Red ${r.score.red} – ${r.score.blue} Blue, ${teamName(r.winner!)}`));
       el.replaceChildren(
         h("h3", { class: "tm-title" }, a.abandoned ? "Called off" : `${teamName(w!)} wins!`),
         a.abandoned
-          ? h("p", {}, "A team was left with nobody playing, so there is no winner.")
+          ? h("p", {}, a.calledOff ?? "A team was left with nobody playing, so there is no winner.")
           : h("div", { class: "tm-result" }, h("p", { class: `tm-winner team-${w}` }, "Winner: ", teamTag(w!), ` ${names(w!)}`), h("p", { class: "tm-loser" }, "Loser: ", teamTag(otherTeam(w!)), ` ${names(otherTeam(w!))}`)),
-        rows.length ? h("ol", { class: "tm-rounds-list" }, ...rows) : "",
+        a.detail && !a.abandoned ? h("p", { class: "tm-detail" }, a.detail) : "",
         h("div", { class: "row" }, h("button", { class: "btn primary", type: "button", onclick: () => o.actions.again() }, "Play again"), h("button", { class: "btn", type: "button", onclick: () => o.actions.back() }, "Back to Room")),
       );
     },

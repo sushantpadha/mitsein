@@ -47,7 +47,8 @@ Tap something in the Room to spend your Break there. Your friends can come and j
 - In Desk Hop, hop across a busy office floor and stay ahead of the Roomba.
 - Pool is a game of eight ball, Red against Blue. Point at the table to aim. Then hold the mouse button, or the strength slider on a phone, and let go at just the right moment to shoot.
 - The first ball potted after the break decides who has the solids and who has the stripes. Pot one of yours and you shoot again. Clear them all, then pot the 8 ball to win. If you hit the wrong ball first or pot the white, the other team can put the white ball wherever they like.
-- Arcade, Penalty shootout: two teams, Red and Blue, take penalties. Join a team in the lobby, then start. The kicker taps where to aim and stops the power meter in the green, and a keeper from the other team taps where to dive. Both show at the same moment. Each team kicks 3 a round, a level round gets one more kick each, and the first to win 2 rounds wins. Anyone else on a Break can pick it to watch. Arrow keys and Space work too.
+- Football is two teams of three flicking one ball round a pitch with its corners cut off. On your turn, pull back from one of your players with the mouse or a finger and let go, and it shoots the other way, harder the further you pull. The number keys, arrows and Enter work too.
+- Bank the ball off a corner to get round the other team. The first side to three goals wins, and anyone else on a Break can pick Football to watch.
 
 ### Growing
 

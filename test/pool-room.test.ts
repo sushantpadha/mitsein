@@ -222,7 +222,7 @@ describe("nobody gets stuck", () => {
     expect(poolView(s, by.alice.uid).winner).toBeNull();
   });
 
-  it("gives an Offline Member the same 20 s grace as the shootout", () => {
+  it("gives an Offline Member the same 20 s grace as Football", () => {
     const m = (presence: string, lastSeen?: number) => ({ presence, timer: { phase: "none" }, lastSeen });
     expect(isAvailable(m("offline", 1000), 1000 + OFFLINE_GRACE_MS)).toBe(true);
     expect(isAvailable(m("offline", 1000), 1001 + OFFLINE_GRACE_MS)).toBe(false);

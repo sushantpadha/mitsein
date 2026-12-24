@@ -20,9 +20,9 @@ export interface RawTimer {
   changedAt?: number;
 }
 
-export type BreakActivity = "couch" | "football" | "stand" | "arcade" | "tower" | "hop" | "pool" | "shootout" | "radio" | "desk" | "fish" | "cook";
+export type BreakActivity = "couch" | "football" | "stand" | "arcade" | "tower" | "hop" | "pool" | "flick" | "radio" | "desk" | "fish" | "cook";
 /** At the Arcade: picking a minigame ("arcade") or playing one. */
-export const atArcade = (a: BreakActivity | undefined) => a === "arcade" || a === "tower" || a === "hop" || a === "pool" || a === "shootout";
+export const atArcade = (a: BreakActivity | undefined) => a === "arcade" || a === "tower" || a === "hop" || a === "pool" || a === "flick";
 
 export interface Timer {
   phase: "none" | "focus" | "break";

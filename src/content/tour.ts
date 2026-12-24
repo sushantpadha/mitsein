@@ -58,7 +58,7 @@ export const walkthroughs: Record<string, Step[]> = {
   "Breaks and minigames": [
     { target: "couch", text: "Tap a thing in the Room to spend your Break there. The Couch is a nice place to sit down together." },
     { target: "football", text: "Give the Football a tap to kick it around the Room." },
-    { target: "arcade", text: "The Arcade has four minigames: the Tower, Desk Hop, Pool and a penalty shootout. Your friends can join in or watch." },
+    { target: "arcade", text: "The Arcade has four minigames: the Tower, Desk Hop, Pool and Football, where two teams flick a ball into each other's goals. Your friends can join in or watch." },
   ],
   Growing: [
     { target: "plot-1", text: "Tap an empty Plot and pick a seed to plant. Seeds are free, and nothing you grow will ever wilt." },

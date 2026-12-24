@@ -419,7 +419,39 @@ const collection: Demo = {
   },
 };
 
-export const demos: Record<string, Demo> = { tower, hop, pool, garden, farm, fishing, cooking, letters, merchant, festivals, collection };
+/** Football: pull back, let go, and the ball goes in off the side. */
+const football: Demo = {
+  icon: gameBadges.flick,
+  secs: 9,
+  still: 2.6,
+  build() {
+    const man = (team: string) => h("i", { class: `demo-man ${team}` });
+    const me = man("red"), others = [["red", 14, 28], ["red", 40, 13], ["blue", 112, 34], ["blue", 86, 44], ["blue", 70, 14]].map(([team, x, y]) => ({ el: man(team as string), x: x as number, y: y as number }));
+    const ball = h("i", { class: "demo-football" }), pull = h("i", { class: "demo-pull" }), tip = h("i", { class: "demo-tip" }), cheer = h("b", { class: "demo-goal" }, "GOAL!");
+    // In line: my player, the ball, the side it comes off, and the goal.
+    const M = [34, 43], B = [54, 30], S = [91, 5.5], G = [128, 30], A = Math.atan2(S[1] - B[1], S[0] - B[0]);
+    const put = (el: HTMLElement, x: number, y: number, r: number) => move(el, x - r, y - r);
+    return {
+      el: view("pitch", h("i", { class: "demo-grass" }), h("i", { class: "demo-net left" }), h("i", { class: "demo-net" }), ...others.map((o) => o.el), pull, tip, me, ball, cheer),
+      draw(t) {
+        const HIT = 4.2, len = t < 4 ? 14 * seg(t, 1.2, 2.8) : 0, run = seg(t, 4, HIT), on = 1 - (1 - seg(t, HIT, 5)) ** 2;
+        for (const o of others) put(o.el, o.x, o.y, 4);
+        const c = Math.cos(A), s = Math.sin(A);
+        put(me, mix(M[0], B[0] - 6 * c, run) + 6 * c * on, mix(M[1], B[1] - 6 * s, run) + 6 * s * on, 4);
+        const k = 1 - (1 - seg(t, HIT, 5.9)) ** 1.4;
+        put(ball, k < 0.5 ? mix(B[0], S[0], k * 2) : mix(S[0], G[0] - 5, k * 2 - 1), k < 0.5 ? mix(B[1], S[1], k * 2) : mix(S[1], G[1] - 2, k * 2 - 1), 2);
+        pull.hidden = tip.hidden = len <= 0;
+        Object.assign(pull.style, { left: `${M[0]}px`, top: `${M[1]}px`, width: `${len + 4}px`, rotate: `${A + Math.PI}rad` });
+        put(tip, M[0] - (len + 4) * c, M[1] - (len + 4) * s, 2);
+        me.classList.toggle("on", t < 4);
+        cheer.hidden = t < 5.9;
+        return says(t, [[1.2, "On your turn, pick any one of your players."], [3.4, "Pull back, just like a slingshot. Further back means a harder shot."], [4.4, "Let go, and off they run!"], [5.9, "You can bounce the ball off the sides and corners."], [99, "Goal! First to three wins, so gather your team."]]);
+      },
+    };
+  },
+};
+
+export const demos: Record<string, Demo> = { football, tower, hop, pool, garden, farm, fishing, cooking, letters, merchant, festivals, collection };
 
 /** The animation for `id`, looping until it leaves the page. */
 export function demo(id: string): HTMLElement {
