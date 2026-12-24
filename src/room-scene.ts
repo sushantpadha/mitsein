@@ -15,6 +15,7 @@ import {
   WALL, WATER_CUP, WATER_SPOT, WATER_STATION, characterZ, floorZ, footballZ, lowRoute, machineSpot, sweep, DESK_SIGN, RADIO, BOOK, GIFTS, TALL_PLANT_LEFT, TALL_PLANT_RIGHT, XMAS_TREE,
 } from "./desk-layout";
 import { signText } from "./working-on";
+import { glowCopies } from "./glow-copy";
 import { glowOn, glows, onGlow, vivid } from "./things-look";
 import { h, svg } from "./dom";
 import { atArcade } from "./timers";
@@ -468,7 +469,9 @@ const fishingWords = { idle: "fishing", wait: "fishing, waiting for a bite", bit
 export function createScene(handlers: SceneHandlers) {
   const el = h("div", { class: `scene${vivid() ? " vivid" : ""}${glowOn() ? " glow" : ""}`, role: "group" });
   // The switch in Settings (also in the Pop out window) works at once.
-  onGlow(() => el.classList.toggle("glow", glowOn()));
+  const copies = glowCopies(el);
+  const showGlow = () => (el.classList.toggle("glow", glowOn()), copies.sync(glowOn()));
+  const stopGlow = onGlow(showGlow);
   const parts = new Map<string, Parts>();
   let last: RoomView | undefined;
   /** Each Kiss, Hug or Fill under way: ends early if the view no longer allows it. */
@@ -1605,10 +1608,16 @@ export function createScene(handlers: SceneHandlers) {
         thing.setAttribute("aria-disabled", String(canUse(row.when, phaseNow) === "no"));
         thing.classList.toggle("lit", glows(row.when, phaseNow));
       }
+      if (glowOn()) copies.sync(true);
       const lit = (view.light ?? lightPhase(new Date(now)));
       const phase = `light light-${lit}`;
       if (light.className !== phase) light.className = phase;
       applyLighting(lit);
+    },
+    /** Stops listening for the glow switch; the scene is going. */
+    dispose() {
+      stopGlow();
+      copies.stop();
     },
     /** The scene on screen. */
     shown,
