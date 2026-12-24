@@ -89,7 +89,7 @@ describe("rolling a flick", () => {
 
   it("banks a ball off a cut corner, back across the pitch", () => {
     // Up and to the left at a wall running down and to the left: it comes back down and to the right.
-    const r = roll([at(40, 20)], { pid: BALL, ang: 2250, pw: 40 });
+    const r = roll([at(40, 20)], { pid: BALL, ang: 2250, pw: 60 });
     const b = r.bodies[0];
     expect(b.x + b.y).toBeGreaterThan(40 + 20 + 20);
     expect(r.events.some((e) => e.kind === "wall")).toBe(true);

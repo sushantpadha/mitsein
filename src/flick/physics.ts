@@ -36,9 +36,9 @@ export const TUNING = {
   step: 1 / 240,
   maxSpeed: 300,
   minSpeed: 40,
-  /** Everything slows by `roll` px/s every second and by `drag` of its speed every second. The ball is slicker than a player. */
-  roll: { player: 70, ball: 14 },
-  drag: { player: 1.5, ball: 0.5 },
+  /** Everything slows by `roll` px/s every second and by `drag` of its speed every second. The ball rolls a little farther than a player. */
+  roll: { player: 70, ball: 45 },
+  drag: { player: 1.5, ball: 1.3 },
   /** Under this speed (px/s) a body stops. */
   rest: 3,
   /** How much speed a body keeps off a wall: the ball bounces well, a player less. */

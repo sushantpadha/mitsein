@@ -14,6 +14,7 @@ How the code is laid out, how to test it, and the traps that have bitten past se
 - **Match Playwright role names exactly.** `getByRole` matches substrings unless you pass `exact: true`.
 - **The service worker only serves offline from the second load.** Reload once after it registers before testing offline.
 - **Restarting the emulators wipes their data.** Open browser tabs keep a stale sign-in and Room link, so their first load logs `permission_denied` and an auth 400. Reload from `?as=<name>`.
+- **One `update at / failed: permission_denied` when joining by link is normal.** A newcomer can't see which Desks are free, so `joinRoom` tries each in turn, and Firebase logs every refusal.
 - **`person.see()` only re-checks when data changes.** For something derived from time alone (a Focus rolling into a Break), wait past that moment first, or pass `now`.
 
 ## Design rule
