@@ -34,7 +34,7 @@ export const TUNING = {
   /** The pointer must be this far (px) from the cue ball to aim at it. */
   aimMin: 5,
   /** The strength slider: how long it takes to sweep from 0 to 100, and back (ms). Smaller is harder. */
-  sweepMs: 450,
+  sweepMs: 650,
   /** The arrow keys: turn (tenths of a degree) and move the cue ball in hand (px) per press. */
   keys: { turn: 10, move: 1 },
   /** How long a turn waits for the shot before the Member is skipped, in ms. `database.rules.json` has the same 45000. */

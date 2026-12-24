@@ -1,20 +1,18 @@
 <!-- Printed from src/content/guide.ts. Edit that, then run `npx vitest run guide -u`. -->
 # How to use Mitsein
 
-Mitsein is a cozy room you share with up to three friends, wherever they are. Work side by side with a Focus timer, then take a Break together and play something, grow something or go fishing.
+Mitsein is a cozy room you share with up to three friends, wherever they are. Get your work done side by side, then take a Break together and play something, grow something or go fishing.
 
 ## Just here to hang out?
 
-Then this is all you need to know. You can't break anything, and it's fine if you never try the rest.
+Then this is all you need. Make yourself comfortable, and leave the rest for whenever you're curious.
 
-- Leave the page open while you get on with your day. Your friends can see your Character at your Desk, so they know you're around.
-- When you want to work together, open Timer and press Start Focus, or join a friend who has already started. Things stay quiet until the time is up, and then your Break begins.
-- On a Break, press Join when a friend invites you somewhere, or tap the Couch, the Football or the Arcade to start something yourself.
-- Tap the floor to walk over there, and tap a thing to use it.
+- Keep the page open while you get on with your day. Your friends will see you at your Desk and know you're around.
+- When you're ready to work, open Timer and start a Focus, or join a friend's. Things stay quiet until the time is up, and then your Break begins.
+- On a Break you're free to wander. Tap the floor to walk there, and tap something, like the Couch or the Arcade, to use it.
 - Tap a friend to send them a Heart, a Hug or a fresh drink.
-- The button with the music notes, in the corner of the Room, plays or pauses music. Only you hear the change.
+- Play or pause the music with the button in the corner of the Room. It only changes what you hear.
 - On a phone, tap the open tab or its arrow to tuck the panel away and see more of the Room.
-- If you'd like to be shown around, take the tour again, or press Show me under any heading here. A bubble will point things out for you, and nothing gets started, sent or spent along the way.
 
 ## Side quests
 
@@ -22,112 +20,105 @@ There's plenty more to do here. Try whatever sounds fun, in any order you like.
 
 ### Focus together
 
-Getting things done is easier when a friend is doing it too.
+It's easier to get going when a friend is working next to you.
 
-- Choose how long your Focus and Break last in Timer. If you join a friend's Focus, you both finish at the same time.
+- Open Timer and choose how long you'd like to work and rest. If you join a friend's Focus, you'll both finish at the same time.
 - Fill in "Working on" to tell your friends what you're up to. It shows next to your name and on a little sign at your Desk.
 - Want to do whatever a friend is doing? Tap their Character and choose Follow. You'll join their Focus and Breaks, and go where they go.
-- This week, in Timer, adds up all the time you've spent focusing together. The crops in the Garden grow from it too.
-- You can still refill your drink, take a sip, play music and chat during a Focus. Walking around and playing games wait until your Break.
+- Look at This week in Timer to see how much time you've spent focusing together.
+- During a Focus you can still refill your drink, play music and chat. Everything else will be there on your Break.
 
 ### Small gestures
 
-Sometimes you just want to let a friend know you're thinking of them.
+Let a friend know you're thinking of them, without interrupting their work.
 
-- Smiles, Hearts and Marshmallows fly across the Room. For a Kiss, a Hug or a refill, your Character gets up and walks over.
-- Tap your Mug or Water Bottle to take a sip. When it runs low, tap the coffee machine or the water station, and your Character will pick it up from your Desk and fill it.
-- Tap a friend's Character to see everything you can send them.
-- The bell at the top keeps the last 20 things your friends sent you since you arrived. It turns gold and shows a number when there's something new. During a Focus you only see a small red dot, so you can keep going.
-- If someone sent you something while you were away, it will be waiting when you get back, and you can send a Reaction.
+- Tap a friend's Character and pick something to send. Smiles, Hearts and Marshmallows fly across the Room. For a Kiss, a Hug or a refill, your Character gets up and walks over.
+- Whatever your friends send you is kept under the bell at the top, even if you were away. The bell turns gold when there's something new, and you can send a Reaction back.
+- Tap your Mug or Water Bottle to take a sip. When it runs low, fill it up at the coffee machine or the water station.
 - In Chat you can talk to each friend privately. Once there are three of you, there's a group chat as well.
 
 ### Breaks and minigames
 
-Tap a thing in the Room to start your Break there. Your friends can come and join you.
+Tap something in the Room to spend your Break there. Your friends can come and join you.
 
 - Sit down together on the Couch, or kick the Football around the Room.
-- Tap the Radio to choose a track. Everyone who is on a Break and listening hears the same one.
-- At the Arcade, the Tower is a wobbly stack of blocks. Take turns pulling one out and putting it on top, and see how high you get before it falls.
-- Also at the Arcade, Desk Hop sends you hopping across a busy office floor with the Roomba right behind you. Play it alone or together.
-- Pool, at the Arcade, is a game of eight ball between Red and Blue. Pick a team in the lobby and start when you're ready. The first ball anyone pots after the break decides who has the solids and who has the stripes. Pot one of your own and you get another shot. Once yours are all gone, pot the 8 ball to win, but pot it any sooner and you lose.
-- Point at the Pool table to aim. With a mouse, hold the button down and let go to shoot. On a phone, hold the big strength slider and lift your finger. The slider swings up and down quickly, so timing is everything. On a keyboard, turn with the arrow keys, then hold Space and let go.
-- In Pool, it's a foul if you hit the wrong ball first, miss everything or pot the white ball. The other team can then put the white ball wherever they like.
-- Pool sounds (cue, ball hits ball, cushion, potted) are in Effects, under Sounds in Settings.
+- Pick a track on the Radio, and everyone listening on their Break will hear it with you.
+- The Arcade has minigames to play together. In the Tower, take turns pulling out a block and putting it on top, and see how high you get before it all comes down.
+- In Desk Hop, hop across a busy office floor and stay ahead of the Roomba.
+- Pool is a game of eight ball, Red against Blue. Point at the table to aim. Then hold the mouse button, or the strength slider on a phone, and let go at just the right moment to shoot.
+- The first ball potted after the break decides who has the solids and who has the stripes. Pot one of yours and you shoot again. Clear them all, then pot the 8 ball to win. If you hit the wrong ball first or pot the white, the other team can put the white ball wherever they like.
 - Arcade, Penalty shootout: two teams, Red and Blue, take penalties. Join a team in the lobby, then start. The kicker taps where to aim and stops the power meter in the green, and a keeper from the other team taps where to dive. Both show at the same moment. Each team kicks 3 a round, a level round gets one more kick each, and the first to win 2 rounds wins. Anyone else on a Break can pick it to watch. Arrow keys and Space work too.
-- Shootout sounds (whistle, goal, save, over the bar, full time) are in Effects, under Sounds in Settings.
 
 ### Growing
 
-Step through the Door to find a Garden with six Plots. It grows while you all focus.
+Step through the Door and you'll find a Garden, with six Plots waiting for something to grow.
 
-- Tap an empty Plot and pick a seed to plant. Seeds are free, so plant whatever you like.
-- Every minute of Focus from anyone in the Room helps the crops grow. You can also water each one once a day, and it helps a little more when you water a friend's. When it rains, that's done for you.
-- Nothing ever wilts. A ripe crop waits until someone harvests it into the Pantry, the crate by the house that you all share.
-- There are 11 crops to grow, and 8 of them can only be planted in their own season.
+- Tap an empty Plot and pick a seed to plant. Seeds are free, so try whatever you like.
+- Your crops grow while anyone in the Room focuses. Water each one once a day to help it along, and it helps a little more when you water a friend's. On rainy days that's done for you.
+- When a crop is ripe, harvest it into the Pantry, the crate by the house that you all share. It will wait for you, however long you take.
+- There are 11 crops to grow. 8 of them can only be planted in their own season, so there's always something to look forward to.
 
 ### The Farm
 
 Go through the Gate in the Garden's fence to meet the seven animals who live there.
 
 - Pip, Dot and Maple are the hens, Clover and Bramble are the cows, and Wisp and Fern are the sheep. Walk close and they'll come over to see you.
-- Tap an animal to Pet it, or choose Play to throw it a ball. You can do both as often as you like. If it's off chasing the ball, give it a few seconds to come back.
-- The animals grow up as your Room focuses. After that, a hen lays an egg every 100 minutes of Focus, a cow gives milk every 200, and a sheep has wool every 360. It all goes into the Pantry.
-- You can give each animal a treat from the Pantry once a day. The next egg, milk or wool comes sooner, and a favourite food helps twice as much. You'll only be offered food that's safe for them.
-- The animals never get hungry, ill or sad, so don't worry if you've been away. Whatever they have for you will keep until someone collects it.
-- Use the eggs and milk in your cooking at the Campfire, and trade the wool with the Merchant for woollen decorations.
+- Tap an animal to Pet it, or choose Play to throw it a ball. Do it as often as you like.
+- The animals grow up as your Room focuses. Then the hens lay an egg every 100 minutes of Focus, the cows give milk every 200, and the sheep have wool every 360. Collect it for your Pantry whenever you're nearby.
+- Bring each animal a treat from the Pantry once a day, and its next gift comes sooner. Everyone has a favourite food that helps twice as much.
+- Cook with the eggs and milk at the Campfire, and trade the wool with the Merchant.
 
 ### Fishing
 
-Spend a quiet Break at the Pond and see what bites. You only need one button.
+Spend a quiet Break at the Pond in the Garden and see what's swimming around today.
 
-- Press Cast and wait for a bite, then tap to hook it.
-- The fish swims from side to side. Tap while it's over the net, the light patch, to pull it in. The gold middle counts as two pulls.
-- Most fish take three pulls, and a strong one takes four. A miss costs you a little time. If the fish gets away, you lose nothing and can cast again.
-- There are 16 kinds of fish. Which ones you meet depends on the season, the weather and the time of day.
-- If you'd like it gentler, turn on Easy catch under Accessibility in Settings. The net gets wider, the fish slow down and you have more time.
+- Press Cast to throw out your line, then relax and wait. When something bites, tap to hook it.
+- Tap whenever the fish swims over the light patch to pull it in. The gold middle counts as two pulls.
+- Most fish take three pulls, and a strong one takes four. If it gets away, you can always cast again.
+- There are 16 kinds of fish to find. Come back in a different season, in the rain or after dark to meet new ones.
+- If you'd like it gentler, turn on Easy catch under Accessibility in Settings.
 
 ### Cooking
 
 Gather round the Campfire on a Break and make something from what you've grown and caught.
 
-- Put two or three things from the Pantry into the pot, in any order.
+- Put two or three things from the Pantry into the pot, in any order, and see what you get.
 - There are 16 recipes to discover. Any other mix turns into a Mystery stew.
-- Serve your Dish at a friend's Desk from Send, or keep it for yourself.
+- Serve your Dish at a friend's Desk from Send, or enjoy it yourself.
 
 ### Letters
 
 Leave a friend something to wake up to. The Mailbox is in the Garden.
 
 - Write whatever you like, and tuck in something from the Pantry if you want to.
-- Your friend can open the Letter at their next 6 in the morning, as long as that's at least four hours away. Only they can read it.
+- Your friend can open it at their next 6 in the morning, as long as that's at least four hours away. Only they can read it.
 
 ### The Merchant and Decorations
 
-The Merchant is a snail who carries a shop on its shell. It visits the Garden every Wednesday and Thursday.
+Every Wednesday and Thursday, a snail with a shop on its shell visits the Garden.
 
 - Trade things from the Pantry for decorations for the Room, the Garden and your own Desk.
-- To put a decoration up or take it down, open Timer and choose Go to: Decorate. The Room keeps every piece it gets, so feel free to change your mind.
+- To put a decoration up, open Timer and choose Go to: Decorate. The Room keeps every piece, so you can change your mind any time.
 
 ### Seasons and festivals
 
-Every week brings a new season, and the weather changes from day to day.
+Every week brings a new season, and every weekend a festival in the Garden.
 
-- There's a festival every weekend. Blossom Picnic, Lantern Night, Harvest Feast and Snow Day take turns.
-- Head to the Garden any time that weekend to take part. Everyone can join in once, and the Room gets a keepsake the first time you celebrate each festival.
-- If you miss one, it comes round again four weeks later.
-- The Room's time zone decides when a new day starts. Anyone can change it in Settings, though that can also change today's garden, farm, visitors and festival.
+- Blossom Picnic, Lantern Night, Harvest Feast and Snow Day take turns. If you miss one, it comes round again four weeks later.
+- Come by whenever suits you that weekend and take part. The Room gets a keepsake the first time you celebrate each one.
+- The weather changes every day, and so do the fish. A new day starts at midnight in the Room's time zone, which you can change in Settings.
 
 ### The Collection
 
 Open the floating tome in the Room to look back at everything you've found together.
 
-- It remembers every crop, fish and Dish, everything the Farm gave you, and who found each one first. For the ones you haven't found yet, there are hints.
+- It remembers every crop, fish and Dish, everything the Farm gave you, and who found each one first. It has hints for the ones still out there.
 
 ### Making it yours
 
-Open Settings, the gear at the top, to make yourself and the Room look the way you like.
+Open Settings, the gear at the top, and make yourself at home.
 
 - Change your Character, the Room's theme, the sounds, the font and the text size.
 - Add your birthday, and there will be a cake on your Desk when the day comes.
-- Under Accessibility, "Highlight things you can use" adds a soft glow to whatever you can use right now, and Easy catch makes fishing gentler. Both apply only to the device you're on.
+- Turn on "Highlight things you can use" under Accessibility, and a soft glow shows you what you can use right now.
 - Turn on alerts if you'd like to know when a friend comes online or starts a Break. They arrive as long as Mitsein is open.
