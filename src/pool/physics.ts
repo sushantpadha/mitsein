@@ -10,7 +10,7 @@ export const TUNING = {
   /** A ball's radius. */
   ball: 3,
   /** A ball whose centre comes within this of a pocket's centre is potted. Smaller is harder. */
-  pocket: { corner: 5.4, side: 5 },
+  pocket: { corner: 5.9, side: 5.5 },
   /** Where the cue ball starts the match. */
   cue: { x: 60, y: 60 },
   /** The tip of the triangle of fifteen: where the first ball sits. The rest rack behind it. */
@@ -33,8 +33,13 @@ export const TUNING = {
   aimLen: 22,
   /** The pointer must be this far (px) from the cue ball to aim at it. */
   aimMin: 5,
-  /** The strength slider: how long it takes to sweep from 0 to 100, and back (ms). Smaller is harder. */
-  sweepMs: 650,
+  /**
+   * The strength slider: how long its first sweep takes at the starting speed (ms; smaller is harder), how much of that
+   * speed it gains every second it is held, and the most it gets to.
+   */
+  sweepMs: 760,
+  sweepGain: 0.08,
+  sweepTop: 1.75,
   /** The arrow keys: turn (tenths of a degree) and move the cue ball in hand (px) per press. */
   keys: { turn: 10, move: 1 },
   /** How long a turn waits for the shot before the Member is skipped, in ms. `database.rules.json` has the same 45000. */
@@ -100,9 +105,11 @@ export function aimToward(from: { x: number; y: number }, to: { x: number; y: nu
   const turns = Math.atan2(dy, dx) / (2 * Math.PI);
   return Math.round((((turns % 1) + 1) % 1) * 3600) % 3600;
 }
-/** The strength after the slider has run for `ms`: it sweeps 1 to 100 and back, `TUNING.sweepMs` each way. */
+/** The strength after the slider has run for `ms`: it sweeps 1 to 100 and back, a little faster the longer it runs. */
 export function sweepPower(ms: number): number {
-  const phase = (Math.max(0, ms) % (2 * TUNING.sweepMs)) / TUNING.sweepMs;
+  const t = Math.max(0, ms), gain = TUNING.sweepGain / 1000;
+  const speeding = Math.min(t, (TUNING.sweepTop - 1) / gain);
+  const phase = ((speeding + (gain * speeding ** 2) / 2 + (t - speeding) * TUNING.sweepTop) / TUNING.sweepMs) % 2;
   return Math.round(1 + 99 * (phase <= 1 ? phase : 2 - phase));
 }
 

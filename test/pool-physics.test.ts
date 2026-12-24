@@ -135,12 +135,17 @@ describe("aiming and the slider", () => {
       expect(t).toBeLessThan(3600);
     }
   });
-  it("the slider sweeps 1 to 100 and back, and the same time gives the same strength", () => {
+  it("the slider sweeps 1 to 100 and back, faster the longer it is held up to a limit, and the same time gives the same strength", () => {
     expect(sweepPower(0)).toBe(1);
-    expect(sweepPower(TUNING.sweepMs)).toBe(100);
-    expect(sweepPower(2 * TUNING.sweepMs)).toBe(1);
     expect(sweepPower(TUNING.sweepMs / 2)).toBeGreaterThan(45);
     expect(sweepPower(TUNING.sweepMs / 2)).toBeLessThan(56);
+    // How long each sweep takes: from one turn at an end to the next.
+    const turns: number[] = [];
+    for (let ms = 1, up = true; ms < 20_000; ms++) if (up ? sweepPower(ms) === 100 : sweepPower(ms) === 1) (turns.push(ms), (up = !up));
+    const sweeps = turns.slice(1).map((t, i) => t - turns[i]);
+    expect(turns[0]).toBeLessThanOrEqual(TUNING.sweepMs);
+    expect(sweeps[5]).toBeLessThan(sweeps[0]);
+    expect(Math.abs(sweeps[sweeps.length - 1] - TUNING.sweepMs / TUNING.sweepTop)).toBeLessThan(10);
     expect(sweepPower(123)).toBe(sweepPower(123));
     for (let ms = 0; ms < 3000; ms += 17) expect(sweepPower(ms)).toBeGreaterThanOrEqual(1);
   });
