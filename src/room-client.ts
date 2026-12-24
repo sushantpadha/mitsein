@@ -9,6 +9,7 @@ import { deriveTimer, timerChangedAt, type BreakActivity, type RawTimer } from "
 import { AWAY_AFTER, PLACE_MAX, type Place } from "./places";
 import { drinkOf, type DrinkKind } from "./drinks";
 import { gardenClient } from "./garden/client";
+import { merchantClient } from "./garden/merchant-client";
 import type { Envelope } from "./letters";
 import { lettersClient, watchLetters } from "./letters-client";
 import { fishingClient, type Found, type RawFishing } from "./garden/fishing-client";
@@ -286,6 +287,7 @@ export function roomClient(auth: SignedIn, raw: Store, zone: () => string | unde
     /** The server's clock, as best this client knows it. */
     now,
     ...gardenClient(store, uid),
+    ...merchantClient(store, uid),
     ...lettersClient(store, uid),
     ...fishing,
     ...cooking,

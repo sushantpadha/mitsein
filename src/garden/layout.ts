@@ -128,7 +128,7 @@ if (import.meta.env.DEV) {
   spot("MAILBOX_SPOT", MAILBOX_SPOT);
   prop("PANTRY", PANTRY, "pantry");
   spot("PANTRY_SPOT", PANTRY_SPOT);
-  prop("MERCHANT", MERCHANT);
+  prop("MERCHANT", MERCHANT, "merchant");
   spot("MERCHANT_SPOT", MERCHANT_SPOT);
   prop("FESTIVAL", FESTIVAL);
   prop("TREE", TREE, "tree");

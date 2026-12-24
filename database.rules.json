@@ -422,10 +422,19 @@
         },
         "decorations": {
           "$kind": {
-            ".write": "auth != null && root.child('rooms').child($roomId).child('members').child(auth.uid).exists() && !data.exists() && newData.exists()",
+            ".write": "auth != null && root.child('rooms').child($roomId).child('members').child(auth.uid).exists() && !data.exists() && newData.exists() && newData.child('paid1').exists() && root.child('rooms').child($roomId).child('pantry').child(newData.child('paid1').val()).exists() && !newData.parent().parent().child('pantry').child(newData.child('paid1').val()).exists() && (!newData.child('paid2').exists() || (newData.child('paid2').val() != newData.child('paid1').val() && root.child('rooms').child($roomId).child('pantry').child(newData.child('paid2').val()).exists() && !newData.parent().parent().child('pantry').child(newData.child('paid2').val()).exists())) && (!newData.child('paid3').exists() || (newData.child('paid3').val() != newData.child('paid1').val() && newData.child('paid3').val() != newData.child('paid2').val() && root.child('rooms').child($roomId).child('pantry').child(newData.child('paid3').val()).exists() && !newData.parent().parent().child('pantry').child(newData.child('paid3').val()).exists()))",
             ".validate": "$kind.matches(/^(wall|rug|lamp|garden|desk)-[a-z][a-z-]{0,18}$/) && newData.hasChildren(['at', 'by'])",
             "at": { ".validate": "newData.val() == now" },
             "by": { ".validate": "newData.val() == auth.uid" },
+            "paid1": {
+              ".validate": "newData.isString() && newData.val().matches(/^[A-Za-z0-9_-]{20}$/)"
+            },
+            "paid2": {
+              ".validate": "newData.isString() && newData.val().matches(/^[A-Za-z0-9_-]{20}$/)"
+            },
+            "paid3": {
+              ".validate": "newData.isString() && newData.val().matches(/^[A-Za-z0-9_-]{20}$/)"
+            },
             "$other": { ".validate": false }
           }
         },

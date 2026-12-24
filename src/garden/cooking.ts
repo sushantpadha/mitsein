@@ -1,6 +1,6 @@
 // Which Dish a set of ingredients makes, and what in the Pantry would make one. Pure.
 import { cropOf } from "../content/crops";
-import { fishOf } from "../content/fish";
+import { countsAsFish, fishOf } from "../content/fish";
 import { dishes, MYSTERY, type Dish, type DishKind, type Ingredient } from "../content/recipes";
 
 /** How many go in the pot. */
@@ -9,7 +9,7 @@ export const POT_MAX = 3;
 
 const isGroup = (slot: Ingredient) => slot === "any-fish" || slot === "any-flower";
 export const fits = (slot: Ingredient, kind: string) =>
-  slot === "any-fish" ? !!fishOf(kind) && kind !== "old-boot" : slot === "any-flower" ? !!cropOf(kind)?.flower : slot === kind;
+  slot === "any-fish" ? countsAsFish(kind) : slot === "any-flower" ? !!cropOf(kind)?.flower : slot === kind;
 
 /** `items` filling `slots`, one each with none left over, in the order of `slots`; else null. */
 function fill<T>(slots: readonly Ingredient[], items: T[], kind: (x: T) => string): T[] | null {

@@ -8,7 +8,10 @@ export function decorClient(store: Store, uid: () => string) {
   const room = (roomId: string) => `rooms/${roomId}`;
   const owns = async (roomId: string, kind: string) => (await store.get(`${room(roomId)}/decorations/${kind}`)) !== null;
   return {
-    /** The Room gets `kind`; once is enough. The Merchant and the festivals give pieces this way. */
+    /**
+     * Gives the Room `kind` for nothing. Not a product path: it is for the in-memory store (sandbox scenes and
+     * tests), and the rules refuse it on Firebase, where a piece is paid for (`trade`).
+     */
     async grantDecoration(roomId: string, kind: string): Promise<void> {
       const path = `${room(roomId)}/decorations/${kind}`;
       if (await owns(roomId, kind)) return;

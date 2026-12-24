@@ -152,6 +152,10 @@ _Avoid_: Album, encyclopedia, achievements
 A piece the Room owns for one kind of place: a wall, a rug, a lamp, a Garden or a Desk piece. There are nine shared places in the Room and the Garden, which any Member can change, and one on each Desk, which only its Member can. Taking a piece down keeps it. A shared piece stands in one place at a time; any number of Desks can show a Desk piece. A Decoration never blocks a walk, and only a filled wall, lamp or Garden place takes a tap; the rest are changed from "Go to: Decorate".
 _Avoid_: Furniture, item (that is the Pantry's), skin
 
+**Merchant**:
+A snail with a shop on its shell that stops in the Garden on Wednesday and Thursday (the Room's time zone). It has three offers, the same for everyone in the Room, each a Decoration the Room doesn't have for one to three Pantry items or kinds of item (any crop, flower, fish or Dish). One always needs only year-round Crops. A trade is all or nothing. While it is away, its trail says when it comes back.
+_Avoid_: Shop, store, vendor, trader
+
 ## Focus and breaks
 
 **Focus**:
