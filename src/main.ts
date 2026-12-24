@@ -164,6 +164,14 @@ if (import.meta.env.PROD && "serviceWorker" in navigator) navigator.serviceWorke
 if (import.meta.env.DEV && new URLSearchParams(location.search).has("sandbox")) {
   // The Room screen on the in-memory store: no Firebase, no sign-in (src/sandbox).
   void import("./sandbox/run").then((m) => m.runSandbox(root));
+} else if (import.meta.env.DEV && !(await import("./dev").then((m) => m.emulatorsUp(location.hostname)))) {
+  show(
+    card(
+      h("p", {}, "The Firebase emulators aren't running. Start them, then reload:"),
+      h("p", {}, h("code", {}, "npm run dev:emu")),
+      h("div", { class: "row" }, h("button", { class: "btn primary", onclick: () => location.reload() }, "Reload"), h("a", { class: "btn", href: "?sandbox=new-room" }, "Open the sandbox (no emulators)")),
+    ),
+  );
 } else {
   firebase = startFirebase();
   window.addEventListener("hashchange", route);

@@ -15,6 +15,12 @@ export function connectEmulators(auth: Auth, db: Database, host = "127.0.0.1") {
   connectDatabaseEmulator(db, host, 9000);
 }
 
+/** True when both emulators answer. The database path is one that gives a 200, so the console stays clean. */
+export async function emulatorsUp(host: string) {
+  const ping = (port: number, path = "") => fetch(`http://${host}:${port}/${path}`, { mode: "no-cors", signal: AbortSignal.timeout(5000) }).then(() => true, () => false);
+  return (await Promise.all([ping(9099), ping(9000, `.json?ns=${emulatorConfig.projectId}&shallow=true`)])).every(Boolean);
+}
+
 /** Signs in a fake Google account through the Auth emulator, no popup. */
 export async function devSignIn(auth: Auth, name: string) {
   const displayName = name.charAt(0).toUpperCase() + name.slice(1);

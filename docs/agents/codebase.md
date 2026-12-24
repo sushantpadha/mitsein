@@ -71,7 +71,7 @@ Anchor things where they touch the floor: centre a rug on the Couch's feet, not 
 | `src/sprites.ts`, `src/pixel-edit.ts`, `src/pixel-painter.ts` | Dev-only pixel painter: `pix()` records its rows in dev, under an id on the `<svg>`; the pure edits, undo, names and printing; and the painter itself. |
 | `src/client.ts` | The app's one `client`, set by `startFirebase` or by the sandbox. Import it from here, and don't read it at import time. |
 | `src/sandbox/`, `scripts/check-sandbox.mjs` | Dev-only `?sandbox` scenes (`scenes.ts`, also used by tests), their runner and dev bar (`run.ts`), and the page-side checks (`checks.ts`) of `npm run check:sandbox`. |
-| `src/dev.ts` | Emulator config and the `?as=` sign-in. Only reachable behind `import.meta.env.DEV`. |
+| `src/dev.ts` | Emulator config, the `?as=` sign-in and the check that the emulators are up. Only reachable behind `import.meta.env.DEV`. |
 | `src/game-frame.ts` | The game screen frame both minigames open in, over the Room stage. In the Room, their players stand at the Arcade (`room-scene.ts`). |
 | `src/tower.ts`, `src/tower-room.ts` | The Tower: pure pull, risk and stacking rules, and the Tower Room (the big Tower, its players, the selector bar). |
 | `src/hop/` | Desk Hop. `world.ts` is the pure world from (seed, row, t), so every client agrees without talking; `sim.ts` the player; Chains, the rope and Gates (a barrier: every standing Chain member on a plate) are pure in `world.ts`, and `game.ts` checks them each tick from streamed positions; `game.ts` the overlay, input and sync; `launcher.ts` the Timer panel's Play or Join. Its data lives at top-level `hop/$roomId`, not in the Room, so hops don't stream to the whole Room. |
