@@ -14,6 +14,7 @@ This is all you need. You can't break anything, and nothing is lost if you never
 - Tap a friend, then Send, to give them a Heart, a Hug or a fresh drink.
 - The music notes button in the corner of the Room plays or pauses music, any time, just for you.
 - On a phone, tap the open tab or its arrow to hide the panel and see more of the Room.
+- Want a walk through? Take the tour again, or press Show me under any heading here, and a bubble points it out. It only points: nothing is started, sent or spent.
 
 ## Side quests
 

@@ -2,6 +2,7 @@
 // Build them with real Room client calls, so they can't drift from the product. Adding one: add to `scenes`.
 import { addDays, dayOf, seasonOf, weatherOn, type Season, type Weather } from "../calendar";
 import { createClock, type Clock } from "../clock";
+import { basics } from "../content/guide";
 import { PANTRY_CAP, PLOT_COUNT } from "../garden/growth";
 import { crops, type CropKind } from "../content/crops";
 import { decorations } from "../content/decorations";
@@ -26,6 +27,9 @@ export const SANDBOX_MARKER = "mitsein-sandbox";
 export const SCENE_START = "2026-03-04T14:00:00";
 const MIN = 60_000;
 const HOUR = 60 * MIN;
+/** Selectors for the tour scenes: "?" in the header, and a "Show me" button in the guide. */
+const HELP = '[aria-label="How to use Mitsein"]';
+const TOUR = (title: string) => `[data-tour="${title}"]`;
 
 /** Join order is Desk order. */
 const characters = {
@@ -48,6 +52,8 @@ export interface Scene {
   clicks?: string[];
   /** The "Highlight things you can use" switch is on. */
   glow?: true;
+  /** The first-time welcome and walkthroughs are on, from a clean device (an ordinary scene never shows them). */
+  tour?: true;
   /** A game at the Pond forced after the clicks, as `?edit` does. */
   fire?: ForcedFish;
 }
@@ -535,6 +541,11 @@ export const scenes: Scene[] = [
     },
   },
   { name: "new-room", title: "A new Room, just you", people: ["alice"] },
+  // The first-time welcome and walkthroughs (#89): the welcome as a newcomer gets it, a step of the basics, one feature.
+  { name: "tour-welcome", title: "The welcome, for someone new", people: ["alice"], tour: true },
+  { name: "tour-basics", title: "The basics, from the first step (with a friend)", people: ["alice", "bob"], tour: true, clicks: [HELP, TOUR(basics.title)] },
+  { name: "tour-basics-alone", title: "The basics, from the first step (alone)", people: ["alice"], tour: true, clicks: [HELP, TOUR(basics.title)] },
+  { name: "tour-breaks", title: "A feature's walkthrough: Breaks and minigames", people: ["alice", "bob"], tour: true, clicks: [HELP, TOUR("Breaks and minigames")], build: (s) => onBreak(s, "couch") },
   {
     name: "working",
     title: "Two people working",

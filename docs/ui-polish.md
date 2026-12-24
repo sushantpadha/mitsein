@@ -26,7 +26,7 @@ When a change touches what other Members see, open the same Room as two people, 
 
 ## Sandbox scenes
 
-`?sandbox` on the dev server lists scenes: the real Room screen on the in-memory store, with no sign-in or emulators. `&as=bob` picks who you are and `&edit` adds the Layout Editor. ⚒ in the header switches person and moves the clock. Scenes are in `src/sandbox/scenes.ts`; add one there for a new state worth looking at.
+`?sandbox` on the dev server lists scenes: the real Room screen on the in-memory store, with no sign-in or emulators. `&as=bob` picks who you are and `&edit` adds the Layout Editor. ⚒ in the header switches person and moves the clock. Scenes are in `src/sandbox/scenes.ts`; add one there for a new state worth looking at. No scene shows the first-time welcome by itself; the `tour-*` scenes (welcome, the basics with and without a friend, a feature) turn it on and start from a clean device.
 
 `npm run check:sandbox` loads every scene at desktop and phone size and fails on console errors and warnings, uncaught exceptions, requests leaving localhost and unlabelled controls. `npm run check:sandbox -- <name>` checks one. It runs its own server, so `dev:emu` may be up or not.
 
