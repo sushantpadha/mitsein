@@ -1,6 +1,7 @@
 // The Gate's two sides and where everything stands on the Farm, in scene px (the Room's 176x144), with its solid map.
 // Pure, and small: it is in the main bundle, as places and walks need it. The drawing is scene.ts, loaded when first
 // needed. As in the Garden, a spot is a Character's top-left and a prop is placed by its feet.
+import { animals, type AnimalId } from "../content/animals";
 import { registerPoint, scenes, type SceneId } from "../layout-registry";
 import { floor, type Floor } from "../paths";
 import type { Box } from "../desk-layout";
@@ -22,6 +23,20 @@ export const COOP: Pt = { x: 147, y: 56 };
 export const HAY: Pt = { x: 78, y: 50 };
 export const TROUGH: Pt = { x: 106, y: 48 };
 
+/**
+ * Where each animal lives (its feet), how far it roams from there each way, and where a Character stands to be with it:
+ * it comes over to stand beside them. Close enough that walking there is walking up to it.
+ */
+export const STANDS: Record<AnimalId, { home: Pt; roam: [number, number]; spot: Pt }> = {
+  "hen-1": { home: { x: 130, y: 78 }, roam: [6, 4], spot: { x: 108, y: 63 } },
+  "hen-2": { home: { x: 152, y: 82 }, roam: [6, 4], spot: { x: 158, y: 67 } },
+  "hen-3": { home: { x: 140, y: 112 }, roam: [7, 5], spot: { x: 146, y: 97 } },
+  "cow-1": { home: { x: 28, y: 82 }, roam: [9, 3], spot: { x: 40, y: 67 } },
+  "cow-2": { home: { x: 34, y: 116 }, roam: [10, 4], spot: { x: 46, y: 101 } },
+  "sheep-1": { home: { x: 84, y: 78 }, roam: [6, 4], spot: { x: 93, y: 63 } },
+  "sheep-2": { home: { x: 94, y: 112 }, roam: [8, 5], spot: { x: 103, y: 97 } },
+};
+
 const foot = (p: Pt, w: number, h: number): Box => ({ x0: p.x - w / 2, y0: p.y - h, x1: p.x + w / 2, y1: p.y });
 
 /** The Farm's solid map: its buildings, and the front fence but for the Gate. No animal is solid. */
@@ -39,6 +54,7 @@ export const farmFloor = (): Floor =>
 export const farmSpots = (): [string, Pt][] => [
   ["Gate", FARM_GATE_SPOT],
   ["Gate porch", FARM_GATE_PORCH],
+  ...animals.map((a): [string, Pt] => [a.name, STANDS[a.id].spot]),
 ];
 
 if (import.meta.env.DEV) {
@@ -57,4 +73,10 @@ if (import.meta.env.DEV) {
   prop("COOP", COOP, "coop");
   prop("HAY", HAY, "hay");
   prop("TROUGH", TROUGH, "trough");
+  for (const { id, name } of animals) {
+    const s = STANDS[id];
+    const line = () => `  "${id}": { home: { x: ${s.home.x}, y: ${s.home.y} }, roam: [${s.roam}], spot: { x: ${s.spot.x}, y: ${s.spot.y} } },`;
+    registerPoint(`${name}'s home`, s.home, { anchor: "feet", file, scene: "farm", group: "STANDS", code: line });
+    registerPoint(`${name}'s spot`, s.spot, { anchor: "topleft", layer: "spots", size: [16, 16], file, scene: "farm", group: "STANDS", code: line });
+  }
 }

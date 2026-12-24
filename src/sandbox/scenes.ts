@@ -9,7 +9,7 @@ import { decorPlaces, fitting } from "../decor";
 import { gives, merchantOn } from "../merchant";
 import { weekFor } from "../festivals";
 import type { GiftOf } from "../garden/festival-client";
-import { FARM_GATE_PORCH } from "../farm/layout";
+import { FARM_GATE_PORCH, STANDS } from "../farm/layout";
 import { GARDEN_DOOR_SPOT, MAILBOX_SPOT, MERCHANT_SPOT, plotSpot, PLOTS } from "../garden/layout";
 import { memoryServer } from "../memory-store";
 import { roomClient, type Character, type Presence, type RoomTheme } from "../room-client";
@@ -660,6 +660,7 @@ export const scenes: Scene[] = [
   farm("farm-spring", "The Farm on a spring day"),
   farm("farm-summer", "The Farm, a cloudy summer day", { season: "summer", weather: "cloudy" }),
   farm("farm-autumn", "The Farm in autumn rain", { season: "autumn", weather: "rain" }),
+  farm("farm-animal", "An animal that came over, and its bubble (attached bubble)", { at: STANDS["cow-1"].spot, clicks: ['[data-thing="animal-cow-1"]', ".popup-bubble", '[data-act="pet"]'] }),
   farm("farm-winter", "The Farm under snow", { season: "winter", weather: "snow" }),
   market("merchant-visiting", "The Merchant in the Garden", async () => {}),
   market("merchant-offers", "The Merchant's offers, with a stocked Pantry (detached modal)", stocked, ['[data-thing="merchant"]', ".popup-modal"]),

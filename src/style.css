@@ -867,6 +867,30 @@ button.bubble { cursor: pointer; box-shadow: 0 0 0 1px var(--accent); }
 @keyframes puff { 0% { opacity: 1; translate: 0 0; } 100% { opacity: 0; translate: 0 -7px; } }
 @keyframes rise { 0% { translate: 0 0; } 70% { opacity: 1; translate: 0 -10px; } 100% { opacity: 0; translate: 0 -13px; } }
 @media (prefers-reduced-motion: reduce) { .plot-fx i { animation: none; opacity: 1; bottom: 6px; } .fx-harvest { animation: none; } }
+/* The Farm's animals: they amble with the clock (see farm/herd.ts), and hop or lean for whoever is with them. */
+.animal { position: absolute; margin: 0; padding: 0; border: 0; border-radius: 2px; background: none; box-shadow: none; line-height: 0; cursor: pointer; overflow: visible; }
+.animal .pose { position: absolute; left: 0; right: 0; bottom: 0; display: flex; justify-content: center; transform-origin: 50% 100%; }
+.animal .pose svg { flex: none; }
+.animal.left .pose svg { scale: -1 1; }
+.animal-fx { position: absolute; left: 50%; top: 0; pointer-events: none; }
+.animal-fx i { position: absolute; left: -3px; bottom: 1px; }
+.fx-pet i { opacity: 0; animation: animal-heart 1.3s ease-out; }
+.fx-pet i:nth-child(1) { left: -10px; }
+.fx-pet i:nth-child(3) { left: 4px; }
+.fx-play i { left: -14px; bottom: -14px; }
+.animal.left .fx-play i { left: 9px; }
+@keyframes animal-heart { 0% { opacity: 0; translate: 0 2px; } 25% { opacity: 1; } 100% { opacity: 0; translate: 0 -10px; } }
+@media (prefers-reduced-motion: no-preference) {
+  .animal { transition: left 1s linear, top 1s linear; }
+  .animal.ambling .pose { animation: amble 0.6s steps(2) infinite; }
+  .animal.petted .pose { animation: stooping 0.45s ease-in-out 3; }
+  .animal.playing .pose { animation: animal-hop 0.45s ease-out 4; }
+  .fx-play i { animation: animal-ball 0.45s ease-out 4 alternate; }
+}
+@media (prefers-reduced-motion: reduce) { .fx-pet i { animation: none; opacity: 1; } }
+@keyframes amble { 50% { rotate: 2deg; } }
+@keyframes animal-hop { 40% { translate: 0 -5px; } }
+@keyframes animal-ball { 100% { translate: 0 -11px; } }
 @keyframes stooping { 50% { translate: 0 2px; scale: 1 0.88; } }
 .character.stooping > .body { transform-origin: 50% 100%; animation: stooping 0.45s ease-in-out 2; }
 

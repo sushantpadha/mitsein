@@ -1,4 +1,4 @@
-// The Garden's popups: a Plot's bubble and the Pantry. Its own chunk: import it with `import()`.
+// The Garden's popups: a Plot's bubble and the Pantry, and the Farm's (farm/ui.ts). Its own chunk: import it with `import()`.
 import { dayOf, daysBetween } from "../calendar";
 import { client } from "../client";
 import { produce, stages } from "../content/crop-art";
@@ -9,6 +9,7 @@ import { h, svg } from "../dom";
 import type { Popup, Popups } from "../popup";
 import type { Thing } from "../things";
 import type { RoomView } from "../view-model";
+import { animalBubble } from "../farm/ui";
 import { standsAt } from "./chores";
 import { festivalPanel, gave } from "./festival-ui";
 import { merchantShop } from "./merchant-ui";
@@ -28,6 +29,13 @@ export interface GardenUiOptions {
   mailbox(): void;
   /** Opens the Decorations' list. */
   decorate(): void;
+}
+/** What a bubble of another file is made with. */
+export interface BubbleKit extends GardenUiOptions {
+  live(body: HTMLElement, key: () => string, make: () => Node[]): (force?: boolean) => void;
+  show(make: (onclose: () => void) => Popup, draw: () => void): void;
+  refocus(body: HTMLElement, act: string | undefined): void;
+  name(uid: string): string;
 }
 export type GardenUi = ReturnType<typeof gardenUi>;
 
@@ -118,6 +126,8 @@ export function gardenUi(o: GardenUiOptions) {
     popup = make(onclose);
     open = { popup, draw };
   }
+
+  const kit = { ...o, live, show, refocus, name };
 
   function plotBubble(i: number) {
     const body = h("div", { class: "popup-list plot-bubble", tabindex: -1, role: "group", "aria-label": `Plot ${i + 1}` });
@@ -253,7 +263,7 @@ export function gardenUi(o: GardenUiOptions) {
       draw();
       show((onclose) => o.popups.bubble({ target, label: "A lantern's wish", content: body, onclose, focus: body }), () => draw());
     },
-    /** Walks me to the Plot, the Pantry, the Mailbox, the Merchant or the festival, then opens it. */
+    /** Walks me to the animal, the Plot, the Pantry, the Mailbox, the Merchant or the festival, then opens it. */
     use(thing: Thing) {
       cancel();
       // Read from wherever I am.
@@ -262,14 +272,15 @@ export function gardenUi(o: GardenUiOptions) {
       if (thing.id === "merchant" && !o.view()!.merchant.here) return merchant();
       if (thing.id === "festival" && !o.view()!.festival) return;
       const me = () => o.view()?.members.find((m) => m.isMe);
-      // The Garden's spots are fixed: they need no Desk or Football to work out.
+      // The Garden's and the Farm's spots are fixed: they need no Desk or Football to work out.
       const spot = thing.spots(null!)[0];
-      const near = () => !!me() && standsAt(me()!, spot);
-      const arrive = () => (thing.id === "mailbox" ? o.mailbox() : thing.id === "merchant" ? merchant() : thing.id === "festival" ? festival() : thing.plot === undefined ? pantry() : plotBubble(thing.plot));
+      // An animal that has come over to me already needs no walk.
+      const near = () => !!me() && (standsAt(me()!, spot, thing.scene) || o.view()!.animals.some((a) => a.id === thing.animal && a.with === me()!.uid));
+      const arrive = () => (thing.animal ? animalBubble(thing.animal, kit) : thing.id === "mailbox" ? o.mailbox() : thing.id === "merchant" ? merchant() : thing.id === "festival" ? festival() : thing.plot === undefined ? pantry() : plotBubble(thing.plot));
       if (!me()) return;
       // Already there: no write. Appearing Away, I can't walk, so it opens where I am.
       const away = me()!.manualAway;
-      if (!near() && !away) void client.walkTo(o.roomId, { scene: "garden", ...spot }).catch((e) => console.warn("Not there:", e));
+      if (!near() && !away) void client.walkTo(o.roomId, { scene: thing.scene, ...spot }).catch((e) => console.warn("Not there:", e));
       const since = Date.now();
       const check = () => {
         const m = me();

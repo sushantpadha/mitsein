@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
+import { spriteSize } from "../src/assets";
 import { useClient } from "../src/client";
-import { FARM_GATE_PORCH, farmFloor, farmSpots, GARDEN_GATE_PORCH } from "../src/farm/layout";
+import { animals, fullName, species } from "../src/content/animals";
+import { animalArt } from "../src/farm/animal-art";
+import { herd } from "../src/farm/herd";
+import { FARM_GATE_PORCH, farmFloor, farmSpots, GARDEN_GATE_PORCH, STANDS } from "../src/farm/layout";
+import type { RawRoom } from "../src/room-client";
 import { followStep } from "../src/follow";
 import { GARDEN_DOOR_PORCH, ROOM_DOOR_PORCH } from "../src/garden/layout";
 import type { SceneId } from "../src/layout-registry";
@@ -126,6 +131,78 @@ describe("Walking between the Room, the Garden and the Farm", () => {
     expect(followStep({ ...of(view, alice), activity: "couch" }, them)).toMatchObject({ walk: { scene: "room" } });
     await bob.client.startFocus(roomId);
     expect(of(await look(alice, roomId), bob).where).toMatchObject({ scene: "room", pose: "desk" });
+  });
+});
+
+describe("The animals", () => {
+  const member = (uid: string, x: number, y: number, scene: SceneId = "farm") => ({ uid, where: { scene, at: { x, y }, pose: "stand", face: "front", placed: true } }) as MemberView;
+  const T = Date.parse("2026-05-04T10:00:00Z");
+
+  it("stand in the same place for everyone, amble slowly, and never through a wall", () => {
+    let last = herd("room-1", [], T);
+    expect(herd("room-1", [], T)).toEqual(last);
+    const seen = new Set<string>();
+    for (let s = 1; s < 600; s++) {
+      const now = herd("room-1", [], T + s * 1000);
+      for (const a of animals) {
+        const { at } = now[a.id], was = last[a.id].at, { home, roam } = STANDS[a.id];
+        expect(Math.hypot(at.x - was.x, at.y - was.y), a.name).toBeLessThan(10);
+        expect(Math.abs(at.x - home.x) <= roam[0] && Math.abs(at.y - home.y) <= roam[1], a.name).toBe(true);
+        expect(standable(farmFloor(), { x: at.x - 8, y: at.y - 15 }), `${a.name} ${at.x},${at.y}`).toBe(true);
+        seen.add(`${a.id} ${at.x},${at.y}`);
+      }
+      last = now;
+    }
+    expect(seen.size).toBeGreaterThan(animals.length * 10);
+  });
+
+  it("come over to whoever walks up, one by one, and stand clear of them and each other", () => {
+    for (const a of animals) {
+      const { spot, home } = STANDS[a.id];
+      const got = herd("room-1", [member("u1", spot.x, spot.y)], T)[a.id];
+      expect(got, a.name).toMatchObject({ with: "u1", moving: false, at: { y: home.y } });
+      expect(Math.abs(got.at.x - (spot.x + 8)), a.name).toBeGreaterThanOrEqual(6 + species[a.species].size[0] / 2);
+      expect(got.face).toBe(got.at.x < spot.x + 8 ? "right" : "left");
+    }
+    for (let x = 0; x <= 160; x += 8)
+      for (let y = 45; y <= 120; y += 8) {
+        const all = herd("room-1", [member("u1", x, y), member("u2", Math.min(160, x + 16), y)], T);
+        const came = animals.filter((a) => all[a.id].with).map((a) => ({ at: all[a.id].at, w: species[a.species].size[0] }));
+        for (const [i, p] of came.entries()) for (const q of came.slice(i + 1)) expect(Math.abs(p.at.x - q.at.x) >= (p.w + q.w) / 2 || Math.abs(p.at.y - q.at.y) >= 8).toBe(true);
+      }
+    // Only for someone at the Farm.
+    expect(Object.values(herd("room-1", [member("u1", 40, 67, "garden")], T)).some((a) => a.with)).toBe(false);
+  });
+
+  it("each has its row in Go to and takes a tap where it stands, whenever I can walk", () => {
+    for (const a of animals) {
+      const t = farmThings.find((x) => x.id === `animal-${a.id}`)!;
+      expect([t.label, t.when]).toEqual([fullName(a), "walk"]);
+      const at = { x: 60, y: 90 }, ctx = { desk: null!, ball: { x: 0, y: 0 }, animals: { [a.id]: at } };
+      for (const phase of ["none", "break"] as const) expect(pickThing(farmThings, ctx, phase, { x: 60, y: 85 }, REACH / K)?.id).toBe(t.id);
+      expect(pickThing(farmThings, ctx, "focus", { x: 60, y: 85 }, REACH / K)).toBeUndefined();
+    }
+  });
+
+  it("their drawings are the size their taps count on", () => {
+    for (const a of animals) for (const look of ["grown", "full"] as const) expect(spriteSize(animalArt(a.id, a.species, look)), a.name).toEqual({ w: species[a.species].size[0], h: species[a.species].size[1] });
+  });
+
+  it("petting and playing are seen by the others, as often as I like, and change nothing else", async () => {
+    const { roomId, alice, bob } = await two();
+    await atFarm(alice, roomId);
+    const { farmPlay: _, ...before } = (await alice.store.get(`rooms/${roomId}`)) as RawRoom;
+    for (const kind of ["pet", "pet", "play"] as const) {
+      advance(100);
+      await alice.client.playWith(roomId, "sheep-1", kind);
+      expect((await look(bob, roomId)).farmPlay[alice.uid]).toEqual({ animal: "sheep-1", kind, at: expect.closeTo(now(), -2) });
+    }
+    const { farmPlay, ...after } = (await alice.store.get(`rooms/${roomId}`)) as RawRoom;
+    expect(after).toEqual(before);
+    // It goes when I leave.
+    await alice.client.leaveRoom(roomId);
+    expect((await look(bob, roomId)).farmPlay).toEqual({});
+    expect(Object.keys(farmPlay!)).toEqual([alice.uid]);
   });
 });
 

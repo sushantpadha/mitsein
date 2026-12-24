@@ -2,7 +2,8 @@
 // this one table. Pure; boxes come from the live layout values. A new thing is a new row.
 import { furniture, spriteSize } from "./assets";
 import { CAMPFIRE, CAMPFIRE_SPOTS, FESTIVAL, FESTIVAL_SPOTS, FISHING_SPOTS, GARDEN_DOOR, GARDEN_DOOR_SPOT, MAILBOX, MAILBOX_SPOT, MERCHANT, MERCHANT_SPOT, PANTRY, PANTRY_SPOT, plotBox, plotSpot, PLOTS, POND, SIGN, SIGN_SPOT, ROOM_DOOR, ROOM_DOOR_SPOT } from "./garden/layout";
-import { FARM_GATE, FARM_GATE_SPOT, GARDEN_GATE, GARDEN_GATE_SPOT } from "./farm/layout";
+import { animals, fullName, species, type AnimalId } from "./content/animals";
+import { FARM_GATE, FARM_GATE_SPOT, GARDEN_GATE, GARDEN_GATE_SPOT, STANDS } from "./farm/layout";
 import { ARCADE, arcadeSpot, BOOK, BOOK_SPOT, COUCH, couchSpot, DESK_H, deskLayout, DESK_W, footballSpot, RADIO, REFILL_MACHINE, REFILL_SPOT, WATER_SPOT, WATER_STATION, type Box, type DeskSpot } from "./desk-layout";
 import { register, type SceneId } from "./layout-registry";
 import type { Vessel } from "./room-client";
@@ -21,12 +22,13 @@ export type When = "always" | "walk" | "break";
 export const canUse = (when: When, phase: Timer["phase"]): "yes" | "offer" | "no" =>
   when === "always" ? "yes" : phase === "focus" ? "no" : when === "break" && phase === "none" ? "offer" : "yes";
 
-/** What a table's boxes and spots are worked out from: my Desk and the Football's feet. */
+/** What a table's boxes and spots are worked out from: my Desk, the Football's feet and the animals' (at home if not said). */
 export interface ThingCtx {
   desk: DeskSpot;
   ball: Pt;
+  animals?: Partial<Record<AnimalId, Pt>>;
 }
-export type ThingId = "campfire" | "couch" | "football" | "radio" | "arcade" | "refill" | "water" | "desk" | "book" | "door" | "garden-door" | "farm-gate" | "garden-gate" | "pantry" | "mailbox" | "merchant" | "festival" | "pond" | "sign" | `plot-${number}`;
+export type ThingId = "campfire" | "couch" | "football" | "radio" | "arcade" | "refill" | "water" | "desk" | "book" | "door" | "garden-door" | "farm-gate" | "garden-gate" | "pantry" | "mailbox" | "merchant" | "festival" | "pond" | "sign" | `plot-${number}` | `animal-${AnimalId}`;
 export interface Thing {
   id: ThingId;
   scene: SceneId;
@@ -40,6 +42,8 @@ export interface Thing {
   go?: SceneId;
   /** It is this Plot (0..5): using it walks there and opens its bubble. */
   plot?: number;
+  /** It is this animal: using it walks up to it and opens its bubble. */
+  animal?: AnimalId;
   /** The tap box, in scene px. */
   box(c: ThingCtx): Box;
   /** Where a Character stands (its top-left) to use it. */
@@ -95,6 +99,14 @@ export const gardenThings: Thing[] = [
 /** The Farm's things. */
 export const farmThings: Thing[] = [
   { id: "garden-gate", scene: "farm", label: "Gate to the Garden", when: "walk", go: "garden", box: () => onFeet(furniture.gate, FARM_GATE), spots: () => [FARM_GATE_SPOT] },
+  ...animals.map((a): Thing => ({
+    id: `animal-${a.id}`, scene: "farm", label: fullName(a), when: "walk", animal: a.id,
+    box: (c) => {
+      const { x, y } = c?.animals?.[a.id] ?? STANDS[a.id].home, [w, h] = species[a.species].size;
+      return { x0: Math.round(x - w / 2), y0: y - h, x1: Math.round(x - w / 2) + w, y1: y };
+    },
+    spots: () => [STANDS[a.id].spot],
+  })),
 ];
 export const sceneThings: Record<SceneId, Thing[]> = { room: roomThings, garden: gardenThings, farm: farmThings };
 export const allThings = () => Object.values(sceneThings).flat();
@@ -142,5 +154,10 @@ export function thingsOnScreen(scene: HTMLElement): (ThingCtx & { desks: number 
   const desk = mine && deskLayout(desks).find((d) => d.desk.x === parseFloat(mine.style.left) && d.desk.y === parseFloat(mine.style.top));
   const ball = scene.querySelector<HTMLElement>(".football");
   if (!desk || !ball?.style.left) return null;
-  return { desk, desks, ball: { x: parseFloat(ball.style.left) + 3, y: parseFloat(ball.style.top) + 7 } };
+  // As drawn this moment, part way through a step too.
+  const animal = (id: AnimalId) => {
+    const el = scene.querySelector<HTMLElement>(`[data-thing="animal-${id}"]`);
+    return el?.offsetWidth ? { [id]: { x: el.offsetLeft + el.offsetWidth / 2, y: el.offsetTop + el.offsetHeight } } : {};
+  };
+  return { desk, desks, animals: Object.assign({}, ...animals.map((a) => animal(a.id))), ball: { x: parseFloat(ball.style.left) + 3, y: parseFloat(ball.style.top) + 7 } };
 }

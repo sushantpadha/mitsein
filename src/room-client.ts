@@ -15,6 +15,7 @@ import { FESTIVAL_KEEP, type Festivals } from "./festivals";
 import type { Envelope } from "./letters";
 import { lettersClient, watchLetters } from "./letters-client";
 import { fishingClient, type Found, type RawFishing } from "./garden/fishing-client";
+import { farmClient, type FarmPlay } from "./farm/client";
 import { cookingClient, type RawCooking } from "./garden/cooking-client";
 import { servingClient, type RawDish } from "./garden/serving-client";
 import type { PantryItem, RawCrop } from "./garden/growth";
@@ -100,6 +101,8 @@ export interface RawRoom {
   /** What each angler shows at the Pond. */
   fishing?: Record<string, RawFishing>;
   cooking?: Record<string, RawCooking>;
+  /** The animal each Member last petted or played with. */
+  farmPlay?: Record<string, FarmPlay>;
   /** The Dish on each Member's Desk. */
   dishes?: Record<string, RawDish>;
   /** Everything ever found in the Room, by kind. */
@@ -203,7 +206,7 @@ export const reactionKey = (actionId: string) => `${actionId}_r`;
 export const defaultCharacter: Character = { base: "cat", tint: "#f2c48d", head: "", face: "", neck: "" };
 
 /** Per-Member branches of a Room, cleared when a Member leaves. */
-const memberParts = ["members", "connections", "mugs", "bottles", "timers", "focusLog", "places", "birthdays", "fishing", "cooking", "dishes", "deskDecor"];
+const memberParts = ["members", "connections", "mugs", "bottles", "timers", "focusLog", "places", "birthdays", "fishing", "cooking", "dishes", "deskDecor", "farmPlay"];
 
 export type RoomErrorCode = "full" | "invalid-link" | "already-member";
 export class RoomError extends Error {
@@ -294,6 +297,7 @@ export function roomClient(auth: SignedIn, raw: Store, zone: () => string | unde
     /** The server's clock, as best this client knows it. */
     now,
     ...gardenClient(store, uid),
+    ...farmClient(store, uid),
     ...servingClient(store, uid),
     ...merchantClient(store, uid),
     ...festivalClient(store, uid),

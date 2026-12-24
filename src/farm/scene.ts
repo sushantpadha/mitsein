@@ -3,14 +3,23 @@
 import { pix, spriteSize } from "../assets";
 import { floorZ, ROOM_H, ROOM_W } from "../desk-layout";
 import type { Season } from "../content/weather";
-import { h } from "../dom";
+import { h, svg } from "../dom";
 import { bushes, flowers, treeline, trees, tufts } from "../garden/garden-art";
 import { box, LINE, looks, named, sprite, stand, weather } from "../garden/scene";
 import { register, type Pt } from "../layout-registry";
-import type { RoomView } from "../view-model";
+import type { AnimalView, RoomView } from "../view-model";
+import { animals, fullName, species, type AnimalId } from "../content/animals";
+import { animalArt, ball, heart } from "./animal-art";
+import type { FarmPlay } from "./client";
 import { haystack, trough, weathercock } from "./farm-art";
 import { BARN, COOP, FARM_GATE, HAY, TROUGH } from "./layout";
 
+export interface FarmHandlers {
+  /** An animal was pressed. */
+  use(id: `animal-${AnimalId}`): void;
+  /** Plays `uid`'s working motion toward `x` in `scene` once their Character has walked there, then calls `then`. */
+  chore(uid: string | undefined, scene: "farm", x: number, then: () => void): void;
+}
 export interface Farm {
   /** To go into the scene; each is marked as the Farm's. */
   els: HTMLElement[];
@@ -104,22 +113,74 @@ function draw(season: Season): HTMLElement[] {
   ];
 }
 
-export function farmScene(): Farm {
+/** How fast an animal crosses to someone it comes over to, px a second. */
+const TROT = 20;
+/** My own press shows here twice, on this client's clock and then the server's; closer than this it is one. */
+const SAME_PLAY = 600;
+
+/** One animal: a button that ambles with the clock, and what happens round it. */
+function creature(id: AnimalId, use: () => void) {
+  const row = animals.find((a) => a.id === id)!, [w, tall] = species[row.species].size;
+  const pose = h("span", { class: "pose" });
+  const el = h("button", { type: "button", class: "animal", "data-name": row.name, "data-thing": `animal-${id}`, "aria-label": fullName(row), style: { width: `${w}px`, height: `${tall}px` }, onclick: use }, pose);
+  let drawn = "", key = "";
+  return {
+    el,
+    update(a: AnimalView) {
+      if (!drawn) pose.replaceChildren(svg(animalArt(id, a.species, (drawn = "grown"))));
+      const next = JSON.stringify([a.at, a.face, a.moving]);
+      // With reduced motion it only ever turns up where it stops.
+      if (next === key || (key && a.moving && matchMedia("(prefers-reduced-motion: reduce)").matches)) return;
+      const far = key ? Math.hypot(a.at.x - w / 2 - parseFloat(el.style.left), a.at.y - tall - parseFloat(el.style.top)) : 0;
+      key = next;
+      Object.assign(el.style, { left: `${a.at.x - w / 2}px`, top: `${a.at.y - tall}px`, zIndex: String(floorZ(a.at.y)), transitionDuration: `${Math.max(1, far / TROT)}s` });
+      el.classList.toggle("left", a.face === "left");
+      el.classList.toggle("ambling", a.moving);
+    },
+    /** Hearts for a pet, a ball to bounce after for a play. */
+    enjoy(kind: FarmPlay["kind"]) {
+      const cls = kind === "pet" ? "petted" : "playing";
+      el.classList.remove("petted", "playing");
+      void el.offsetWidth;
+      el.classList.add(cls);
+      const fx = h("span", { class: `animal-fx fx-${kind}`, "aria-hidden": "true" }, ...(kind === "pet" ? [0, 1, 2].map((i) => h("i", { style: { animationDelay: `${i * 0.2}s` } }, svg(heart))) : [h("i", {}, svg(ball))]));
+      el.append(fx);
+      setTimeout(() => (fx.remove(), el.querySelector(".animal-fx") || el.classList.remove(cls)), 1900);
+    },
+  };
+}
+
+export function farmScene(on: FarmHandlers): Farm {
   const layer = () => {
     const el = h("div", { class: "garden-layer", "data-in": "farm" });
     // No box of its own, so what stands in it stacks among the Characters by z-index.
     el.style.display = "contents";
     return el;
   };
-  const ground = layer(), sky = layer();
+  const ground = layer(), things = layer(), sky = layer();
+  const herd = animals.map((a) => creature(a.id, () => on.use(`animal-${a.id}`)));
+  things.append(...herd.map((c) => c.el));
+  /** When each Member's last play was, as shown; those of the first view are history. */
+  const played: Record<string, number> = {};
+  let seen = false;
   sky.append(...weather());
   let season: Season | undefined;
   return {
-    els: [ground, sky],
+    els: [ground, things, sky],
     update(view) {
-      if (view.season === season) return;
-      season = view.season;
-      ground.replaceChildren(...draw(season));
+      if (view.season !== season) {
+        season = view.season;
+        ground.replaceChildren(...draw(season));
+      }
+      view.animals.forEach((a, i) => herd[i].update(a));
+      for (const [uid, p] of Object.entries(view.farmPlay)) {
+        const i = animals.findIndex((a) => a.id === p.animal);
+        // An animal from a newer build has nothing to show here.
+        if (i < 0 || p.at - (played[uid] ?? 0) < SAME_PLAY) continue;
+        if (seen) on.chore(uid, "farm", view.animals[i].at.x, () => herd[i].enjoy(p.kind));
+        played[uid] = p.at;
+      }
+      seen = true;
     },
   };
 }

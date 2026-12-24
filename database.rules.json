@@ -573,6 +573,24 @@
             }
           }
         },
+        "farmPlay": {
+          "$uid": {
+            ".write": "auth != null && auth.uid == $uid && root.child('rooms').child($roomId).child('members').child(auth.uid).exists()",
+            ".validate": "newData.hasChildren(['animal', 'kind', 'at'])",
+            "animal": {
+              ".validate": "newData.isString() && newData.val().matches(/^(hen|cow|sheep)-[1-9]$/)"
+            },
+            "kind": {
+              ".validate": "newData.val() == 'pet' || newData.val() == 'play'"
+            },
+            "at": {
+              ".validate": "newData.val() == now"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
         "fishing": {
           "$uid": {
             ".write": "auth != null && auth.uid == $uid && (root.child('rooms').child($roomId).child('members').child(auth.uid).exists() || newData.parent().parent().child('members').child(auth.uid).exists()) && (!newData.exists() || newData.hasChildren(['spot', 'pose', 'at']))",

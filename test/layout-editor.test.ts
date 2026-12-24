@@ -90,6 +90,13 @@ const DEFAULTS = {
   GARDEN_GATE: { x: 107, y: 40 }, GARDEN_GATE_SPOT: { x: 99, y: 30 }, GARDEN_GATE_PORCH: { x: 99, y: 38 }, PATH_5: { x: 101, y: 39, w: 12, h: 13 },
   FARM_GATE: { x: 68, y: 144 }, FARM_GATE_SPOT: { x: 60, y: 126 }, FARM_GATE_PORCH: { x: 60, y: 112 },
   BARN: { x: 34, y: 58 }, COOP: { x: 147, y: 56 }, HAY: { x: 78, y: 50 }, TROUGH: { x: 106, y: 48 },
+  "Pip's home": { x: 130, y: 78 }, "Pip's spot": { x: 108, y: 63 },
+  "Dot's home": { x: 152, y: 82 }, "Dot's spot": { x: 158, y: 67 },
+  "Maple's home": { x: 140, y: 112 }, "Maple's spot": { x: 146, y: 97 },
+  "Clover's home": { x: 28, y: 82 }, "Clover's spot": { x: 40, y: 67 },
+  "Bramble's home": { x: 34, y: 116 }, "Bramble's spot": { x: 46, y: 101 },
+  "Wisp's home": { x: 84, y: 78 }, "Wisp's spot": { x: 93, y: 63 },
+  "Fern's home": { x: 94, y: 112 }, "Fern's spot": { x: 103, y: 97 },
   // The Decoration places and where to stand at them; on a Desk, `propPlaces.decor`.
   decor: [10, 1],
   // Where a served Dish sits.

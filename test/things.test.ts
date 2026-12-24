@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { animals } from "../src/content/animals";
 import { deskLayout } from "../src/desk-layout";
 import { nearest } from "../src/paths";
 import { roomFloor } from "../src/places";
@@ -62,6 +63,7 @@ describe("What is allowed when", () => {
   it("puts each thing in its row", () => {
     expect(Object.fromEntries(goTo.map((g) => [g.id, g.when]))).toEqual({
       couch: "break", football: "break", radio: "always", arcade: "break", refill: "always", water: "always", desk: "walk", book: "walk", stand: "walk", door: "walk", gate: "walk",
+      ...Object.fromEntries(animals.map((a) => [`animal-${a.id}`, "walk"])),
       decorate: "walk",
       // The Garden's: listed only out there, but for the Pond.
       pantry: "walk", mailbox: "walk", merchant: "walk", festival: "walk", pond: "break", campfire: "break", "plot-1": "walk", "plot-2": "walk", "plot-3": "walk", "plot-4": "walk", "plot-5": "walk", "plot-6": "walk",
