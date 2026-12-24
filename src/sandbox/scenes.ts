@@ -82,7 +82,7 @@ export async function openScene(scene: Scene, clock: Clock = createClock()) {
   };
   const people = {} as Record<Name, Awaited<ReturnType<typeof signIn>>>;
   for (const name of scene.people) people[name] = await signIn(name);
-  const { roomId, joinKey } = await people[scene.people[0]].client.createRoom("Our Room");
+  const { roomId, joinKey } = await people[scene.people[0]].client.createRoom(scene.name === "iron-court" ? scene.title : "Our Room");
   for (const name of scene.people) {
     if (name !== scene.people[0]) await people[name].client.joinRoom(joinKey);
     const presence = people[name].client.connect(roomId, "desktop");
@@ -559,7 +559,7 @@ export const scenes: Scene[] = [
       await s.keepOnline();
     },
   },
-  { name: "iron-court", title: "Iron Court", people: ["alice", "cara"], build: ({ people, roomId }) => people.alice.client.setTheme(roomId, "court") },
+  { name: "iron-court", title: "Doom Castle", people: ["alice", "cara"], build: ({ people, roomId }) => people.alice.client.setTheme(roomId, "court") },
   { name: "new-room", title: "A new Room, just you", people: ["alice"] },
   // The first-time welcome and walkthroughs (#89): the welcome as a newcomer gets it, a step of the basics, one feature.
   { name: "tour-welcome", title: "The welcome, for someone new", people: ["alice"], tour: true },

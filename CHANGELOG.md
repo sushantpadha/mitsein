@@ -6,7 +6,7 @@ All notable changes to Mitsein are recorded here. The format follows [Keep a Cha
 
 ### Added
 
-- Choose Iron Court in Room settings. Two members can uncover a secret in the floating book, with an original score and sound effects.
+- Choose Doom Castle in Room settings. Two members can uncover a secret in the floating book, with an original score and sound effects.
 
 - **A first-time welcome and walkthroughs.** Someone new to Mitsein sees a short welcome that says what it is for (shared focus first), then "Show me around" (five bubbles pointing at their Desk, Timer, the Break, a friend or the invite link, and the music button) or "I'll look around myself". Every section of the **?** guide has its own walkthrough of one to three bubbles, started by "Show me" there, and, for those who took the tour, shown by itself the first time they get there on a Break or with no timer. Never during a Focus, over another popup or a game, and at most one a visit. What was seen is kept on this device for each person, so a second device shows the welcome again. Others in the Room see nothing of it.
 - **Accessibility** in Settings, with a new switch, "Highlight things you can use": what you can use right now glows with a slow pulse (steady with reduced motion), Plots too, and it follows a Focus starting or ending. Off by default, saved on this device. Easy catch moved there and keeps its setting.
