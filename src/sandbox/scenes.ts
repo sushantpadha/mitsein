@@ -417,7 +417,7 @@ function atCampfire(name: string, title: string, clicks: string[], build?: (s: S
 /** `alice` on a Break doing `activity`, `bob` in Focus. */
 async function onBreak({ roomId, people: { alice, bob } }: Stage, activity: BreakActivity) {
   // The minigames start from the Arcade: the page picks one there, which opens its screen.
-  if (activity === "tower" || activity === "hop" || activity === "pool") activity = "arcade";
+  if (activity === "tower" || activity === "hop" || activity === "pool" || activity === "shootout") activity = "arcade";
   await bob.client.startFocus(roomId);
   await alice.client.startBreak(roomId);
   await alice.client.setBreakActivity(roomId, activity);
@@ -425,28 +425,22 @@ async function onBreak({ roomId, people: { alice, bob } }: Stage, activity: Brea
 
 const ARCADE_GAME = ['.tab[data-tab="timer"]', '[data-go="arcade"]'];
 
-const SHOOTOUT_GO = ['.tab[data-tab="timer"]', '[data-go="shootout"]'];
-
-/** Everyone on a Break at the Football, and the teams picked. */
-async function shootoutTeams({ roomId, people }: Stage, red: Name[], blue: Name[]) {
-  for (const p of Object.values(people)) {
-    await p.client.startBreak(roomId);
-    await p.client.setBreakActivity(roomId, "football");
-  }
-  for (const [team, names] of [["red", red], ["blue", blue]] as const) for (const n of names) await people[n].client.chooseShootoutTeam(roomId, team);
-}
 const allHere = () => true;
 
 const POOL_GO = [...ARCADE_GAME, ".arcade-game:nth-of-type(3)"];
-/** Everyone on a Break, the first (who the page is) at the Arcade ready to pick Pool, the rest already at it, and the teams picked. */
-async function poolTeams({ roomId, people }: Stage, red: Name[], blue: Name[]) {
+const SHOOTOUT_GO = [...ARCADE_GAME, ".arcade-game:nth-of-type(4)"];
+/** Everyone on a Break, the first (who the page is) at the Arcade ready to pick `game`, the rest already at it, and the teams picked. */
+async function gameTeams(game: "pool" | "shootout", { roomId, people }: Stage, red: Name[], blue: Name[]) {
   const names = Object.keys(people) as Name[];
   for (const [i, n] of names.entries()) {
     await people[n].client.startBreak(roomId);
-    await people[n].client.setBreakActivity(roomId, i === 0 ? "arcade" : "pool");
+    await people[n].client.setBreakActivity(roomId, i === 0 ? "arcade" : game);
   }
-  for (const [team, who] of [["red", red], ["blue", blue]] as const) for (const n of who) await people[n].client.choosePoolTeam(roomId, team);
+  for (const [team, who] of [["red", red], ["blue", blue]] as const)
+    for (const n of who) await (game === "pool" ? people[n].client.choosePoolTeam(roomId, team) : people[n].client.chooseShootoutTeam(roomId, team));
 }
+const poolTeams = (s: Stage, red: Name[], blue: Name[]) => gameTeams("pool", s, red, blue);
+const shootoutTeams = (s: Stage, red: Name[], blue: Name[]) => gameTeams("shootout", s, red, blue);
 
 const HUG = ['[aria-label="Physical"] [data-kind="hug"]'];
 
@@ -461,6 +455,7 @@ const breaks: Record<BreakActivity, { title: string; build?: Scene["build"]; cli
   radio: { title: "at the Radio", build: (s) => s.people.alice.client.setRadio(s.roomId, 1) },
   arcade: { title: "at the Arcade", clicks: ARCADE_GAME },
   pool: { title: "playing Pool", clicks: POOL_GO },
+  shootout: { title: "playing the penalty shootout", clicks: SHOOTOUT_GO },
   tower: { title: "playing the Tower", clicks: [...ARCADE_GAME, ".arcade-game:nth-of-type(1)"] },
   hop: {
     title: "playing Desk Hop",

@@ -132,9 +132,8 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
   }
   // Desk Hop plays over the Room stage (declared below), and asks for it as its game screen opens.
   const hopLauncher = createHopLauncher({ roomId, me: me.uid, host: () => (cover(), stage), hear, onLeave: () => leaveGame() });
-  // The penalty shootout, from the Football's popup, plays over the Room stage too.
-  const shootout = createShootoutLauncher({ roomId, me: me.uid, host: () => (cover(), stage), hear, onBack: () => {} });
-  // Pool, from the Arcade's list, the same.
+  // The penalty shootout and Pool, from the Arcade's list, the same.
+  const shootout = createShootoutLauncher({ roomId, me: me.uid, host: () => (cover(), stage), hear, onBack: () => leaveGame() });
   const pool = createPoolLauncher({ roomId, me: me.uid, host: () => (cover(), stage), hear, onBack: () => leaveGame() });
   const ctx = {
     use: (id: GoId) => things.go(id),
@@ -210,6 +209,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     if (them.activity === "tower") openTower();
     else if (them.activity === "hop" && hopLauncher.liveSeed() !== null && !hopLauncher.isOpen()) hopLauncher.play();
     else if (them.activity === "pool") pool.open();
+    else if (them.activity === "shootout") shootout.open();
   }
 
   // Who my next Action goes to: the partner in a 2-person Room, else my pick.
@@ -330,15 +330,16 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
   /** Pops every minigame, each with its icon, with the high scores. */
   function popArcade() {
     if (!view) return;
-    const play = (game: "tower" | "hop" | "pool") => () => {
+    type ArcadeGame = "tower" | "hop" | "pool" | "shootout";
+    const play = (game: ArcadeGame) => () => {
       popup.close();
       client
         .setBreakActivity(roomId, game)
-        .then(() => (game === "tower" ? openTower() : game === "pool" ? pool.open() : hopLauncher.play()))
+        .then(() => (game === "tower" ? openTower() : game === "pool" ? pool.open() : game === "shootout" ? shootout.open() : hopLauncher.play()))
         .catch((e) => console.warn("Activity not set:", e));
     };
     const hop = hopLauncher.label();
-    const games: ["tower" | "hop" | "pool", string][] = [["tower", "Tower"], ["hop", hop.join ? hop.text : "Desk Hop"], ["pool", pool.label()]];
+    const games: [ArcadeGame, string][] = [["tower", "Tower"], ["hop", hop.join ? hop.text : "Desk Hop"], ["pool", pool.label()], ["shootout", shootout.label()]];
     const content = h(
       "div",
       { class: "popup-list" },
@@ -484,8 +485,9 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
       const b = (e.target as Element).closest<HTMLButtonElement>("button[data-kind]");
       if (b && !b.disabled && b.dataset.kind !== "serve" && b.dataset.kind !== "fill-mug") queueMicrotask(() => popup.close());
     });
-    const popup = popups.bubble({ target: from, label: `Send to ${name}`, content, onclose: () => sendPop?.popup === popup && (sendPop = undefined) });
+    const popup = popups.bubble({ target: from, label: `Send to ${name}`, content, onclose: () => sendPop?.popup === popup && ((sendPop = undefined), crowd()) });
     sendPop = { popup, panel: menu };
+    crowd();
     menu.update(view);
     refresh();
   }
@@ -535,19 +537,12 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     for (const ev of ["pointerdown", "pointermove", "keydown", "wheel"]) popup.el.addEventListener(ev, () => autoRefill && armAutoRefill(autoRefill.pick));
     armAutoRefill(choose(same));
   }
-  /** Opens the shootout's screen at the Football, taking it up first if I'm elsewhere. */
-  function openShootout() {
-    const mine = view?.members.find((m) => m.isMe);
-    if (mine?.timer.phase !== "break") return;
-    (mine.activity === "football" ? Promise.resolve() : client.setBreakActivity(roomId, "football")).then(() => shootout.open()).catch((e) => console.warn("Shootout not opened:", e));
-  }
   /** "Start a Break here", in a bubble by the thing; the Arcade's also has the high scores. */
   function offerBreak(t: Thing, start: () => void) {
     const content = h(
       "div",
       { class: "popup-list" },
       h("button", { class: "btn small", onclick: () => (popup.close(), start()) }, "Start a Break here"),
-      t.id === "football" ? h("button", { class: "btn small", onclick: () => (popup.close(), void client.startBreak(roomId, "football").then(openShootout).catch((e) => console.warn("Break not started:", e))) }, "Penalty shootout") : null,
       t.id === "arcade" ? arcadeScores() : null,
     );
     const popup: Popup = popups.bubble({ target: thing(t.id), label: t.label, content });
@@ -679,7 +674,6 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     radio: popRadio,
     arcade: openArcade,
     kick: () => scene.kick(),
-    shootout: openShootout,
     garden: useGarden,
     book: useBook,
     decorate: useDecor,
@@ -700,15 +694,6 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     },
   });
   const sceneBox = h("div", { class: "scene-box" }, scene.el);
-  // While I'm at the Football, a small button at the top of the Room, over the window, opens the shootout: nothing there takes taps.
-  const shootBtn = h("button", { class: "btn small shootout-open", type: "button", hidden: true, onclick: () => openShootout() }, "Penalty shootout");
-  sceneBox.append(shootBtn);
-  function syncShootBtn() {
-    const mine = view?.members.find((m) => m.isMe);
-    shootBtn.hidden = closed || mine?.timer.phase !== "break" || mine.activity !== "football" || shootout.isOpen() || scene.shown() !== "room";
-    const label = shootout.label();
-    if (shootBtn.textContent !== label) shootBtn.textContent = label;
-  }
   /** Dev Effects viewer: held effects laid over the view the scene draws. */
   let devHolds: ((v: RoomView) => RoomView) | undefined;
   if (import.meta.env.DEV && new URLSearchParams(location.search).has("edit"))
@@ -759,8 +744,8 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     sheet,
   );
   root.append(screen);
-  // The panel folds away: when I say so (kept on this device), and by itself on a phone while a popup or the fishing line
-  // is up. Then it comes back, unless I opened it meanwhile.
+  // The panel folds away: when I say so (kept on this device), and by itself while the send menu on a Character is up, or on
+  // a phone any popup or the fishing line. Then it comes back, unless I opened it meanwhile.
   const FOLD_KEY = "mitsein:panel-folded";
   let foldedByMe = store.get(FOLD_KEY) === "1", crowded = false, overruled = false, popped = false;
   const phone = () => (stage.ownerDocument.defaultView?.innerWidth ?? innerWidth) < 600;
@@ -783,7 +768,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
   const toggleFold = () => setFold(!isFolded());
   /** Something on the Room wants the space: a popup, or the line at the Pond. */
   function crowd() {
-    const next = phone() && (popped || !!screen.querySelector(":scope > .fishing-panel"));
+    const next = !!sendPop || (phone() && (popped || !!screen.querySelector(":scope > .fishing-panel")));
     if (next !== crowded) (crowded = next), (overruled = false);
     drawFold();
   }
@@ -890,7 +875,6 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     hopLauncher.update(view);
     shootout.update(view);
     pool.update(view);
-    syncShootBtn();
     if (following) followUp(view);
     for (const p of [...Object.values(panels), settings]) p.update(view);
     if (sendPop) (sendPop.panel.update(view), popups.place());
@@ -925,9 +909,8 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     }
     // A Desk Hop run outlasts the Break it started in; it closes only when I pick another Activity.
     if (playing && playing !== "hop") hopLauncher.close();
-    // The shootout's screen stays open only while I'm at the Football.
-    if (playing !== "football") shootout.close();
-    // Pool's, while I'm playing it.
+    // The shootout's and Pool's, while I'm playing that one.
+    if (playing !== "shootout") shootout.close();
     if (playing !== "pool") pool.close();
     // Kept while the "arcade" write is still landing; dropped only when my Break ends.
     // The list pops only while I'm at the Arcade still picking; another pick (mine or Follow's) drops the ask.

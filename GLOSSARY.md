@@ -218,7 +218,7 @@ The sofa at the bottom of the Room where Characters sit during a Break.
 _Avoid_: Sofa, lounge, Break spot
 
 **Break Activity**:
-What a Character does during a Break: sit on the Couch (the default), play with the Football, stand (beside the Couch, or at its Place), sit at its own Desk, listen to the Radio, play minigames at the Arcade (picking one, then the Tower, Desk Hop or Pool), fish at the Pond, or cook at the Campfire. Tapping the matching thing, or picking it under "Go to", walks there; a Follower takes it up too.
+What a Character does during a Break: sit on the Couch (the default), play with the Football, stand (beside the Couch, or at its Place), sit at its own Desk, listen to the Radio, play minigames at the Arcade (picking one, then the Tower, Desk Hop, Pool or a Shootout), fish at the Pond, or cook at the Campfire. Tapping the matching thing, or picking it under "Go to", walks there; a Follower takes it up too.
 _Avoid_: Action (that is a gesture sent to another Member), break action
 
 **Place**:
@@ -226,11 +226,11 @@ Where a Member last sent their Character, in the Room, the Garden or the Farm, b
 _Avoid_: Position, location, waypoint
 
 **Football**:
-The one ball in the Room, near the Couch, that Members on a Break can kick around, or start a Shootout from.
+The one ball in the Room, near the Couch, that Members on a Break can kick around. The Shootout is separate, at the Arcade.
 _Avoid_: Ball, soccer ball, toy
 
 **Shootout**:
-A penalty minigame between two Teams, started from a button in the Room while at the Football. Red and Blue each have at least one Member; uneven sides are fine. The kicker picks where to aim and stops a power meter, a keeper from the other Team picks where to dive, and both are revealed together. Kickers and keepers rotate within their Team. Each Team kicks 3 times a Round, a tied Round goes to one more kick each, and the first Team to win 2 of 3 Rounds wins. Members who aren't playing can watch. A Member who starts a Focus or goes Offline is skipped; a Team left empty ends it with no winner.
+A penalty minigame between two Teams, picked from the Arcade's list. Red and Blue each have at least one Member; uneven sides are fine. The kicker picks where to aim and stops a power meter, a keeper from the other Team picks where to dive, and both are revealed together. Kickers and keepers rotate within their Team. Each Team kicks 3 times a Round, a tied Round goes to one more kick each, and the first Team to win 2 of 3 Rounds wins. Members who aren't playing can watch. A Member who starts a Focus or goes Offline is skipped; a Team left empty ends it with no winner.
 _Avoid_: Penalty game, shoot-out (as a name), Football minigame
 
 **Team**:
@@ -246,7 +246,7 @@ A minigame for two Teams at one table, picked from the Arcade's list. Teams take
 _Avoid_: Billiards, snooker
 
 **Arcade**:
-The cabinet in the Room's lower-left corner. Members whose Break Activity is minigames stand beside it, with their game's icon overhead once they pick one. Tapping it pops the list of minigames (the Tower, Desk Hop and Pool); while the game itself plays in its own game screen.
+The cabinet in the Room's lower-left corner. Members whose Break Activity is minigames stand beside it, with their game's icon overhead once they pick one. Tapping it pops the list of minigames (the Tower, Desk Hop, Pool and the Shootout); while the game itself plays in its own game screen.
 _Avoid_: Game Door, game corner
 
 **Tower Room**:

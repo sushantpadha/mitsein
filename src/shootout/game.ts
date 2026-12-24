@@ -191,7 +191,7 @@ export function shootoutScreen(o: { me: string; actions: ShootoutActions }): Sho
       mine: sv.mine,
       phase: sv.phase,
       available,
-      watching: (m) => m.timer.phase === "break" && m.activity === "football",
+      watching: (m) => m.timer.phase === "break" && m.activity === "shootout",
       nameOf,
     });
 

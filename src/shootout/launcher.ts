@@ -25,7 +25,7 @@ export function createShootoutLauncher(o: ShootoutOpts): ShootoutLauncher {
     host: o.host,
     onBack: o.onBack,
     title: "Penalty shootout",
-    game: "football",
+    game: "shootout",
     noun: "Shootout",
     watch: (roomId, on, onError) => client.watchShootout(roomId, on, onError),
     step: nextStep,

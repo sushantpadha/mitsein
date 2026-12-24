@@ -55,7 +55,6 @@ describe("fontSizes", () => {
     expect(fontSizes("m6x11")).toEqual([16]);
     expect(fontSizes("monogram")).toEqual([16]);
     expect(fontSizes("departure")).toEqual([11, 22]);
-    expect(fontSizes("press-start")).toEqual([16]);
   });
 });
 
@@ -68,7 +67,7 @@ describe("lookVars", () => {
   });
   it("falls back to an offered size when the saved one is off the font's grid or no longer offered", () => {
     expect(lookVars({ font: "m6x11", size: 22, panels: "notes" })["--fs"]).toBe("16px");
-    expect(lookVars({ font: "press-start", size: 32, panels: "notes" })["--fs"]).toBe("16px");
+    expect(lookVars({ font: "monogram", size: 32, panels: "notes" })["--fs"]).toBe("16px");
     expect(lookVars({ font: "departure", size: 33, panels: "notes" })["--fs"]).toBe("22px");
     expect(lookVars({ font: "departure", size: 8, panels: "notes" })["--fs"]).toBe("11px");
   });
@@ -79,9 +78,13 @@ describe("loadLook", () => {
   const saved = (look: object) => vi.stubGlobal("localStorage", { getItem: () => JSON.stringify(look) });
 
   it("gives an offered size for a saved one that is no longer offered, so Appearance shows it pressed", () => {
-    saved({ font: "press-start", size: 24, panels: "stone" });
-    expect(loadLook()).toEqual({ font: "press-start", size: 16, panels: "stone" });
+    saved({ font: "monogram", size: 24, panels: "stone" });
+    expect(loadLook()).toEqual({ font: "monogram", size: 16, panels: "stone" });
     saved({ font: "m6x11", size: 32 });
     expect(loadLook().size).toBe(16);
+  });
+  it("gives the default font for a saved one that is gone (Press Start 2P), and keeps the panels", () => {
+    saved({ font: "press-start", size: 16, panels: "stone" });
+    expect(loadLook()).toEqual({ font: "m6x11", size: 16, panels: "stone" });
   });
 });

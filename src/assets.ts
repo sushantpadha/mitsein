@@ -753,5 +753,6 @@ export const towerBlockArt = pix(["ooooo", "oyyyo", "oxxxo", "ooooo"], { y: TOWE
 export const gameBadges = {
   tower: pix(["ooooooo", "oyyyyyo", "ooooooo", "oxoxoxo", "ooooooo", "oyyyyyo", "ooooooo"], { y: "#f6d6a4", x: "#d39a5c" }),
   hop: pix(["..ooo..", ".orrro.", "..ooo..", "...o...", "ooooooo", "oaaaaao", "ooooooo"], { r: "#e0605a", a: "#6a4c9c" }),
+  shootout: pix(["..ooo..", ".owwwo.", "owwowwo", "owooowo", "owwowwo", ".owwwo.", "..ooo.."], { w: "#f4f1e8" }),
   pool: pix(["..ooo..", ".ooooo.", "oooowoo", "ooowwwo", "oooowoo", ".ooooo.", "..ooo.."], { w: "#f4f1e8" }),
 };

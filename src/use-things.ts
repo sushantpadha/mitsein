@@ -23,8 +23,6 @@ export function thingUser(o: {
   radio(): void;
   arcade(): void;
   kick(): void;
-  /** The penalty shootout's screen: take up the Football and open it. */
-  shootout?(): void;
   /** An animal, a Plot, the Pantry, the Mailbox, the Merchant or the festival: walk there and open it. The Pond's sign: read it. */
   garden?(thing: Thing): void;
   /** The Collection's book: walk there and open it. */
@@ -50,11 +48,6 @@ export function thingUser(o: {
     if (can === "no") return;
     o.onuse();
     if (id === "decorate") return o.decorate?.();
-    if (id === "shootout") {
-      // With no timer it offers a Break at the Football first, and opens the shootout once it has begun.
-      const ball = allThings().find((t) => t.id === "football")!;
-      return can === "offer" ? o.offer(ball, () => void client.startBreak(o.roomId, "football").then(() => o.shootout?.()).catch(warn)) : o.shootout?.();
-    }
     // Each Door and Gate goes its own way, however often it is tapped on the way there.
     if (row?.go) return void (me.where.scene !== row.go && client.walkTo(o.roomId, { scene: row.go, ...arrival(me.where.scene, row.go) }).catch(warn));
     if (row && (row.plot !== undefined || row.animal || row.id === "pantry" || row.id === "mailbox" || row.id === "merchant" || row.id === "festival" || row.id === "sign")) return o.garden?.(row);

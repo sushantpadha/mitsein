@@ -53,7 +53,7 @@ export const quests: Topic[] = [
     points: [
       "Smiles, Hearts and Marshmallows fly across the Room. For a Kiss, a Hug or a refill your Character walks over.",
       "Tap your Mug or Water Bottle to sip. Tap the coffee machine or the water station to refill: your Character gets the drink from your Desk first.",
-      "Tap a friend's Character to open a menu of what you can send. The bell at the top lists the last 20 things sent to you this session and what waits for your Reaction; a dot means something new, and a Focus gets only the dot.",
+      "Tap a friend's Character to open a menu of what you can send. The side panel folds away meanwhile. The bell at the top lists the last 20 things sent to you this session and what waits for your Reaction; a dot means something new, and a Focus gets only the dot.",
       "Anything sent while you were away waits for you, and you can react to it.",
       "Chat has a private tab for each pair, and a group once there are three of you.",
     ],
@@ -63,13 +63,13 @@ export const quests: Topic[] = [
     about: "Tap a thing to start a Break there, with whoever joins.",
     points: [
       "Couch: sit down together. Football: tap the ball to kick it.",
-      "Football, Shootout: two teams, Red and Blue, take penalties. On a Break at the Football, press the Penalty shootout button at the top of the Room (or Go to: Shootout). Join a team in the lobby, then start. The kicker taps where to aim and stops the power meter in the green, and a keeper from the other team taps where to dive. Both show at the same moment. Each team kicks 3 a round, a level round gets one more kick each, and the first to win 2 rounds wins. Anyone else on a Break at the Football can watch. Arrow keys and Space work too.",
-      "Shootout sounds (whistle, goal, save, over the bar, full time) are in Effects, under Sounds in Settings.",
       "Radio: tap it to choose a track. On a Break, everyone listening hears the same one.",
       "Arcade, Tower: take turns pulling blocks out and stacking them on top.",
       "Arcade, Desk Hop: hop across the office floor, alone or together, ahead of the Roomba.",
       "Arcade, Pool: Red and Blue take turns at one table, 5 shots each a round. Pick Pool at the Arcade, join a team in the lobby, then start. On your shot, drag back from the white ball: the shot goes the other way, and the further you pull, the harder it hits (a dotted line shows what it touches first). Then press Shoot! With a keyboard, the arrow keys turn and set the power, and Enter shoots. Every ball you pot scores; the white ball just goes back. A round ends after 5 shots each, or sooner when a team clears the table; a level round goes to one more shot each. Win 2 rounds to win.",
       "Pool sounds (cue, ball hits ball, cushion, potted) are in Effects, under Sounds in Settings.",
+      "Arcade, Penalty shootout: two teams, Red and Blue, take penalties. Join a team in the lobby, then start. The kicker taps where to aim and stops the power meter in the green, and a keeper from the other team taps where to dive. Both show at the same moment. Each team kicks 3 a round, a level round gets one more kick each, and the first to win 2 rounds wins. Anyone else on a Break can pick it to watch. Arrow keys and Space work too.",
+      "Shootout sounds (whistle, goal, save, over the bar, full time) are in Effects, under Sounds in Settings.",
     ],
   },
   {

@@ -101,6 +101,6 @@ More docs: [`docs/guide.md`](docs/guide.md) for players, [`GLOSSARY.md`](GLOSSAR
 
 The wordmark is set in [Jacquard 12](https://fonts.google.com/specimen/Jacquard+12) by The Soft Type Project Authors (SIL Open Font License 1.1), rasterised to pixels so no font is needed to show it.
 
-Interface fonts: [m6x11](https://managore.itch.io/m6x11) by Daniel Linssen (the default), [Monogram](https://datagoblin.itch.io/monogram) by datagoblin (CC0), [Departure Mono](https://github.com/rektdeckard/departure-mono) by Helena Zhang and [Press Start 2P](https://fonts.google.com/specimen/Press+Start+2P) by CodeMan38 (both SIL Open Font License 1.1).
+Interface fonts: [m6x11](https://managore.itch.io/m6x11) by Daniel Linssen (the default), [Monogram](https://datagoblin.itch.io/monogram) by datagoblin (CC0) and [Departure Mono](https://github.com/rektdeckard/departure-mono) by Helena Zhang (SIL Open Font License 1.1).
 
 Music: five lofi tracks from [OpenGameArt](https://opengameart.org) (CC0), listed in [`public/audio/CREDITS`](public/audio/CREDITS).

@@ -124,13 +124,12 @@ export function themeVars(v: Variant, panels: PanelTheme = "notes"): Record<stri
   };
 }
 
-export type FontId = "m6x11" | "monogram" | "departure" | "press-start";
+export type FontId = "m6x11" | "monogram" | "departure";
 /** Interface fonts. `unit` is the size that draws one font pixel per css px; `lh` the line height at that size. */
 export const fonts: Record<FontId, { label: string; family: string; unit: number; lh: number }> = {
   m6x11: { label: "m6x11", family: `"m6x11"`, unit: 16, lh: 18 },
   monogram: { label: "Monogram", family: `"Monogram"`, unit: 16, lh: 16 },
   departure: { label: "Departure Mono", family: `"Departure Mono"`, unit: 11, lh: 14 },
-  "press-start": { label: "Press Start 2P", family: `"Press Start 2P"`, unit: 8, lh: 12 },
 };
 /** The sizes a font stays crisp at: whole multiples of its grid, from 11 px up to (not including) 24. */
 export const fontSizes = (f: FontId) => [1, 2].map((k) => k * fonts[f].unit).filter((px) => px >= 11 && px < 24);

@@ -34,6 +34,17 @@ const divePicks = (roomId: string, turn: RawTurn, over: Record<string, unknown> 
 });
 
 describe("the lobby's rules", () => {
+  it("takes the shootout as a Break Activity, picked at the Arcade, and only on a Break", async () => {
+    const { roomId, people: [alice] } = await roomWith("alice", "bob");
+    await alice.client.startBreak(roomId, "arcade");
+    await alice.client.setBreakActivity(roomId, "shootout");
+    const at = ref(alice.db, `rooms/${roomId}/timers/${alice.uid}/activity`);
+    expect((await get(at)).val()).toBe("shootout");
+    await expect(set(at, "penalties")).rejects.toThrow(denied);
+    await alice.client.startFocus(roomId);
+    await expect(set(at, "shootout")).rejects.toThrow(denied);
+  });
+
   it("each Member picks only their own team, and a stranger picks none", async () => {
     const { roomId, people } = await roomWith("alice", "bob");
     const [alice, bob] = people;

@@ -1,7 +1,6 @@
 @font-face { font-family: "m6x11"; src: url("./fonts/m6x11.woff2") format("woff2"); font-display: block; }
 @font-face { font-family: "Monogram"; src: url("./fonts/monogram.woff2") format("woff2"); font-display: block; }
 @font-face { font-family: "Departure Mono"; src: url("./fonts/departure-mono.woff2") format("woff2"); font-display: block; }
-@font-face { font-family: "Press Start 2P"; src: url("./fonts/press-start-2p.woff2") format("woff2"); font-display: block; }
 :root {
   /* Day and night lighting over the Room (lighting.ts). */
   --light-dawn: rgba(255, 170, 190, 0.12);
@@ -18,7 +17,7 @@
   --fs: 16px;
   --fs-2: 32px;
   --lh: 18px;
-  --font-display: "Press Start 2P", ui-monospace, monospace;
+  --font-display: "m6x11", ui-monospace, monospace;
   /* One frame pixel, in css px. Frames only ever scale by whole pixels. */
   --px: 2px;
   color-scheme: light;
@@ -100,7 +99,7 @@ h1, h2 { font-size: var(--fs); margin: 0.6em 0; }
 
 /* Landing */
 .landing { max-width: 480px; margin: 0 auto; padding: 24px 16px; }
-.logo { font: 24px/24px var(--font-display); text-align: center; color: var(--on-dark); }
+.logo { font: 48px/48px var(--font-display); text-align: center; color: var(--on-dark); }
 .room-list { list-style: none; padding: 0; display: grid; gap: 6px; }
 
 /* Room screen: Compact by default, Wide from 600px. */
@@ -117,7 +116,7 @@ h1, h2 { font-size: var(--fs); margin: 0.6em 0; }
 .scene-box { width: var(--scene-w); height: var(--scene-h); margin: auto; }
 .panel { order: 3; max-height: 42dvh; overflow-y: auto; margin: 0 8px 6px; }
 .folded .panel { display: none; }
-.folded.steady .scene-box { margin-top: 0; }
+@media (max-width: 599.98px) { .folded.steady .scene-box { margin-top: 0; } }
 .tabs { flex: 1; display: flex; }
 .tab.fold { flex: none; min-width: 44px; display: grid; place-items: center; }
 /* A pixel chevron: down to fold, up to open. */
@@ -150,7 +149,8 @@ h1, h2 { font-size: var(--fs); margin: 0.6em 0; }
   /* Folded on a wide screen: only the tabs are left, down the side. */
   .chevron { rotate: -90deg; }
   .folded .chevron { rotate: 90deg; }
-  .room-screen.folded { grid-template-columns: minmax(0, 1fr) auto; }
+  .room-screen.folded:not(.steady) { grid-template-columns: minmax(0, 1fr) auto; }
+  .folded.steady .side { justify-self: end; }
   .folded .strip { display: none; }
   .folded .tabbar, .folded .tabs { flex-direction: column; flex: none; }
   .folded .tab { padding: 12px 8px; }
@@ -1113,9 +1113,6 @@ html.page-hidden .wx-cloud { animation: none; }
 .festival .row { display: flex; flex-wrap: wrap; gap: 4px; }
 .festival .row .input { flex: 1; min-width: 12ch; }
 
-/* The "Penalty shootout" button at the top of the Room, over the window: only its own box takes taps. */
-.shootout-open { position: absolute; top: 6px; inset-inline: 0; width: max-content; margin-inline: auto; z-index: 1000; white-space: nowrap; }
-.shootout-open[hidden] { display: none; }
 
 /* The bell in the top bar, and what it lists (inbox.ts `sentCard`). */
 .bell { position: relative; }
@@ -1132,7 +1129,8 @@ html.page-hidden .wx-cloud { animation: none; }
 /* Short, so it fits above or below a Character even on a phone. The title says who it is for. */
 .send-menu .panel-section > h2, .send-menu .panel-section > h2 + p, .send-menu .divider { display: none; }
 .send-menu .action-grid { gap: 2px; margin-bottom: 6px; }
-.send-menu .btn.action { padding: 3px 2px; gap: 1px; }
+.send-menu .btn.action { padding: 3px 2px; gap: 3px; }
+.send-menu .btn.action .icon svg { width: 16px; height: 16px; }
 .send-menu .row { gap: 4px; margin-bottom: 4px; }
 .send-menu .panel-section .row.row.row:not(:has(> :not(.btn.small, .label))) { grid-template-columns: repeat(3, 1fr); }
 .send-menu .row > .btn { min-width: 0; padding-inline: 2px; }
