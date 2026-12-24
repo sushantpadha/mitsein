@@ -26,7 +26,8 @@ describe("Merchant rules", () => {
       await set(ref(alice.db, `rooms/${roomId}/plots/${i}`), { id, kind, by: alice.uid, at: serverTimestamp(), focus: 0 });
       ids.push(id);
     }
-    await set(ref(alice.db, `rooms/${roomId}/focusTotal`), 1000);
+    // The rules take at most 180 minutes a write.
+    for (let min = 180; min <= 900; min += 180) await set(ref(alice.db, `rooms/${roomId}/focusTotal`), min);
     for (const [i, id] of ids.entries()) expect(await alice.client.harvest(roomId, i, id)).toBe("harvested");
     expect(await alice.client.trade(roomId, offer.kind, ids, wed)).toBe("traded");
     await bob.see(roomId, (v) => !!v.decorations[offer.kind] && !v.pantry.length);
