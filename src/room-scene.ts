@@ -127,6 +127,8 @@ export interface SceneHandlers {
   onServed?(by: string, to: string): void;
   /** Someone's drink starts to fill at the machine. */
   onPour?(by: string, drink: Vessel): void;
+  /** A Kiss or Hug has just ended, not cut short; the giver has yet to walk back. */
+  onGestureEnd?(by: string, kind: "kiss" | "hug"): void;
   /** Another scene came on screen. */
   onView?(scene: SceneId): void;
   /** My Character stopped at the coffee machine and needs the Drink choice; `cancel` sends it home. */
@@ -1629,6 +1631,8 @@ export function createScene(handlers: SceneHandlers) {
         set(recv, "blushing");
         // From where they touch: the giver's front edge, at mouth height.
         pop("heart", { x: spot.x - side * (kind === "hug" ? 6 : 7), y: spot.y + 7 }, "action", scene);
+        // Not for someone who opens the Room once it has ended.
+        if (now() - e.at < later + 6500) handlers.onGestureEnd?.(e.from, kind);
       });
       step(later + 6500, finish);
     },

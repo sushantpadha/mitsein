@@ -37,6 +37,8 @@ const recipes: Record<SoundId, Recipe> = {
   reaction: { tones: [note(880, 0, 0.1, "square", 0.2), note(1175, 0.08, 0.1, "square", 0.2), note(1568, 0.16, 0.18, "square", 0.2)] },
   kiss: { tones: [{ f: [1400, 2200], at: 0, dur: 0.08, gain: 0.4 }, note(1800, 0.09, 0.05, "sine", 0.3)] },
   hug: { tones: [note(262, 0, 0.5, "sine", 0.35), note(330, 0.05, 0.5, "sine", 0.3), note(392, 0.1, 0.5, "sine", 0.25)] },
+  kissEnd: { tones: [{ f: [1500, 2400], at: 0, dur: 0.07, gain: 0.35 }, { f: [1900, 2600], at: 0.08, dur: 0.06, gain: 0.3 }, note(2200, 0.15, 0.1, "sine", 0.2)] },
+  hugEnd: { tones: [note(523, 0, 0.14, "triangle", 0.35), note(659, 0.1, 0.14, "triangle", 0.3), note(784, 0.2, 0.14, "triangle", 0.3), note(1047, 0.3, 0.3, "triangle", 0.3)] },
   kick: { tones: [{ f: [180, 60], at: 0, dur: 0.15, gain: 0.8 }], noise: [{ at: 0, dur: 0.05, f: [1200], gain: 0.4 }] },
   block: { tones: [note(520, 0, 0.05, "square", 0.25), note(390, 0.06, 0.06, "square", 0.2)], noise: [{ at: 0, dur: 0.03, f: [2500], gain: 0.3 }] },
   crash: {
