@@ -1,6 +1,7 @@
 // The Collection's tome (walk to it, then the modal) and the little celebration of a first find. Its own chunk: import it
 // with `import()`, as it draws every crop and fish.
 import { dayOf, daysBetween } from "./calendar";
+import { chapter, chapters, chunk, createBook, type Page } from "./book";
 import { client } from "./client";
 import { collectionGroups, findName, type Entry, type Group } from "./content/collection";
 import { itemOf } from "./content/items";
@@ -30,30 +31,37 @@ function when(at: number, view: RoomView) {
   return ago <= 0 ? "today" : ago === 1 ? "yesterday" : new Date(`${day}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 }
 
-/** What the book shows: "7 of 19", each table's entries, and how many finds this build has no entry for. */
-export function bookContent(view: RoomView, name: (uid: string) => string): HTMLElement[] {
+/** Entries on one page. */
+const PER_PAGE = 4;
+
+/** The book's pages: the chapters with how much of each is found, then each table's entries. */
+function bookPages(view: RoomView, name: (uid: string) => string, open: (id: string) => void): Page[] {
   const groups = collectionGroups();
   const has = (e: Entry) => Object.hasOwn(view.found, e.kind);
   const all = groups.flatMap((g) => g.entries);
   const unknown = Object.keys(view.found).filter((k) => !all.some((e) => e.kind === k)).length;
   const entry = (g: Group, e: Entry) => {
     // An unfound one is its shape and a hint: nothing that names it, to eyes or a screen reader.
-    if (!has(e)) return h("li", { class: "entry unfound" }, art(e.kind, g), h("b", {}, "Not found yet"), h("span", {}, e.hint));
+    if (!has(e)) return h("li", { class: "entry unfound" }, art(e.kind, g), h("span", {}, h("b", {}, "Not found yet"), h("br", {}), e.hint));
     const f = view.found[e.kind];
     return h(
       "li",
       { class: "entry" },
       art(e.kind, g),
-      h("b", {}, e.name),
-      h("span", {}, `First: ${name(f.by)}, ${when(f.at, view)}`),
-      g.sized && f.size ? h("span", {}, `Biggest: ${f.size} cm, ${name(f.sizeBy ?? f.by)}`) : null,
+      h("span", {}, h("b", {}, e.name), h("br", {}), `First: ${name(f.by)}, ${when(f.at, view)}`, ...(g.sized && f.size ? [h("br", {}), `Biggest: ${f.size} cm, ${name(f.sizeBy ?? f.by)}`] : [])),
     );
   };
   const count = (es: Entry[]) => `${es.filter(has).length} of ${es.length}`;
   return [
-    h("p", { class: "count" }, `${count(all)} found`),
-    ...groups.flatMap((g) => [h("h3", {}, `${g.title}, ${count(g.entries)}`), h("ul", { class: "entries" }, ...g.entries.map((e) => entry(g, e)))]),
-    ...(unknown ? [h("p", {}, `${unknown} more from a newer version. Reload to see ${unknown === 1 ? "it" : "them"}.`)] : []),
+    {
+      id: "chapters",
+      body: [
+        h("p", { class: "count" }, `You've found ${count(all)} together.`),
+        chapters(...groups.map((g) => chapter(g.title, () => open(`${g.title} 0`), h("span", {}, g.title), h("span", {}, count(g.entries))))),
+        unknown ? h("p", {}, `${unknown} more from a newer version. Reload to see ${unknown === 1 ? "it" : "them"}.`) : null,
+      ],
+    },
+    ...groups.flatMap((g) => chunk(g.entries, PER_PAGE).map((es, i): Page => ({ id: `${g.title} ${i}`, title: g.title, body: [h("ul", { class: "entries" }, ...es.map((e) => entry(g, e)))] }))),
   ];
 }
 
@@ -67,12 +75,12 @@ export function collectionUi(o: CollectionUiOptions) {
   const cancel = () => (waiting?.(), (waiting = undefined));
 
   function book() {
-    const body = h("div", { class: "collection", tabindex: -1, role: "group", "aria-label": "Collection entries" });
+    const pages = createBook("Collection entries", "collection"), body = pages.el;
     let shown = "";
     const mine = () => {
       const view = o.view()!;
       const key = JSON.stringify([view.day, view.tz, view.found, Object.values(view.found).map((f) => [name(f.by), f.sizeBy && name(f.sizeBy)])]);
-      if (key !== shown) ((shown = key), body.replaceChildren(...bookContent(view, name)));
+      if (key !== shown) ((shown = key), pages.set(bookPages(view, name, pages.open)));
     };
     mine();
     draw = mine;
@@ -103,8 +111,8 @@ export function collectionUi(o: CollectionUiOptions) {
 
   return {
     cancel,
-    /** Walks me to the tome, then opens it. */
-    use() {
+    /** Walks me to the tome, then opens it, but not before `wait` ms from `since`: another tap may be on its way. */
+    use(since: number, wait: number) {
       cancel();
       const me = () => o.view()?.members.find((m) => m.isMe);
       if (!me()) return;
@@ -115,11 +123,11 @@ export function collectionUi(o: CollectionUiOptions) {
       // Appearing Away, I can't walk, so it opens where I am.
       const away = me()!.manualAway;
       if (!away && !there()) void client.walkTo(o.roomId, { scene: "room", ...BOOK_SPOT }).catch((e) => console.warn("Not there:", e));
-      const since = Date.now();
       const check = () => {
         const m = me();
         if (!m || m.timer.phase === "focus" || Date.now() - since > 20_000) return cancel();
         if (!away && (!there() || o.walking(m.uid))) return;
+        if (Date.now() - since < wait) return;
         cancel();
         book();
       };

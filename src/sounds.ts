@@ -27,6 +27,12 @@ interface Recipe {
 }
 
 const note = (f: number, at: number, dur = 0.12, type: OscillatorType = "sine", gain = 0.5): Tone => ({ f: [f], at, dur, type, gain });
+/** A tune: [frequency, beats] in turn (0 is a rest), at `beat` seconds. */
+const tune = (list: [number, number][], beat: number, type: OscillatorType, gain: number, from = 0): Tone[] => {
+  let at = from;
+  return list.flatMap(([f, n]) => ((at += n * beat), f ? [note(f, at - n * beat, n * beat * 0.9, type, gain)] : []));
+};
+const often = <T>(n: number, f: (i: number) => T): T[] => Array.from({ length: n }, (_, i) => f(i));
 export const recipes: Record<SoundId, Recipe> = {
   sip: { tones: [{ f: [420, 260], at: 0, dur: 0.12, gain: 0.5 }, { f: [360, 220], at: 0.14, dur: 0.1, gain: 0.35 }] },
   eat: { noise: [{ at: 0, dur: 0.05, f: [1300, 700], gain: 1 }, { at: 0.13, dur: 0.06, f: [900, 500], gain: 0.7 }, { at: 0.27, dur: 0.06, f: [800, 450], gain: 0.55 }], tones: [{ f: [210, 130], at: 0, dur: 0.05, gain: 0.6 }] },
@@ -96,6 +102,24 @@ export const recipes: Record<SoundId, Recipe> = {
   farmCalls: { tones: [{ f: [560, 440], at: 0, dur: 0.06, type: "triangle", gain: 0.2 }, { f: [200, 170], at: 0.12, dur: 0.2, type: "triangle", gain: 0.25 }] },
   find: { tones: [note(784, 0, 0.09, "triangle", 0.3), note(1175, 0.09, 0.09, "triangle", 0.3), note(1568, 0.18, 0.09, "triangle", 0.3), note(2093, 0.27, 0.3, "sine", 0.25)] },
   revive: { tones: [note(392, 0, 0.1, "triangle"), note(523, 0.09, 0.1, "triangle"), note(659, 0.18, 0.1, "triangle"), note(784, 0.27, 0.25, "triangle")] },
+  // The tome's secret, as long as each show. A mellow four-chord loop with a soft beat.
+  partyLofi: {
+    tones: often(4, (i) => [[220, 262, 330, 392], [294, 349, 440, 523], [196, 247, 294, 349], [262, 330, 392, 494]][i].map((f) => note(f, 1.2 + i * 2.4, 2.2, "triangle", 0.1))).flat()
+      .concat(often(16, (i): Tone => ({ f: [110, 50], at: 1.2 + i * 0.6, dur: 0.12, gain: 0.3 }))),
+    noise: often(16, (i) => ({ at: 1.5 + i * 0.6, dur: 0.05, f: [5000], gain: 0.12 })),
+  },
+  // The fire drill's two-tone alarm, then a satisfied little tune.
+  partyOffice: { tones: [...often(8, (i) => note(i % 2 ? 620 : 830, 1.6 + i * 0.5, 0.42, "square", 0.09)), ...tune([[392, 1], [330, 1], [262, 2]], 0.3, "triangle", 0.25, 8)] },
+  // Jingle Bells.
+  partyChristmas: {
+    tones: tune([[659, 1], [659, 1], [659, 2], [659, 1], [659, 1], [659, 2], [659, 1], [784, 1], [523, 1.5], [587, 0.5], [659, 4], [698, 1], [698, 1], [698, 1.5], [698, 0.5], [698, 1], [659, 1], [659, 1], [659, 0.5], [659, 0.5], [784, 1], [784, 1], [698, 1], [587, 1], [523, 4]], 0.28, "triangle", 0.3, 0.6),
+    noise: often(16, (i) => ({ at: 0.6 + i * 0.56, dur: 0.05, f: [7000], gain: 0.15 })),
+  },
+  // The wave in, a steel drum's few bars, the wave out.
+  partyBeach: {
+    tones: tune([[523, 1], [659, 1], [784, 1], [659, 0.5], [880, 1.5], [784, 1], [0, 1], [698, 1], [587, 1], [659, 1], [523, 0.5], [784, 1.5], [523, 2]], 0.3, "triangle", 0.28, 3),
+    noise: [{ at: 0.3, dur: 2.8, f: [500, 1800], gain: 0.5 }, { at: 8.4, dur: 2.4, f: [1500, 400], gain: 0.4 }],
+  },
 };
 
 function load(): SoundSettings {

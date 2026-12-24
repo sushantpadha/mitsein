@@ -520,6 +520,8 @@ export function createScene(handlers: SceneHandlers) {
   const couch = named(usable(sprite(furniture.couch), "couch", "Couch", use("couch")), "couch");
   place(couch, COUCH.x, COUCH.y, COUCH.feet);
   let theme: RoomTheme = "lofi";
+  /** Ends the tome's show, if one is on. */
+  let endParty = () => {};
   let bgEls = backdrops[theme]();
   el.append(
     ...bgEls,
@@ -1393,6 +1395,21 @@ export function createScene(handlers: SceneHandlers) {
       p.ask.held = true;
       p.ask.timer = window.setTimeout(p.ask.home, FILL_WAIT_MS);
     },
+    /** The tome was tapped again soon after: it shakes. */
+    stirTome() {
+      replay(book, "stirred");
+      setTimeout(() => book.classList.remove("stirred"), 300);
+    },
+    /** The tome's secret: the theme's show over the Room, if that is what's on screen, with whoever is there. */
+    party() {
+      if (!last || shown() !== "room") return;
+      const cast = [...parts.values()].filter((p) => p.scene === "room").map((p) => ({ el: p.character, x: p.pos.x, y: p.pos.y }));
+      void import("./party").then((m) => {
+        if (!el.isConnected || shown() !== "room") return;
+        endParty = m.endParty;
+        m.party(el, theme, cast);
+      }, (e) => console.warn("The party didn't load:", e));
+    },
     /** The Fill was not sent: walk home from the machine. */
     cancelAsk(uid: string) {
       parts.get(uid)?.ask?.home();
@@ -1403,6 +1420,8 @@ export function createScene(handlers: SceneHandlers) {
       last = view;
       mine = view.members.find((m) => m.isMe)?.uid ?? "";
       el.setAttribute("aria-label", `${view.name} ${sceneNames[shown()]}`);
+      // My Focus, another scene or another theme: the show is over.
+      if (view.theme !== theme || shown() !== "room" || view.members.find((m) => m.isMe)?.timer.phase === "focus") endParty();
       if (view.theme !== theme) {
         theme = view.theme;
         bgEls.forEach((b) => b.remove());

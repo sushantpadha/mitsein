@@ -1,6 +1,7 @@
 // The welcome (a modal) and the walkthroughs (attached bubbles), drawn with the popups every other card uses. Its own chunk.
 // It only points and explains: nothing here moves a Character, starts a timer, or sends or spends anything.
 import { activities, menu as menuWords, type Activity } from "./content/activities";
+import { furniture } from "./assets";
 import { basics } from "./content/guide";
 import { basicsSteps, walkthroughs, welcome as words, type Step } from "./content/tour";
 import { h, svg } from "./dom";
@@ -42,7 +43,7 @@ export function welcome(c: Ctl) {
 /** After the basics: the optional activities, each opening a short animation with a way back to the list (at `back`). */
 export function menu(c: Ctl, back?: string) {
   const tiles = activities.map((a) =>
-    h("button", { class: "btn tour-tile", type: "button", "data-activity": a.id, onclick: () => (popup.close(), show(c, a)) }, h("span", { class: "tour-icon" }, svg(demos[a.id].icon)), a.name),
+    h("button", { class: "btn tour-tile", type: "button", "data-activity": a.id, onclick: () => (popup.close(), show(c, a)) }, h("span", { class: "tour-icon" }, svg(a.id === "arcade" ? furniture.arcade : demos[a.id].icon)), a.name),
   );
   const content = h(
     "div",
@@ -56,7 +57,16 @@ export function menu(c: Ctl, back?: string) {
 }
 function show(c: Ctl, a: Activity) {
   const back = h("button", { class: "btn primary", type: "button", onclick: () => (popup.close(), menu(c, a.id)) }, menuWords.back);
-  const popup: Popup = c.popups.modal({ title: a.name, content: h("div", { class: "tour-show" }, demo(a.id), h("p", {}, a.text), h("div", { class: "row" }, back)), focus: back });
+  // Somewhere with several games has a button for each over the animation.
+  const stage = h("div", { class: "tour-show" });
+  const tabs = (a.games ?? []).map((g) => h("button", { class: "btn small", type: "button", "data-game": g.id, onclick: () => pick(g) }, g.name));
+  const pick = (g: Activity) => {
+    tabs.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.game === g.id)));
+    stage.replaceChildren(demo(g.id), h("p", {}, g.text));
+  };
+  pick(a.games?.[0] ?? a);
+  const content = h("div", { class: "tour-show" }, tabs.length ? h("div", { class: "tour-games", role: "group", "aria-label": "Games" }, ...tabs) : null, stage, h("div", { class: "row" }, back));
+  const popup: Popup = c.popups.modal({ title: a.name, content, focus: back });
   c.opened(popup);
 }
 

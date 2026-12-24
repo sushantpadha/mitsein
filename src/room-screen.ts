@@ -17,7 +17,7 @@ import { loadAlertPrefs, roomAlerts } from "./room-alerts";
 import { radioFor, trackLabel, tracks } from "./radio";
 import { playButton } from "./play-button";
 import { arcadeLines } from "./arcade-scores";
-import { timerSound, type SoundId } from "./sound-policy";
+import { partySounds, timerSound, type SoundId } from "./sound-policy";
 import type { Timer } from "./timers";
 import { sounds } from "./sounds";
 import { actionsPanel, mePanel, sendPanel, timerPanel, timerText, type Panel } from "./panels";
@@ -615,9 +615,21 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
       collection ??= m.collectionUi({ roomId, popups, stage, view: () => onScreen, walking: (uid) => scene.walking(uid) });
       f(collection);
     }, (e) => console.warn("The Collection didn't load:", e));
+  /** The tome's secret, for whoever tapped it. */
+  function startParty() {
+    scene.party();
+    if (view) hear(partySounds[view.theme], me.uid);
+  }
+  /** This many taps on the tome, each within `TAP_GAP` ms of the last, set off its secret (party.ts). */
+  const SECRET = 5, TAP_GAP = 400;
+  let bookTaps = 0, tapped = -Infinity;
   function useBook() {
-    const ask = ++bookAsk;
-    withCollection((c) => ask === bookAsk && c.use());
+    const ask = ++bookAsk, at = Date.now();
+    bookTaps = at - tapped < TAP_GAP ? bookTaps + 1 : 1;
+    tapped = at;
+    if (bookTaps === SECRET) return (bookTaps = 0), startParty();
+    if (bookTaps > 1) scene.stirTome();
+    withCollection((c) => ask === bookAsk && c.use(at, TAP_GAP));
   }
   // Decorating is a chunk of its own as well, fetched when first used.
   let decorating: import("./decor-ui").DecorUi | undefined;

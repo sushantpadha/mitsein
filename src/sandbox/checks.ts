@@ -118,7 +118,7 @@ function decorations() {
 }
 
 /** What may have a bold outline besides the usable things: Characters, Desks and what is on them, Plots, Decorations and effects. */
-const BOLD_OK = '[data-thing], [data-decor], .character-btn, .desk, .plot, .plot-fx, .animal-fx, .animal-paw, .animal-ball, .animal-gift, .cooking-pot, .sky-lantern, .festival-use, .festival-item, .door-letter, .rod, .football, .chair, .paws, .held, .door-sign, .game-badge, .sticker, .icon';
+const BOLD_OK = '.party, [data-thing], [data-decor], .character-btn, .desk, .plot, .plot-fx, .animal-fx, .animal-paw, .animal-ball, .animal-gift, .cooking-pot, .sky-lantern, .festival-use, .festival-item, .door-letter, .rod, .football, .chair, .paws, .held, .door-sign, .game-badge, .sticker, .icon';
 /** The first colour in a computed CSS colour list, last layer first: whether it is near-black. */
 const darkCss = (value: string) => {
   const m = [...value.matchAll(/rgb\((\d+), (\d+), (\d+)\)/g)].at(-1);

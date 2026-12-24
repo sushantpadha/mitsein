@@ -5,6 +5,8 @@ export interface Activity {
   name: string;
   /** Where it is, and what you do there. */
   text: string;
+  /** More than one thing to do there: each has its own animation, by its own `id`, and the first shows first. */
+  games?: Activity[];
 }
 export const menu = {
   title: "What would you like to see?",
@@ -13,9 +15,16 @@ export const menu = {
   done: "Start exploring",
 };
 export const activities: Activity[] = [
-  { id: "tower", name: "Tower", text: "Tap the Arcade in the Room on your Break and pick the Tower. Play it with friends, or see how steady your own hands are." },
-  { id: "hop", name: "Desk Hop", text: "This one's at the Arcade too. Race across the office on your own, or bring your friends and help each other along." },
-  { id: "pool", name: "Pool", text: "Pick Pool at the Arcade for a game of eight ball, Red against Blue. Anyone who isn't playing can watch." },
+  {
+    id: "arcade",
+    name: "Arcade",
+    text: "",
+    games: [
+      { id: "tower", name: "Tower", text: "Tap the Arcade in the Room on your Break and pick the Tower. Play it with friends, or see how steady your own hands are." },
+      { id: "hop", name: "Desk Hop", text: "Race across the office on your own, or bring your friends and help each other along." },
+      { id: "pool", name: "Pool", text: "It's a game of eight ball, Red against Blue. Anyone who isn't playing can watch." },
+    ],
+  },
   { id: "garden", name: "Garden", text: "Step through the Door and you'll find six Plots waiting for something to grow. There's a different season every week, each with its own seeds." },
   { id: "farm", name: "Farm", text: "Go through the Gate in the Garden's fence to meet three hens, two cows and two sheep. They're always happy to see you." },
   { id: "fishing", name: "Fishing", text: "You'll find the Pond in the Garden, through the Door. Come by on a Break, cast your line and see what's swimming around today." },

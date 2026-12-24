@@ -765,9 +765,11 @@ export const scenes: Scene[] = [
   farm("farm-pet", "A paw stroking a calf's head, as the bubble's Pet is pressed (attached bubble)", { at: STANDS["cow-1"].spot, clicks: animalOpen("cow-1", "pet") }),
   farm("farm-fetch", "A calf running after a thrown ball, as Play is pressed; Pet and Play wait (attached bubble)", { at: STANDS["cow-1"].spot, clicks: animalOpen("cow-1", "play") }),
   farm("farm-winter", "The Farm under snow", { season: "winter", weather: "snow" }),
-  market("merchant-wool", "What the Merchant makes of wool, last in its shop (detached modal)", farmGoods, ['[data-thing="merchant"]', '[data-act^="trade-desk-yarn"]']),
+  market("merchant-wool", "What the Merchant makes of wool, last in its shop (detached modal)", farmGoods, ['[data-thing="merchant"]', '[data-act="open-desk-yarn"]', '[data-act^="trade-desk-yarn"]']),
   market("merchant-visiting", "The Merchant in the Garden", async () => {}),
   market("merchant-offers", "The Merchant's offers, with a stocked Pantry (detached modal)", stocked, ['[data-thing="merchant"]', ".popup-modal"]),
+  market("merchant-offer", "One of the Merchant's offers, on its own page (detached modal)", stocked, ['[data-thing="merchant"]', '[aria-label="Next page"]']),
+  market("merchant-choose", "Choosing what to give the Merchant (detached modal)", stocked, ['[data-thing="merchant"]', '[data-act^="open-"]', '.book-page.on [data-act^="choose-"]']),
   market(
     "merchant-bought",
     "One offer traded for already",
@@ -881,8 +883,22 @@ export const scenes: Scene[] = [
     // The Inbox card isn't there to close: everything has been seen.
     clicks: ['[data-thing="book"]', ".popup-modal"],
   },
+  // The tome's secret, five quick taps, in each theme.
+  ...(["lofi", "office", "christmas", "beach"] as const).map((theme): Scene => ({
+    name: `party-${theme}`,
+    title: `The tome's secret in ${theme}`,
+    people: ["alice", "bob", "cara"],
+    build: ({ roomId, people: { alice } }) => alice.client.setTheme(roomId, theme),
+    clicks: Array(5).fill('[data-thing="book"]'),
+  })),
   // Alice walks up to a ripe Plot and harvests the first carrot, before her own eyes.
   plots("collection-find", "A first find, celebrated", ripe, ['[data-thing="plot-1"]', '[data-act="harvest"]', ".find-toast"]),
+  {
+    name: "collection-page",
+    title: "A page of the Collection, nothing found yet (detached modal)",
+    people: ["alice", "bob"],
+    clicks: ['[data-thing="book"]', '[data-act="Fish"]'],
+  },
   {
     name: "collection-away",
     title: "First finds made while you were away",

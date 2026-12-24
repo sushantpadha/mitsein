@@ -1,5 +1,6 @@
 // The Merchant's offers, inside the Garden's popup. It follows the Room; what is picked, and a trade under way, live
 // here, so a redraw (or a write Firebase takes back) doesn't lose them. Part of the Garden's popups chunk.
+import { chapter, chapters, chunk, createBook, type Page } from "../book";
 import { client } from "../client";
 import { decorArt } from "../content/decor-art";
 import { decorationOf, slotOf, type Slot } from "../content/decorations";
@@ -23,8 +24,11 @@ const and = (list: string[]) => new Intl.ListFormat("en-GB").format(list);
 const counted = (wants: Want[]) => [...new Set(wants)].map((want) => ({ want, n: wants.filter((w) => w === want).length }));
 const art = (markup: string | undefined) => h("span", { class: "item-art", "aria-hidden": "true" }, markup ? svg(markup) : null);
 
+/** Pantry items to choose from on one page. */
+const ITEMS_PER_PAGE = 5;
+
 export function merchantShop(o: { roomId: string; view(): RoomView | null; name(uid: string): string; decorate(): void }) {
-  const el = h("div", { class: "merchant-shop", tabindex: -1, role: "group", "aria-label": "The Merchant's offers" });
+  const book = createBook("The Merchant's offers", "merchant-shop"), el = book.el;
   /** Items the Member chose, by offer and want; unset, the default is taken. */
   const picked = new Map<string, Set<string>>();
   const choosing = new Set<string>();
@@ -38,7 +42,12 @@ export function merchantShop(o: { roomId: string; view(): RoomView | null; name(
 
   const button = (act: string, label: string, onclick: () => void, cls = "btn small", more: Record<string, string> = {}) =>
     h("button", { type: "button", class: cls, "data-act": act, onclick, ...more }, label);
-  const focus = (act: string) => (el.querySelector<HTMLElement>(`[data-act="${act}"]:not(:disabled)`) ?? el).focus({ preventScroll: true });
+  /** Turns to a button's page and puts the focus on it. */
+  const focus = (act: string) => {
+    const to = el.querySelector<HTMLElement>(`[data-act="${act}"]:not(:disabled)`);
+    if (to) book.find(to);
+    (to ?? el).focus({ preventScroll: true });
+  };
 
   async function trade(kind: string, ids: string[]) {
     const view = o.view()!;
@@ -70,8 +79,10 @@ export function merchantShop(o: { roomId: string; view(): RoomView | null; name(
     if (lost) focus(result === "traded" ? "decorate" : `trade-${kind}`);
   }
 
-  /** One offer: the piece, what it asks, whether that can be had, and the Trade. */
-  function offer(view: RoomView, { kind, wants, owner }: Offer): HTMLElement {
+  const asks = (wants: Want[]) => and(counted(wants).map(({ want, n }) => `${wantName(want)} ×${n}`));
+
+  /** One offer's page: the piece, what it asks, whether that can be had, and the Trade. Choosing what to give adds pages after it. */
+  function offer(view: RoomView, { kind, wants, owner }: Offer): Page[] {
     const piece = decorationOf(kind)!;
     const busy = pending === kind;
     // While trading, what Firebase shows early (and may take back) isn't believed.
@@ -100,11 +111,12 @@ export function merchantShop(o: { roomId: string; view(): RoomView | null; name(
       "div",
       { class: "plot-head" },
       art(decorArt[kind]),
-      h("span", {}, h("b", {}, piece.name), `, ${slotNames[slotOf(kind)]}`, h("br", {}), `Asks ${and(counted(wants).map(({ want, n }) => `${wantName(want)} ×${n}`))}`),
+      h("span", {}, slotNames[slotOf(kind)].replace(/^./, (c) => c.toUpperCase()), h("br", {}), `Asks ${asks(wants)}`),
     );
-    const parts: HTMLElement[] = [head, h("p", {}, state)];
+    const parts: HTMLElement[] = [head, h("p", {}, state)], choices: Page[] = [];
     if (note) parts.push(h("p", { role: "status" }, note));
-    if (!sold) {
+    if (sold) parts.push(button("decorate", "Decorate", o.decorate, "btn small primary"));
+    else {
       // Also while picks fall short, so there is always a way to make them up.
       const choice = rows.some((r) => r.cands.length > r.n || (r.ids.size < r.n && r.ids.size < r.cands.length));
       const open = choice && choosing.has(kind);
@@ -113,21 +125,27 @@ export function merchantShop(o: { roomId: string; view(): RoomView | null; name(
       go.disabled = busy || !ready || !!pending;
       actions.append(go);
       if (choice) {
-        const toggle = () => (notes.delete(kind), choosing.delete(kind) || choosing.add(kind), draw());
-        const more = button(`choose-${kind}`, open ? "Done choosing" : "Choose what to give", toggle, "btn small quiet", { "aria-expanded": String(open) });
+        const choose = () => (notes.delete(kind), choosing.add(kind), draw(), book.open(`choose ${kind} 0 0`));
+        const more = button(`choose-${kind}`, "Choose what to give", choose, "btn small quiet");
         more.disabled = busy;
         actions.append(more);
       }
       parts.push(actions);
       if (open)
-        for (const r of rows) {
+        for (const [at, r] of rows.entries()) {
           const set = new Set(r.ids);
           const list = itemList(r.cands, { view, name: o.name, pick: { max: r.n, chosen: set, swap: true, onChange: () => (notes.delete(kind), picked.set(`${kind} ${r.want}`, set), draw()) } });
           for (const b of list.querySelectorAll<HTMLElement>("button.item")) b.dataset.act = `${kind}-${b.dataset.act}`;
-          parts.push(h("div", { class: "offer-choice", role: "group", "aria-label": `${wantName(r.want)} for the ${piece.name}, choose ${r.n}` }, list));
+          const done = () => (choosing.delete(kind), draw(), focus(`choose-${kind}`));
+          for (const [i, items] of chunk([...list.querySelectorAll("li")], ITEMS_PER_PAGE).entries())
+            choices.push({
+              id: `choose ${kind} ${at} ${i}`,
+              title: `Choose ${wantName(r.want)} for the ${piece.name}`,
+              body: [h("p", {}, `${set.size} of ${r.n} chosen`), h("div", { class: "item-list" }, h("ul", {}, ...items)), h("div", { class: "offer-actions" }, button(`done-${kind}-${at}-${i}`, "Done choosing", done))],
+            });
         }
     }
-    return h("section", { class: "offer", "aria-label": piece.name }, ...parts);
+    return [{ id: kind, title: piece.name, body: parts }, ...choices];
   }
 
   function draw() {
@@ -138,16 +156,24 @@ export function merchantShop(o: { roomId: string; view(): RoomView | null; name(
     const key = JSON.stringify([here, next, view.tz, pending || [offers, view.pantry.map((x) => [x.id, o.name(x.by)])], [...picked].map(([k, v]) => [k, ...v]), [...choosing], [...notes], offers.map((x) => x.owner && o.name(x.owner))]);
     if (key === shown) return;
     shown = key;
-    const held = el.ownerDocument.activeElement as HTMLElement | null, inside = el.contains(held);
-    el.replaceChildren(
-      ...(here
-        ? [
-            h("p", {}, `Here Wednesday and Thursday, then back ${visitDay(next, view.tz, client.now())}. Trades come from the Room's Pantry.`),
-            ...(offers.length ? offers.map((x) => offer(view, x)) : [h("p", {}, "The Room already has everything I carry. See you next week.")]),
-          ]
-        : [h("p", {}, `The Merchant has moved on. It comes back ${visitDay(next, view.tz, client.now())}.`)]),
-      ...(offers.some((x) => x.owner) && !pending ? [button("decorate", "Decorate", o.decorate, "btn small primary")] : []),
-    );
+    const held = el.ownerDocument.activeElement as HTMLElement | null, inside = !!held?.closest(".book-page") && el.contains(held);
+    const text = !here
+      ? `The Merchant has moved on. It comes back ${visitDay(next, view.tz, client.now())}.`
+      : offers.length
+        ? `Here Wednesday and Thursday, then back ${visitDay(next, view.tz, client.now())}. Trades come from the Room's Pantry.`
+        : "The Room already has everything I carry. See you next week.";
+    book.set([
+      {
+        id: "offers",
+        body: [
+          h("p", {}, text),
+          here && offers.length
+            ? chapters(...offers.map((x) => chapter(`open-${x.kind}`, () => book.open(x.kind), art(decorArt[x.kind]), h("span", {}, h("b", {}, decorationOf(x.kind)!.name), h("br", {}), x.owner && pending !== x.kind ? "The Room has this one" : `Asks ${asks(x.wants)}`))))
+            : null,
+        ],
+      },
+      ...(here ? offers.flatMap((x) => offer(view, x)) : []),
+    ]);
     if (inside) focus(held!.dataset.act ?? "");
   }
 

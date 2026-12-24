@@ -861,12 +861,36 @@ html.page-hidden .wx-cloud { animation: none; }
   .merchant-trail { transition: opacity 1s; }
 }
 @media (prefers-reduced-motion: reduce) { .merchant-eyes { animation: none; } }
-.merchant-shop { width: 100vw; max-width: 100%; }
-.merchant-shop p { margin: 4px 0; }
-.offer { border-top: 2px solid var(--ink-soft); padding: 6px 0; }
-.offer .plot-head { display: flex; align-items: center; gap: 8px; }
 .offer-actions { display: flex; flex-wrap: wrap; gap: 4px; }
-.offer-choice { margin-top: 4px; }
+
+/* A popup read like a book (book.ts): a leather cover, one page of paper, and the arrows at its foot. */
+.popup:has(.book) { --cover: #4a3560; --cover-dark: #35254a; width: min(360px, 100% - 16px); background: var(--cover); border: 2px solid var(--frame); border-image: none; border-radius: 6px 10px 10px 6px; box-shadow: inset 10px 0 var(--cover-dark), inset 0 0 0 2px #d9a945; padding: 6px 8px 8px 16px; }
+.popup:has(.merchant-shop) { --cover: #2f5d50; --cover-dark: #21443b; }
+.popup:has(.book) .popup-title { color: #fff3e2; }
+.book { outline: none; }
+.book-paper { position: relative; padding: 10px 12px; background: var(--paper); color: var(--ink); border: 2px solid var(--frame); border-bottom: 0; box-shadow: inset 8px 0 8px -8px #0006, inset -4px 0 0 -2px #0002; }
+.book-pages { display: grid; min-height: 260px; touch-action: pan-y; }
+.book-page { grid-area: 1 / 1; min-width: 0; visibility: hidden; }
+.book-page.on { visibility: visible; }
+.book-page h3 { margin: 0 0 8px; text-align: center; font-size: inherit; }
+.book-page p { margin: 0 0 8px; }
+.book-page > .plot-head { margin-bottom: 8px; }
+.book-page > .plot-head .item-art svg { zoom: 2; }
+.book-leaf { position: absolute; inset: 0; background: var(--paper); border-right: 4px solid #0003; pointer-events: none; transform: scaleX(0); }
+.book-leaf.ahead { transform-origin: left; animation: book-turn 0.2s steps(5); }
+.book-leaf.behind { transform-origin: right; animation: book-turn 0.2s steps(5); }
+@keyframes book-turn { from { transform: scaleX(1); } }
+@media (prefers-reduced-motion: reduce) { .book-leaf { display: none; } }
+.book-foot { display: flex; align-items: center; justify-content: space-between; padding: 0 4px 4px; background: var(--paper); color: var(--ink-soft); border: 2px solid var(--frame); border-top: 0; box-shadow: inset 8px 0 8px -8px #0006, inset -4px 0 0 -2px #0002; }
+.book-turn { width: 48px; height: 44px; display: grid; place-items: center; padding: 0; border: 0; background: none; color: var(--ink); cursor: pointer; }
+.book-turn svg { width: 24px; height: 21px; }
+.book-turn.back svg { transform: scaleX(-1); }
+.book-turn:hover, .book-chapter:hover { color: var(--accent); }
+.book-turn.off { visibility: hidden; }
+.book-chapters { list-style: none; margin: 0; padding: 0; }
+.book-chapter { width: 100%; min-height: 40px; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px; border: 0; border-bottom: 2px dotted var(--ink-soft); background: none; color: var(--ink); font: inherit; letter-spacing: inherit; text-align: left; cursor: pointer; }
+.book-chapter .item-art { flex: none; width: 40px; display: grid; place-items: center; }
+.book-chapter .item-art + span { flex: 1; min-width: 0; }
 .mailbox .mail-flag { position: absolute; display: none; left: 8px; top: -3px; }
 .mailbox.flag .mail-flag { display: block; }
 .letters { width: min(34ch, 100%); }
@@ -1067,9 +1091,9 @@ html.page-hidden .wx-cloud { animation: none; }
 .pond-sign p { margin: 0; }
 
 /* The Collection: the book's entries, unfound ones as shapes, and a first find's few seconds over the scene. */
-.collection .count { margin-top: 0; }
-.entries { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(130px, 100%), 1fr)); gap: 6px; list-style: none; margin: 0 0 8px; padding: 0; }
-.entry { display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center; padding: 6px 2px; overflow-wrap: anywhere; border: 1px dashed currentColor; border-radius: 4px; }
+.entries { display: grid; gap: 8px; list-style: none; margin: 0; padding: 0; }
+.entry { display: grid; grid-template-columns: 44px 1fr; align-items: center; gap: 8px; min-height: 60px; overflow-wrap: anywhere; }
+.entry .item-art { display: grid; place-items: center; }
 .entry .item-art svg { height: 32px; width: auto; max-width: 100%; }
 .entry.unfound .item-art { filter: brightness(0); opacity: 0.45; }
 .stage > .find-toast { position: absolute; top: 8px; left: 50%; translate: -50% 0; width: max-content; max-width: calc(100% - 16px); display: flex; align-items: center; gap: 8px; z-index: 5; pointer-events: none; animation: find-pop 0.5s steps(5); }
@@ -1155,6 +1179,9 @@ html.page-hidden .wx-cloud { animation: none; }
 .tour-icon svg { height: 32px; width: auto; }
 .tour-demo { --k: 2; display: grid; justify-items: center; }
 @media (min-width: 600px) { .tour-demo { --k: 3; } }
+/* The Arcade's games, one shown at a time. */
+.tour-games { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; }
+.tour-games .btn[aria-pressed="true"] { outline: 2px solid var(--accent); }
 .demo-view { width: calc(128px * var(--k) + 4px); height: calc(56px * var(--k) + 4px); overflow: hidden; border: 2px solid var(--frame); }
 .demo-scene { position: relative; width: 128px; height: 56px; transform: scale(var(--k)); transform-origin: 0 0; letter-spacing: 0; image-rendering: pixelated; overflow: hidden; }
 .demo-pond { background: linear-gradient(90deg, #6fae52 0 30px, #c9a86a 30px 34px, #4f97b8 34px); }
@@ -1198,3 +1225,33 @@ i.demo-night { position: absolute; inset: 0; background: #141a40; }
 .demo-gauge.off { opacity: 0.35; }
 .demo-tap { position: absolute; left: 67%; top: 1px; translate: -50% 0; color: #fff; text-shadow: 1px 0 #1c2f45, -1px 0 #1c2f45, 0 1px #1c2f45, 0 -1px #1c2f45; }
 .demo-words { min-height: calc(2 * var(--lh)); margin: 8px 0 0; text-align: center; color: var(--ink-soft); }
+
+/* The tome's secret show (party.ts), drawn over the Room in scene px. */
+.party { position: absolute; inset: 0; z-index: 950; overflow: hidden; pointer-events: none; }
+.party [hidden] { display: none; }
+.party-sprite, .party-foam, .party-spot { position: absolute; left: 0; top: 0; display: block; }
+.party-sprite svg { display: block; }
+.party-wash { position: absolute; inset: 0; opacity: 0; }
+.party-bulb { position: absolute; width: 3px; height: 3px; border-radius: 1px; box-shadow: 0 -1px 0 #2e1f2e, 0 0 4px 1px #fff6; }
+.party-ride { display: flex; align-items: center; gap: 3px; }
+.party-boss { position: relative; display: block; width: 16px; height: 16px; }
+.party-boss svg { position: absolute; left: 0; top: 0; }
+.party-boss svg:nth-child(3) { top: 1px; }
+.party-tag, .party-say { position: absolute; left: 8px; translate: -50% 0; font-size: 4px; line-height: 5px; padding: 0 1px; white-space: nowrap; }
+.party-tag { top: 17px; background: var(--frame); color: #ffd34d; }
+.party-say { bottom: 17px; padding: 2px 3px; background: #fff3e2; color: #2e222f; border: 1px solid #2e222f; border-radius: 2px; }
+.party-lamp { position: absolute; left: 158px; top: 6px; width: 8px; height: 6px; border-radius: 4px 4px 0 0; background: #ff5a4d; border: 1px solid #2e1f2e; box-shadow: 0 0 10px 4px #ff5a4d99; }
+.party-string { position: absolute; left: 88px; top: 0; width: 1px; background: #cfd6ee; }
+.party-floor { position: absolute; z-index: 1; pointer-events: none; left: 0; top: 38px; width: 176px; height: 106px; overflow: hidden; }
+.party-floor i { position: absolute; width: 15px; height: 15px; opacity: 0.5; }
+.party-spot { width: 5px; height: 3px; border-radius: 50%; }
+.party-sea { position: absolute; left: 0; bottom: 0; background: repeating-linear-gradient(100deg, #ffffff40 0 2px, transparent 2px 22px), #3fb4d899; }
+.party-foam { bottom: 0; width: 9px; background: radial-gradient(circle at 4px 4px, #fff 4px, transparent 4.5px) 0 0 / 9px 6px, linear-gradient(90deg, #fff0, #fffb 50%, #fff0); }
+.party-surfer { display: grid; justify-items: center; }
+.party-surfer svg:last-child { margin-top: -2px; }
+.party-sprite.back svg { transform: scaleX(-1); }
+/* Each quick tap shakes it a little harder. */
+.tome.stirred .tome-book { animation: tome-shake 0.25s steps(2) 1; }
+.tome.stirred .tome-glow { opacity: 0.8; }
+@keyframes tome-shake { 25% { transform: translateX(-2px); } 75% { transform: translateX(2px); } }
+@media (prefers-reduced-motion: reduce) { .tome.stirred .tome-book { animation: none; } }
