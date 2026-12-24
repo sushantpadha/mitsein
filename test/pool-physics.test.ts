@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aimFromPull, cleared, dirOf, firstContact, fromStored, OBJECTS, POCKETS, pullLength, rack, respot, roll, speedOf, toStored, TUNING, type Aim, type Ball } from "../src/pool/physics";
+import { aimToward, ballsOf, cleared, dirOf, fromStored, groupOf, OBJECTS, placeCue, POCKETS, rack, respot, respotEight, roll, speedOf, sweepPower, toStored, TUNING, type Aim, type Ball } from "../src/pool/physics";
 
 const R = TUNING.ball;
 const { w: W, h: H } = TUNING.table;
@@ -15,11 +15,22 @@ const shots = (n: number): Aim[] => {
 };
 
 describe("the rack", () => {
-  it("has the cue ball and six more, all on the table and none touching", () => {
+  it("has the cue ball and fifteen more, all on the table and none touching", () => {
     const balls = rack();
     expect(balls.map((b) => b.id)).toEqual([0, ...OBJECTS]);
     for (const b of balls) expect(inside(b)).toBe(true);
     for (const a of balls) for (const b of balls) if (a.id < b.id) expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThanOrEqual(2 * R);
+  });
+  it("is a triangle with the 8 in the middle and a solid and a stripe in the back corners", () => {
+    const balls = rack();
+    const at = (id: number) => balls.find((b) => b.id === id)!;
+    const back = balls.filter((b) => b.id && Math.abs(b.x - Math.max(...balls.map((x) => x.x))) < 0.01);
+    expect(back).toHaveLength(5);
+    const corners = [back.reduce((a, b) => (a.y < b.y ? a : b)), back.reduce((a, b) => (a.y > b.y ? a : b))];
+    expect(corners.map((b) => groupOf(b.id)).sort()).toEqual(["solid", "stripe"]);
+    expect(at(8).y).toBeCloseTo(TUNING.rackAt.y, 5);
+    expect(ballsOf("solid")).toHaveLength(7);
+    expect(ballsOf("stripe")).toHaveLength(7);
   });
   it("is stored and read back as it was", () => {
     expect(fromStored(toStored(rack()))).toEqual(rack());
@@ -57,7 +68,7 @@ describe("rolling a shot", () => {
       const r = roll(rack(), aim);
       const objectsLeft = r.balls.filter((b) => b.id !== 0).map((b) => b.id);
       const objectsPotted = r.potted.filter((id) => id !== 0);
-      expect([...objectsLeft, ...objectsPotted].sort()).toEqual(OBJECTS);
+      expect([...objectsLeft, ...objectsPotted].sort((x, y) => x - y)).toEqual(OBJECTS);
       expect(new Set(r.potted).size).toBe(r.potted.length);
       expect(r.balls.some((b) => b.id === 0)).toBe(true);
       // None ends on top of another.
@@ -82,7 +93,7 @@ describe("rolling a shot", () => {
   });
 
   it("pots a ball into a side pocket", () => {
-    const table: Ball[] = [{ id: 0, x: 80, y: 60 }, { id: 1, x: 80, y: 30 }];
+    const table: Ball[] = [{ id: 0, x: 120, y: 80 }, { id: 1, x: 120, y: 40 }];
     const r = roll(table, { ang: 2700, pw: 55 });
     expect(r.potted).toContain(1);
   });
@@ -101,53 +112,64 @@ describe("rolling a shot", () => {
     expect(cleared(rack())).toBe(false);
   });
 
-  it("is on the easy side: the pockets are bigger than a ball", () => {
-    for (const p of POCKETS) expect(p.r).toBeGreaterThan(2 * R);
+  it("has pockets a fair bit tighter than the old ones, still wider than a ball", () => {
+    for (const p of POCKETS) expect(p.r).toBeGreaterThan(R);
     expect(POCKETS).toHaveLength(6);
   });
 });
 
-describe("the aim guide", () => {
-  const table: Ball[] = [{ id: 0, x: 20, y: 40 }, { id: 1, x: 70, y: 40 }, { id: 2, x: 20, y: 70 }];
-  it("finds the first ball on the line, where the cue ball would touch it", () => {
-    const hit = firstContact(table, 0);
-    expect(hit).toMatchObject({ hit: "ball", id: 1 });
-    expect(hit.dist).toBeCloseTo(50 - 2 * R, 5);
-  });
-  it("misses a ball off to the side, and finds the cushion instead", () => {
-    const hit = firstContact(table, 3600 - 450);
-    expect(hit.hit).toBe("cushion");
-    expect(firstContact(table, 1800)).toMatchObject({ hit: "cushion" });
-    expect(firstContact(table, 1800).dist).toBeCloseTo(20 - R, 5);
-  });
-  it("ignores a ball behind", () => {
-    expect(firstContact(table, 1800).hit).toBe("cushion");
-  });
+describe("aiming and the slider", () => {
   it("points where the aim says: 0 is right, 900 is down", () => {
     expect(dirOf(0).x).toBeCloseTo(1);
     expect(dirOf(900).y).toBeCloseTo(1);
   });
+  it("aims from one point toward another, in tenths of a degree, and not at a point too close", () => {
+    const from = { x: 40, y: 40 };
+    expect(aimToward(from, { x: 90, y: 40 })).toBe(0);
+    expect(aimToward(from, { x: 40, y: 90 })).toBe(900);
+    expect(aimToward(from, { x: 40, y: 0 })).toBe(2700);
+    expect(aimToward(from, { x: 41, y: 41 })).toBeNull();
+    for (let a = 0; a < 360; a += 7) {
+      const t = aimToward(from, { x: 40 + 30 * Math.cos((a * Math.PI) / 180), y: 40 + 30 * Math.sin((a * Math.PI) / 180) })!;
+      expect(t).toBeGreaterThanOrEqual(0);
+      expect(t).toBeLessThan(3600);
+    }
+  });
+  it("the slider sweeps 1 to 100 and back, and the same time gives the same strength", () => {
+    expect(sweepPower(0)).toBe(1);
+    expect(sweepPower(TUNING.sweepMs)).toBe(100);
+    expect(sweepPower(2 * TUNING.sweepMs)).toBe(1);
+    expect(sweepPower(TUNING.sweepMs / 2)).toBeGreaterThan(45);
+    expect(sweepPower(TUNING.sweepMs / 2)).toBeLessThan(56);
+    expect(sweepPower(123)).toBe(sweepPower(123));
+    for (let ms = 0; ms < 3000; ms += 17) expect(sweepPower(ms)).toBeGreaterThanOrEqual(1);
+  });
 });
 
-describe("dragging from the cue ball", () => {
-  const from = { x: 40, y: 40 };
-  it("aims at the pointer, and the further the pull the harder", () => {
-    expect(aimFromPull(from, { x: 90, y: 40 })).toMatchObject({ ang: 0 });
-    expect(aimFromPull(from, { x: 40, y: 90 })).toMatchObject({ ang: 900 });
-    expect(aimFromPull(from, { x: 40, y: 0 })).toMatchObject({ ang: 2700 });
-    const soft = aimFromPull(from, { x: 40 + TUNING.pull.min + 5, y: 40 })!;
-    const hard = aimFromPull(from, { x: 40 + TUNING.pull.max + 50, y: 40 })!;
-    expect(hard.pw).toBe(100);
-    expect(soft.pw).toBeLessThan(hard.pw);
-    expect(pullLength(100)).toBe(TUNING.pull.max);
+describe("the first ball the white one hits", () => {
+  it("is recorded, and none when it hits nothing", () => {
+    const table: Ball[] = [{ id: 0, x: 20, y: 60 }, { id: 3, x: 70, y: 60 }, { id: 9, x: 70, y: 100 }];
+    expect(roll(table, { ang: 0, pw: 40 }).first).toBe(3);
+    expect(roll(table, { ang: 2700, pw: 10 }).first).toBeUndefined();
   });
-  it("is no shot under the least pull, and its angle stays in 0..3599", () => {
-    expect(aimFromPull(from, { x: 42, y: 41 })).toBeNull();
-    for (let a = 0; a < 360; a += 7) {
-      const t = aimFromPull(from, { x: 40 + 30 * Math.cos((a * Math.PI) / 180), y: 40 + 30 * Math.sin((a * Math.PI) / 180) })!;
-      expect(t.ang).toBeGreaterThanOrEqual(0);
-      expect(t.ang).toBeLessThan(3600);
-      expect(Number.isInteger(t.ang) && Number.isInteger(t.pw)).toBe(true);
-    }
+});
+
+describe("the white ball in hand", () => {
+  const table: Ball[] = [{ id: 0, x: 60, y: 60 }, { id: 5, x: 100, y: 60 }];
+  it("goes where asked when the spot is free, and is pushed off a ball, a pocket or a cushion otherwise", () => {
+    expect(placeCue(table, { x: 80, y: 30 })).toEqual({ x: 80, y: 30 });
+    const off = placeCue(table, { x: 101, y: 60 })!;
+    expect(Math.hypot(off.x - 100, off.y - 60)).toBeGreaterThanOrEqual(2 * R);
+    const edge = placeCue(table, { x: -20, y: 500 })!;
+    expect(edge.x).toBeGreaterThanOrEqual(R);
+    expect(edge.y).toBeLessThanOrEqual(H - R);
+    const corner = placeCue(table, { x: 0, y: 0 })!;
+    for (const p of POCKETS) expect(Math.hypot(corner.x - p.x, corner.y - p.y)).toBeGreaterThan(p.r);
+  });
+  it("puts the 8 back at its spot, or beside it if something is there", () => {
+    const spot = respotEight([]);
+    expect(spot).toEqual(respotEight([]));
+    const moved = respotEight([{ id: 2, ...spot }]);
+    expect(Math.hypot(moved.x - spot.x, moved.y - spot.y)).toBeGreaterThanOrEqual(2 * R);
   });
 });

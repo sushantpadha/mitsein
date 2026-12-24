@@ -181,7 +181,7 @@ export function matchStep(m: Match, o: { player: boolean; turnAt: number; staleM
   return o.player ? "go" : null;
 }
 
-function rotate(roster: string[], available: (uid: string) => boolean, history: string[]): string | undefined {
+export function rotate(roster: string[], available: (uid: string) => boolean, history: string[]): string | undefined {
   const count = (u: string) => history.filter((h) => h === u).length;
   const open = roster.filter(available);
   const fewest = Math.min(...open.map(count));

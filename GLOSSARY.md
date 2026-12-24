@@ -234,15 +234,15 @@ A penalty minigame between two Teams, picked from the Arcade's list. Red and Blu
 _Avoid_: Penalty game, shoot-out (as a name), Football minigame
 
 **Team**:
-Red or Blue, in a Shootout or a Pool match. A Member picks one in the lobby before it starts, and keeps it until the match ends. Both games use the same Teams, Rounds and winner screen.
+Red or Blue, in a Shootout or a Pool match. A Member picks one in the lobby before it starts, and keeps it until the match ends. Both games use the same Teams and winner screen.
 _Avoid_: Side, party (that is Desk Hop's Chain)
 
 **Round**:
-A match's unit of scoring: each Team takes 3 kicks in a Shootout, or 5 shots in Pool, and the Team that scored more wins the Round. In Pool a Round also ends once a Team clears the table, but never before both Teams have had the same number of shots. A level Round goes on one kick or shot each at a time until one Team is ahead.
+A match's unit of scoring in a Shootout: each Team takes 3 kicks, and the Team that scored more wins the Round. A level Round goes on one kick at a time until one Team is ahead. Pool has no Rounds: one frame is the match.
 _Avoid_: Set, half
 
 **Pool**:
-A minigame for two Teams at one table, picked from the Arcade's list. Teams take turns, and Members rotate within their Team. The shooter drags back from the white ball to aim and set the power; every ball potted scores for their Team, and a potted white ball only goes back to its start. The shooter's screen works out the roll and stores it, so every screen shows the same table. A Round is 5 shots each, or fewer if a Team clears the table; first to win 2 of 3 Rounds wins.
+A minigame for two Teams at one table, picked from the Arcade's list: eight ball with solids and stripes. The first ball legally potted after the break gives that Team its group. Potting a ball of your group means the same Member shoots again; otherwise the other Team shoots, and Members rotate within a Team. A foul (the white ball potted, nothing hit, or the wrong ball hit first) gives the other Team the white ball in hand. Clearing your group and then potting the 8 ball wins; potting it earlier loses. The shooter aims with the mouse or a finger and stops a fast strength slider by letting go. The shooter's screen works out the roll and stores it, and fouls and the winner are worked out from the stored shots, so every screen shows the same table. One frame is the match.
 _Avoid_: Billiards, snooker
 
 **Arcade**:

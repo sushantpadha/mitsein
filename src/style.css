@@ -736,7 +736,7 @@ html.page-hidden .wx-cloud { animation: none; }
 .game-title { margin: 0; color: var(--on-dark); }
 .game-players { display: flex; gap: 6px; margin-left: auto; flex-wrap: wrap; }
 .game-player { display: inline-flex; align-items: center; gap: 3px; }
-.game-player.me { color: var(--accent); }
+.game-player.me { color: #fbb954; }
 .game-player-art { width: 16px; height: 16px; zoom: 1.5; position: relative; image-rendering: pixelated; }
 .game-player-art .character { position: absolute; inset: 0; }
 .game-body { position: relative; flex: 1; min-height: 0; }
@@ -765,7 +765,7 @@ html.page-hidden .wx-cloud { animation: none; }
 .tr-sprite .character { position: absolute; inset: 0; }
 .tr-person.face-right .tr-sprite { transform: scaleX(-1); }
 .tr-name { position: absolute; top: 17px; left: 50%; transform: translateX(-50%); white-space: nowrap; font-size: 4px; line-height: 5px; padding: 0 1px; background: var(--frame); color: var(--on-dark); }
-.tr-person.me .tr-name { color: var(--accent); }
+.tr-person.me .tr-name { color: #fbb954; }
 .tr-person.turn::before { content: "▼"; position: absolute; top: -7px; left: 50%; transform: translateX(-50%); font-size: 5px; line-height: 5px; color: var(--accent); animation: badge-bob 0.8s steps(2) infinite; }
 .tr-selector { display: grid; gap: 6px; padding: 8px; justify-items: center; }
 .tr-selector [hidden] { display: none !important; }

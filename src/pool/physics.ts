@@ -1,26 +1,26 @@
 // The pool table's physics: a fixed time step, no randomness, no clock. Pure.
-// The shooter's screen rolls a shot with `roll` and stores the aim, the power and where every ball ended up; every other
-// screen replays the same roll only to animate it, then snaps to the stored positions, so a float that differs between
-// devices can't split the screens. Positions are in table px, from the playfield's top-left corner (cushions inside).
-// Every number the human tunes by playing is in `TUNING`. It starts on the easy side: big pockets, a guide line.
+// The shooter's screen rolls a shot with `roll` and stores the aim, the power, the first ball hit and where every ball
+// ended up; every other screen replays the same roll only to animate it, then snaps to the stored positions, so a float
+// that differs between devices can't split the screens. Positions are in table px, from the playfield's top-left corner
+// (cushions inside). Every number the human tunes by playing is in `TUNING`.
 
 export const TUNING = {
-  /** The playfield, in px. Positions are stored in tenths of a px (`database.rules.json` allows 0..1600 by 0..800): change them together. */
-  table: { w: 160, h: 80 },
+  /** The playfield, in px. Positions are stored in tenths of a px (`database.rules.json` allows 0..2400 by 0..1200): change them together. */
+  table: { w: 240, h: 120 },
   /** A ball's radius. */
   ball: 3,
-  /** A ball whose centre comes within this of a pocket's centre is potted. Bigger is easier. */
-  pocket: { corner: 7.5, side: 7 },
-  /** Where the cue ball starts, and goes back to when potted. */
-  cue: { x: 38, y: 40 },
-  /** The tip of the triangle of six: where the first ball sits. The rest rack behind it. */
-  rackAt: { x: 104, y: 40 },
+  /** A ball whose centre comes within this of a pocket's centre is potted. Smaller is harder. */
+  pocket: { corner: 5.4, side: 5 },
+  /** Where the cue ball starts the match. */
+  cue: { x: 60, y: 60 },
+  /** The tip of the triangle of fifteen: where the first ball sits. The rest rack behind it. */
+  rackAt: { x: 160, y: 60 },
   /** The roll: a fixed step (s), the fastest a shot goes (px/s, at power 100) and the slowest (power 1). */
   step: 1 / 120,
-  maxSpeed: 250,
+  maxSpeed: 420,
   minSpeed: 30,
   /** A rolling ball slows by `roll` px/s every second, and by `drag` of its speed every second. Lower rolls on longer. */
-  roll: 26,
+  roll: 30,
   drag: 0.35,
   /** Under this speed (px/s) a ball stops. */
   rest: 2,
@@ -28,23 +28,25 @@ export const TUNING = {
   cushion: 0.78,
   clack: 0.96,
   /** A roll lasts at most this many steps, whatever is still moving. */
-  maxSteps: 2400,
-  /** The aim guide: how far the line runs from the cue ball (px), the first thing it touches shown if within. 0 turns it off. */
-  guideLen: 70,
-  /** Dragging from the cue ball: under `pull.min` px is no shot, `pull.max` and over is full power. */
-  pull: { min: 6, max: 56 },
-  /** The arrow keys: turn (tenths of a degree) and power (out of 100) per press. */
-  keys: { turn: 20, power: 5 },
+  maxSteps: 3600,
+  /** The aim line: a short fixed length from the cue ball (px), whatever is in the way. It says nothing about contact. */
+  aimLen: 22,
+  /** The pointer must be this far (px) from the cue ball to aim at it. */
+  aimMin: 5,
+  /** The strength slider: how long it takes to sweep from 0 to 100, and back (ms). Smaller is harder. */
+  sweepMs: 450,
+  /** The arrow keys: turn (tenths of a degree) and move the cue ball in hand (px) per press. */
+  keys: { turn: 10, move: 1 },
   /** How long a turn waits for the shot before the Member is skipped, in ms. `database.rules.json` has the same 45000. */
   turnMs: 45_000,
   /** The longest a rolled shot plays out on every screen before the next turn can be taken, in ms. */
   revealMs: 9000,
-  /** Shots each team takes in a round (`team-match.ts` counts them). */
-  shotsPerRound: 5,
+  /** A match with this many shots is called off (the rules allow shots 0..299). A safety net: a real one ends sooner. */
+  maxShots: 300,
 };
 
 export interface Ball {
-  /** 0 is the cue ball; 1..6 are the rest. */
+  /** 0 is the cue ball; 1..15 are the rest (1..7 solid, 8 black, 9..15 striped). */
   id: number;
   x: number;
   y: number;
@@ -59,6 +61,8 @@ export interface Rolled {
   balls: Ball[];
   /** Ids potted, in the order they fell. 0 is the cue ball. */
   potted: number[];
+  /** The first ball the cue ball hit, or undefined when it hit none. */
+  first?: number;
   /** What a replay animates: every `frameEvery` steps, each ball's x, y (in the order of `ids`), and -1, -1 for one potted. */
   ids: number[];
   frames: number[][];
@@ -68,7 +72,11 @@ export interface Rolled {
   events: { at: number; kind: "clack" | "cushion" | "pot"; v: number }[];
 }
 
-export const OBJECTS = [1, 2, 3, 4, 5, 6];
+export type Group = "solid" | "stripe";
+export const OBJECTS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15];
+/** The group a ball belongs to: 1..7 are solid, 9..15 striped, and the 8 and the cue ball are neither. */
+export const groupOf = (id: number): Group | null => (id >= 1 && id <= 7 ? "solid" : id >= 9 && id <= 15 ? "stripe" : null);
+export const ballsOf = (g: Group) => (g === "solid" ? [1, 2, 3, 4, 5, 6, 7] : [9, 10, 11, 12, 13, 14, 15]);
 export const FRAME_EVERY = 2;
 const { table: T, ball: R } = TUNING;
 export const POCKETS = [
@@ -85,58 +93,81 @@ export const angleOf = (ang: number) => (ang / 3600) * 2 * Math.PI;
 /** The aim as a unit vector. */
 export const dirOf = (ang: number) => ({ x: Math.cos(angleOf(ang)), y: Math.sin(angleOf(ang)) });
 export const speedOf = (pw: number) => TUNING.minSpeed + ((TUNING.maxSpeed - TUNING.minSpeed) * (Math.min(100, Math.max(1, pw)) - 1)) / 99;
-/** The aim and power for a drag from the cue ball at `from` to `to` (the shot goes toward `to`), or null when it is too short to be a shot. */
-export function aimFromPull(from: { x: number; y: number }, to: { x: number; y: number }): Aim | null {
+/** The aim from the cue ball at `from` toward the point `to`, or null when `to` is too near to say. */
+export function aimToward(from: { x: number; y: number }, to: { x: number; y: number }): number | null {
   const dx = to.x - from.x, dy = to.y - from.y;
-  const d = Math.hypot(dx, dy);
-  if (d < TUNING.pull.min) return null;
+  if (Math.hypot(dx, dy) < TUNING.aimMin) return null;
   const turns = Math.atan2(dy, dx) / (2 * Math.PI);
-  return { ang: Math.round(((turns % 1) + 1) % 1 * 3600) % 3600, pw: Math.round(1 + (99 * Math.min(1, (d - TUNING.pull.min) / (TUNING.pull.max - TUNING.pull.min)))) };
+  return Math.round((((turns % 1) + 1) % 1) * 3600) % 3600;
 }
-/** How far a drag of this power runs from the cue ball. */
-export const pullLength = (pw: number) => TUNING.pull.min + ((TUNING.pull.max - TUNING.pull.min) * (pw - 1)) / 99;
+/** The strength after the slider has run for `ms`: it sweeps 1 to 100 and back, `TUNING.sweepMs` each way. */
+export function sweepPower(ms: number): number {
+  const phase = (Math.max(0, ms) % (2 * TUNING.sweepMs)) / TUNING.sweepMs;
+  return Math.round(1 + 99 * (phase <= 1 ? phase : 2 - phase));
+}
 
-/** A fresh table: the cue ball at its start and the six in a triangle, the first at `rackAt`, the rest behind it. */
-export function rack(): Ball[] {
+/** The fifteen in a triangle, rows from the tip back: the 8 in the middle, a solid and a stripe in the two back corners. */
+const TRIANGLE = [[1], [2, 9], [3, 8, 10], [11, 4, 5, 12], [7, 13, 6, 14, 15]];
+const rackSpot = (id: number) => {
   const gap = 2 * R + 0.2;
   const col = gap * Math.cos(Math.PI / 6);
-  const at = TUNING.rackAt;
-  const spots = [[0, 0], [1, -0.5], [1, 0.5], [2, -1], [2, 0], [2, 1]];
-  return [{ id: 0, ...TUNING.cue }, ...spots.map(([c, r], i) => ({ id: i + 1, x: round1(at.x + c * col), y: round1(at.y + r * gap) }))];
+  const row = TRIANGLE.findIndex((r) => r.includes(id));
+  const i = TRIANGLE[row].indexOf(id);
+  return { x: round1(TUNING.rackAt.x + row * col), y: round1(TUNING.rackAt.y + (i - row / 2) * gap) };
+};
+/** A fresh table: the cue ball at its start and the fifteen in a triangle, the tip at `rackAt`. */
+export function rack(): Ball[] {
+  return [{ id: 0, ...TUNING.cue }, ...OBJECTS.map((id) => ({ id, ...rackSpot(id) }))];
 }
 
+const clear = (others: Ball[], x: number, y: number) => others.every((b) => Math.hypot(b.x - x, b.y - y) >= 2 * R + 0.5);
 /** The cue ball's start, or the nearest free spot toward the rack's end if a ball sits there, so it never lands on one. */
 export function respot(others: Ball[]): { x: number; y: number } {
-  const free = (x: number) => others.every((b) => Math.hypot(b.x - x, b.y - TUNING.cue.y) >= 2 * R + 0.5);
+  const free = (x: number) => clear(others, x, TUNING.cue.y);
   for (let x = TUNING.cue.x; x >= R + 1; x -= 2 * R) if (free(x)) return { x, y: TUNING.cue.y };
   for (let x = TUNING.cue.x + 2 * R; x <= T.w - R - 1; x += 2 * R) if (free(x)) return { x, y: TUNING.cue.y };
   return { ...TUNING.cue };
 }
+/** The 8 ball back on its spot in the rack, or the nearest free spot along the row of the rack if a ball sits there. */
+export function respotEight(others: Ball[]): { x: number; y: number } {
+  const home = rackSpot(8);
+  for (let i = 0; i < 40; i++) {
+    for (const x of i ? [home.x + i * 2 * R, home.x - i * 2 * R] : [home.x]) if (x >= R + 1 && x <= T.w - R - 1 && clear(others, x, home.y)) return { x: round1(x), y: home.y };
+  }
+  return home;
+}
+
+/** Whether a ball could sit at (x, y): on the cloth, clear of every other ball and out of the pockets. */
+export const isFree = (others: Ball[], x: number, y: number) =>
+  x >= R && x <= T.w - R && y >= R && y <= T.h - R && others.every((b) => b.id === 0 || Math.hypot(b.x - x, b.y - y) >= 2 * R + 0.2) && POCKETS.every((p) => Math.hypot(p.x - x, p.y - y) >= p.r + R);
+/**
+ * Where the cue ball in hand lands when it is dropped at `want`: the nearest free spot, found by pushing it off the
+ * cushions, the pockets and the balls. Null if none was found (then the ball stays where it was).
+ */
+export function placeCue(balls: Ball[], want: { x: number; y: number }): { x: number; y: number } | null {
+  let x = Math.min(T.w - R, Math.max(R, want.x)), y = Math.min(T.h - R, Math.max(R, want.y));
+  for (let pass = 0; pass < 12; pass++) {
+    if (isFree(balls, x, y)) return { x: round1(x), y: round1(y) };
+    const hits: { x: number; y: number; d: number }[] = [
+      ...balls.filter((b) => b.id !== 0).map((b) => ({ x: b.x, y: b.y, d: 2 * R + 0.3 })),
+      ...POCKETS.map((p) => ({ x: p.x, y: p.y, d: p.r + R + 0.3 })),
+    ];
+    for (const o of hits) {
+      const dx = x - o.x, dy = y - o.y, d = Math.hypot(dx, dy);
+      if (d < o.d) {
+        const nx = d ? dx / d : 1, ny = d ? dy / d : 0;
+        x = o.x + nx * o.d;
+        y = o.y + ny * o.d;
+      }
+    }
+    x = Math.min(T.w - R, Math.max(R, x));
+    y = Math.min(T.h - R, Math.max(R, y));
+  }
+  return isFree(balls, x, y) ? { x: round1(x), y: round1(y) } : null;
+}
 
 /** Whether no ball but the cue ball is left. */
 export const cleared = (balls: Ball[]) => !balls.some((b) => b.id !== 0);
-
-/** What the aim line first touches: the distance along it from the cue ball, and what. Pure geometry on the table as it stands. */
-export function firstContact(balls: Ball[], ang: number): { dist: number; hit: "ball" | "cushion"; id?: number } {
-  const cue = balls.find((b) => b.id === 0);
-  if (!cue) return { dist: 0, hit: "cushion" };
-  const d = dirOf(ang);
-  let best = { dist: Infinity, hit: "cushion" as "ball" | "cushion", id: undefined as number | undefined };
-  for (const b of balls) {
-    if (b.id === 0) continue;
-    const ox = b.x - cue.x, oy = b.y - cue.y;
-    const along = ox * d.x + oy * d.y;
-    if (along <= 0) continue;
-    const off2 = ox * ox + oy * oy - along * along;
-    if (off2 >= 4 * R * R) continue;
-    const dist = along - Math.sqrt(4 * R * R - off2);
-    if (dist < best.dist) best = { dist: Math.max(0, dist), hit: "ball", id: b.id };
-  }
-  const wall = (lo: number, hi: number, p: number, v: number) => (v > 1e-9 ? (hi - p) / v : v < -1e-9 ? (lo - p) / v : Infinity);
-  const cushion = Math.min(wall(R, T.w - R, cue.x, d.x), wall(R, T.h - R, cue.y, d.y));
-  if (cushion < best.dist) best = { dist: Math.max(0, cushion), hit: "cushion", id: undefined };
-  return best.id === undefined ? { dist: best.dist, hit: best.hit } : { dist: best.dist, hit: best.hit, id: best.id };
-}
 
 interface Live {
   id: number;
@@ -159,6 +190,7 @@ export function roll(start: Ball[], aim: Aim, probe?: (speeds: number[]) => void
   const potted: number[] = [];
   const frames: number[][] = [];
   const events: Rolled["events"] = [];
+  let first: number | undefined;
   /** The frame the next `snap` will be. */
   const at = () => frames.length;
   const snap = () => frames.push(live.flatMap((b) => (b.gone ? [-1, -1] : [b.x, b.y])));
@@ -229,6 +261,7 @@ export function roll(start: Ball[], aim: Aim, probe?: (speeds: number[]) => void
           b.y += ny * push;
           const closing = (a.vx - b.vx) * nx + (a.vy - b.vy) * ny;
           if (closing > 0) {
+            if (first === undefined && (a.id === 0 || b.id === 0)) first = a.id === 0 ? b.id : a.id;
             events.push({ at: at(), kind: "clack", v: Math.round(closing) });
             const j2 = ((1 + TUNING.clack) / 2) * closing;
             a.vx -= j2 * nx;
@@ -253,12 +286,13 @@ export function roll(start: Ball[], aim: Aim, probe?: (speeds: number[]) => void
   const left = live.filter((b) => !b.gone && b.id !== 0).map((b) => ({ id: b.id, x: round1(b.x), y: round1(b.y) }));
   const cueBall = live.find((b) => b.id === 0 && !b.gone);
   const back = cueBall ? { x: round1(cueBall.x), y: round1(cueBall.y) } : respot(left);
-  return { balls: [{ id: 0, ...back }, ...left].sort((a, b) => a.id - b.id), potted, ids, frames, steps, events };
+  return { balls: [{ id: 0, ...back }, ...left].sort((a, b) => a.id - b.id), potted, ...(first === undefined ? {} : { first }), ids, frames, steps, events };
 }
 
 /** The balls as stored: whole tenths of a px, keyed by id. */
 export const toStored = (balls: Ball[]): Record<string, { x: number; y: number }> => Object.fromEntries(balls.map((b) => [b.id, { x: Math.round(b.x * 10), y: Math.round(b.y * 10) }]));
 export const fromStored = (pos: Record<string, { x: number; y: number }> | undefined): Ball[] =>
   Object.entries(pos ?? {})
+    .filter(([, p]) => p)
     .map(([id, p]) => ({ id: Number(id), x: p.x / 10, y: p.y / 10 }))
     .sort((a, b) => a.id - b.id);

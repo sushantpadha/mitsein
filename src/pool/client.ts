@@ -2,10 +2,10 @@
 // doesn't stream with the whole Room. Only the Member whose turn it is writes a shot, and the same write moves the turn
 // on (`database.rules.json`); everyone's screen shows what that Member's screen rolled.
 import { serverTimestamp, type Store } from "../store";
-import { canStart, pickShooter, standing, type Team } from "../team-match";
+import { canStart, rosters, TEAMS, type Team } from "../team-match";
 import { teamMatchWrites } from "../team-match-client";
-import { roll, toStored, TUNING, type Aim } from "./physics";
-import { matchOf, shotsOf, tableNow, turnAfter, type Available, type RawPool, type RawShot, type RawTurn } from "./play";
+import { TUNING, type Aim } from "./physics";
+import { makeShot, shotsOf, standingOf, turnAfter, type Available, type RawPool, type RawShot, type RawTurn } from "./play";
 
 const state = (roomId: string) => `pool/${roomId}/state`;
 
@@ -24,36 +24,29 @@ export function poolClient(store: Store, uid: () => string) {
     /** Ends the match: `abandoned` when a team was left empty (no winner). Any Member may. */
     endPool: (roomId: string, abandoned = false) => lobby.end(roomId, abandoned),
 
-    /** Starts the match from the lobby: red shoots first. `available` is who may play now. */
+    /** Starts the match from the lobby: red breaks. `available` is who may play now. */
     async startPool(roomId: string, available: Available): Promise<void> {
       const s = await read(roomId);
       if (s.phase !== "lobby" || !canStart(s.teams ?? {}, available)) throw new Error("not ready to start");
-      const up = pickShooter({ config: matchOf(s).config, roster: matchOf(s).roster, shots: [] }, available);
+      const up = turnAfter(s, available);
       if (!up) throw new Error("not ready to start");
       await store.update({ [`${state(roomId)}/phase`]: "play", [`${state(roomId)}/turn`]: turnOf(up.kicker, 0, 0) }, { [`${state(roomId)}/phase`]: "lobby" });
     },
 
     /**
-     * My shot: rolls it on the table as it stands, stores the aim, the power, where the balls ended and what fell, and
-     * moves the turn on (or ends the match) in the same write. Refused when the turn has moved on.
+     * My shot: rolls it on the table as it stands (with the white ball where I placed it, if I had it in hand), stores the
+     * aim, the power, the first ball hit, the order balls fell in and where every ball ended, and moves the turn on (or
+     * ends the match) in the same write. Refused when the turn has moved on.
      */
-    async poolShoot(roomId: string, s: RawPool, aim: Aim, available: Available): Promise<void> {
+    async poolShoot(roomId: string, s: RawPool, aim: Aim, available: Available, cue?: { x: number; y: number }): Promise<void> {
       const t = s.turn;
       if (!t || t.kicker !== uid() || s.phase !== "play") throw new Error("not my turn");
-      const rolled = roll(tableNow(s), aim);
-      const shot: RawShot = {
-        team: s.teams![t.kicker],
-        kicker: t.kicker,
-        ang: aim.ang,
-        pw: aim.pw,
-        pos: toStored(rolled.balls),
-        ...(rolled.potted.length ? { potted: Object.fromEntries(rolled.potted.map((id) => [id, true as const])) } : {}),
-      };
+      const { shot } = makeShot(s, t.kicker, aim, cue);
       const after: RawPool = { ...s, shots: Object.fromEntries([...shotsOf(s), { ...shot, k: t.k }].map((x) => [x.k, x])) };
       const changes: Record<string, unknown> = { [`${state(roomId)}/shots/${t.k}`]: shot };
-      if (standing(matchOf(after)).over) changes[`${state(roomId)}/phase`] = "over";
+      if (standingOf(after).winner) changes[`${state(roomId)}/phase`] = "over";
       else {
-        const next = turnAfter(after, available);
+        const next = t.k + 1 < TUNING.maxShots ? turnAfter(after, available) : null;
         if (next) changes[`${state(roomId)}/turn`] = turnOf(next.kicker, t.n + 1, t.k + 1);
         else Object.assign(changes, { [`${state(roomId)}/phase`]: "over", [`${state(roomId)}/abandoned`]: true });
       }
@@ -70,7 +63,7 @@ export function poolClient(store: Store, uid: () => string) {
       const out: Record<string, true> = { ...t.out, ...(now > t.at + TUNING.turnMs ? { [t.kicker]: true as const } : {}) };
       const next = turnAfter(s, available, out);
       if (!next) {
-        if (!pickShooter(matchOf(s), available)) return client.endPool(roomId, true);
+        if (TEAMS.some((tm) => !rosters(s.teams ?? {})[tm].some(available))) return client.endPool(roomId, true);
         return;
       }
       await store.update({ [`${state(roomId)}/turn`]: turnOf(next.kicker, t.n + 1, t.k, Object.keys(out).length ? { out } : {}) }, { [`${state(roomId)}/turn/n`]: t.n });

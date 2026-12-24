@@ -1,9 +1,25 @@
-/* Pool's table and the parts of its bar that are its own (the lobby, scoreboard, winner and bar are in team-match.css). */
+/* Pool's table, slider and board (the lobby, winner and bar are in team-match.css). Colours come from the theme variables; only the table and balls are hard-coded. */
 .pool { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 6px; padding: 6px; outline: none; }
+.pl-board { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; color: var(--on-dark); }
+.pl-board .tm-side { flex-wrap: wrap; gap: 2px 8px; }
+.pl-group { white-space: nowrap; }
+.pl-pips { display: inline-flex; gap: 2px; }
+.pl-pip { display: inline-block; width: 10px; height: 10px; border-radius: 50%; border: 1px solid #16120f; background: var(--ball); box-sizing: border-box; }
+.pl-pip.stripe { background: linear-gradient(#f4f1e8 0 30%, var(--ball) 30% 70%, #f4f1e8 70%); }
+.pl-pip.eight { background: radial-gradient(#f4f1e8 0 25%, var(--ball) 30%); }
+.pl-pip.gone { opacity: 0.25; }
 .pl-stage { flex: 1; min-height: 0; display: grid; place-items: center; overflow: hidden; }
-.pl-box { position: relative; max-width: 100%; }
+.pl-rig { display: flex; flex-direction: column; gap: 6px; align-items: center; }
+.pl-rig.upright { flex-direction: row; align-items: flex-end; }
+.pl-box { position: relative; }
 .pl-table { display: block; width: 100%; height: 100%; image-rendering: pixelated; touch-action: none; cursor: crosshair; background: #3f9a58; }
-.pl-power { max-width: 200px; background: rgba(29, 26, 43, 0.18); }
-.pl-fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: var(--break); }
-.pl-keys { margin: 0; font-size: 0.8em; color: var(--ink-soft); text-align: center; }
+.pl-slider { position: relative; overflow: hidden; background: #5c4354; border: var(--px) solid var(--frame); touch-action: none; user-select: none; -webkit-user-select: none; cursor: pointer; box-sizing: border-box; display: grid; place-items: center; text-align: center; }
+.pl-slider.off { opacity: 0.5; cursor: default; }
+.pl-fill { position: absolute; inset: 0; background: #c8452f; transform: scaleX(0); transform-origin: left center; }
+.pl-rig.upright .pl-fill { transform: scaleY(0); transform-origin: center bottom; }
+.pl-slider-label { position: relative; padding: 0 6px; color: #fff; text-shadow: 1px 1px 0 #2e222f; }
+.pl-rig.upright .pl-slider-label { writing-mode: vertical-rl; transform: rotate(180deg); }
+.pl-why { margin: 0; text-align: center; color: var(--ink-soft); min-height: 1.2em; }
+.pl-why:empty { display: none; }
+.pl-keys { margin: 0; color: var(--ink-soft); text-align: center; }
 @media (pointer: coarse) { .pl-keys { display: none; } }

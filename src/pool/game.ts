@@ -1,30 +1,41 @@
-// Pool's game screen: the lobby, the table (aim, shoot, watch the roll) and the winner screen. One screen for every
+// Pool's game screen: the lobby, the table (aim, power, watch the roll) and the winner screen. One screen for every
 // Member in the Room: players shoot, the rest watch. It reads the state and calls `actions`; the launcher keeps the
-// match moving. The table is a canvas drawn pixel by pixel at its own size (176 by 96) and scaled up to fit.
+// match moving. The table is a canvas drawn pixel by pixel at its own size and scaled to fit.
+//
+// Layout spec. Size: the drawing is 256 by 136 (the 240 by 120 playfield and an 8 px rail), shown at the largest
+// crisp scale that fits, upright (136 by 256) on a tall screen so it fills a phone. Placement: the board on top, the
+// table in the middle with the strength slider (at least 56 px thick) under it, or beside it when upright, and the
+// status and the last result below. Labels: "Red · Solids · 5 left", "Alice shoots", "Foul: hit a stripe first.",
+// and "Hold to power up, let go to shoot" on the slider.
 import { h } from "../dom";
 import type { SoundId } from "../sound-policy";
-import { teamName, type Available, type Team } from "../team-match";
-import { drawBoard, endButton, teamLobby, teamOver } from "../team-match-ui";
+import { teamName, type Available, type Standing, type Team } from "../team-match";
+import { endButton, teamLobby, teamOver } from "../team-match-ui";
 import type { RoomView } from "../view-model";
-import { aimFromPull, dirOf, firstContact, FRAME_EVERY, POCKETS, pullLength, roll, TUNING, type Aim, type Ball, type Rolled } from "./physics";
-import { poolView, POOL, pointsOf, pottedOf, shotsOf, type PoolView, type RawPool, type RawShot } from "./play";
+import { aimToward, ballsOf, dirOf, FRAME_EVERY, placeCue, POCKETS, roll, sweepPower, TUNING, type Aim, type Ball, type Group, type Rolled } from "./physics";
+import { poolView, pottedOf, shotsOf, type PoolView, type RawPool, type RawShot } from "./play";
 import "./pool.css";
 
-/** The table drawing's size: the playfield with a rail round it. Tunable. */
+/** The table drawing's size: the playfield with a rail round it. */
 const RAIL = 8;
 const W = TUNING.table.w + 2 * RAIL, H = TUNING.table.h + 2 * RAIL;
-/** How near the cue ball a drag may start, in table px (generous, for a finger). */
-const GRAB = 22;
-const BALL_COLOURS = ["#f4f1e8", "#e0453c", "#f2c230", "#3c6fc4", "#3fae5a", "#8a4fb8", "#e8812e"];
-const BALL_NAMES = ["white", "red", "yellow", "blue", "green", "purple", "orange"];
-/** Where every ball is, for a screen reader: across and down the table, in percent. */
-export const tableWords = (balls: Ball[]) =>
-  `Pool table. ${balls.map((b) => `${BALL_NAMES[b.id]} ${Math.round((b.x / TUNING.table.w) * 100)} across, ${Math.round((b.y / TUNING.table.h) * 100)} down`).join("; ")}.`;
+/** The slider's thickness, CSS px: a big target for a thumb. */
+const SLIDER = 64;
+const GAP = 6;
+/** Ball colours by id (1 to 7, and 9 to 15 as 1 to 7 with a stripe); the 8 is dark. */
+const COLOURS = ["#f4f1e8", "#f2c230", "#3c6fc4", "#e0453c", "#8a4fb8", "#e8812e", "#e86fa8", "#8a5a34"];
+const colourOf = (id: number) => (id === 8 ? "#23222c" : COLOURS[id > 8 ? id - 8 : id]);
+const DISC = [[2, 3], [1, 5], [0, 7], [0, 7], [0, 7], [1, 5], [2, 3]] as const;
+const INNER = [[1, 3], [0, 5], [0, 5], [0, 5], [1, 3]] as const;
+const GROUP_WORDS: Record<Group, string> = { solid: "Solids", stripe: "Stripes" };
+
+/** What a screen reader hears of the table. It says nothing of where a shot will land. */
+export const tableWords = (balls: Ball[]) => `Pool table with ${balls.filter((b) => b.id !== 0).length} balls and the white ball.`;
 
 export interface PoolActions {
   join(team: Team | null): Promise<void>;
   start(): Promise<void>;
-  shoot(state: RawPool, aim: Aim): Promise<void>;
+  shoot(state: RawPool, aim: Aim, cue?: { x: number; y: number }): Promise<void>;
   again(): Promise<void>;
   end(): Promise<void>;
   back(): void;
@@ -39,13 +50,14 @@ export interface PoolScreen {
 const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
 /** Which way to aim to start with: toward the ball nearest the cue ball. */
-function startAim(table: Ball[]): Aim {
+function startAim(table: Ball[]): number {
   const cue = table.find((b) => b.id === 0);
   const near = table.filter((b) => b.id !== 0).sort((a, b) => (cue ? Math.hypot(a.x - cue.x, a.y - cue.y) - Math.hypot(b.x - cue.x, b.y - cue.y) : 0))[0];
-  if (!cue || !near) return { ang: 0, pw: 50 };
-  const turns = Math.atan2(near.y - cue.y, near.x - cue.x) / (2 * Math.PI);
-  return { ang: Math.round((((turns % 1) + 1) % 1) * 3600) % 3600, pw: 50 };
+  return (cue && near && aimToward(cue, near)) || 0;
 }
+
+/** A ball as a tiny picture in the board, so a group can be told apart by its look. */
+const pip = (id: number, gone: boolean) => h("i", { class: `pl-pip${id === 8 ? " eight" : id > 8 ? " stripe" : ""}${gone ? " gone" : ""}`, style: `--ball:${colourOf(id)}` });
 
 export function poolScreen(o: { me: string; actions: PoolActions }): PoolScreen {
   const { actions } = o;
@@ -53,60 +65,82 @@ export function poolScreen(o: { me: string; actions: PoolActions }): PoolScreen 
   let state: RawPool = {};
   let available: Available = () => true;
   let pv: PoolView = poolView(null, o.me);
-  /** My aim for the shot under way, and whether a finger or mouse is dragging it now. */
-  let aim: Aim | null = null;
-  let dragging = false;
+  /** My aim for the shot under way (tenths of a degree), and the white ball's place when I had it in hand. */
+  let angle: number | null = null;
+  let placed: { x: number; y: number } | null = null;
+  let placing = false;
+  /** The slider is running: since when, and what holds it (a pointer id, or the Space key). */
+  let run: { from: number; by: number | "key"; pw: number } | null = null;
   let sending = false;
-  /** The turn my shot went in for: it may still be showing after the write is done. */
   let sentKey = "";
   let message = "";
   let turnKey = "";
   let shown: number | undefined;
   let phase: string | undefined;
-  /** The shot being played out on this screen: its frames, from when, and when the next turn can be taken. */
+  let upright = false;
   let reveal: { shot: RawShot & { k: number }; rolled: Rolled; from: number; until: number; settled: number; heard: number; last: Record<string, number> } | null = null;
   let raf = 0;
+  let sliderRaf = 0;
   let wasMine = false;
 
   // Static parts.
-  const board = h("div", { class: "tm-board" });
+  const board = h("div", { class: "pl-board" });
   const lobbyCard = teamLobby({
     title: "Pool",
-    rules: `Take ${POOL.perRound} shots each a round: drag back from the white ball to aim, pull further to hit harder. Every ball you pot scores. Clearing the table ends the round. A level round goes to one more shot each. Win ${POOL.roundsToWin} rounds to win.`,
+    rules: "It's a game of eight ball. The first ball anyone pots after the break decides who has the solids and who has the stripes. Pot one of your own and you shoot again. Clear them all, then pot the 8 ball to win. If you hit the wrong ball first or pot the white, the other team can put the white ball wherever they like. To shoot, point to aim, hold the strength slider, and let go at just the right moment.",
     actions: { join: (team) => void actions.join(team), start: () => void actions.start() },
   });
   const overCard = teamOver({ actions: { again: () => void actions.again(), back: () => actions.back() } });
+  const why = h("p", { class: "pl-why", "aria-live": "polite" });
   const canvas = h("canvas", { class: "pl-table", width: String(W), height: String(H), "aria-label": "Pool table", role: "img" });
   const ctx = canvas.getContext("2d")!;
   const box = h("div", { class: "pl-box" }, canvas);
-  const stage = h("div", { class: "pl-stage" }, box);
+  const sliderFill = h("span", { class: "pl-fill" });
+  const sliderLabel = h("span", { class: "pl-slider-label" }, "Hold to power up, let go to shoot");
+  const slider = h("div", { class: "pl-slider", role: "button", "aria-label": "Strength. Hold, then let go to shoot." }, sliderFill, sliderLabel);
+  const rig = h("div", { class: "pl-rig" }, box, slider);
+  const stage = h("div", { class: "pl-stage" }, rig);
+  /** The scale: the biggest that fits, in steps of one device pixel, with the table lying down or upright. */
   const fit = () => {
     const w = stage.clientWidth, hgt = stage.clientHeight;
-    const k = Math.min(w / W, hgt / H);
-    const s = Math.max(1, w < 600 ? k : Math.floor(k));
-    box.style.width = `${W * s}px`;
-    box.style.height = `${H * s}px`;
+    if (!w || !hgt) return;
+    const flat = Math.min(w / W, (hgt - SLIDER - GAP) / H);
+    const tall = Math.min((w - SLIDER - GAP) / H, hgt / W);
+    upright = tall > flat;
+    const dpr = window.devicePixelRatio || 1;
+    const k = Math.max(0.5, Math.floor(Math.max(flat, tall) * dpr) / dpr);
+    const bw = (upright ? H : W) * k, bh = (upright ? W : H) * k;
+    rig.classList.toggle("upright", upright);
+    box.style.width = `${bw}px`;
+    box.style.height = `${bh}px`;
+    slider.style[upright ? "height" : "width"] = `${upright ? bh : bw}px`;
+    slider.style[upright ? "width" : "height"] = `${SLIDER}px`;
+    const cw = upright ? H : W, ch = upright ? W : H;
+    if (canvas.width !== cw) (canvas.width = cw, canvas.height = ch);
   };
   const ro = new ResizeObserver(() => (fit(), paint()));
   ro.observe(stage);
 
   const status = h("p", { class: "tm-status", "aria-live": "polite" });
-  const fill = h("span", { class: "pl-fill" });
-  const meter = h("div", { class: "tm-meter pl-power", role: "meter", "aria-label": "Shot power", "aria-valuemin": "0", "aria-valuemax": "100", "aria-valuenow": "0" }, fill);
-  const go = h("button", { class: "btn primary pl-go", type: "button", onclick: () => commit() }, "Shoot!");
+  const place = h("button", { class: "btn primary", type: "button", onclick: () => confirmPlace() }, "Place the white ball here");
   const stop = endButton(() => void actions.end());
-  const controls = h("div", { class: "tm-controls" }, meter, go);
-  const keys = h("p", { class: "pl-keys" }, "Keys: ◀ ▶ turn, ▲ ▼ power, Enter shoots.");
-  const bar = h("div", { class: "tm-bar frame" }, status, controls, keys, stop);
-  const el = h("div", { class: "pool tm-root", role: "group", "aria-label": "Pool", tabindex: -1, onkeydown: key }, board, h("div", { class: "tm-main" }, lobbyCard.el, stage, overCard.el), bar);
+  const keys = h("p", { class: "pl-keys" }, "Keys: ◀ ▶ turn, hold Space for power, let go to shoot.");
+  const bar = h("div", { class: "tm-bar frame" }, status, why, place, keys, stop);
+  const el = h("div", { class: "pool tm-root", role: "group", "aria-label": "Pool", tabindex: -1, onkeydown: key, onkeyup: keyUp }, board, h("div", { class: "tm-main" }, lobbyCard.el, stage, overCard.el), bar);
 
   const name = (uid: string) => view?.members.find((m) => m.uid === uid)?.name ?? "Someone";
   const nameOf = (uid: string) => (uid === o.me ? "You" : name(uid));
   const busy = () => !!reveal && performance.now() < reveal.until;
   const myTurn = () => pv.phase === "play" && pv.myShot && !busy() && !sending && turnKey !== sentKey;
   const cueOf = (t: Ball[]) => t.find((b) => b.id === 0);
+  /** The table as I see it to shoot: the white ball where I put it, when I had it in hand. */
+  const tableForMe = () => (pv.inHand && placed ? pv.table.map((b) => (b.id === 0 ? { ...b, ...placed } : b)) : pv.table);
 
-  // --- The table's drawing.
+  // --- The table's drawing, always lying down; an upright screen turns it a quarter.
+  const land = document.createElement("canvas");
+  land.width = W;
+  land.height = H;
+  const lc = land.getContext("2d")!;
   const bg = document.createElement("canvas");
   bg.width = W;
   bg.height = H;
@@ -127,7 +161,6 @@ export function poolScreen(o: { me: string; actions: PoolActions }): PoolScreen 
     c.fillRect(RAIL, RAIL, TUNING.table.w, TUNING.table.h);
     c.fillStyle = "#4aa864";
     for (let y = RAIL; y < RAIL + TUNING.table.h; y += 8) c.fillRect(RAIL, y, TUNING.table.w, 4);
-    // The head string, where the cue ball starts.
     c.fillStyle = "#58b672";
     for (let y = RAIL; y < RAIL + TUNING.table.h; y += 4) c.fillRect(RAIL + TUNING.cue.x, y, 1, 2);
     c.fillStyle = "#16120f";
@@ -135,25 +168,45 @@ export function poolScreen(o: { me: string; actions: PoolActions }): PoolScreen 
   }
   drawTable();
 
+  /** A ball, 7 px across: solids are a colour with a white dot, stripes a white ball with a coloured band, the 8 dark with a white ring. */
   function drawBall(c: CanvasRenderingContext2D, b: { id: number; x: number; y: number }, alpha = 1) {
     const x = Math.round(RAIL + b.x) - 3, y = Math.round(RAIL + b.y) - 3;
-    const disc = [[2, 3], [1, 5], [0, 7], [0, 7], [0, 7], [1, 5], [2, 3]] as const;
     c.globalAlpha = alpha;
     c.fillStyle = "#16120f";
-    disc.forEach(([off, n], i) => c.fillRect(x + off, y + i, n, 1));
-    c.fillStyle = BALL_COLOURS[b.id % BALL_COLOURS.length];
-    [[1, 3], [0, 5], [0, 5], [0, 5], [1, 3]].forEach(([off, n], i) => c.fillRect(x + 1 + off, y + 1 + i, n, 1));
-    c.fillStyle = b.id === 0 ? "#c9c4b4" : "rgba(0,0,0,0.25)";
-    c.fillRect(x + 4, y + 4, 2, 1);
-    c.fillStyle = "#fff";
-    c.fillRect(x + 2, y + 2, 1, 1);
+    DISC.forEach(([off, n], i) => c.fillRect(x + off, y + i, n, 1));
+    const inner = (f: string, rows: readonly number[] = [0, 1, 2, 3, 4]) => {
+      c.fillStyle = f;
+      for (const i of rows) c.fillRect(x + 1 + INNER[i][0], y + 1 + i, INNER[i][1], 1);
+    };
+    if (b.id === 0) {
+      inner("#f4f1e8");
+      c.fillStyle = "#c9c4b4";
+      c.fillRect(x + 4, y + 4, 2, 1);
+    } else if (b.id > 8) {
+      inner("#f4f1e8");
+      inner(colourOf(b.id), [1, 2, 3]);
+    } else {
+      inner(colourOf(b.id));
+      c.fillStyle = "#f4f1e8";
+      if (b.id === 8) {
+        c.fillRect(x + 2, y + 2, 3, 3);
+        c.fillStyle = "#23222c";
+        c.fillRect(x + 3, y + 3, 1, 1);
+      } else c.fillRect(x + 3, y + 3, 1, 1);
+    }
     c.globalAlpha = 1;
   }
-  /** A dotted line, in whole pixels. */
-  function dots(c: CanvasRenderingContext2D, a: { x: number; y: number }, b: { x: number; y: number }, colour: string, every = 2) {
-    const n = Math.round(Math.hypot(b.x - a.x, b.y - a.y));
-    c.fillStyle = colour;
-    for (let i = 0; i <= n; i += every) c.fillRect(Math.round(RAIL + a.x + ((b.x - a.x) * i) / (n || 1)), Math.round(RAIL + a.y + ((b.y - a.y) * i) / (n || 1)), 1, 1);
+  /** The aim: a short line of fixed length from the white ball. It is the same wherever it points. */
+  function drawAim(cue: Ball, ang: number) {
+    const d = dirOf(ang);
+    for (let i = 0; i < TUNING.aimLen; i += 2) {
+      lc.fillStyle = "rgba(255,255,255,0.9)";
+      lc.fillRect(Math.round(RAIL + cue.x + d.x * (5 + i)), Math.round(RAIL + cue.y + d.y * (5 + i)), 1, 1);
+    }
+    for (let i = 0; i < 12; i++) {
+      lc.fillStyle = i % 4 < 2 ? "#e8c98a" : "#8a5a34";
+      lc.fillRect(Math.round(RAIL + cue.x - d.x * (5 + i)), Math.round(RAIL + cue.y - d.y * (5 + i)), 1, 1);
+    }
   }
 
   /** The balls on show now: the replay's frame while one plays, otherwise the table as stored. */
@@ -162,84 +215,135 @@ export function poolScreen(o: { me: string; actions: PoolActions }): PoolScreen 
       const { rolled } = reveal;
       const i = Math.min(rolled.frames.length - 1, Math.floor((now - reveal.from) / (FRAME_EVERY * TUNING.step * 1000)));
       if (i < rolled.frames.length - 1) return rolled.ids.flatMap((id, j) => (rolled.frames[i][j * 2] === -1 ? [] : [{ id, x: rolled.frames[i][j * 2], y: rolled.frames[i][j * 2 + 1] }]));
-      return pv.last ? fromLast(pv.last) : pv.table;
     }
-    // Under reduced motion the stored result shows at once; after the hold, the table for the next shot.
-    return reveal && now < reveal.until && pv.last ? fromLast(pv.last) : pv.table;
+    return tableForMe();
   }
-  const fromLast = (s: RawShot) => Object.entries(s.pos).map(([id, p]) => ({ id: Number(id), x: p.x / 10, y: p.y / 10 }));
 
   function paint() {
     const now = performance.now();
-    ctx.clearRect(0, 0, W, H);
-    ctx.drawImage(bg, 0, 0);
+    lc.clearRect(0, 0, W, H);
+    lc.drawImage(bg, 0, 0);
     const balls = shown0(now);
     const cue = cueOf(balls);
-    if (cue && aim && myTurn()) drawAim(cue);
-    for (const b of balls.filter((x) => x.id !== 0)) drawBall(ctx, b);
-    if (cue) drawBall(ctx, cue);
-  }
-  /** The stick behind the cue ball (as long as the power), and the guide line ahead to the first thing it touches. */
-  function drawAim(cue: Ball) {
-    if (!aim) return;
-    const d = dirOf(aim.ang);
-    const back = { x: cue.x - d.x * (5 + pullLength(aim.pw)), y: cue.y - d.y * (5 + pullLength(aim.pw)) };
-    dots(ctx, { x: cue.x - d.x * 5, y: cue.y - d.y * 5 }, back, "#e8c98a", 1);
-    dots(ctx, { x: cue.x - d.x * 5, y: cue.y - d.y * 5 + 1 }, { x: back.x, y: back.y + 1 }, "#8a5a34", 1);
-    if (TUNING.guideLen <= 0) return;
-    const hit = firstContact(view ? pv.table : [], aim.ang);
-    const len = Math.min(hit.dist, TUNING.guideLen);
-    dots(ctx, cue, { x: cue.x + d.x * len, y: cue.y + d.y * len }, "rgba(255,255,255,0.9)", 3);
-    if (hit.hit === "ball" && hit.dist <= TUNING.guideLen) {
-      ctx.globalAlpha = 0.5;
-      ctx.fillStyle = "#fff";
-      const gx = Math.round(RAIL + cue.x + d.x * hit.dist) - 3, gy = Math.round(RAIL + cue.y + d.y * hit.dist) - 3;
-      [[2, 3], [1, 5], [0, 7], [0, 7], [0, 7], [1, 5], [2, 3]].forEach(([off, n], i) => ctx.fillRect(gx + off, gy + i, n, 1));
-      ctx.globalAlpha = 1;
-    }
+    if (cue && angle !== null && myTurn() && !placing) drawAim(cue, angle);
+    for (const b of balls.filter((x) => x.id !== 0)) drawBall(lc, b);
+    if (cue) drawBall(lc, cue, placing ? 0.75 : 1);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    if (upright) ctx.setTransform(0, -1, 1, 0, 0, W);
+    ctx.drawImage(land, 0, 0);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
   }
 
   // --- What I can do now.
-  function logicalPoint(e: PointerEvent) {
+  /** A pointer's place on the table, in table px. */
+  function tablePoint(e: PointerEvent | MouseEvent) {
     const r = canvas.getBoundingClientRect();
-    return { x: ((e.clientX - r.left) / r.width) * W - RAIL, y: ((e.clientY - r.top) / r.height) * H - RAIL };
+    const X = ((e.clientX - r.left) / r.width) * canvas.width, Y = ((e.clientY - r.top) / r.height) * canvas.height;
+    return upright ? { x: W - Y - RAIL, y: X - RAIL } : { x: X - RAIL, y: Y - RAIL };
   }
-  function drag(e: PointerEvent) {
-    const cue = cueOf(pv.table);
-    if (!cue) return;
-    const p = logicalPoint(e);
-    // The shot goes the other way from where I pull, as when pulling a cue back.
-    const next = aimFromPull(cue, { x: 2 * cue.x - p.x, y: 2 * cue.y - p.y });
-    if (next) {
-      aim = next;
+  function aimAt(e: PointerEvent) {
+    const cue = cueOf(tableForMe());
+    const a = cue && aimToward(cue, tablePoint(e));
+    if (a !== null && a !== undefined) {
+      angle = a;
       message = "";
-      draw();
+      paint();
     }
   }
+  function moveCue(want: { x: number; y: number }) {
+    const spot = placeCue(pv.table, want);
+    if (spot) {
+      placed = spot;
+      paint();
+    }
+  }
+  function confirmPlace() {
+    if (!placing || !myTurn()) return;
+    placing = false;
+    angle = angle ?? startAim(tableForMe());
+    message = "";
+    draw();
+  }
+  /** The slider shows its fill while it runs. */
+  function sliderTick() {
+    if (!run) return;
+    run.pw = sweepPower(performance.now() - run.from);
+    showSlider();
+    sliderRaf = requestAnimationFrame(sliderTick);
+  }
+  function showSlider() {
+    const pw = run?.pw ?? 0;
+    sliderFill.style.transform = upright ? `scaleY(${pw / 100})` : `scaleX(${pw / 100})`;
+    slider.classList.toggle("on", !!run);
+  }
+  function begin(by: number | "key", at: number) {
+    if (!myTurn() || placing || angle === null || run) return false;
+    run = { from: at, by, pw: 1 };
+    cancelAnimationFrame(sliderRaf);
+    sliderTick();
+    return true;
+  }
+  /** Let go: the strength is what the slider read at the moment of release. */
+  function finish(at: number) {
+    if (!run) return;
+    const pw = sweepPower(at - run.from);
+    cancelRun();
+    commit(pw);
+  }
+  function cancelRun() {
+    run = null;
+    cancelAnimationFrame(sliderRaf);
+    showSlider();
+  }
+
+  const mouse = (e: PointerEvent) => e.pointerType === "mouse";
+  canvas.addEventListener("pointermove", (e) => {
+    if (!myTurn() || run) return;
+    if (placing) return void (e.buttons || mouse(e) ? moveCue(tablePoint(e)) : undefined);
+    if (mouse(e) || e.buttons) aimAt(e);
+  });
   canvas.addEventListener("pointerdown", (e) => {
     if (!myTurn()) return;
-    const cue = cueOf(pv.table);
-    const p = logicalPoint(e);
-    if (!cue || (!aim && Math.hypot(p.x - cue.x, p.y - cue.y) > GRAB)) return;
     e.preventDefault();
-    canvas.setPointerCapture(e.pointerId);
-    dragging = true;
-    drag(e);
+    if (placing) {
+      moveCue(tablePoint(e));
+      if (mouse(e)) confirmPlace();
+      else canvas.setPointerCapture(e.pointerId);
+      return;
+    }
+    aimAt(e);
+    if (mouse(e)) {
+      canvas.setPointerCapture(e.pointerId);
+      begin(e.pointerId, e.timeStamp);
+    } else canvas.setPointerCapture(e.pointerId);
   });
-  canvas.addEventListener("pointermove", (e) => dragging && drag(e));
-  const release = () => (dragging = false);
-  canvas.addEventListener("pointerup", release);
-  canvas.addEventListener("pointercancel", release);
+  canvas.addEventListener("pointerup", (e) => run?.by === e.pointerId && finish(e.timeStamp));
+  canvas.addEventListener("pointercancel", (e) => run?.by === e.pointerId && cancelRun());
+  canvas.addEventListener("lostpointercapture", (e) => run?.by === e.pointerId && cancelRun());
+  slider.addEventListener("pointerdown", (e) => {
+    if (!myTurn()) return;
+    e.preventDefault();
+    if (placing) return confirmPlace();
+    if (angle === null) angle = startAim(tableForMe());
+    slider.setPointerCapture(e.pointerId);
+    begin(e.pointerId, e.timeStamp);
+  });
+  slider.addEventListener("pointerup", (e) => run?.by === e.pointerId && finish(e.timeStamp));
+  slider.addEventListener("pointercancel", (e) => run?.by === e.pointerId && cancelRun());
+  slider.addEventListener("lostpointercapture", (e) => run?.by === e.pointerId && cancelRun());
+  window.addEventListener("blur", cancelRun);
 
-  function commit() {
-    if (!myTurn() || !aim) return;
-    const shot = aim;
+  function commit(pw: number) {
+    if (!myTurn() || angle === null) return;
+    const shot: Aim = { ang: angle, pw };
+    const cue = pv.inHand ? (placed ?? { ...TUNING.cue }) : undefined;
     sending = true;
     sentKey = turnKey;
-    message = "Shot!";
+    message = "";
     draw();
     actions
-      .shoot(state, shot)
+      .shoot(state, shot, cue)
       .catch(() => ((sentKey = ""), (message = "That didn't go through. The turn may have moved on.")))
       .finally(() => {
         sending = false;
@@ -247,56 +351,83 @@ export function poolScreen(o: { me: string; actions: PoolActions }): PoolScreen 
       });
   }
   function key(e: KeyboardEvent) {
+    if (e.key === "Escape" && run) {
+      cancelRun();
+      return;
+    }
     if (!myTurn()) return;
-    const arrows: Record<string, [number, number]> = { ArrowLeft: [-TUNING.keys.turn, 0], ArrowRight: [TUNING.keys.turn, 0], ArrowUp: [0, TUNING.keys.power], ArrowDown: [0, -TUNING.keys.power] };
+    const arrows: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
     const step = arrows[e.key];
     if (step) {
       e.preventDefault();
-      const a = aim ?? startAim(pv.table);
-      aim = { ang: (a.ang + step[0] + 3600) % 3600, pw: clamp(a.pw + step[1], 1, 100) };
-      message = "";
-      draw();
-    } else if ((e.key === " " || e.key === "Enter") && !(e.target instanceof HTMLButtonElement)) {
+      if (placing) {
+        const c = cueOf(tableForMe());
+        if (c) moveCue({ x: c.x + step[0] * TUNING.keys.move, y: c.y + step[1] * TUNING.keys.move });
+      } else if (step[0]) {
+        angle = ((angle ?? startAim(tableForMe())) + step[0] * TUNING.keys.turn + 3600) % 3600;
+        message = "";
+        paint();
+      }
+    } else if (e.key === " " && !(e.target instanceof HTMLButtonElement)) {
       e.preventDefault();
-      commit();
+      if (e.repeat || placing) return;
+      if (angle === null) angle = startAim(tableForMe());
+      begin("key", e.timeStamp);
+    } else if (e.key === "Enter" && placing && !(e.target instanceof HTMLButtonElement)) {
+      e.preventDefault();
+      confirmPlace();
     }
+  }
+  function keyUp(e: KeyboardEvent) {
+    if (e.key === " " && run?.by === "key") finish(e.timeStamp);
   }
 
   // --- Drawing the rest.
-  const resultLine = (s: RawShot) => {
-    const n = pointsOf(s), scratch = pottedOf(s).includes(0);
-    const who = nameOf(s.kicker);
-    return `${n ? `${who} potted ${n} ball${n > 1 ? "s" : ""}!` : scratch ? `${who} potted the white ball.` : `${who} missed.`}${n && scratch ? " The white ball went in too." : ""}${Object.keys(s.pos).length === 1 ? " The table is cleared!" : ""}`;
-  };
+  function drawBoard() {
+    const side = (t: Team) => {
+      const left = pv.left[t];
+      const g = pv.groups[t];
+      const group = g ? GROUP_WORDS[g] : "Open";
+      const count = left ? `${left.length} left` : "";
+      const pips = g ? ballsOf(g).map((id) => pip(id, !left?.includes(id))) : [];
+      if (g && left && left.length === 0) pips.push(pip(8, !pv.table.some((b) => b.id === 8)));
+      return h("div", { class: `tm-side team-${t}${pv.up === t && pv.phase === "play" ? " up" : ""}` }, h("span", { class: `tm-tag team-${t}` }, teamName(t)), h("span", { class: "pl-group" }, [group, count].filter(Boolean).join(" · ")), h("span", { class: "pl-pips" }, ...pips));
+    };
+    board.replaceChildren(side("red"), side("blue"));
+    board.hidden = pv.phase !== "play" && pv.phase !== "over";
+  }
   function drawStatus() {
     const t = pv.turn;
+    const lo = pv.lastOutcome;
     let text = message;
     if (!text) {
-      if (reveal && busy()) text = performance.now() < reveal.settled ? `${nameOf(reveal.shot.kicker)} ${reveal.shot.kicker === o.me ? "shoot" : "shoots"}…` : resultLine(reveal.shot);
+      if (reveal && busy()) text = performance.now() < reveal.settled ? `${nameOf(reveal.shot.kicker)} ${reveal.shot.kicker === o.me ? "shoot" : "shoots"}…` : "";
       else if (pv.phase === "lobby" || pv.phase === "none") text = "Pick a team, then start.";
       else if (pv.phase === "over") text = pv.abandoned ? "Called off: a team has nobody playing." : `${teamName(pv.winner!)} wins the match.`;
-      else if (myTurn()) text = aim ? "Pull further to hit harder, then Shoot!" : "Your shot: drag back from the white ball to aim.";
-      else if (t) text = pv.mine ? `${nameOf(t.kicker)} ${t.kicker === o.me ? "shoot" : "shoots"}…` : `Watching: ${nameOf(t.kicker)} shoots…`;
+      else if (myTurn()) text = placing ? "You have the white ball in hand. Move it, then place it." : angle === null ? "Your shot. Point at the table to aim." : "Your shot. Hold the slider and let go to shoot.";
+      else if (t) text = `${nameOf(t.kicker)} ${t.kicker === o.me ? "shoot" : "shoots"}…`;
     }
     if (status.textContent !== text) status.textContent = text;
+    const settledNow = !reveal || !busy() || performance.now() >= reveal.settled;
+    const named = settledNow && lo && pv.phase !== "lobby" ? lo.note : "";
+    if (why.textContent !== named) why.textContent = named;
     const mine = myTurn();
-    controls.hidden = !mine;
-    go.disabled = !aim;
-    fill.style.width = `${aim?.pw ?? 0}%`;
-    meter.setAttribute("aria-valuenow", String(aim?.pw ?? 0));
-    meter.setAttribute("aria-valuetext", aim ? `Power ${aim.pw}, pointing ${Math.round(aim.ang / 10)} degrees` : "Not aimed");
     stop.hidden = !(pv.phase === "play" && pv.mine);
     keys.hidden = !mine;
+    place.hidden = !(mine && placing);
+    slider.classList.toggle("off", !mine || placing);
+    slider.setAttribute("aria-disabled", String(!mine || placing));
   }
   function draw() {
     const mode = pv.phase === "play" || (pv.phase === "over" && busy()) ? "play" : pv.phase === "over" ? "over" : "lobby";
     lobbyCard.el.hidden = mode !== "lobby";
     stage.hidden = mode !== "play";
     overCard.el.hidden = mode !== "over";
+    why.hidden = mode === "lobby";
     el.dataset.mode = mode;
-    drawBoard(board, { phase: pv.phase, standing: pv.standing, up: pv.up }, POOL, { hit: "potted", miss: "no pot", none: "no shots yet" });
+    drawBoard();
     if (mode === "lobby") lobbyCard.update({ view: view!, teams: state.teams, rosters: pv.teams, mine: pv.mine, phase: pv.phase, available, watching: (m) => m.timer.phase === "break" && m.activity === "pool", nameOf });
-    if (mode === "over") overCard.update({ teams: pv.teams, standing: pv.standing, winner: pv.winner, abandoned: pv.abandoned, nameOf });
+    if (mode === "over") overCard.update({ teams: pv.teams, standing: { rounds: [] } as unknown as Standing, winner: pv.winner, abandoned: pv.abandoned, nameOf });
     if (mode === "play") (fit(), paint(), canvas.setAttribute("aria-label", tableWords(pv.table)));
     drawStatus();
     const mineNow = myTurn();
@@ -312,12 +443,10 @@ export function poolScreen(o: { me: string; actions: PoolActions }): PoolScreen 
     const roll0 = calm() ? 0 : Math.min(total, TUNING.revealMs);
     const ms = calm() ? 700 : roll0 + 500;
     const t0 = performance.now();
-    // The result is said once the balls have stopped, not before.
     reveal = { shot, rolled, from: t0, until: t0 + ms, settled: t0 + roll0, heard: 0, last: {} };
     actions.hear("cue", shot.kicker);
     if (calm()) {
-      // No motion: jump to where the balls ended, with one sound for the result.
-      actions.hear(pointsOf(shot) ? "pot" : "click", shot.kicker);
+      actions.hear(pottedOf(shot).some((id) => id !== 0) ? "pot" : "click", shot.kicker);
       draw();
     } else {
       draw();
@@ -352,7 +481,6 @@ export function poolScreen(o: { me: string; actions: PoolActions }): PoolScreen 
     available = a;
     pv = poolView(s, o.me);
     const shots = shotsOf(s);
-    // The first look is history; a later shot is played out.
     if (shown === undefined) shown = shots.length;
     else if (shots.length > shown) {
       shown = shots.length;
@@ -368,9 +496,14 @@ export function poolScreen(o: { me: string; actions: PoolActions }): PoolScreen 
     if (k !== turnKey) {
       turnKey = k;
       sentKey = "";
-      aim = null;
+      angle = null;
+      placed = null;
       message = "";
+      cancelRun();
     }
+    if (!pv.myShot || !pv.inHand) placing = false;
+    else if (!placed) (placing = true), (placed = { ...(cueOf(pv.table) ?? TUNING.cue) });
+    if (!myTurn()) cancelRun();
     draw();
   }
 
@@ -379,6 +512,8 @@ export function poolScreen(o: { me: string; actions: PoolActions }): PoolScreen 
     update,
     close() {
       cancelAnimationFrame(raf);
+      cancelAnimationFrame(sliderRaf);
+      window.removeEventListener("blur", cancelRun);
       ro.disconnect();
     },
   };
