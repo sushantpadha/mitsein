@@ -411,6 +411,8 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
       if (m && !scene.busy(me.uid) && (v === "mug" ? m.mug.sips : m.bottle.sips)) ctx.drink(v);
     },
     onUse: (id) => things.use(id),
+    onRitual: () => void client.invokeCourt(roomId).catch((e) => console.warn("Ritual failed:", e)),
+    ritualAudio: sounds.ritualAudio,
     onDecor: (place) => things.place(place),
     onLantern: (uid) => withGarden((g) => g.lantern(uid, scene.el.querySelector<HTMLElement>(`[data-lantern="${uid}"]`)!)),
     // A bubble points at something in the scene just left. A tap not yet sent was meant for it too.

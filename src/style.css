@@ -803,6 +803,7 @@ html.page-hidden .wx-cloud { animation: none; }
 
 /* The Collection's tome (22x24): it bobs over a faint rune circle, with sparks drifting up. A new find brightens all three. Only transform and opacity move. */
 .tome { position: absolute; width: 22px; height: 24px; }
+.scene[data-theme="court"] .tome { touch-action: manipulation; user-select: none; }
 .tome > i, .tome-book { position: absolute; display: block; }
 .tome svg { display: block; }
 .tome-glow { left: -4px; top: -2px; width: 30px; height: 26px; background: radial-gradient(closest-side, #9d7bff, transparent); opacity: 0.22; }
@@ -1137,3 +1138,4 @@ html.page-hidden .wx-cloud { animation: none; }
 .send-menu .muted { margin: 2px 0; }
 /* That one is about me, not them; the Send tab has it. */
 .send-menu [data-serve="self"] { display: none; }
+.scene.battleworld[data-view="room"] > .light { opacity: 0.06; }

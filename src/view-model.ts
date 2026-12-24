@@ -112,6 +112,7 @@ export interface RoomView {
   /** A held Lighting phase (`?edit`); unset, each viewer's own clock decides. */
   light?: LightPhase;
   theme: RoomTheme;
+  ritual?: RawRoom["meta"]["ritual"];
   /** The Room's shared Jam link, if a Member set one. */
   jamLink?: string;
   joinKey: string;
@@ -305,7 +306,7 @@ export function roomView(state: RoomState, me: string, now: number): RoomView {
   const [biggest] = Object.entries(room.found ?? {})
     .flatMap(([kind, f]) => (f.size ? [{ kind, size: f.size, by: f.sizeBy!, at: f.at }] : []))
     .sort((a, b) => b.size - a.size || a.at - b.at);
-  return { ...date, decorations: room.decorations ?? {}, merchant: merchantOn(roomId, day, tz, room.decorations), festivals: room.festivals ?? {}, festival: festivalOn(day, room.festivals), decor: shownDecor(room.decor), deskDecor: room.deskDecor ?? {}, found: room.found ?? {}, newFinds: newFinds(room.found, room.members[me]), biggest: biggest && { kind: biggest.kind, size: biggest.size, by: biggest.by }, name: room.meta.name, theme: room.meta.theme ?? "lofi", jamLink: room.meta.jamLink, joinKey: room.meta.joinKey, members, events, inbox, physical, invitations, football: room.football ?? FOOTBALL_HOME, tower: towerOf(room.tower), groupChat: room.chat?.group, lastRead: room.members[me]?.lastRead ?? {}, focusSpans: Object.fromEntries(members.map((m) => [m.uid, focusSpans(room.focusLog?.[m.uid], room.timers?.[m.uid], now)])), focusTotal: room.focusTotal ?? 0, radio: room.radio, plots, animals: animals.map((a) => ({ ...a, ...stands[a.id], ...raise(a, room.farm?.[a.id], sky), fetch: fetching(state.throws ?? [], roomId, a.id, now) })), farmPlay: room.farmPlay ?? {}, throws: counting(state.throws ?? []), pantry, letters: lettersView(state.letters, state.lettersRead, (u) => state.profiles[u]?.name ?? "Someone", now, clearedAt) };
+  return { ...date, decorations: room.decorations ?? {}, merchant: merchantOn(roomId, day, tz, room.decorations), festivals: room.festivals ?? {}, festival: festivalOn(day, room.festivals), decor: shownDecor(room.decor), deskDecor: room.deskDecor ?? {}, found: room.found ?? {}, newFinds: newFinds(room.found, room.members[me]), biggest: biggest && { kind: biggest.kind, size: biggest.size, by: biggest.by }, name: room.meta.name, theme: room.meta.theme ?? "lofi", ritual: room.meta.ritual, jamLink: room.meta.jamLink, joinKey: room.meta.joinKey, members, events, inbox, physical, invitations, football: room.football ?? FOOTBALL_HOME, tower: towerOf(room.tower), groupChat: room.chat?.group, lastRead: room.members[me]?.lastRead ?? {}, focusSpans: Object.fromEntries(members.map((m) => [m.uid, focusSpans(room.focusLog?.[m.uid], room.timers?.[m.uid], now)])), focusTotal: room.focusTotal ?? 0, radio: room.radio, plots, animals: animals.map((a) => ({ ...a, ...stands[a.id], ...raise(a, room.farm?.[a.id], sky), fetch: fetching(state.throws ?? [], roomId, a.id, now) })), farmPlay: room.farmPlay ?? {}, throws: counting(state.throws ?? []), pantry, letters: lettersView(state.letters, state.lettersRead, (u) => state.profiles[u]?.name ?? "Someone", now, clearedAt) };
 }
 
 /** A chat's messages, oldest first. */

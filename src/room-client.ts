@@ -72,7 +72,7 @@ export type RawEvent =
   | { type: "reaction"; from: string; to: string; kind: ReactionKind; at: number; replyTo: string };
 
 export interface RawRoom {
-  meta: { name: string; createdAt: number; joinKey: string; theme?: RoomTheme; jamLink?: string; /** The IANA zone the Room's dates are in. Any Member can change it. */ tz?: string };
+  meta: { name: string; createdAt: number; joinKey: string; theme?: RoomTheme; ritual?: Ritual; jamLink?: string; /** The IANA zone the Room's dates are in. Any Member can change it. */ tz?: string };
   desks: Record<string, string> | string[];
   members: Record<string, RawMember>;
   connections?: Record<string, Record<string, RawConnection>>;
@@ -167,7 +167,9 @@ export interface RawHop {
 
 /** Everything a Member's client streams about one Room. */
 /** The Room's backdrop: Lofi night (the default), the Punder Meowfflin office, Cold Christmas or Beach. */
-export type RoomTheme = "lofi" | "office" | "christmas" | "beach";
+export const RITUAL_WINDOW = 30_000;
+export type Ritual = { first: string; at: number; second?: string; started?: number };
+export type RoomTheme = "court" | "lofi" | "office" | "christmas" | "beach";
 
 export interface RoomState {
   /** Which Room; the client sets it, and the weather is seeded by it. */
@@ -397,7 +399,18 @@ export function roomClient(auth: SignedIn, raw: Store, zone: () => string | unde
     },
 
     async setTheme(roomId: string, theme: RoomTheme) {
-      await store.set(`rooms/${roomId}/meta/theme`, theme);
+      const path = `rooms/${roomId}/meta`;
+      await store.update({ [`${path}/theme`]: theme, ...(theme === "court" ? {} : { [`${path}/ritual`]: null }) });
+    },
+
+    async invokeCourt(roomId: string) {
+      const who = uid();
+      await store.transaction(`rooms/${roomId}/meta`, (meta: RawRoom["meta"] | null) => {
+        if (meta?.theme !== "court" || meta.ritual?.started != null) return;
+        const r = meta.ritual, at = now();
+        if (!r || at - r.at > RITUAL_WINDOW) return { ...meta, ritual: { first: who, at } };
+        if (r.first !== who && at >= r.at) return { ...meta, ritual: { ...r, second: who, started: at } };
+      });
     },
 
     /** Any Member can change the Room's time zone, to one this device knows. */

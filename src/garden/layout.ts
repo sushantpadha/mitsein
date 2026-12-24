@@ -59,8 +59,9 @@ export const BUNTING: Pt[] = [{ x: 46, y: 25 }, { x: 101, y: 25 }];
 export const FESTIVAL_SIDES: Pt[] = [{ x: 44, y: 142 }, { x: 93, y: 142 }];
 /** In the Room: the bunting's left end along the back wall, and what stands on each theme's window ledge (by its feet). */
 export const ROOM_BUNTING: Pt = { x: 37, y: 0 };
-export const LEDGES: Record<"lofi" | "office" | "christmas" | "beach", Pt[]> = {
+export const LEDGES: Record<"lofi" | "office" | "christmas" | "beach" | "court", Pt[]> = {
   lofi: [{ x: 61, y: 32 }, { x: 115, y: 32 }],
+  court: [{ x: 51, y: 32 }, { x: 125, y: 32 }],
   office: [{ x: 62, y: 33 }, { x: 114, y: 33 }],
   christmas: [{ x: 61, y: 32 }, { x: 115, y: 32 }],
   beach: [{ x: 60, y: 46 }, { x: 116, y: 46 }],

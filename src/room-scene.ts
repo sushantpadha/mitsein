@@ -1,3 +1,5 @@
+import { incursion } from "./incursion";
+import { court, gild, throne, visor } from "./iron-court";
 // Draws the Room from the view model: the Lofi-night backdrop, fixed
 // furniture, Desks with their props, chairs, Characters, Mugs, Water Bottles,
 // the Football and name tags, as absolutely positioned DOM in a 176x144
@@ -40,7 +42,7 @@ export { ROOM_H, ROOM_W };
 
 type Pt = { x: number; y: number };
 
-export function characterSprite(c: Character | undefined) {
+export function characterSprite(c: Character | undefined, mask?: "iron" | "gold") {
   const el = h("span", { class: "sprite character", style: { color: c?.tint ?? "#f2c48d" } });
   const base = c?.base && Object.hasOwn(bases, c.base) ? c.base : "cat";
   // One body group: the Base, blush and Accessories share every motion (see style.css `.body`).
@@ -65,9 +67,11 @@ export function characterSprite(c: Character | undefined) {
     if (item.at[0] || item.at[1]) (o as SVGElement).style.translate = `${item.at[0]}px ${item.at[1]}px`;
     body.append(o);
   };
-  for (const place of places) wear(c && accessoryArt(place, c[place], base));
+  if (mask) layer("visor", mask === "gold" ? gild(visor(base)) : visor(base));
+  else for (const place of places) wear(c && accessoryArt(place, c[place], base));
   // The same Accessories side-on, shown only on the giver's profile (see style.css).
-  for (const place of places) wear(c && sideAccessoryArt(place, c[place], base), "side-acc");
+  if (mask) layer("side-acc", mask === "gold" ? gild(visor(base, true)) : visor(base, true));
+  else for (const place of places) wear(c && sideAccessoryArt(place, c[place], base), "side-acc");
   // The giver's lips and paws reach over the receiver, so they go on top.
   layer("lips", profileArt.lips);
   layer("hug-paws", profileArt.hugPaws);
@@ -121,6 +125,8 @@ export interface SceneHandlers {
   /** Tapped my own Mug or Water Bottle: take a sip. */
   onDrink(vessel: Vessel | "dish"): void;
   /** Tapped a thing itself (a tap near one comes through the floor, see floor-tap.ts), or activated it from the keyboard. */
+  onRitual?(): void;
+  ritualAudio?(elapsed: number): () => void;
   onUse?(id: ThingId): void;
   /** A lantern in the Garden was pressed. */
   onLantern?(uid: string): void;
@@ -348,6 +354,7 @@ const plants = () => [
 ];
 /** Each theme's backdrop, its corner props included, so a theme change swaps them all. */
 const backdrops: Record<RoomTheme, () => HTMLElement[]> = {
+  court: () => [bg({ inset: "0" })],
   lofi: () => [...backdrop(), glow(), ...plants()],
   office: () => [...office(), ...plants()],
   christmas: () => [
@@ -483,7 +490,10 @@ export function createScene(handlers: SceneHandlers) {
   const radio = named(usable(stand(furniture.radio, RADIO.x, RADIO.y), "radio", "Radio", use("radio")), "radio");
   // The Collection's tome: it floats over a rune circle with a few sparks; a new find lights it (see update).
   const tomeFx = (art: string, cls: string) => h("i", { class: cls, "aria-hidden": "true" }, svg(art));
-  const book = named(usable(h("span", { class: "tome" }), "book", "Collection", use("book")), "book");
+  let ritual: ReturnType<typeof incursion> | undefined;
+  const openBook = use("book");
+  const tapBook = () => ritual ? ritual.tap() : openBook();
+  const book = named(usable(h("span", { class: "tome" }), "book", "Collection", tapBook), "book");
   book.append(
     h("i", { class: "tome-glow", "aria-hidden": "true" }),
     tomeFx(furniture.tomeRunes, "tome-runes"),
@@ -520,6 +530,7 @@ export function createScene(handlers: SceneHandlers) {
   const couch = named(usable(sprite(furniture.couch), "couch", "Couch", use("couch")), "couch");
   place(couch, COUCH.x, COUCH.y, COUCH.feet);
   let theme: RoomTheme = "lofi";
+  let golden = false;
   let bgEls = backdrops[theme]();
   el.append(
     ...bgEls,
@@ -1403,13 +1414,24 @@ export function createScene(handlers: SceneHandlers) {
       last = view;
       mine = view.members.find((m) => m.isMe)?.uid ?? "";
       el.setAttribute("aria-label", `${view.name} ${sceneNames[shown()]}`);
-      if (view.theme !== theme) {
+      const won = view.theme === "court" && view.ritual?.started != null && now - view.ritual.started >= 36000;
+      if (view.theme !== theme || golden !== won) {
+        if (theme !== view.theme) {
+          ritual?.dispose();
+          ritual = view.theme === "court" ? incursion(el, openBook, () => handlers.onRitual?.(), handlers.ritualAudio) : undefined;
+        }
+        golden = won;
         theme = view.theme;
         bgEls.forEach((b) => b.remove());
         bgEls = backdrops[theme]();
+        if (theme === "court") bgEls[0].append(svg(court(golden)));
+        couch.replaceChildren(svg(theme === "court" ? golden ? gild(throne) : throne : furniture.couch));
+        couch.setAttribute("aria-label", theme === "court" ? "Throne" : "Couch");
+        el.classList.toggle("battleworld", golden);
         el.prepend(...bgEls);
         el.dataset.theme = theme;
       }
+      ritual?.sync(view.ritual, now, golden);
       garden?.update(view);
       farm?.update(view);
       paintWeather(el, view);
@@ -1430,10 +1452,11 @@ export function createScene(handlers: SceneHandlers) {
           p.atDesk = atDesk;
           p.character.style.setProperty("--dir", mirror ? "-1" : "1");
         }
-        const spriteKey = JSON.stringify(m.character);
+        const mask = theme === "court" ? golden ? "gold" : "iron" : undefined;
+        const spriteKey = JSON.stringify([m.character, mask]);
         if (spriteKey !== p.spriteKey) {
           p.spriteKey = spriteKey;
-          const s = characterSprite(m.character);
+          const s = characterSprite(m.character, mask);
           p.sprite.replaceWith(s);
           p.sprite = s;
         }
@@ -1606,6 +1629,7 @@ export function createScene(handlers: SceneHandlers) {
     },
     /** Stops listening for the glow switch; the scene is going. */
     dispose() {
+      ritual?.dispose();
       stopGlow();
       copies.stop();
     },

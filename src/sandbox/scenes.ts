@@ -559,6 +559,7 @@ export const scenes: Scene[] = [
       await s.keepOnline();
     },
   },
+  { name: "iron-court", title: "Iron Court", people: ["alice", "cara"], build: ({ people, roomId }) => people.alice.client.setTheme(roomId, "court") },
   { name: "new-room", title: "A new Room, just you", people: ["alice"] },
   // The first-time welcome and walkthroughs (#89): the welcome as a newcomer gets it, a step of the basics, one feature.
   { name: "tour-welcome", title: "The welcome, for someone new", people: ["alice"], tour: true },

@@ -243,7 +243,60 @@ function joinRadio() {
   if (musicEl && radio?.at && isFinite(musicEl.duration)) musicEl.currentTime = ((now() - radio.at) / 1000) % musicEl.duration;
 }
 
+let inRitual = false;
+
+function ritualAudio(elapsed: number) {
+  const c = context();
+  if (!c) return () => {};
+  const start = performance.now() - elapsed;
+  const sources: AudioBufferSourceNode[] = [];
+  const musicGain = c.createGain(), effectGain = c.createGain();
+  const adjust = () => {
+    musicGain.gain.value = settings.groups.music && wanted !== false ? settings.volume * .72 : 0;
+    effectGain.gain.value = settings.groups.effects ? settings.volume : 0;
+  };
+  adjust();
+  listeners.add(adjust);
+  musicGain.connect(c.destination);
+  effectGain.connect(c.destination);
+  inRitual = true;
+  bed();
+  const abort = new AbortController();
+  async function playClip(name: string, gain: GainNode) {
+    if (!ctx) return;
+    const response = await fetch(file(name), { signal: abort.signal });
+    const buffer = await ctx.decodeAudioData(await response.arrayBuffer());
+    if (ctx.state === "suspended") await ctx.resume();
+    const offset = (performance.now() - start) / 1000;
+    if (abort.signal.aborted || offset >= buffer.duration) return;
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    source.connect(gain);
+    sources.push(source);
+    source.start(0, offset);
+  }
+  for (const [name, gain] of [["incursion", musicGain], ["incursion-fx", effectGain]] as const) {
+    void playClip(name, gain).catch(e => {
+      if (!abort.signal.aborted) console.warn("Incursion audio unavailable", e);
+    });
+  }
+  return () => {
+    if (abort.signal.aborted) return;
+    abort.abort();
+    listeners.delete(adjust);
+    sources.forEach(source => source.stop());
+    musicGain.disconnect();
+    effectGain.disconnect();
+    inRitual = false;
+    bed();
+  };
+}
+
 function bed() {
+  if (inRitual) {
+    musicEl?.pause();
+    return;
+  }
   if (musicPlays(settings, focusing, !!radio, wanted)) {
     musicEl ??= newMusic();
     const src = new URL(file(tracks[radio ? radio.track : track]), location.href).href;
@@ -271,6 +324,7 @@ function bed() {
 }
 
 export const sounds = {
+  ritualAudio,
   unlock,
   /** Tell the audio whether I am in a Focus; called every tick. */
   focus(on: boolean) {
