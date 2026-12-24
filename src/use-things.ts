@@ -31,6 +31,8 @@ export function thingUser(o: {
   decorate?(place?: string): void;
   /** The Pond, already fishing: to the line. */
   fish?(): void;
+  /** The Campfire, on a Break: walk there and open the pot. */
+  cook?(): void;
   /** A thing was used: a walk still waiting to be sent is off. */
   onuse(): void;
 }) {
@@ -63,6 +65,10 @@ export function thingUser(o: {
     // From outside I walk in first; the tracks are a tap on the radio once there.
     if (row.activity === "radio" && !outside) return o.radio();
     if (row.activity === "arcade") return o.arcade();
+    if (row.activity === "cook") {
+      if (me.activity !== "cook") void client.setBreakActivity(o.roomId, "cook").catch(warn);
+      return o.cook?.();
+    }
     if (row.activity !== me.activity) void client.setBreakActivity(o.roomId, row.activity!).catch(warn);
     else if (row.activity === "football") o.kick();
     else if (row.activity === "fish") o.fish?.();
@@ -83,7 +89,7 @@ export function thingUser(o: {
     o.offer(row, () => {
       // A timer started elsewhere meanwhile: just use it as things are now.
       if (o.view()?.members.find((m) => m.isMe)?.timer.phase !== "none") return use(row.id);
-      client.startBreak(o.roomId, row.activity).then(() => row.activity === "arcade" && o.arcade()).catch(warn);
+      client.startBreak(o.roomId, row.activity).then(() => (row.activity === "arcade" ? o.arcade() : row.activity === "cook" && o.cook?.())).catch(warn);
     });
   }
 

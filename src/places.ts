@@ -6,7 +6,7 @@ import {
   standSpot, TALL_PLANT_LEFT, TALL_PLANT_RIGHT, WATER_STATION, XMAS_TREE, type Box,
 } from "./desk-layout";
 import { spotFrom } from "./garden/fishing-client";
-import { FISHING_FACES, FISHING_SPOTS, gardenFloor } from "./garden/layout";
+import { CAMPFIRE_FACES, CAMPFIRE_SPOTS, FISHING_FACES, FISHING_SPOTS, gardenFloor } from "./garden/layout";
 import type { SceneId } from "./layout-registry";
 import { floor, nearest, type Floor } from "./paths";
 import type { RoomTheme } from "./room-client";
@@ -31,7 +31,7 @@ export const AWAY_AFTER = 5 * 60_000;
 export interface Where {
   scene: SceneId;
   at: Pt;
-  pose: "desk" | "couch" | "stand" | "play" | "fish";
+  pose: "desk" | "couch" | "stand" | "play" | "fish" | "cook";
   face: "left" | "right" | "front";
   /** Standing at its own Place rather than one of the usual spots. */
   placed: boolean;
@@ -80,14 +80,17 @@ function usual(m: MemberView, members: MemberView[], football: Pt, placed: Set<M
   const { atDesk, facing } = m.spot;
   const at = (at: Pt, pose: Where["pose"], face: Where["face"]): Where => ({ scene: "room", at, pose, face, placed: false });
   if (m.timer.phase !== "break" || m.activity === "desk") return at(atDesk, "desk", facing);
-  // Anglers stand round the Pond, out in the Garden: at the spot they chose, or the next if two chose one at once. One
-  // with no stored spot (their connection dropped) fills in after, so never moves one who has a spot.
-  if (m.activity === "fish") {
-    const anglers = members.filter((o) => o.timer.phase === "break" && o.activity === "fish" && !placed.has(o));
+  // Anglers stand round the Pond and cooks round the Campfire, out in the Garden: at the spot they chose, or the next if
+  // two chose one at once. One with no stored spot (their connection dropped) fills in after, so never moves one who has
+  // a spot.
+  if (m.activity === "fish" || m.activity === "cook") {
+    const [spots, faces] = m.activity === "fish" ? [FISHING_SPOTS, FISHING_FACES] : [CAMPFIRE_SPOTS, CAMPFIRE_FACES];
+    const stored = (o: MemberView) => (m.activity === "fish" ? o.fishing : o.cooking);
+    const there = members.filter((o) => o.timer.phase === "break" && o.activity === m.activity && !placed.has(o));
     const taken: number[] = [];
-    for (const o of [...anglers.filter((o) => o.fishing), ...anglers.filter((o) => !o.fishing)]) {
-      const i = spotFrom(o.fishing?.spot ?? 0, taken);
-      if (o === m) return { scene: "garden", at: FISHING_SPOTS[i], pose: "fish", face: FISHING_FACES[i], placed: false };
+    for (const o of [...there.filter((o) => stored(o)), ...there.filter((o) => !stored(o))]) {
+      const i = spotFrom(stored(o)?.spot ?? 0, taken, spots.length);
+      if (o === m) return { scene: "garden", at: spots[i], pose: m.activity, face: faces[i], placed: false };
       taken.push(i);
     }
   }

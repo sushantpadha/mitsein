@@ -3,8 +3,8 @@
 // the same item ("carrot" beside "crop"), which a test checks.
 import type { CropKind } from "./crops";
 
-/** A crop by kind, or any crop, any flower or any fish. */
-export type Want = CropKind | "crop" | "flower" | "fish";
+/** A crop by kind, or any crop, any flower, any fish or any cooked Dish. */
+export type Want = CropKind | "crop" | "flower" | "fish" | "dish";
 
 export const asks: Want[][] = [
   ["carrot", "carrot"],
@@ -27,4 +27,6 @@ export const asks: Want[][] = [
   ["grape", "grape"],
   ["snowdrop", "snowdrop"],
   ["leek", "tomato"],
+  ["dish"],
+  ["dish", "fish"],
 ];

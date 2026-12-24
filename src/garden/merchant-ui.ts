@@ -14,7 +14,8 @@ import type { Trade } from "./merchant-client";
 import { itemList } from "./ui";
 
 const slotNames: Record<Slot, string> = { wall: "for a wall", rug: "a rug", lamp: "a lamp", garden: "for the Garden", desk: "for a Desk" };
-const wantName = (w: Want) => cropOf(w)?.name ?? `any ${w}`;
+const noun = (w: Want) => cropOf(w)?.name ?? (w === "dish" ? "Dish" : w);
+const wantName = (w: Want) => (cropOf(w) ? noun(w) : `any ${noun(w)}`);
 const and = (list: string[]) => new Intl.ListFormat("en-GB").format(list);
 /** Each different want and how many of it. */
 const counted = (wants: Want[]) => [...new Set(wants)].map((want) => ({ want, n: wants.filter((w) => w === want).length }));
@@ -84,8 +85,8 @@ export function merchantShop(o: { roomId: string; view(): RoomView | null; name(
       return { want, n, cands, ids: chosen(kind, want, n, cands) };
     });
     const ids = rows.flatMap((r) => [...r.ids]);
-    const missing = rows.filter((r) => r.cands.length < r.n).map((r) => `${r.n - r.cands.length} more ${wantName(r.want)}`);
-    const short = rows.filter((r) => r.ids.size < r.n).map((r) => `${r.n - r.ids.size} more ${wantName(r.want)}`);
+    const missing = rows.filter((r) => r.cands.length < r.n).map((r) => `${r.n - r.cands.length} more ${noun(r.want)}`);
+    const short = rows.filter((r) => r.ids.size < r.n).map((r) => `${r.n - r.ids.size} more ${noun(r.want)}`);
     const ready = !missing.length && !short.length;
     const me = view.members.find((m) => m.isMe)?.uid;
     const given = ids.map((id) => view.pantry.find((x) => x.id === id)!).map((x) => `${itemOf(x.kind, x.size).name}${x.size === undefined ? "" : ` ${x.size} cm`} (${x.by === me ? "yours" : `${o.name(x.by)}'s`})`);
@@ -124,7 +125,7 @@ export function merchantShop(o: { roomId: string; view(): RoomView | null; name(
         for (const r of rows) {
           const set = new Set(r.ids);
           const list = itemList(r.cands, { view, name: o.name, pick: { max: r.n, chosen: set, swap: true, onChange: () => (picked.set(`${kind} ${r.want}`, set), draw()) } });
-          for (const b of list.querySelectorAll<HTMLElement>("[data-item]")) b.dataset.act = `${kind}-${b.dataset.item}`;
+          for (const b of list.querySelectorAll<HTMLElement>("button.item")) b.dataset.act = `${kind}-${b.dataset.act}`;
           parts.push(h("div", { class: "offer-choice", role: "group", "aria-label": `${wantName(r.want)} for the ${piece.name}, choose ${r.n}` }, list));
         }
     }

@@ -8,7 +8,7 @@ import { fits, gives, merchantOn, yearRound } from "../src/merchant";
 const tz = "Europe/London";
 /** A Wednesday. */
 const wed = "2026-03-04";
-const kinds: { kind: string; size?: number }[] = [...Object.keys(crops).map((kind) => ({ kind })), { kind: "pike", size: 80 }];
+const kinds: { kind: string; size?: number }[] = [...Object.keys(crops).map((kind) => ({ kind })), { kind: "pike", size: 80 }, { kind: "dish-garden-soup" }];
 /** Noon on `day`, when something was got. */
 const got = (day: string) => ({ at: Date.parse(`${day}T12:00:00Z`), by: "alice" });
 
@@ -23,11 +23,13 @@ describe("the Merchant's table", () => {
     }
   });
 
-  it("takes only what is asked: a fish is not a crop, nor is a cooked dish", () => {
+  it("takes only what is asked: a fish is not a crop, nor is a cooked Dish", () => {
     expect(fits(["carrot", "fish"], [{ kind: "pike", size: 3 }, { kind: "carrot" }])).toBe(true);
     for (const items of [[{ kind: "carrot" }], [{ kind: "carrot" }, { kind: "tomato" }], [{ kind: "carrot" }, { kind: "pike", size: 3 }, { kind: "leek" }]])
       expect(fits(["carrot", "fish"], items)).toBe(false);
-    expect(fits(["crop"], [{ kind: "dish-soup" }])).toBe(false);
+    expect(fits(["crop"], [{ kind: "dish-garden-soup" }])).toBe(false);
+    expect(fits(["dish"], [{ kind: "dish-garden-soup" }])).toBe(true);
+    expect(fits(["dish"], [{ kind: "carrot" }])).toBe(false);
     expect(fits(["flower"], [{ kind: "carrot" }])).toBe(false);
     expect(fits(["flower"], [{ kind: "tulip" }])).toBe(true);
   });

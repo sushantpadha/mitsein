@@ -360,7 +360,7 @@ interface Visit {
   newColor?: string;
 }
 
-type Pose = "desk" | "couch" | "stand" | "play" | "fish";
+type Pose = "desk" | "couch" | "stand" | "play" | "fish" | "cook";
 interface Parts {
   desk: HTMLElement;
   /** The "Working on" sign above the Desk; not inside `desk`, which mirrors. */
@@ -435,7 +435,7 @@ interface Parts {
   atDesk?: Pt;
   /** Sips last seen, to play a drink when someone else's level drops. */
   sips?: { mug: number; bottle: number };
-  /** An angler's rod and catch, drawn by the Garden. */
+  /** An angler's rod and catch, or a cook's spoon, drawn by the Garden. */
   rod: HTMLElement;
 }
 const fishingWords = { idle: "fishing", wait: "fishing, waiting for a bite", bite: "fishing, a bite", catch: "holding up a catch" };
@@ -1282,7 +1282,7 @@ export function createScene(handlers: SceneHandlers) {
         garden?.angler(p.rod, m);
         p.character.setAttribute(
           "aria-label",
-          `${m.name}${m.isMe ? " (you)" : ""}, ${presenceLabel(m, now)}${m.where.pose === "fish" ? `, ${fishingWords[m.fishing?.pose ?? "idle"]}` : ""}${m.isMe ? "" : selected === m.uid ? ", selected" : ", select"}`,
+          `${m.name}${m.isMe ? " (you)" : ""}, ${presenceLabel(m, now)}${m.where.pose === "fish" ? `, ${fishingWords[m.fishing?.pose ?? "idle"]}` : m.where.pose === "cook" ? ", cooking" : ""}${m.isMe ? "" : selected === m.uid ? ", selected" : ", select"}`,
         );
         if (!m.isMe) p.character.setAttribute("aria-pressed", String(selected === m.uid));
         p.tag.textContent = m.name;

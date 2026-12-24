@@ -441,6 +441,18 @@ export const furniture = {
     ".tt...tt...tt...tt.t",
     "t.......ttt.......t.",
   ], { t: "#a6cbdc" }),
+  /** The Garden's Campfire, unlit: a ring of stones round stacked logs. */
+  campfire: pix([
+    ".....oo..oo.....",
+    "....olLooLlo....",
+    "..oo.olLLlo.oo..",
+    ".osSo.oLLo.osSo.",
+    ".oSSoolLLLloosSo.",
+    "osSolLloolLloSSo",
+    "osSoooossooooSSo",
+    ".oosSoosSoosSoo.",
+    "...oooooooooo...",
+  ], { l: "#b07b4f", L: "#7c5236", s: "#c3bdb4", S: "#8b8690" }),
   /** The sign by the Pond, with a fish on it. */
   pondSign: pix([
     "oooooooooooo",

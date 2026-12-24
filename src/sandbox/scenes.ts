@@ -302,6 +302,38 @@ async function post(s: Stage, ago: number, item = false) {
   });
 }
 
+/** In the Pantry, oldest first: two carrots, a tomato, a sunflower and two fish, all seen in the Collection. */
+async function larder(s: Stage) {
+  const { roomId, people: { alice, bob } } = s;
+  const kinds = ["carrot", "carrot", "tomato", "sunflower"];
+  for (const [i, kind] of kinds.entries()) await (i % 2 ? bob : alice).client.plant(roomId, i, kind);
+  await logFocus(s, 600);
+  const made = await alice.store.get(`rooms/${roomId}/plots`);
+  for (let i = 0; i < kinds.length; i++) await alice.client.harvest(roomId, i, made[i].id);
+  await bob.client.keepFish(roomId, bob.client.newItemId(roomId), "minnow", 8);
+  await bob.client.keepFish(roomId, bob.client.newItemId(roomId), "perch", 31);
+  await bob.client.foundUpdate(roomId, "minnow", 8);
+  await bob.client.foundUpdate(roomId, "perch", 31);
+  await s.keepOnline();
+  await alice.client.seenFinds(roomId, ["carrot", "tomato", "sunflower", "minnow", "perch"]);
+}
+
+/** `alice` on a Break at the Campfire with a Pantry to cook from, after `build`. */
+function atCampfire(name: string, title: string, clicks: string[], build?: (s: Stage) => Promise<void>): Scene {
+  return {
+    name,
+    title,
+    people: ["alice", "bob"],
+    clicks: ['[data-thing="campfire"]', ...clicks],
+    async build(s) {
+      await larder(s);
+      await build?.(s);
+      await s.keepOnline();
+      await s.people.alice.client.startBreak(s.roomId, "cook");
+    },
+  };
+}
+
 /** `alice` on a Break doing `activity`, `bob` in Focus. */
 async function onBreak({ roomId, people: { alice, bob } }: Stage, activity: BreakActivity) {
   // The minigames start from the Arcade: the page picks one there, which opens its screen.
@@ -322,6 +354,7 @@ const breaks: Record<BreakActivity, { title: string; build?: Scene["build"]; cli
   stand: { title: "standing" },
   desk: { title: "sitting at the Desk" },
   fish: { title: "fishing at the Pond" },
+  cook: { title: "cooking at the Campfire" },
   radio: { title: "at the Radio", build: (s) => s.people.alice.client.setRadio(s.roomId, 1) },
   arcade: { title: "at the Arcade", clicks: ARCADE_GAME },
   tower: { title: "playing the Tower", clicks: [...ARCADE_GAME, ".arcade-game:nth-of-type(1)"] },
@@ -614,6 +647,36 @@ export const scenes: Scene[] = [
     clicks: [".fishing-panel"],
     fire: { kind: "carp", size: 54 },
   },
+  // The picks: a carrot and the tomato.
+  atCampfire("cooking-choosing", "At the Campfire, picking what goes in (detached modal)", [".cook-pick ul:nth-of-type(1) li:first-child button", ".cook-pick ul:nth-of-type(5) li:first-child button"]),
+  {
+    name: "cooking-two",
+    title: "Two people cooking at the Campfire",
+    people: ["alice", "bob"],
+    async build({ roomId, people: { alice, bob } }) {
+      await alice.client.startBreak(roomId, "cook");
+      await bob.client.startBreak(roomId, "cook");
+    },
+  },
+  atCampfire("cooking-dish", "A Dish just cooked, for the first time (detached modal)", [
+    ".cook-pick ul:nth-of-type(1) li:first-child button",
+    ".cook-pick ul:nth-of-type(5) li:first-child button",
+    '[data-act="cook"]',
+    ".cook-result",
+  ]),
+  atCampfire("cooking-known", "Recipes found, one picked from the list (detached modal)", ['[data-act="recipe-dish-garden-soup"]', ".recipes"], async ({ roomId, people: { alice, bob } }) => {
+    // Cooked with spares of their own, so the larder is still there.
+    for (const kinds of [["carrot", "tomato"], ["tomato", "sunflower"], ["minnow", "perch"]]) {
+      const ids: string[] = [];
+      for (const kind of kinds) {
+        const id = bob.client.newItemId(roomId);
+        await bob.store.set(`rooms/${roomId}/pantry/${id}`, { kind, by: bob.uid, at: bob.client.now(), ...(kind === "minnow" || kind === "perch" ? { size: 9 } : {}) });
+        ids.push(id);
+      }
+      await bob.client.cook(roomId, ids);
+    }
+    await alice.client.seenFinds(roomId, ["dish-garden-soup", "dish-tomato-salad", "dish-skewers"]);
+  }),
   {
     name: "apart",
     title: "Bob in the Garden, you in the Room (try &as=bob)",

@@ -42,6 +42,8 @@ export const SIGN_SPOT: Pt = { x: 160, y: 100 };
 export const CAMPFIRE: Pt = { x: 136, y: 122 };
 /** Sitting round the fire: left, right, behind and in front. */
 export const CAMPFIRE_SPOTS: Pt[] = [{ x: 112, y: 106 }, { x: 144, y: 106 }, { x: 128, y: 99 }, { x: 128, y: 122 }];
+/** Which way a cook at each spot faces. */
+export const CAMPFIRE_FACES: ("left" | "right" | "front")[] = ["right", "left", "front", "front"];
 export const MAILBOX: Pt = { x: 42, y: 50 };
 export const MAILBOX_SPOT: Pt = { x: 46, y: 36 };
 /** The Pantry's crate, against the house wall left of the Door, and where a Character stands to open it. */

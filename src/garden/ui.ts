@@ -4,6 +4,7 @@ import { client } from "../client";
 import { produce, stages } from "../content/crop-art";
 import { crops, cropOf, seedsIn } from "../content/crops";
 import { itemOf } from "../content/items";
+import { isDish } from "../content/recipes";
 import { h, svg } from "../dom";
 import type { Popup, Popups } from "../popup";
 import type { Thing } from "../things";
@@ -53,7 +54,7 @@ export function itemList(
     const mine = items.filter((x) => `${x.kind} ${x.size === undefined}` === key);
     list.append(h("h3", {}, `${name} ×${mine.length}`));
     const rows = h("ul", {});
-    const row = (item: PantryItem, count = 1) => [pic(art), h("span", {}, h("b", {}, count > 1 ? `${name} ×${count},` : name), item.size === undefined ? ` grown by ${o.name(item.by)}, ${when(item.at, o.view)}` : `, ${item.size} cm, caught by ${o.name(item.by)}, ${when(item.at, o.view)}`)];
+    const row = (item: PantryItem, count = 1) => [pic(art), h("span", {}, h("b", {}, count > 1 ? `${name} ×${count},` : name), item.size === undefined ? ` ${isDish(item.kind) ? "cooked" : "grown"} by ${o.name(item.by)}, ${when(item.at, o.view)}` : `, ${item.size} cm, caught by ${o.name(item.by)}, ${when(item.at, o.view)}`)];
     const pick = o.pick;
     if (!pick) {
       // Alike items, one grower's on one day, share a row.
@@ -65,7 +66,7 @@ export function itemList(
       for (const same of alike.values()) rows.append(h("li", {}, ...row(same[0], same.length)));
     } else
       for (const item of mine) {
-        const b = h("button", { type: "button", class: "btn small item", "data-item": item.id, "aria-pressed": String(pick.chosen.has(item.id)) }, ...row(item));
+        const b = h("button", { type: "button", class: "btn small item", "aria-pressed": String(pick.chosen.has(item.id)), "data-act": item.id }, ...row(item));
         b.addEventListener("click", () => {
           if (!pick.chosen.delete(item.id)) {
             // With `swap`, choosing past the limit lets the first choice go.

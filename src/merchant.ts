@@ -4,6 +4,7 @@ import { addDays, dayOf, hash, seasonOf, weekday, weekKey, type Season, type Wee
 import { cropOf, seedsIn } from "./content/crops";
 import { merchantKinds } from "./content/decorations";
 import { asks, type Want } from "./content/offers";
+import { isDish } from "./content/recipes";
 
 export const VISIT_DAYS: Weekday[] = ["wed", "thu"];
 export const OFFERS = 3;
@@ -26,9 +27,10 @@ export interface MerchantView {
 }
 
 type Item = { kind: string; size?: number };
-/** Whether `item` is what `want` asks for. A fish has a size; a crop never does; other things are neither. */
+/** Whether `item` is what `want` asks for. A fish has a size; a crop or a Dish never does. */
 export function gives(want: Want, { kind, size }: Item): boolean {
   if (want === "fish" || size !== undefined) return want === "fish" && size !== undefined;
+  if (want === "dish") return isDish(kind);
   const crop = cropOf(kind);
   return !!crop && (want === "crop" || (want === "flower" ? !!crop.flower : want === kind));
 }
