@@ -83,7 +83,7 @@ document.getElementById("app")!.replaceChildren(
     h("h1", {}, "How Mitsein grew"),
     h("p", {}, "Mitsein began as one small Room where friends could work side by side. Here is how it has changed since, one release at a time. Open the lists in each chapter for the details."),
   ),
-  h("nav", { class: "cl-nav", "aria-label": "Releases" }, ...releases.map((r) => h("a", { class: "btn small", href: `#${r.version}` }, r.version))),
+  h("nav", { class: "cl-nav", "aria-label": "Releases" }, h("a", { class: "btn small", href: "./#/home" }, "Home page"), h("a", { class: "btn small", href: "./#/" }, "My Rooms"), ...releases.map((r) => h("a", { class: "btn small", href: `#${r.version}` }, r.version))),
   h("main", { class: "cl-line" }, ...releases.map(chapter)),
   h("footer", { class: "cl-end" }, h("p", {}, "Merry Christmas! 🎄"), h("p", {}, "That's the story so far. Come on in, and bring up to three friends."), h("a", { class: "btn primary", href: "./" }, "Open Mitsein")),
 );

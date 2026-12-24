@@ -10,6 +10,7 @@ The story of the Room so far, in one place.
 
 ### Added
 
+- Links between **My Rooms**, the home page and **How Mitsein grew**.
 - **How Mitsein grew**, a page that tells the story in pictures, one release at a time. The link is at the bottom of the signed-out home page.
 
 ## [v0.3.0] - 2026-12-25

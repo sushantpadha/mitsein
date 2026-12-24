@@ -1,5 +1,6 @@
 // UI shell: hash routes for the landing page, the join flow and the Room.
 //   #/          landing: sign in, my Rooms, create a Room
+//   #/home      the home page, signed in or not
 //   #/j/<key>   join a Room by share link
 //   #/r/<id>    a Room
 import "./style.css";
@@ -68,13 +69,14 @@ async function startSignIn() {
   route();
 }
 
+function showHome() {
+  const home = homePage(me ? { label: "Go to my Rooms", go: () => go("#/") } : { label: "Sign in with Google", go: () => void startSignIn() });
+  show(home.el);
+  closeHome = home.stop;
+}
+
 function signInPage(message?: string) {
-  if (!message) {
-    const home = homePage(() => void startSignIn());
-    show(home.el);
-    closeHome = home.stop;
-    return;
-  }
+  if (!message) return showHome();
   show(
     card(
       h("p", {}, message),
@@ -114,6 +116,7 @@ async function landing() {
       ),
       shareOut,
       h("button", { class: "btn quiet", onclick: doSignOut }, "Sign out"),
+      h("nav", { class: "row", "aria-label": "Elsewhere" }, h("a", { class: "btn small", href: "#/home" }, "Home page"), h("a", { class: "btn small", href: "changelog.html" }, "How Mitsein grew")),
     ),
   );
   await showRooms();
@@ -151,6 +154,7 @@ function room(roomId: string) {
 
 async function route() {
   const [, kind, arg] = location.hash.match(/^#\/(j|r)\/([^/?]+)/) ?? [];
+  if (location.hash === "#/home") return showHome();
   if (!me) return signInPage(kind === "j" ? "Sign in to join this Room." : undefined);
   if (kind === "j") return join(arg);
   if (kind === "r") return room(arg);

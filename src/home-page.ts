@@ -1,4 +1,4 @@
-// The signed-out home page: the Room with two friends at their Desks, and a short list of what you can do here.
+// The home page: the Room with two friends at their Desks, and a short list of what you can do here.
 import { h } from "./dom";
 import { demoRoom } from "./demo-room";
 
@@ -13,7 +13,7 @@ const FEATURES = [
   "Choose where you all meet: a cozy night in, a beach, a rooftop at sunset, even a castle.",
 ];
 
-export function homePage(start: () => void) {
+export function homePage(cta: { label: string; go: () => void }) {
   const demo = demoRoom();
   const el = h(
     "main",
@@ -30,7 +30,7 @@ export function homePage(start: () => void) {
     h(
       "div",
       { class: "home-end" },
-      h("button", { class: "btn primary home-cta", onclick: start }, "Sign in with Google"),
+      h("button", { class: "btn primary home-cta", onclick: cta.go }, cta.label),
       h("p", { class: "muted" }, "Come on in. It's free, and you can install it on your phone too."),
       h("a", { class: "home-story", href: "changelog.html" }, "See how Mitsein grew"),
     ),
