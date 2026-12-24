@@ -6,12 +6,16 @@
 .fl-pitch { display: block; width: 100%; height: 100%; image-rendering: pixelated; touch-action: none; cursor: crosshair; background: #2a2338; }
 .fl-goal { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; color: #fff; text-shadow: 2px 2px 0 #16120f, -2px 2px 0 #16120f, 2px -2px 0 #16120f, -2px -2px 0 #16120f; letter-spacing: 0.1em; animation: fl-pop 0.5s steps(4) both; }
 .fl-goal[hidden] { display: none; }
-.fl-meter { position: relative; width: min(100%, 320px); height: 22px; overflow: hidden; background: var(--offline); border: var(--px) solid var(--frame); box-sizing: border-box; display: grid; place-items: center; }
+.fl-bar { gap: 4px; padding: 6px 8px; }
+.fl-row { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; justify-content: center; width: 100%; }
+.fl-row > * { margin: 0; }
+.fl-meter { position: relative; flex: 0 1 220px; min-width: 140px; height: 22px; overflow: hidden; background: #5c4354; border: var(--px) solid var(--frame); box-sizing: border-box; display: grid; place-items: center; }
 .fl-fill { position: absolute; inset: 0; background: linear-gradient(90deg, #ffe08a, #e8812e 60%, #e0453c); transform: scaleX(0); transform-origin: left center; }
+.fl-meter.off { visibility: hidden; }
 .fl-meter-label { position: relative; color: #fff; text-shadow: 1px 1px 0 #2e222f; }
-.fl-why { margin: 0; text-align: center; color: var(--ink-soft); min-height: 1.2em; }
-.fl-why:empty { display: none; }
 .fl-keys { margin: 0; color: var(--ink-soft); text-align: center; }
 @media (pointer: coarse) { .fl-keys { display: none; } }
+/* On a phone the status can run to two lines and the meter wraps under it: the bar keeps its height so the pitch never changes scale. */
+@media (max-width: 640px) { .fl-bar .tm-status { min-height: 2.6em; display: grid; align-items: center; } }
 @keyframes fl-pop { from { transform: scale(0.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .fl-goal { animation: none; } }

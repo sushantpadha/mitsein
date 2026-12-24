@@ -4,8 +4,8 @@
 //
 // Layout spec. Size: the drawing is 284 by 172 (the 240 by 136 pitch, a 22 by 18 px margin of stands, goals and nets),
 // shown at the largest crisp scale that fits, upright (172 by 284) on a tall screen so it fills a phone.
-// Placement: the board on top (Red, the flick count, Blue), the pitch in the middle, the bar under it with the status,
-// the strength meter and the keys. Labels: "Red 2 – 1 Blue", "Flick 12", "Alice flicks…", "Your flick. Pick one of your
+// Placement: the board on top (Red, the flick count, Blue) the pitch in the middle, and a two-line
+// bar under it: the status (also what just happened) beside the strength meter, then the keys and End. Labels: "Red 2 – 1 Blue", "Flick 12", "Alice flicks…", "Your flick. Pick one of your
 // players, then pull back and let go.", and "Goal!" over the pitch.
 import { h } from "../dom";
 import type { SoundId } from "../sound-policy";
@@ -92,7 +92,6 @@ export function flickScreen(o: { me: string; actions: FlickActions }): FlickScre
     actions: { join: (team) => void actions.join(team), start: () => void actions.start() },
   });
   const overCard = teamOver({ actions: { again: () => void actions.again(), back: () => actions.back() } });
-  const why = h("p", { class: "fl-why", "aria-live": "polite" });
   const canvas = h("canvas", { class: "fl-pitch", width: String(W), height: String(H), "aria-label": "Football pitch", role: "img" });
   const ctx = canvas.getContext("2d")!;
   const goalBanner = h("div", { class: "fl-goal", "aria-hidden": "true", hidden: true }, "Goal!");
@@ -102,8 +101,9 @@ export function flickScreen(o: { me: string; actions: FlickActions }): FlickScre
   const fit = () => {
     const w = stage.clientWidth, hgt = stage.clientHeight;
     if (!w || !hgt) return;
-    const flat = Math.min(w / W, hgt / H);
-    const tall = Math.min(w / H, hgt / W);
+    // A pixel of slack, so a stage a hair short of a whole scale doesn't drop the pitch a whole step (the margin is only stands).
+    const flat = Math.min((w + 1) / W, (hgt + 1) / H);
+    const tall = Math.min((w + 1) / H, (hgt + 1) / W);
     upright = tall > flat;
     const dpr = window.devicePixelRatio || 1;
     const k = Math.max(0.5, Math.floor(Math.max(flat, tall) * dpr) / dpr);
@@ -120,7 +120,7 @@ export function flickScreen(o: { me: string; actions: FlickActions }): FlickScre
   const meter = h("div", { class: "fl-meter", role: "meter", "aria-label": "Strength", "aria-valuemin": "0", "aria-valuemax": "100" }, meterFill, h("span", { class: "fl-meter-label" }, "Strength"));
   const stop = endButton(() => void actions.end());
   const keys = h("p", { class: "fl-keys" }, "Keys: 1 2 3 pick a player, ◀ ▶ turn, ▲ ▼ strength, Enter flicks.");
-  const bar = h("div", { class: "tm-bar frame" }, status, why, meter, keys, stop);
+  const bar = h("div", { class: "tm-bar frame fl-bar" }, h("div", { class: "fl-row" }, status, meter), h("div", { class: "fl-row" }, keys, stop));
   const el = h("div", { class: "flick tm-root", role: "group", "aria-label": "Football", tabindex: -1, onkeydown: key }, board, h("div", { class: "tm-main" }, lobbyCard.el, stage, overCard.el), bar);
 
   const name = (uid: string) => view?.members.find((m) => m.uid === uid)?.name ?? "Someone";
@@ -159,7 +159,7 @@ export function flickScreen(o: { me: string; actions: FlickActions }): FlickScre
           // The stands: a dark bank with a few heads in team scarves.
           const gx = Math.floor(px / 3), gy = Math.floor(py / 3);
           const head = hash(gx, gy);
-          col = px % 3 < 2 && py % 3 < 2 && head < 0.55 ? CROWD[Math.floor(hash(gy, gx) * CROWD.length)] : v > 7 && (px + py) % 6 < 3 ? "#2a2338" : "#352c46";
+          col = px % 3 < 2 && py % 3 < 2 && head < 0.4 ? CROWD[Math.floor(hash(gy, gx) * CROWD.length)] : v > 7 && (px + py) % 6 < 3 ? "#2a2338" : "#352c46";
         }
         c.fillStyle = col;
         c.fillRect(px, py, 1, 1);
@@ -263,13 +263,14 @@ export function flickScreen(o: { me: string; actions: FlickActions }): FlickScre
       if (picked) lc.fillRect(Math.round(cx + Math.cos(a) * (r + 1)), Math.round(cy + Math.sin(a) * (r + 1)), 1, 1);
     }
   }
-  /** The number a player wears, drawn above it while it can be picked. */
+  /** The number a player wears, drawn above it while it can be picked. It is drawn on the screen's canvas, so it stays upright on a tall screen. */
   function digit(b: Body) {
     const g = DIGITS[numberOf(b.id)];
-    const x0 = Math.round(MX + b.x) - 1, y0 = Math.round(MY + b.y) - TUNING.player.r - 9;
+    const cx = upright ? MY + b.y : MX + b.x, cy = upright ? W - (MX + b.x) : MY + b.y;
+    const x0 = Math.round(cx) - 1, y0 = Math.round(cy) - TUNING.player.r - 9;
     for (const [ox, oy, col] of [[1, 1, INK], [-1, 1, INK], [1, -1, INK], [-1, -1, INK], [0, 0, "#fff"]] as const) {
-      lc.fillStyle = col;
-      g.forEach((row, ry) => [...row].forEach((ch, rx) => ch === "#" && lc.fillRect(x0 + rx + ox, y0 + ry + oy, 1, 1)));
+      ctx.fillStyle = col;
+      g.forEach((row, ry) => [...row].forEach((ch, rx) => ch === "#" && ctx.fillRect(x0 + rx + ox, y0 + ry + oy, 1, 1)));
     }
   }
   /** The pull-back and the direction line. The direction line is a short, fixed length, and says nothing about where it lands. */
@@ -336,17 +337,13 @@ export function flickScreen(o: { me: string; actions: FlickActions }): FlickScre
     const players = bodies.filter((b) => b.id !== BALL).sort((a, b) => a.y - b.y);
     for (const b of players) drawPlayer(b);
     for (const b of bodies.filter((x) => x.id === BALL)) drawBall(b);
-    if (canPick) {
-      for (const b of bodies.filter((x) => mineIds.includes(x.id))) {
-        ring(b, b.id === sel);
-        digit(b);
-      }
-    }
+    if (canPick) for (const b of bodies.filter((x) => mineIds.includes(x.id))) ring(b, b.id === sel);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     if (upright) ctx.setTransform(0, -1, 1, 0, 0, W);
     ctx.drawImage(land, 0, 0);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
+    if (canPick) for (const b of bodies.filter((x) => mineIds.includes(x.id))) digit(b);
   }
 
   // --- What I can do now.
@@ -496,16 +493,14 @@ export function flickScreen(o: { me: string; actions: FlickActions }): FlickScre
       else if (fv.phase === "lobby" || fv.phase === "none") text = "Pick a team, then start.";
       else if (fv.phase === "over") text = fv.abandoned ? (fv.capped ? `Called off after ${TUNING.maxFlicks} flicks.` : "Called off: a team has nobody playing.") : `${teamName(fv.winner!)} wins the match.`;
       else if (myTurn()) text = sel === null ? "Your flick. Pick one of your players, then pull back and let go." : aim ? `Strength ${aim.pw}. Let go to flick.` : "Pull back from the player, then let go.";
+      else if (lo?.note) text = lo.note;
       else if (t) text = `${nameOf(t.kicker)} ${t.kicker === o.me ? "flick" : "flicks"}…`;
     }
     if (status.textContent !== text) status.textContent = text;
-    const settledNow = !reveal || !busy() || performance.now() >= reveal.settled;
-    const named = settledNow && lo && fv.phase !== "lobby" ? lo.note : "";
-    if (why.textContent !== named) why.textContent = named;
     const mineNow = myTurn();
     stop.hidden = !(fv.phase === "play" && fv.mine);
     keys.hidden = !mineNow;
-    meter.hidden = !(mineNow && aim);
+    meter.classList.toggle("off", !(mineNow && aim));
     if (aim) {
       meterFill.style.transform = `scaleX(${aim.pw / 100})`;
       meter.setAttribute("aria-valuenow", String(aim.pw));
@@ -518,7 +513,6 @@ export function flickScreen(o: { me: string; actions: FlickActions }): FlickScre
     lobbyCard.el.hidden = mode !== "lobby";
     stage.hidden = mode !== "play";
     overCard.el.hidden = mode !== "over";
-    why.hidden = mode === "lobby";
     el.dataset.mode = mode;
     drawBoard();
     if (mode === "lobby") lobbyCard.update({ view: view!, teams: state.teams, rosters: fv.teams, mine: fv.mine, phase: fv.phase, available, watching: (m) => m.timer.phase === "break" && m.activity === "flick", nameOf });
