@@ -17,7 +17,7 @@ if (import.meta.env.DEV)
 
 export const STEP = 1000 / 60;
 /** The net's width, the milliseconds to tap in once something bites, how fast the fish is, and how many taps may miss. */
-export const MODES = { normal: { net: 0.3, window: 4000, speed: 1, tries: 3 }, easy: { net: 0.42, window: 8000, speed: 0.6, tries: 5 } };
+export const MODES = { normal: { net: 0.27, window: 4000, speed: 1.15, tries: 3 }, easy: { net: 0.42, window: 8000, speed: 0.6, tries: 5 } };
 /** The middle of the net, as a share of it: a tap there is perfect and pulls twice. */
 export const PERFECT = 0.36;
 /** How far outside the net still counts, for a thumb a moment late. */
