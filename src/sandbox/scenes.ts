@@ -541,6 +541,10 @@ async function sendsToAlice({ roomId, people: { alice, bob } }: Stage) {
 }
 
 export const scenes: Scene[] = [
+  // The masked-tyrant prototypes (regent-prototype.ts), which draw themselves from the scene's name.
+  { name: "proto-eclipse", title: "Prototype: the Eclipse Observatory", people: ["alice", "bob", "cara", "dev"] },
+  { name: "proto-moth", title: "Prototype: the Moth Archive", people: ["alice", "bob", "cara", "dev"] },
+  { name: "proto-stormglass", title: "Prototype: the Stormglass Court", people: ["alice", "bob", "cara", "dev"] },
   outside("lofi", "spring", "rain", "Spring rain, Lofi night", "weather-rain"),
   outside("christmas", "winter", "snow", "Snow, Cold Christmas", "weather-snow"),
   outside("office", "autumn", "wind", "Autumn wind, the office", "weather-wind"),

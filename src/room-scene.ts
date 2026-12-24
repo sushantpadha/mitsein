@@ -33,6 +33,7 @@ import type { SceneId } from "./layout-registry";
 import { roomFloor, type Where } from "./places";
 import { allThings, canUse, type ThingId } from "./things";
 import { crossings, sceneNames, wayOut } from "./ways";
+import { proto, protoBackdrops, protoOutfit, protoProps } from "./regent-prototype";
 import { BOTTLE_FULL, MUG_FULL, type Character, type RoomTheme, type Vessel } from "./room-client";
 import type { EventView, MemberView, RoomView } from "./view-model";
 
@@ -65,7 +66,9 @@ export function characterSprite(c: Character | undefined) {
     if (item.at[0] || item.at[1]) (o as SVGElement).style.translate = `${item.at[0]}px ${item.at[1]}px`;
     body.append(o);
   };
-  for (const place of places) wear(c && accessoryArt(place, c[place], base));
+  const regent = import.meta.env.DEV ? proto() : undefined;
+  if (import.meta.env.DEV && regent) for (const item of protoOutfit(regent, base)) wear(item);
+  else for (const place of places) wear(c && accessoryArt(place, c[place], base));
   // The same Accessories side-on, shown only on the giver's profile (see style.css).
   for (const place of places) wear(c && sideAccessoryArt(place, c[place], base), "side-acc");
   // The giver's lips and paws reach over the receiver, so they go on top.
@@ -358,6 +361,14 @@ const backdrops: Record<RoomTheme, () => HTMLElement[]> = {
   beach: () => [...beach(), ...plants()],
 };
 
+/** The theme's backdrop, or a dev prototype's (regent-prototype.ts). */
+const backdropOf = (theme: RoomTheme) => {
+  const p = import.meta.env.DEV ? proto() : undefined;
+  if (!import.meta.env.DEV || !p) return backdrops[theme]();
+  const [left, right] = protoProps[p];
+  return [...protoBackdrops[p](), named(stand(left.svg, TALL_PLANT_LEFT.x, TALL_PLANT_LEFT.y), left.name), named(stand(right.svg, TALL_PLANT_RIGHT.x, TALL_PLANT_RIGHT.y), right.name)];
+};
+
 /** One stop at the Refill Machine or Water Station (see visit). */
 interface Visit {
   uid: string;
@@ -520,7 +531,7 @@ export function createScene(handlers: SceneHandlers) {
   const couch = named(usable(sprite(furniture.couch), "couch", "Couch", use("couch")), "couch");
   place(couch, COUCH.x, COUCH.y, COUCH.feet);
   let theme: RoomTheme = "lofi";
-  let bgEls = backdrops[theme]();
+  let bgEls = backdropOf(theme);
   el.append(
     ...bgEls,
     named(usable(stand(furniture.refillMachine, REFILL_MACHINE.x, REFILL_MACHINE.y), "refill", "Refill my Mug", use("refill")), "refill machine"),
@@ -1406,7 +1417,7 @@ export function createScene(handlers: SceneHandlers) {
       if (view.theme !== theme) {
         theme = view.theme;
         bgEls.forEach((b) => b.remove());
-        bgEls = backdrops[theme]();
+        bgEls = backdropOf(theme);
         el.prepend(...bgEls);
         el.dataset.theme = theme;
       }
