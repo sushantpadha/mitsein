@@ -17,6 +17,7 @@ import { actionKinds, BOTTLE_FULL, physicalKinds, type Character, type Vessel } 
 import { serveControls } from "./serve-ui";
 import { groups, soundIds, soundLabels, type SoundGroup } from "./sound-policy";
 import { easyCatch, setEasyCatch } from "./garden/easy";
+import { glowOn, setGlow } from "./things-look";
 import { sounds } from "./sounds";
 import { atArcade } from "./timers";
 import type { SceneId } from "./layout-registry";
@@ -218,12 +219,19 @@ function roomSettings(ctx: RoomContext): Panel {
   };
 }
 
-/** Easy catch, saved on this device. */
-function fishingSection(): Panel {
-  const box = h("input", { type: "checkbox", checked: easyCatch(), onchange: () => setEasyCatch(box.checked) });
+/** Accessibility: Easy catch and the glow on what can be used. Both saved on this device. */
+function accessibilitySection(): Panel {
+  const easy = h("input", { type: "checkbox", checked: easyCatch(), onchange: () => setEasyCatch(easy.checked) });
+  const glow = h("input", { type: "checkbox", checked: glowOn(), onchange: () => setGlow(glow.checked) });
   return {
-    el: section("Fishing", h("label", { class: "check" }, box, " Easy catch"), h("p", { class: "muted" }, "A wider net, slower fish and more time, for the same fish. Saved on this device.")),
-    update: () => void (box.checked = easyCatch()),
+    el: section(
+      "Accessibility",
+      h("label", { class: "check" }, glow, " Highlight things you can use"),
+      h("p", { class: "muted" }, "What you can use right now glows, with a slow pulse (steady if your device asks for less motion). Saved on this device."),
+      h("label", { class: "check" }, easy, " Easy catch"),
+      h("p", { class: "muted" }, "A wider net, slower fish and more time, for the same fish. Saved on this device."),
+    ),
+    update: () => void ((easy.checked = easyCatch()), (glow.checked = glowOn())),
   };
 }
 
@@ -455,7 +463,7 @@ export function actionsPanel(ctx: RoomContext): Panel {
 }
 
 export function mePanel(ctx: RoomContext): Panel {
-  return stack(characterEditor(), soundsSection(), fishingSection(), appearanceSection(), roomSettings(ctx), birthdayPanel(ctx), account(ctx));
+  return stack(characterEditor(), soundsSection(), accessibilitySection(), appearanceSection(), roomSettings(ctx), birthdayPanel(ctx), account(ctx));
 }
 
 

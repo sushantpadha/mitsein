@@ -4,6 +4,7 @@ import type { User } from "firebase/auth";
 import { useClient } from "../client";
 import { clock } from "../clock";
 import { h } from "../dom";
+import { setGlow } from "../things-look";
 import { openRoom } from "../room-screen";
 import { pageChecks } from "./checks";
 import { openScene, SANDBOX_MARKER, scenes, type Name, type Scene, type Stage } from "./scenes";
@@ -62,6 +63,7 @@ async function show(root: HTMLElement, scene: Scene, as: string | null) {
   let close: () => Promise<void>;
   async function open() {
     const person = stage.people[who];
+    setGlow(!!scene.glow);
     useClient(person.client);
     root.replaceChildren();
     // Opening the Room connects, which forgets my Place; the scene's is put back below.

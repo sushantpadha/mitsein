@@ -44,6 +44,8 @@ export interface Scene {
   build?(stage: Stage): Promise<void>;
   /** CSS selectors the page clicks in turn once the Room shows, to open something. */
   clicks?: string[];
+  /** The "Highlight things you can use" switch is on. */
+  glow?: true;
   /** A game at the Pond forced after the clicks, as `?edit` does. */
   fire?: ForcedFish;
 }
@@ -505,6 +507,19 @@ export const scenes: Scene[] = [
   outside("office", "autumn", "wind", "Autumn wind, the office", "weather-wind"),
   outside("beach", "summer", "cloudy", "A cloudy summer day on the Beach", "weather-cloudy"),
   outside("beach", "winter", "snow", "A snowy day on the Beach", "weather-frost"),
+  // "Highlight things you can use" on: the Room with no timer, the Office in a Focus, the Garden in snow, the Farm at night.
+  { name: "glow-room", title: "The glow on, in the Room with no timer", people: ["alice"], glow: true },
+  { ...outside("office", "spring", "clear", "The glow on, in the Office in a Focus: only what a Focus allows", "glow-office"), glow: true },
+  { ...garden("winter", "snow", "The glow on, in the Garden under snow"), name: "glow-garden", glow: true },
+  {
+    ...farm("glow-farm", "The glow on, at the Farm at night"),
+    glow: true,
+    async build(s) {
+      await farm("x", "").build!(s);
+      s.clock.set(Date.parse(`${dayWith(s.roomId, "spring", "clear")}T22:00:00`));
+      await s.keepOnline();
+    },
+  },
   { name: "new-room", title: "A new Room, just you", people: ["alice"] },
   {
     name: "working",

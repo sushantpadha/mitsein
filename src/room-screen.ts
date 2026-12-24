@@ -953,6 +953,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
   return () => {
     closed = true;
     calls.stop();
+    scene.dispose();
     garden?.dispose();
     cooking?.dispose();
     collection?.dispose();

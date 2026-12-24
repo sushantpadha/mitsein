@@ -198,7 +198,20 @@ h1, h2 { font-size: var(--fs); margin: 0.6em 0; }
 }
 .scene svg { display: block; }
 /* The vivid look (things-look.ts): what can be used, a touch brighter. The filter sits on the svg alone, which holds no positioned children, so nothing stacks differently. */
-.scene.vivid :is([data-thing]:not(.plot, .desk-top), .desk-art, .festival-use, .animal-gift) svg:not(.animal-paw svg, .animal-fx svg) { filter: saturate(1.2) brightness(1.06); }
+.scene.vivid :is([data-thing]:not(.plot, .desk-top), .desk-art, .festival-use, .animal-gift) svg:not(.animal-paw svg, .animal-fx svg, .glow-copy) { filter: saturate(1.2) brightness(1.06); }
+/* "Highlight things you can use" (things-look.ts, glow-copy.ts): what can be used now is `.lit`. Its art gets a copy of its svg behind it (`.glow-copy`)
+   with a static drop-shadow in the warm colours; only the copy's opacity pulses, so the compositor does it and no filter or shadow is animated.
+   The copy takes no taps and no room (absolute, at the svg's own place). A thing with no svg of its own (Plots, the Pond) gets a soft shape instead. */
+.glow-copy { display: none; }
+.scene.glow .glow-copy { display: block; position: absolute; z-index: -1; pointer-events: none; filter: drop-shadow(0 0 1px #fff6c0) drop-shadow(0 0 2px #ffb300) drop-shadow(0 0 4px #ffc933); animation: glow-pulse 2.4s ease-in-out infinite alternate; }
+.scene.glow .glow-copy * { pointer-events: none; }
+.scene.glow .lit[data-glow="copy"] { isolation: isolate; }
+.scene.glow .lit:not([data-glow="copy"])::after { content: ""; position: absolute; inset: -2px; border-radius: 3px; pointer-events: none; box-shadow: 0 0 0 1px #fff6c0, 0 0 0 2px #d98e00, 0 0 5px 3px #ffc933; opacity: 0.9; animation: glow-pulse 2.4s ease-in-out infinite alternate; }
+.scene.glow .pond-thing.lit::after { inset: -4px; border-radius: 50%; }
+/* The bobbing radio's copy bobs with it. */
+.scene.glow [data-name="radio"].playing > .glow-copy { animation: radio-bob 0.6s steps(2) infinite, glow-pulse 2.4s ease-in-out infinite alternate; }
+@keyframes glow-pulse { from { opacity: 0.6; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .scene.glow .glow-copy, .scene.glow [data-name="radio"].playing > .glow-copy, .scene.glow .lit::after { animation: none; } }
 /* One scene shows at a time: what is in the other one is gone, for screen readers and the keyboard too. */
 .scene[data-view="garden"] > :not([data-in="garden"], [data-in="both"], .floor-mark),
 .scene[data-view="farm"] > :not([data-in="farm"], [data-in="both"], .floor-mark),
