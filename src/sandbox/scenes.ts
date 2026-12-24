@@ -890,13 +890,13 @@ export const scenes: Scene[] = [
     // The Inbox card isn't there to close: everything has been seen.
     clicks: ['[data-thing="book"]', ".popup-modal"],
   },
-  // The tome's secret, five quick taps, in each theme.
+  // The tome's secret, three quick taps, in each theme.
   ...(["lofi", "office", "christmas", "beach"] as const).map((theme): Scene => ({
     name: `party-${theme}`,
     title: `The tome's secret in ${theme}`,
     people: ["alice", "bob", "cara"],
     build: ({ roomId, people: { alice } }) => alice.client.setTheme(roomId, theme),
-    clicks: Array(5).fill('[data-thing="book"]'),
+    clicks: Array(3).fill('[data-thing="book"]'),
   })),
   // Alice walks up to a ripe Plot and harvests the first carrot, before her own eyes.
   plots("collection-find", "A first find, celebrated", ripe, ['[data-thing="plot-1"]', '[data-act="harvest"]', ".find-toast"]),

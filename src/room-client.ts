@@ -3,6 +3,7 @@ import { validBirthday } from "./birthdays";
 import { deviceZone, isZone } from "./calendar";
 import { EXISTS, increment, serverTimestamp, type Expect, type Store } from "./store";
 import { cleanWorkingOn } from "./working-on";
+import type { RawParty } from "./party-start";
 import { endingFocus, LOG_KEEP, type FocusLog } from "./together";
 import type { RawRadio } from "./radio";
 import { deriveTimer, timerChangedAt, type BreakActivity, type RawTimer } from "./timers";
@@ -80,8 +81,8 @@ export interface RawRoom {
   mugs?: Record<string, { level?: number; refilledAt: number; drink?: DrinkKind }>;
   bottles?: Record<string, { level?: number; refilledAt: number }>;
   /** The one Football: where it rests (Room px, its feet), who kicked it last and when. */
-  /** The last time someone set off the tome's secret (party.ts). */
-  party?: { by: string; at: number };
+  /** The tome's secret (party.ts, party-start.ts): each Member's latest triple tap, and the last show's marker. */
+  party?: RawParty;
   football?: { x: number; y: number; by: string; at: number; via?: { x: number; y: number }[] };
   /** The Tower: absent until its first pull, which reads as a fresh Tower. */
   tower?: RawTower;
@@ -531,8 +532,9 @@ export function roomClient(auth: SignedIn, raw: Store, zone: () => string | unde
       await store.set(`rooms/${roomId}/radio`, { track, by: uid(), at: serverTimestamp(), endsAt: timer.endsAt });
     },
 
-    /** Sets off the tome's secret for everyone in the Room; refused within 15 seconds of the last. */
-    startParty: (roomId: string): Promise<void> => store.set(`rooms/${roomId}/party`, { by: uid(), at: serverTimestamp() }),
+    /** My triple tap on the tome. `finishes`: it completes the group, so it also sets the marker that keeps the next show away (refused within 30 seconds of the last). */
+    tapParty: (roomId: string, finishes: boolean): Promise<void> =>
+      store.update(within(`rooms/${roomId}/party`, { [`taps/${uid()}`]: serverTimestamp(), ...(finishes ? { by: uid(), at: serverTimestamp() } : {}) })),
 
     async kickFootball(roomId: string, x: number, y: number, via: { x: number; y: number }[] = []): Promise<void> {
       const me = uid();

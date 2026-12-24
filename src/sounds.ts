@@ -102,23 +102,60 @@ export const recipes: Record<SoundId, Recipe> = {
   farmCalls: { tones: [{ f: [560, 440], at: 0, dur: 0.06, type: "triangle", gain: 0.2 }, { f: [200, 170], at: 0.12, dur: 0.2, type: "triangle", gain: 0.25 }] },
   find: { tones: [note(784, 0, 0.09, "triangle", 0.3), note(1175, 0.09, 0.09, "triangle", 0.3), note(1568, 0.18, 0.09, "triangle", 0.3), note(2093, 0.27, 0.3, "sine", 0.25)] },
   revive: { tones: [note(392, 0, 0.1, "triangle"), note(523, 0.09, 0.1, "triangle"), note(659, 0.18, 0.1, "triangle"), note(784, 0.27, 0.25, "triangle")] },
-  // The tome's secret, as long as each show. A mellow four-chord loop with a soft beat.
+  // The tome's secret, as long as each show (22 to 28 s). Each keeps its first bars as they were and goes on in the same style.
+  // A mellow four-chord loop with a soft beat; then a bridge while the beams sweep, and a second verse with a tune over it.
   partyLofi: {
     tones: often(4, (i) => [[220, 262, 330, 392], [294, 349, 440, 523], [196, 247, 294, 349], [262, 330, 392, 494]][i].map((f) => note(f, 1.2 + i * 2.4, 2.2, "triangle", 0.1))).flat()
-      .concat(often(16, (i): Tone => ({ f: [110, 50], at: 1.2 + i * 0.6, dur: 0.12, gain: 0.3 }))),
-    noise: often(16, (i) => ({ at: 1.5 + i * 0.6, dur: 0.05, f: [5000], gain: 0.12 })),
+      .concat(often(16, (i): Tone => ({ f: [110, 50], at: 1.2 + i * 0.6, dur: 0.12, gain: 0.3 })))
+      .concat(
+        // The bridge (10.8 to 15.6), the second verse (to 22.8) and its last chord ringing out.
+        often(2, (i) => [[175, 220, 262, 330], [165, 208, 247, 294]][i].map((f) => note(f, 10.8 + i * 2.4, 2.4, "triangle", 0.1))).flat(),
+        often(3, (i) => [[294, 349, 440, 523], [196, 247, 294, 349], [262, 330, 392, 494]][i].map((f) => note(f, 15.6 + i * 2.4, i === 2 ? 3.6 : 2.4, "triangle", 0.1))).flat(),
+        often(20, (i): Tone => ({ f: [110, 50], at: 10.8 + i * 0.6, dur: 0.12, gain: 0.3 })),
+        tune([[659, 1], [587, 0.5], [523, 0.5], [587, 1], [0, 1], [523, 1], [494, 1], [440, 2]], 0.6, "sine", 0.13, 10.8),
+        tune([[880, 1], [784, 0.5], [659, 0.5], [784, 1], [659, 1], [587, 1], [523, 1], [587, 1], [659, 2], [523, 2]], 0.6, "sine", 0.13, 15.6),
+        [note(1047, 22.8, 1.0, "sine", 0.1)],
+      ),
+    noise: [...often(16, (i): Noise => ({ at: 1.5 + i * 0.6, dur: 0.05, f: [5000], gain: 0.12 })), ...often(20, (i): Noise => ({ at: 11.1 + i * 0.6, dur: 0.05, f: [5000], gain: 0.12 }))],
   },
-  // The fire drill's two-tone alarm, then a satisfied little tune.
-  partyOffice: { tones: [...often(8, (i) => note(i % 2 ? 620 : 830, 1.6 + i * 0.5, 0.42, "square", 0.09)), ...tune([[392, 1], [330, 1], [262, 2]], 0.3, "triangle", 0.25, 8)] },
-  // Jingle Bells.
+  // The fire drill's two-tone alarm, then a satisfied little tune. After it, a march as they come back, a sting when he notices,
+  // a nervous climb while he looks along them and shouts, a wail for the last line, the door, and a jingle.
+  partyOffice: {
+    tones: [
+      ...often(8, (i) => note(i % 2 ? 620 : 830, 1.6 + i * 0.5, 0.42, "square", 0.09)),
+      ...tune([[392, 1], [330, 1], [262, 2]], 0.3, "triangle", 0.25, 8),
+      ...often(10, (i) => note([196, 196, 233, 196, 175][i % 5], 10.4 + i * 0.5, 0.3, "square", 0.07)),
+      ...often(4, (i) => ({ f: [330, 520] as [number, number], at: 11.8 + i, dur: 0.2, type: "triangle" as const, gain: 0.14 })),
+      note(196, 11.9, 0.3, "sawtooth", 0.18),
+      note(147, 12.25, 0.6, "sawtooth", 0.18),
+      ...often(16, (i) => note(i % 2 ? 554 : 523, 12.7 + i * 0.22, 0.2, "triangle", 0.1)),
+      ...often(14, (i) => note(220 + i * 22, 16.4 + i * 0.45, 0.4, "square", 0.07)),
+      { f: [880, 330], at: 23.7, dur: 1.2, type: "sawtooth", gain: 0.2 },
+      ...tune([[392, 1], [330, 1], [262, 2]], 0.3, "triangle", 0.25, 26.2),
+    ],
+    noise: [{ at: 25.55, dur: 0.18, f: [250, 120], gain: 0.9 }],
+  },
+  // Jingle Bells; then "Dashing through the snow", and the chorus again with a harmony, ending on its last line.
   partyChristmas: {
-    tones: tune([[659, 1], [659, 1], [659, 2], [659, 1], [659, 1], [659, 2], [659, 1], [784, 1], [523, 1.5], [587, 0.5], [659, 4], [698, 1], [698, 1], [698, 1.5], [698, 0.5], [698, 1], [659, 1], [659, 1], [659, 0.5], [659, 0.5], [784, 1], [784, 1], [698, 1], [587, 1], [523, 4]], 0.28, "triangle", 0.3, 0.6),
-    noise: often(16, (i) => ({ at: 0.6 + i * 0.56, dur: 0.05, f: [7000], gain: 0.15 })),
+    tones: [
+      ...tune([[659, 1], [659, 1], [659, 2], [659, 1], [659, 1], [659, 2], [659, 1], [784, 1], [523, 1.5], [587, 0.5], [659, 4], [698, 1], [698, 1], [698, 1.5], [698, 0.5], [698, 1], [659, 1], [659, 1], [659, 0.5], [659, 0.5], [784, 1], [784, 1], [698, 1], [587, 1], [523, 4]], 0.28, "triangle", 0.3, 0.6),
+      ...tune([[392, 1], [330, 0.5], [294, 0.5], [262, 0.5], [392, 1.5], [392, 0.5], [392, 0.5], [330, 0.5], [294, 0.5], [262, 1], [220, 1], [220, 1], [349, 0.5], [330, 0.5], [294, 0.5], [247, 1.5], [392, 0.5], [392, 0.5], [392, 0.5], [349, 0.5], [294, 0.5], [330, 0.5], [262, 1]], 0.28, "sine", 0.3, 9.9),
+      ...tune([[659, 1], [659, 1], [659, 2], [659, 1], [659, 1], [659, 2], [659, 1], [784, 1], [523, 1.5], [587, 0.5], [659, 4], [784, 1], [784, 1], [698, 1], [587, 1], [523, 4]], 0.28, "triangle", 0.3, 14.6).slice(0, 11),
+      ...tune([[659, 1], [659, 1], [659, 2], [659, 1], [659, 1], [659, 2], [659, 1], [784, 1], [523, 1.5], [587, 0.5], [659, 4]], 0.28, "sine", 0.16, 14.6).map((n) => ({ ...n, f: [Math.round(n.f[0] * 1.26)] as [number] })),
+      ...tune([[784, 1], [784, 1], [698, 1], [587, 1], [523, 4]], 0.28, "triangle", 0.3, 19.1),
+    ],
+    noise: often(36, (i) => ({ at: 0.6 + i * 0.56, dur: 0.05, f: [7000], gain: 0.15 })),
   },
-  // The wave in, a steel drum's few bars, the wave out.
+  // The wave in, a steel drum's few bars, then the same in a new key, a bridge while the sea draws back and the big wave comes, and a last verse; the wave out and a slow ending.
   partyBeach: {
-    tones: tune([[523, 1], [659, 1], [784, 1], [659, 0.5], [880, 1.5], [784, 1], [0, 1], [698, 1], [587, 1], [659, 1], [523, 0.5], [784, 1.5], [523, 2]], 0.3, "triangle", 0.28, 3),
-    noise: [{ at: 0.3, dur: 2.8, f: [500, 1800], gain: 0.5 }, { at: 8.4, dur: 2.4, f: [1500, 400], gain: 0.4 }],
+    tones: [
+      ...tune([[523, 1], [659, 1], [784, 1], [659, 0.5], [880, 1.5], [784, 1], [0, 1], [698, 1], [587, 1], [659, 1], [523, 0.5], [784, 1.5], [523, 2]], 0.3, "triangle", 0.28, 3),
+      ...tune([[698, 1], [880, 1], [1047, 1], [880, 0.5], [1175, 1.5], [1047, 1], [0, 1], [932, 1], [784, 1], [880, 1], [698, 0.5], [1047, 1.5], [698, 2]], 0.3, "triangle", 0.26, 7.5),
+      ...tune([[440, 2], [523, 1], [587, 1], [659, 2], [587, 1], [523, 1], [494, 2], [440, 2]], 0.3, "sine", 0.24, 12.2),
+      ...tune([[523, 1], [659, 1], [784, 1], [659, 0.5], [880, 1.5], [784, 1], [0, 1], [698, 1], [587, 1], [659, 1], [523, 0.5], [784, 1.5], [523, 2]], 0.3, "triangle", 0.28, 16.2),
+      ...tune([[523, 2], [392, 2], [330, 2], [262, 4]], 0.3, "sine", 0.2, 20.6),
+    ],
+    noise: [{ at: 0.3, dur: 2.8, f: [500, 1800], gain: 0.5 }, { at: 12.4, dur: 2.2, f: [1500, 400], gain: 0.4 }, { at: 14.4, dur: 3.2, f: [400, 2200], gain: 0.55 }, { at: 20, dur: 2.5, f: [1500, 400], gain: 0.4 }, ...often(18, (i): Noise => ({ at: 3.3 + i * 0.9, dur: 0.04, f: [6500], gain: 0.07 }))],
   },
 };
 
