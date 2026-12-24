@@ -3,7 +3,7 @@ import { biting, fish, type FishKind } from "../src/content/fish";
 import { fishArt } from "../src/content/fish-art";
 import { cropOf } from "../src/content/crops";
 import { seasons, weatherWeights } from "../src/content/weather";
-import { cast, MISS_COST, modeOf, MODES, overNet, step, STEP, tuning, type Game } from "../src/garden/fishing";
+import { cast, MISS_COST, modeOf, MODES, NET_SLIDE, overNet, step, STEP, tuning, type Game } from "../src/garden/fishing";
 import type { LightPhase } from "../src/lighting";
 
 const phases: LightPhase[] = ["dawn", "day", "dusk", "night"];
@@ -85,7 +85,8 @@ describe("Fishing", () => {
         taps++;
         expect(g.time).toBeCloseTo(Math.max(0, was.time - STEP - MISS_COST));
       }
-      if (g.net !== was.net) expect(overNet(g)).toBe(false);
+      // A jump, not its slow slide.
+      if (Math.abs(g.net - was.net) > 0.01) expect(overNet(g)).toBe(false);
     }
     expect([g.phase, g.time]).toEqual(["missed", 0]);
     expect(taps).toBeGreaterThan(3);
@@ -125,6 +126,21 @@ describe("Fishing", () => {
     expect(overNet({ ...g, high: 1 })).toBe(overNet({ ...g, high: -1 }));
   });
 
+  it("slides the net slowly at one pace, turning at the ends", () => {
+    let g: Game = { ...cast(9, water, false), phase: "reel", time: 1e6, net: 0.3, slide: -1 };
+    const at: number[] = [], turns: number[] = [];
+    for (let i = 0; i < 60 * 40; i++) {
+      const was = g;
+      g = step(g, false, STEP);
+      expect(Math.abs(g.net - was.net)).toBeLessThanOrEqual((NET_SLIDE * STEP) / 1000 + 1e-9);
+      if (g.slide !== was.slide) turns.push(g.slide);
+      at.push(g.net);
+    }
+    expect(turns.slice(0, 2)).toEqual([1, -1]);
+    expect(Math.min(...at)).toBeCloseTo(0.05);
+    expect(Math.max(...at) + MODES.normal.net).toBeCloseTo(0.95);
+  });
+
   it("is easier on Easy catch, for the same fish", () => {
     // Half a second behind.
     expect(rate(() => slow(30), true)).toBeGreaterThan(rate(() => slow(30)) + 0.1);
@@ -138,11 +154,11 @@ describe("Fishing", () => {
     const at = (frame: number) => {
       let g = cast(5, water, false);
       // The button down for the second half of every 400 ms, after the bite.
-      for (let ms = 0; ms < 20_000; ms += frame) g = step(g, ms % 400 >= 200, frame);
+      for (let ms = 0; ms < 20_000; ms += frame) g = step(g, Math.round(ms) % 400 >= 200, frame);
       return [g.phase, g.kind, g.pulls, g.taps, +g.fish.toFixed(2)];
     };
     expect(at(50)).toEqual(at(100));
-    expect(at(STEP)[0]).toBe(at(50)[0]);
+    expect(at(STEP)).toEqual(at(50));
   });
 
   it("has at least two fish for every season, weather and time of day", () => {

@@ -617,13 +617,14 @@ function bannerRows() {
  * Working motions at the Desk (C1): one paw overlay shared by every Base (b is the Base colour), as a 2-frame
  * loop, plus prop frames. Drawn for the left-hand Desk; a right-hand Desk's overlay is mirrored.
  */
-// A Dish on a Desk, by the portions left (1 to 3). The food takes the Dish's own colour.
+// A Dish on a Desk, by the portions left (1 to 3), seen a little from above. The food takes the Dish's own colour, with some greens.
+const greens = { g: "#5fae57", G: "#3f8a45" };
 export const plateArt = [
-  pix([".oo.......", "obbo......", "owwwwwwwwo", ".oooooooo."]),
-  pix([".oo.oo....", "obbobbo...", "owwwwwwwwo", ".oooooooo."]),
-  pix([".oo.oo.oo.", "obbobbobbo", "owwwwwwwwo", ".oooooooo."]),
+  pix(["..oooooo..", ".obbgGwwo.", "owbbGgwwwo", "owwgwwwwwo", ".owwwwwwo.", "..oooooo.."], greens),
+  pix(["..oooooo..", ".obbgGbbo.", "owbbGgbbwo", "owwgwwgwwo", ".owwwwwwo.", "..oooooo.."], greens),
+  pix(["..oooooo..", ".obbgGbbo.", "owbbGgbbwo", "owwgbbgwwo", ".owwbbwwo.", "..oooooo.."], greens),
 ];
-export const emptyPlate = pix(["..........", "..........", "owwwwwwwwo", ".oooooooo."]);
+export const emptyPlate = pix(["..oooooo..", ".owwwwwwo.", "owwwwwwwwo", "owwwwwwwwo", ".owwwwwwo.", "..oooooo.."]);
 export const motionArt = {
   spoon: pix([".obbo.", "obwbbo", "osssso", ".osso.", ".so...", "so...."], { s: "#dfe8f0" }),
   // Facing right, toward the Desk (mirrored on a right-hand Desk): one paw forward, then the other.

@@ -932,7 +932,7 @@ export function createScene(handlers: SceneHandlers) {
       const spoon = h("span", { class: "spoon", style: { color: foodColor(kind) } });
       spoon.append(svg(motionArt.spoon));
       p.held.append(plate(kind, bites), plate(kind, bites - 1), spoon);
-      const left = px - 5, top = atDesk.y + 11, onIt = parseFloat(p.dish.el.style.left);
+      const left = px - 5, top = atDesk.y + 9, onIt = parseFloat(p.dish.el.style.left);
       place(p.held, left, top, z);
       // From its place on the Desk and back (see plate-lift); a second bite in a row starts over.
       for (const el of [p.held, p.paws]) {

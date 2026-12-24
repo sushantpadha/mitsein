@@ -17,7 +17,9 @@ if (import.meta.env.DEV)
 
 export const STEP = 1000 / 60;
 /** The net's width, the milliseconds to tap in once something bites, how fast the fish is and how much each pull adds to that, and the milliseconds to land it in. */
-export const MODES = { normal: { net: 0.27, window: 4000, speed: 1.15, pull: 0.15, time: 12_000 }, easy: { net: 0.42, window: 8000, speed: 0.6, pull: 0.075, time: 28_000 } };
+export const MODES = { normal: { net: 0.21, window: 4000, speed: 1.15, pull: 0.15, time: 12_000 }, easy: { net: 0.34, window: 8000, speed: 0.6, pull: 0.075, time: 28_000 } };
+/** How fast the net slides, in bars a second. It turns at the ends. */
+export const NET_SLIDE = 0.04;
 /** What a tap that misses takes off that time. */
 export const MISS_COST = 3000;
 /** The middle of the net, as a share of it: a tap there is perfect and pulls twice. */
@@ -50,8 +52,9 @@ export interface Game {
   high: number;
   rise: number;
   drift: number;
-  /** The net's left edge. */
+  /** The net's left edge, and which way it slides. */
   net: number;
+  slide: 1 | -1;
   /** Pulls so far and needed, and milliseconds left to land it. */
   pulls: number;
   need: number;
@@ -82,7 +85,7 @@ function roll(g: { seed: number }) {
 
 /** Casts into `water`; `kind` forces what bites (`?edit`). */
 export function cast(seed: number, water: Water, easy: boolean, kind?: FishKind): Game {
-  const g: Game = { phase: "wait", kind: "minnow", size: 0, easy, seed: seed >>> 0, left: 0, fish: EDGE, dir: 1, high: 0, rise: 0, drift: 0, net: 0.5, pulls: 0, need: PULLS, time: 0, taps: 0, settle: 0, spare: 0, held: false };
+  const g: Game = { phase: "wait", kind: "minnow", size: 0, easy, seed: seed >>> 0, left: 0, fish: EDGE, dir: 1, high: 0, rise: 0, drift: 0, net: 0.5, slide: 1, pulls: 0, need: PULLS, time: 0, taps: 0, settle: 0, spare: 0, held: false };
   const can = biting(water);
   let n = roll(g) * can.reduce((sum, k) => sum + fish[k].weight, 0);
   g.kind = fishOf(kind ?? "") ? kind! : (can.find((k) => (n -= fish[k].weight) < 0) ?? "minnow");
@@ -98,6 +101,7 @@ export function cast(seed: number, water: Water, easy: boolean, kind?: FishKind)
 /** Puts the net somewhere the fish isn't, so there is always a moment to see it coming. */
 function moveNet(g: Game) {
   const w = modeOf(g).net, room = 1 - 2 * EDGE - w, clear = w / 2 + 0.16;
+  g.slide = roll(g) < 0.5 ? -1 : 1;
   for (let i = 0; i < 8; i++) {
     g.net = EDGE + room * roll(g);
     if (Math.abs(g.net + w / 2 - g.fish) >= clear) return;
@@ -119,6 +123,9 @@ function tick(g: Game, held: boolean) {
     g.fish += g.dir * speed * s;
     if (g.fish <= EDGE) ((g.fish = EDGE), (g.dir = 1));
     if (g.fish >= 1 - EDGE) ((g.fish = 1 - EDGE), (g.dir = -1));
+    g.net += g.slide * NET_SLIDE * s;
+    if (g.net <= EDGE) ((g.net = EDGE), (g.slide = 1));
+    if (g.net >= 1 - EDGE - mode.net) ((g.net = 1 - EDGE - mode.net), (g.slide = -1));
     // A wild one sometimes doubles back, but never at the net's edge or over it.
     if ((g.left -= STEP) <= 0) {
       const far = g.fish < g.net - 0.15 || g.fish > g.net + mode.net + 0.15;
