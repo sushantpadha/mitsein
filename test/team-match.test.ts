@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canStart, emptyTeams, nextTeam, pickTurn, rosters, standing, type Match, type Shot, type Team } from "../src/team-match";
+import { canStart, emptyTeams, isAvailable, matchStep, nextTeam, OFFLINE_GRACE_MS, pickShooter, pickTurn, rosters, standing, type Match, type Shot, type Team } from "../src/team-match";
 
 const config = { perRound: 3, roundsToWin: 2 };
 const lobby = (red: string[], blue: string[]) => ({ ...Object.fromEntries(red.map((u) => [u, "red" as Team])), ...Object.fromEntries(blue.map((u) => [u, "blue" as Team])) });
@@ -151,5 +151,97 @@ describe("whose turn", () => {
     expect(pickTurn(m, gone)).toBeNull();
     expect(emptyTeams(m, (u) => u === "z")).toEqual(["red", "blue"]);
     expect(emptyTeams(m, everyone)).toEqual([]);
+  });
+});
+
+describe("a table cleared early (pool)", () => {
+  const pool = { perRound: 5, roundsToWin: 2 };
+  const solo = (shots: [Team, number, boolean?][]): Match => ({
+    config: pool,
+    roster: rosters(lobby(["a"], ["b"])),
+    shots: shots.map(([team, points, clears]) => ({ team, kicker: team === "red" ? "a" : "b", points, ...(clears ? { clears: true as const } : {}) })),
+  });
+
+  it("a clear alone does not end the round: the other team still has its shot", () => {
+    const m = solo([["red", 3, true]]);
+    expect(standing(m).current).toMatchObject({ index: 0, cleared: true });
+    expect(standing(m).rounds[0].winner).toBeUndefined();
+    expect(nextTeam(m)).toBe("blue");
+  });
+
+  it("ends the round after equal shots, before the fifth, with the higher score winning", () => {
+    const m = solo([["red", 3, true], ["blue", 1]]);
+    const s = standing(m);
+    expect(s.rounds[0]).toMatchObject({ winner: "red", cleared: true });
+    expect(s.wins).toEqual({ red: 1, blue: 0 });
+    expect(s.current).toMatchObject({ index: 1, starter: "blue" });
+    expect(nextTeam(m)).toBe("blue");
+  });
+
+  it("ends it when the second team clears, once shots are equal", () => {
+    const m = solo([["red", 1], ["blue", 6, true]]);
+    expect(standing(m).rounds[0].winner).toBe("blue");
+  });
+
+  it("is level after the clear: one more shot each, not another full round", () => {
+    const m = solo([["red", 2, true], ["blue", 2]]);
+    const s = standing(m);
+    expect(s.current).toMatchObject({ index: 0, suddenDeath: true, cleared: false });
+    expect(s.rounds[0].winner).toBeUndefined();
+    // The extra shots decide it after equal shots, even though each team has had fewer than 5.
+    m.shots.push({ team: "red", kicker: "a", points: 0 }, { team: "blue", kicker: "b", points: 1 });
+    expect(standing(m).rounds[0]).toMatchObject({ winner: "blue", suddenDeath: true });
+  });
+
+  it("without a clear a round still takes 5 shots each", () => {
+    const m = solo([["red", 1], ["blue", 0], ["red", 1], ["blue", 0], ["red", 1], ["blue", 0], ["red", 1], ["blue", 0]]);
+    expect(standing(m).current).toMatchObject({ index: 0, cleared: false });
+    m.shots.push({ team: "red", kicker: "a", points: 1 }, { team: "blue", kicker: "b", points: 0 });
+    expect(standing(m).rounds[0].winner).toBe("red");
+  });
+
+  it("a clear never leaves a team a shot short, and rounds keep alternating who starts", () => {
+    const m = solo([["red", 3, true], ["blue", 0], ["blue", 4, true], ["red", 0]]);
+    const s = standing(m);
+    expect(s.rounds.filter((r) => r.winner).map((r) => [r.winner, r.shots.red.length, r.shots.blue.length])).toEqual([["red", 1, 1], ["blue", 1, 1]]);
+    expect(s.current?.index).toBe(2);
+    expect(nextTeam(m)).toBe("red");
+  });
+
+  it("two cleared rounds win the match", () => {
+    const m = solo([["red", 2, true], ["blue", 0], ["blue", 0], ["red", 3, true]]);
+    expect(standing(m)).toMatchObject({ winner: "red", over: true });
+  });
+});
+
+describe("a shooter with no keeper", () => {
+  it("rotates within the team and says who is up", () => {
+    const m = match(["a", "b"], ["c"]);
+    expect(pickShooter(m, everyone)).toEqual({ team: "red", kicker: "a" });
+    m.shots.push({ team: "red", kicker: "a", points: 0 }, { team: "blue", kicker: "c", points: 0 });
+    expect(pickShooter(m, everyone)).toEqual({ team: "red", kicker: "b" });
+    expect(pickShooter(m, (u) => u !== "b")).toEqual({ team: "red", kicker: "a" });
+    expect(pickShooter(m, (u) => u !== "c")).toBeNull();
+  });
+});
+
+describe("who is here and what any screen does", () => {
+  const here = (presence: string, phase = "none", lastSeen?: number) => ({ presence, timer: { phase }, lastSeen });
+  it("counts a Member who just went Offline for 20 s, never one on a Focus", () => {
+    expect(isAvailable(here("offline", "none", 1000), 1000 + OFFLINE_GRACE_MS)).toBe(true);
+    expect(isAvailable(here("offline", "none", 1000), 1001 + OFFLINE_GRACE_MS)).toBe(false);
+    expect(isAvailable(here("online", "focus"), 0)).toBe(false);
+    expect(isAvailable(undefined, 0)).toBe(false);
+  });
+  it("lets a player end a decided or empty match at once, and a watcher only once it is stale", () => {
+    const over = match(["a"], ["b"], play(["a"], ["b"], (t) => (t === "red" ? 1 : 0)).shots);
+    const o = { turnAt: 1000, staleMs: 45_000, available: everyone };
+    expect(matchStep(over, { ...o, player: true, now: 1001 })).toBe("end");
+    expect(matchStep(over, { ...o, player: false, now: 1001 })).toBeNull();
+    expect(matchStep(over, { ...o, player: false, now: 1001 + 45_000 })).toBe("end");
+    const live = match(["a"], ["b"]);
+    expect(matchStep(live, { ...o, player: true, now: 1001 })).toBe("go");
+    expect(matchStep(live, { ...o, player: false, now: 1001 })).toBeNull();
+    expect(matchStep(live, { ...o, player: true, now: 1001, available: (u) => u === "a" })).toBe("abandon");
   });
 });
