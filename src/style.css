@@ -593,16 +593,26 @@ button.bubble { cursor: pointer; box-shadow: 0 0 0 1px var(--accent); }
 .face-left .carry > * { transform: scaleX(-1); }
 /* A served Dish: on the Desk, and carried over in the paws. */
 .dish { width: 10px; height: 4px; padding: 0; border: 0; background: none; cursor: pointer; }
-/* A taller tap on touch, downward only: the Mug is just above. */
+/* A taller tap on touch, downward only: the monitor is just above. */
 @media (pointer: coarse) { .dish::after { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 9px; } }
 .dish[hidden] { display: none; }
 .plate, .plate svg { display: block; }
 /* Held out in front, past the body, so it reads as a plate and not as clothing. */
 .carry.carry-dish { left: 9px; top: 8px; }
 .face-left .carry.carry-dish { left: auto; right: 9px; }
-.held-dish > svg { animation: spoonful 1.5s steps(3) 2; }
-@keyframes spoonful { 0%, 100% { translate: -2px 3px; } 40%, 70% { translate: 0 0; } }
-@media (prefers-reduced-motion: reduce) { .held-dish > svg { animation: none; } }
+/* A bite, 3 s (see `motions`): the paws lift the plate off the Desk to the chest, a spoonful goes up to the mouth (BITE_AT), and the plate goes back. */
+.dish.lifted { opacity: 0; }
+.held-dish, .paws.lifting { animation: plate-lift 3s steps(4) both; }
+@keyframes plate-lift { 0%, 94%, 100% { translate: var(--dx) var(--dy); } 13%, 80% { translate: 0 0; } }
+.held-dish > .plate + .plate { position: absolute; left: 0; top: 0; }
+.held-dish > .plate:first-child { animation: plate-swap 3s step-end both; }
+.held-dish > .plate + .plate { animation: plate-less 3s step-end both; }
+@keyframes plate-swap { 0% { visibility: visible; } 15%, 100% { visibility: hidden; } }
+@keyframes plate-less { 0% { visibility: hidden; } 15%, 100% { visibility: visible; } }
+.held-dish > .spoon { position: absolute; left: 1px; top: -7px; animation: spoonful 3s steps(3) both; }
+@keyframes spoonful { 0%, 14.9% { translate: 2px 5px; visibility: hidden; } 15% { translate: 2px 5px; visibility: visible; } 26%, 50% { translate: 0 0; visibility: visible; } 62% { translate: 2px 5px; visibility: visible; } 62.1%, 100% { translate: 2px 5px; visibility: hidden; } }
+.character.eating > .body { transform-origin: 50% 100%; animation: eating 1.2s steps(3) 0.6s; }
+@keyframes eating { 20%, 80% { rotate: calc(var(--dir, 1) * -12deg); translate: 0 -1px; } }
 /* Side-on at the machine or sipping: up at the mouth. */
 .carry.to-mouth { top: 5px; left: 12px; }
 .face-left .carry.to-mouth { left: auto; right: 12px; }

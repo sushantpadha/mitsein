@@ -7,6 +7,7 @@ import { createPopups, type Popup } from "./popup";
 import { client } from "./client";
 import { inboxCard, physicalSentence, reactionPopover } from "./inbox";
 import { bitten } from "./dish-view";
+import { BITE_AT } from "./motion";
 import { sortFinds, type NewFind } from "./finds";
 import { farmCalls } from "./farm/calls";
 import { namer } from "./garden/names";
@@ -119,7 +120,8 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
         if (m.isMe && panel_.drinks > 0) (panel_.drinks--, (silent = true));
         hear("sip", m.uid, silent);
       }
-      if (bitten(a.dish, b.dish)) hear("eat", m.uid);
+      // Heard as the spoon gets there, not as the plate is picked up.
+      if (bitten(a.dish, b.dish)) setTimeout(() => !closed && hear("eat", m.uid), BITE_AT);
     }
     for (const uid of prev.keys()) if (!next.has(uid)) hear("leave", uid);
     if (kicked && v.football.by) hear("kick", v.football.by);

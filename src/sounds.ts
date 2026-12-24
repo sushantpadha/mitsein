@@ -30,9 +30,9 @@ interface Recipe {
 const note = (f: number, at: number, dur = 0.12, type: OscillatorType = "sine", gain = 0.5): Tone => ({ f: [f], at, dur, type, gain });
 export const recipes: Record<SoundId, Recipe> = {
   sip: { tones: [{ f: [420, 260], at: 0, dur: 0.12, gain: 0.5 }, { f: [360, 220], at: 0.14, dur: 0.1, gain: 0.35 }] },
-  eat: { noise: [{ at: 0, dur: 0.05, f: [1300, 700], gain: 0.4 }, { at: 0.13, dur: 0.06, f: [900, 500], gain: 0.28 }, { at: 0.27, dur: 0.06, f: [800, 450], gain: 0.22 }], tones: [{ f: [210, 130], at: 0, dur: 0.05, gain: 0.25 }] },
-  pour: { noise: [{ at: 0, dur: 0.6, f: [1800, 900], gain: 1 }], tones: [{ f: [300, 600], at: 0.05, dur: 0.5, gain: 0.25 }] },
-  fill: { noise: [{ at: 0, dur: 0.55, f: [900, 2200], gain: 1 }], tones: [{ f: [500, 1100], at: 0.05, dur: 0.5, gain: 0.29 }] },
+  eat: { noise: [{ at: 0, dur: 0.05, f: [1300, 700], gain: 1 }, { at: 0.13, dur: 0.06, f: [900, 500], gain: 0.7 }, { at: 0.27, dur: 0.06, f: [800, 450], gain: 0.55 }], tones: [{ f: [210, 130], at: 0, dur: 0.05, gain: 0.6 }] },
+  pour: { noise: [{ at: 0, dur: 0.6, f: [1800, 900], gain: 1.25 }], tones: [{ f: [300, 600], at: 0.05, dur: 0.5, gain: 0.31 }] },
+  fill: { noise: [{ at: 0, dur: 0.55, f: [900, 2200], gain: 1.25 }], tones: [{ f: [500, 1100], at: 0.05, dur: 0.5, gain: 0.36 }] },
   actionSent: { tones: [note(660, 0, 0.08), note(880, 0.07, 0.12)] },
   actionReceived: { tones: [note(784, 0, 0.12, "triangle"), note(1047, 0.1, 0.2, "triangle")] },
   reaction: { tones: [note(880, 0, 0.1, "square", 0.2), note(1175, 0.08, 0.1, "square", 0.2), note(1568, 0.16, 0.18, "square", 0.2)] },
@@ -54,7 +54,7 @@ export const recipes: Record<SoundId, Recipe> = {
   join: { tones: [note(440, 0, 0.1, "triangle"), note(587, 0.1, 0.1, "triangle"), note(740, 0.2, 0.2, "triangle")] },
   leave: { tones: [note(740, 0, 0.1, "triangle"), note(587, 0.1, 0.1, "triangle"), note(440, 0.2, 0.25, "triangle")] },
   // Low and short: it repeats for as long as I walk.
-  footsteps: { tones: [{ f: [170, 90], at: 0, dur: 0.05, gain: 0.175 }], noise: [{ at: 0, dur: 0.035, f: [650], gain: 0.15 }] },
+  footsteps: { tones: [{ f: [170, 90], at: 0, dur: 0.05, gain: 0.22 }], noise: [{ at: 0, dur: 0.035, f: [650], gain: 0.19 }] },
   hop: { tones: [{ f: [320, 560], at: 0, dur: 0.07, type: "square", gain: 0.18 }] },
   bonk: { tones: [{ f: [220, 70], at: 0, dur: 0.18, type: "triangle", gain: 0.6 }], noise: [{ at: 0, dur: 0.06, f: [700], gain: 0.3 }] },
   pickup: { tones: [note(988, 0, 0.06, "square", 0.18), note(1319, 0.06, 0.12, "square", 0.18)] },
@@ -77,9 +77,9 @@ export const recipes: Record<SoundId, Recipe> = {
   sheep: { tones: [{ f: [420, 480], at: 0, dur: 0.08, type: "triangle", gain: 0.2 }, { f: [480, 400], at: 0.08, dur: 0.08, type: "triangle", gain: 0.2 }, { f: [400, 470], at: 0.16, dur: 0.08, type: "triangle", gain: 0.2 }, { f: [470, 380], at: 0.24, dur: 0.1, type: "triangle", gain: 0.18 }], noise: [{ at: 0, dur: 0.34, f: [1000], gain: 0.05 }] },
   ball: { tones: [{ f: [320, 190], at: 0, dur: 0.07, gain: 0.3 }, { f: [380, 240], at: 0.14, dur: 0.05, gain: 0.2 }] },
   // Quick pecks, slow chewing, nibbling.
-  henEat: { tones: [0, 0.07, 0.17, 0.24].map((at) => ({ f: [1100, 700], at, dur: 0.025, type: "triangle", gain: 0.25 })), noise: [0, 0.07, 0.17, 0.24].map((at) => ({ at, dur: 0.02, f: [2600], gain: 0.15 })) },
-  cowEat: { noise: [0, 0.3, 0.6].map((at) => ({ at, dur: 0.14, f: [700, 380], gain: 0.35 })), tones: [0, 0.3, 0.6].map((at) => ({ f: [130, 95], at, dur: 0.1, gain: 0.15 })) },
-  sheepEat: { noise: [0, 0.1, 0.2, 0.3, 0.4].map((at) => ({ at, dur: 0.045, f: [1500, 900], gain: 0.34 })), tones: [0, 0.1, 0.2, 0.3, 0.4].map((at) => ({ f: [460, 300], at, dur: 0.035, type: "triangle", gain: 0.16 })) },
+  henEat: { tones: [0, 0.07, 0.17, 0.24].map((at) => ({ f: [1100, 700], at, dur: 0.025, type: "triangle", gain: 0.62 })), noise: [0, 0.07, 0.17, 0.24].map((at) => ({ at, dur: 0.02, f: [2600], gain: 0.38 })) },
+  cowEat: { noise: [0, 0.3, 0.6].map((at) => ({ at, dur: 0.14, f: [700, 380], gain: 1 })), tones: [0, 0.3, 0.6].map((at) => ({ f: [130, 95], at, dur: 0.1, gain: 0.45 })) },
+  sheepEat: { noise: [0, 0.1, 0.2, 0.3, 0.4].map((at) => ({ at, dur: 0.045, f: [1500, 900], gain: 0.95 })), tones: [0, 0.1, 0.2, 0.3, 0.4].map((at) => ({ f: [460, 300], at, dur: 0.035, type: "triangle", gain: 0.42 })) },
   egg: { tones: [note(880, 0.02, 0.08, "triangle", 0.25), note(1175, 0.1, 0.14, "sine", 0.25)], noise: [{ at: 0, dur: 0.04, f: [2000], gain: 0.12 }] },
   milk: { tones: [{ f: [500, 350], at: 0, dur: 0.06, gain: 0.2 }, { f: [520, 360], at: 0.1, dur: 0.06, gain: 0.2 }, note(784, 0.2, 0.15, "triangle", 0.25)], noise: [0, 0.1].map((at) => ({ at, dur: 0.05, f: [1800, 1200] as [number, number], gain: 0.12 })) },
   wool: { noise: [0, 0.08].map((at) => ({ at, dur: 0.05, f: [3000, 4500] as [number, number], gain: 0.22 })), tones: [note(659, 0.18, 0.14, "triangle", 0.2)] },

@@ -9,14 +9,14 @@ beforeAll(async () => {
   recipes = (await import("../src/sounds")).recipes;
 });
 
-/** The most the voices can add up to at once, each at its peak for its whole length. */
+/** The most the voices can add up to at once, each at its peak for its whole length. Noise goes through a narrow filter, which leaves about 0.3 of it. */
 const peak = (id: SoundId) => {
-  const voices = [...(recipes[id].tones ?? []), ...(recipes[id].noise ?? [])];
+  const voices = [...(recipes[id].tones ?? []), ...(recipes[id].noise ?? []).map((n) => ({ ...n, gain: 0.3 * (n.gain ?? 0.5) }))];
   return Math.max(...voices.map((a) => voices.reduce((sum, b) => sum + (b.at <= a.at && a.at < b.at + b.dur ? (b.gain ?? 0.5) : 0), 0)));
 };
-const mine = ["pour", "fill", "cast", "bite", "reel", "slip", "catch", "splash"] as const;
+const mine = ["pour", "fill", "cast", "bite", "reel", "slip", "catch", "splash", "eat", "henEat", "cowEat", "sheepEat"] as const;
 
-describe("fishing and drink sounds", () => {
+describe("fishing, drink and eating sounds", () => {
   it("are clearer than before, and no louder than the loudest other effect", () => {
     const others = Math.max(...soundIds.filter((s) => !(mine as readonly SoundId[]).includes(s)).map(peak));
     for (const s of mine) expect(peak(s), s).toBeLessThanOrEqual(others);

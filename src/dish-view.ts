@@ -1,5 +1,5 @@
 // The Dish on a Desk, with a portion less for each bite.
-import { plateArt } from "./assets";
+import { emptyPlate, plateArt } from "./assets";
 import { dishOf } from "./content/recipes";
 import { propPlaces } from "./desk-layout";
 import { h, svg } from "./dom";
@@ -12,10 +12,10 @@ export const foodColor = (kind: string) => dishOf(kind)?.food ?? "#e5a54a";
 /** Whether a Dish had a bite taken since the last look; the last bite takes the plate with it. */
 export const bitten = (was?: { id: string; bites: number }, now?: { id: string; bites: number }) => !!was && (now?.id === was.id ? now.bites < was.bites : was.bites === 1);
 
-/** A plate with `bites` portions of `kind` left. */
+/** A plate with `bites` portions of `kind` left; none is a bare plate. */
 export function plate(kind: string, bites: number) {
   const el = h("span", { class: "plate", style: { color: foodColor(kind) } });
-  el.append(svg(plateArt[Math.min(3, Math.max(1, bites)) - 1]));
+  el.append(svg(bites > 0 ? plateArt[Math.min(3, bites) - 1] : emptyPlate));
   return el;
 }
 

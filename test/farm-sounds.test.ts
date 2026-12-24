@@ -22,8 +22,8 @@ describe("Farm sound policy", () => {
     for (const s of farm) expect(soundIds).toContain(s), expect(soundLabels[s]).toMatch(/^Farm: /), expect(recipes[s]).toBeDefined();
     expect(soundLabels.farmCalls).toBe("Farm: now and then a call");
   });
-  it("is soft: no louder than the kick, a little above the Plot sounds at most", () => {
-    for (const s of farm) expect(peak(s), s).toBeLessThan(peak("kick")), expect(peak(s), s).toBeLessThanOrEqual(0.5);
+  it("is soft, but for eating: no louder than the kick, a little above the Plot sounds at most", () => {
+    for (const s of farm.filter((s) => !s.endsWith("Eat"))) expect(peak(s), s).toBeLessThan(peak("kick")), expect(peak(s), s).toBeLessThanOrEqual(0.5);
   });
   it("follows each switch on its own, and the background calls apart from the species'", () => {
     const s = off("hen");

@@ -92,8 +92,8 @@ describe("Fishing", () => {
     expect(ms).toBeLessThan(MODES.normal.time);
   });
 
-  it("gives 20 s to land a fish, 35 on Easy catch", () => {
-    for (const [easy, time] of [[false, 20_000], [true, 35_000]] as const) {
+  it("gives 12 s to land a fish, 28 on Easy catch", () => {
+    for (const [easy, time] of [[false, 12_000], [true, 28_000]] as const) {
       let g = cast(3, water, easy);
       while (g.phase !== "reel") g = step(g, g.phase === "bite", STEP);
       g = step(g, false, time - 100);

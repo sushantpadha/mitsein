@@ -308,7 +308,7 @@ export function fishingUi(o: FishingOptions) {
       net.style.left = `${game.net * 100}%`;
       net.classList.toggle("on", overNet(game));
       shadow.style.left = `${game.fish * 100}%`;
-      if (!still.matches) shadow.style.top = `calc(50% + ${(game.high * 10).toFixed(1)}px)`;
+      if (!still.matches) shadow.style.top = `calc(50% + ${(game.high * 14).toFixed(1)}px)`;
       shadow.classList.toggle("left", game.dir === -1);
       word.classList.toggle("bang", game.phase === "bite");
       // Whatever it last said has faded out for good.

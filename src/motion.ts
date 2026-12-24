@@ -17,6 +17,8 @@ export const motions = {
   dish: { share: 0.016, ms: 3000 },
   still: { share: 0.08, ms: 3000 },
 } as const;
+/** When in a bite the spoon reaches the mouth, ms in. Matches `spoonful` in style.css. */
+export const BITE_AT = 780;
 export type Motion = keyof typeof motions;
 
 /** Chance that Typing, when it ends, gives way to another motion. Tuned against the test. */

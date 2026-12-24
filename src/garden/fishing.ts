@@ -17,7 +17,7 @@ if (import.meta.env.DEV)
 
 export const STEP = 1000 / 60;
 /** The net's width, the milliseconds to tap in once something bites, how fast the fish is and how much each pull adds to that, and the milliseconds to land it in. */
-export const MODES = { normal: { net: 0.27, window: 4000, speed: 1.15, pull: 0.15, time: 20_000 }, easy: { net: 0.42, window: 8000, speed: 0.6, pull: 0.075, time: 35_000 } };
+export const MODES = { normal: { net: 0.27, window: 4000, speed: 1.15, pull: 0.15, time: 12_000 }, easy: { net: 0.42, window: 8000, speed: 0.6, pull: 0.075, time: 28_000 } };
 /** What a tap that misses takes off that time. */
 export const MISS_COST = 3000;
 /** The middle of the net, as a share of it: a tap there is perfect and pulls twice. */
@@ -127,7 +127,7 @@ function tick(g: Game, held: boolean) {
     }
     // Somewhere else up or down every so often, at one pace until then.
     if ((g.drift -= STEP) <= 0) {
-      g.drift = 700 + 700 * roll(g);
+      g.drift = 450 + 450 * roll(g);
       g.rise = (2 * roll(g) - 1 - g.high) / (g.drift / 1000);
     }
     g.high += g.rise * s;

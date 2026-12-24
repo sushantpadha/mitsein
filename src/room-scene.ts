@@ -458,7 +458,8 @@ interface Parts {
   /** The Dish on the Desk, its bites last seen and its colour. */
   dish: ReturnType<typeof deskDish>;
   bites?: number;
-  food?: string;
+  /** The Dish on the Desk as last seen, before a bite now being taken. */
+  meal?: { kind: string; bites: number };
   /** An angler's rod and catch, or a cook's spoon, drawn by the Garden. */
   rod: HTMLElement;
 }
@@ -874,6 +875,8 @@ export function createScene(handlers: SceneHandlers) {
     p.paws.classList.toggle("still", motion === "still");
     p.mug.classList.toggle("lifted", motion === "mug");
     p.bottle.classList.toggle("lifted", motion === "bottle");
+    p.dish.el.classList.toggle("lifted", motion === "dish");
+    p.paws.classList.remove("lifting");
     p.held.replaceChildren();
     p.held.className = `held held-${motion}${m.spot.mirror ? " mirror" : ""}`;
     p.paws.classList.toggle("mirror", m.spot.mirror);
@@ -903,9 +906,9 @@ export function createScene(handlers: SceneHandlers) {
       py += (atDesk.y + 8 - py) * TYPING_IN;
     }
     if (motion === "dish") {
-      // Eating: as sipping, with a spoonful at the mouth.
-      px = atDesk.x + (mirror ? 16 - REACH.mouth.x : REACH.mouth.x);
-      py = atDesk.y + REACH.mouth.y + spriteSize(motionArt.spoon).h / 2;
+      // Eating: the paws hold the plate at the chest, by its rim.
+      px = atDesk.x + (mirror ? 1 : 15);
+      py = atDesk.y + 17;
     }
     if (motion === "mug" || motion === "bottle") {
       // Sipping: the paws hold the drink up at the mouth, at its foot.
@@ -925,8 +928,21 @@ export function createScene(handlers: SceneHandlers) {
       else setBottle(s, m.bottle);
       hold([s], icons[motion], atDesk.y + REACH.mouth.y + spriteSize(icons[motion]).h / 2, atDesk.x + (mirror ? 16 - REACH.mouth.x : REACH.mouth.x));
     } else if (motion === "dish") {
-      p.held.style.color = p.food ?? "";
-      hold([svg(motionArt.spoon)], motionArt.spoon, py, px);
+      const { kind, bites } = p.meal ?? { kind: "", bites: 1 };
+      const spoon = h("span", { class: "spoon", style: { color: foodColor(kind) } });
+      spoon.append(svg(motionArt.spoon));
+      p.held.append(plate(kind, bites), plate(kind, bites - 1), spoon);
+      const left = px - 5, top = atDesk.y + 11, onIt = parseFloat(p.dish.el.style.left);
+      place(p.held, left, top, z);
+      // From its place on the Desk and back (see plate-lift); a second bite in a row starts over.
+      for (const el of [p.held, p.paws]) {
+        el.style.setProperty("--dx", `${(mirror ? desk.x + DESK_W - onIt - 10 : desk.x + onIt) - left}px`);
+        el.style.setProperty("--dy", `${desk.y + parseFloat(p.dish.el.style.top) - top}px`);
+      }
+      p.held.classList.remove("held-dish");
+      void p.held.offsetWidth;
+      p.held.classList.add("held-dish");
+      p.paws.classList.add("lifting");
     } else if (motion === "notebook") {
       // The notebook lies behind the Character, so it turns side-on to write: no paws in front, the page on the Desk behind.
       p.writing = true;
@@ -949,9 +965,10 @@ export function createScene(handlers: SceneHandlers) {
     const m = last?.members.find((x) => x.uid === uid);
     if (!m) return;
     // With reduced motion the chain still runs and sips, so levels stay honest, but it shows as sitting still.
-    if (motion !== p.motion) show(p, m, reducedMotion() ? "still" : motion);
+    if (motion !== p.motion || motion === "dish") show(p, m, reducedMotion() ? "still" : motion);
     p.motion = motion;
-    if (motion === "mug" || motion === "bottle" || motion === "dish") drink(p);
+    if (motion === "mug" || motion === "bottle") drink(p);
+    if (motion === "dish") replay(p.sprite, "eating");
     p.motionTimer = window.setTimeout(() => {
       const m = last?.members.find((x) => x.uid === uid);
       if (!m) return;
@@ -961,9 +978,15 @@ export function createScene(handlers: SceneHandlers) {
       const q = p.queued;
       p.queued = undefined;
       const next = q && can(q) ? q : nextMotion(motion, p.awayMs, can);
-      if (next === "mug" || next === "bottle" || next === "dish") handlers.onSip?.(next);
+      if (next === "dish") return bite(p, uid);
+      if (next === "mug" || next === "bottle") handlers.onSip?.(next);
       play(p, uid, next);
     }, motions[motion].ms);
+  }
+  /** My next bite. The motion comes first, so the bite's own update doesn't start it again. */
+  function bite(p: Parts, uid: string) {
+    play(p, uid, "dish");
+    handlers.onSip?.("dish");
   }
 
   /** Stops the working motions and hides the paws (away from the Desk, walking, asleep). */
@@ -1454,11 +1477,12 @@ export function createScene(handlers: SceneHandlers) {
         const bites = m.dish?.bites ?? 0;
         const bitten = p.bites !== undefined && bites < p.bites && p.motion !== "dish";
         p.bites = bites;
-        if (m.dish) p.food = foodColor(m.dish.kind);
         if (!seated) rest(p, m);
         else if (dropped) play(p, m.uid, dropped);
         else if (bitten) play(p, m.uid, "dish");
         else if (!p.motion) play(p, m.uid, "typing");
+        // After the motion, which starts from the plate as it was.
+        p.meal = m.dish && { kind: m.dish.kind, bites: m.dish.bites };
         p.dish.label(m, !!p.motion);
 
         p.state = `presence-${m.presence}${m.timer.phase === "break" ? " on-break" : ""}${m.isMe ? " me" : ""}${selected === m.uid ? " selected" : ""}`;
@@ -1605,7 +1629,10 @@ export function createScene(handlers: SceneHandlers) {
     /** Makes `motion` the next working motion of `uid`'s Character, if it is seated and can play it. */
     queueMotion(uid: string, motion: Motion) {
       const p = parts.get(uid);
-      if (p?.motion) p.queued = motion;
+      if (!p?.motion) return;
+      // A bite starts at once; one more waits for this one to end.
+      if (motion === "dish" && p.motion !== "dish" && !p.dish.el.hidden) bite(p, uid);
+      else p.queued = motion;
     },
     busy(uid: string) {
       const p = parts.get(uid);

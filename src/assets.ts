@@ -623,6 +623,7 @@ export const plateArt = [
   pix([".oo.oo....", "obbobbo...", "owwwwwwwwo", ".oooooooo."]),
   pix([".oo.oo.oo.", "obbobbobbo", "owwwwwwwwo", ".oooooooo."]),
 ];
+export const emptyPlate = pix(["..........", "..........", "owwwwwwwwo", ".oooooooo."]);
 export const motionArt = {
   spoon: pix([".obbo.", "obwbbo", "osssso", ".osso.", ".so...", "so...."], { s: "#dfe8f0" }),
   // Facing right, toward the Desk (mirrored on a right-hand Desk): one paw forward, then the other.
