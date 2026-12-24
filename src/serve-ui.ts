@@ -13,7 +13,7 @@ export function serveControls(ctx: RoomContext) {
   /** Whom the list of Dishes is open for. */
   let picking: string | null = null;
   const reason = h("p", { class: "muted serve-why" });
-  const status = h("p", { class: "muted", role: "status", tabindex: -1 });
+  const status = h("p", { class: "muted", role: "status", tabindex: -1, "aria-label": "Serving" });
   /** A serve is being written: more presses are ignored, or the second would find the Dish gone. */
   let sending = false;
   const picker = h("div", { class: "row serve-pick", role: "group", "aria-label": "Which Dish?", hidden: true });
