@@ -71,7 +71,8 @@ Anchor things where they touch the floor: centre a rug on the Couch's feet, not 
 | `src/home-page.ts`, `src/demo-room.ts` | The signed-out home page, with a demo Room that feeds made-up state through the real `roomView` and scene. No Firebase. |
 | `src/layout-registry.ts` | What the Layout Editor can move or tune: one registration each, next to the value, behind `import.meta.env.DEV`. |
 | `src/layout-editor.ts`, `src/effects-viewer.ts`, `src/effect-holds.ts` | The dev-only Layout Editor (`?edit`) and its Effects section. See `docs/ui-polish.md`. |
-| `src/sprites.ts`, `src/pixel-edit.ts`, `src/pixel-painter.ts` | Dev-only pixel painter: `pix()` records its rows in dev, under an id on the `<svg>`; the pure edits, undo, names and printing; and the painter itself. |
+| `src/outline.ts`, `src/things-look.ts` | The outline rule (`docs/ui-polish.md`): `THIN`, `INK`, how `scenic()` draws a thin edge and how a drawn sprite's silhouette is read back (the test and `check:sandbox` use it); and the `VIVID` switch. Pure. |
+| `src/sprites.ts`, `src/pixel-edit.ts`, `src/pixel-painter.ts` | Dev-only pixel painter: `pix()` and `scenic()` record their rows in dev, under an id on the `<svg>`; the pure edits, undo, names and printing; and the painter itself. |
 | `src/client.ts` | The app's one `client`, set by `startFirebase` or by the sandbox. Import it from here, and don't read it at import time. |
 | `src/sandbox/`, `scripts/check-sandbox.mjs` | Dev-only `?sandbox` scenes (`scenes.ts`, also used by tests), their runner and dev bar (`run.ts`), and the page-side checks (`checks.ts`) of `npm run check:sandbox`. |
 | `src/dev.ts` | Emulator config, the `?as=` sign-in and the check that the emulators are up. Only reachable behind `import.meta.env.DEV`. |
