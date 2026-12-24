@@ -1,4 +1,5 @@
 // What someone just did at a Plot, told from the change between two views, so no extra write is needed. Pure.
+import { isDish } from "../content/recipes";
 import type { MemberView, RoomView } from "../view-model";
 import { boosts, type PlotView } from "./growth";
 import { plotSpot, PLOTS } from "./layout";
@@ -51,5 +52,22 @@ export function choresBetween(before: RoomView, after: RoomView): Chore[] {
       out.push(chore("water", now.kind, by(after, i, (u) => (u === now.by) === own)));
     }
     return out;
+  });
+}
+
+/**
+ * What I can see happen at the Campfire since the last view (none on the first): a spoon starting to go round, and another
+ * cook's Dish done. My own Dish is heard with its card, once the server has taken it.
+ */
+export function cookSounds(before: RoomView | undefined, after: RoomView): { sound: "stir" | "ready"; by: string }[] {
+  if (before?.roomId !== after.roomId) return [];
+  const had = new Set(before.pantry.map((x) => x.id));
+  return after.members.flatMap((m) => {
+    if (m.where.pose !== "cook") return [];
+    const was = before.members.find((x) => x.uid === m.uid);
+    const stir = was && was.where.pose !== "cook";
+    // Made since they came to the fire: not an old Dish back from a Letter.
+    const done = !m.isMe && m.cooking && after.pantry.some((x) => !had.has(x.id) && x.by === m.uid && isDish(x.kind) && x.at >= m.cooking!.at);
+    return [...(stir ? [{ sound: "stir" as const, by: m.uid }] : []), ...(done ? [{ sound: "ready" as const, by: m.uid }] : [])];
   });
 }

@@ -393,6 +393,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     // The scene's motions run on after the screen closes: they mustn't write or be heard then.
     onPour: (by, vessel) => !closed && hear(vessel === "mug" ? "pour" : "fill", by),
     onSip: (drink) => !closed && (drink === "dish" ? client.bite(roomId) : client.sip(roomId, drink)).catch((e) => console.warn("Sip not saved:", e)),
+    onHear: (sound, by) => !closed && hear(sound, by),
     onServed: (by, to) => !closed && hear(to === me.uid ? "actionReceived" : "actionSent", by),
     onKick: (path) => client.kickFootball(roomId, path[path.length - 1].x, path[path.length - 1].y, path.slice(0, -1)).catch((e) => console.warn("Kick not sent:", e)),
     onBubble: (g) => {
@@ -514,7 +515,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     const ask = ++cookAsk;
     void import("./garden/cooking-ui").then((m) => {
       if (closed || ask !== cookAsk) return;
-      cooking ??= m.cookingUi({ roomId, popups, view: () => onScreen, walking: (uid) => scene.walking(uid) });
+      cooking ??= m.cookingUi({ roomId, popups, view: () => onScreen, walking: (uid) => scene.walking(uid), hear: (s) => !closed && hear(s, me.uid) });
       cooking.use();
     }, (e) => console.warn("Cooking didn't load:", e));
   }

@@ -4,6 +4,8 @@
 // logical area scaled by a whole number. Elements are kept per Member and
 // updated in place, so animations survive the once-a-second refresh.
 // Stacking: what stands on the floor gets z-index from its feet's y (floorZ).
+import { cookSounds } from "./garden/chores";
+import type { SoundId } from "./sound-policy";
 import { deskParty } from "./birthday-view";
 import { deskDish, foodColor, plate } from "./dish-view";
 import { accessoryArt, actionArt, bases, blushSprite, deskProps, furniture, gifts, icons, motionArt, profileArt, profiles, sideAccessoryArt, spriteSize, gameBadges, xmasTree, type AccessoryPlace } from "./assets";
@@ -127,6 +129,8 @@ export interface SceneHandlers {
   onServed?(by: string, to: string): void;
   /** Someone's drink starts to fill at the machine. */
   onPour?(by: string, drink: Vessel): void;
+  /** Something in the Garden to be heard, as I see it happen. */
+  onHear?(sound: SoundId, by: string): void;
   /** Another scene came on screen. */
   onView?(scene: SceneId): void;
   /** My Character stopped at the coffee machine and needs the Drink choice; `cancel` sends it home. */
@@ -558,20 +562,28 @@ export function createScene(handlers: SceneHandlers) {
       p.deskTop.setAttribute("aria-label", `${m.isMe ? "Your Desk" : `${m.name}'s Desk, select ${m.name}`}${name ? `, with: ${name}` : ""}`);
     }
   }
-  /** A working motion at Plot `i`: once `uid`'s Character has walked there, it turns to the Plot and stoops; then `then`. */
-  function chore(uid: string | undefined, i: number, then: () => void, tries = 0) {
+  /** Calls `then` once `uid`'s Character, if there is one, has stopped walking. */
+  function arrived(uid: string | undefined, then: (p: Parts | undefined) => void, tries = 0) {
     // After this update has set them walking.
     setTimeout(() => {
       const p = uid ? parts.get(uid) : undefined;
-      if (p && p.walk !== undefined && tries < 100) return void setTimeout(() => chore(uid, i, then, tries + 1), 150);
+      if (p && p.walk !== undefined && tries < 100) return void setTimeout(() => arrived(uid, then, tries + 1), 150);
+      then(p);
+    });
+  }
+  /** A working motion at a Plot: once the Character has walked there, it turns to the Plot and stoops; then `then`. */
+  function chore({ uid, plot, kind }: import("./garden/chores").Chore, then: () => void) {
+    arrived(uid, (p) => {
       // Only while the Garden is on screen: a class left on a hidden Character would play when I next came out.
       if (p && p.scene === "garden" && shown() === "garden") {
-        const dx = PLOTS[i].x - (p.pos.x + 8);
+        const dx = PLOTS[plot].x - (p.pos.x + 8);
         p.face = Math.abs(dx) < 4 ? "front" : dx < 0 ? "left" : "right";
         paint(p);
         replay(p.sprite, "stooping");
       }
       then();
+      // Heard as it is drawn, so only in the Garden.
+      if (shown() === "garden") handlers.onHear?.(kind, uid ?? "");
     });
   }
   /** My uid, and the scene `?edit` holds on screen instead of my Character's. */
@@ -1301,6 +1313,8 @@ export function createScene(handlers: SceneHandlers) {
       parts.get(uid)?.ask?.home();
     },
     update(view: RoomView, selected: string | null, now: number) {
+      for (const { sound, by } of cookSounds(last, view))
+        arrived(by, (p) => p?.pose === "cook" && p.scene === "garden" && shown() === "garden" && handlers.onHear?.(sound, by));
       last = view;
       mine = view.members.find((m) => m.isMe)?.uid ?? "";
       el.setAttribute("aria-label", `${view.name} ${shown() === "garden" ? "Garden" : "Room"}`);

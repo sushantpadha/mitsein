@@ -26,7 +26,7 @@ export interface GardenHandlers {
   /** A lantern was pressed: whose wish it is. */
   lantern(uid: string): void;
   /** Plays `uid`'s working motion at a Plot once their Character has walked there, then calls `then`. */
-  chore(uid: string | undefined, plot: number, then: () => void): void;
+  chore(chore: Chore, then: () => void): void;
 }
 
 export interface Garden {
@@ -346,7 +346,7 @@ export function gardenScene(on: GardenHandlers): Garden {
         const art = p && (stages[p.kind as keyof typeof stages]?.[STAGES.indexOf(p.stage)] ?? unknownItem);
         el.querySelector(".plot-crop")!.replaceChildren(...(art ? [svg(art)] : []), ...(p?.stage === "ripe" ? [h("i", { class: "glint" }), h("i", { class: "glint" })] : []));
       });
-      if (last) for (const chore of choresBetween(last, view)) on.chore(chore.uid, chore.plot, () => effect(plots[chore.plot], chore));
+      if (last) for (const chore of choresBetween(last, view)) on.chore(chore, () => effect(plots[chore.plot], chore));
       last = view;
       label(view);
     },

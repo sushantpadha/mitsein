@@ -58,6 +58,12 @@ const recipes: Record<SoundId, Recipe> = {
   reel: { tones: [note(740, 0, 0.06, "triangle", 0.35), note(988, 0.06, 0.1, "triangle", 0.35)], noise: [{ at: 0, dur: 0.12, f: [1600, 2400], gain: 0.15 }] },
   slip: { tones: [{ f: [420, 240], at: 0, dur: 0.14, type: "triangle", gain: 0.35 }] },
   catch: { tones: [note(659, 0, 0.1, "triangle", 0.35), note(880, 0.1, 0.1, "triangle", 0.35), note(1319, 0.2, 0.25, "triangle", 0.3)] },
+  plant: { tones: [{ f: [200, 110], at: 0, dur: 0.1, gain: 0.55 }, { f: [260, 150], at: 0.13, dur: 0.08, gain: 0.35 }], noise: [{ at: 0, dur: 0.16, f: [600, 350], gain: 0.3 }] },
+  water: { noise: [{ at: 0, dur: 0.45, f: [3200, 2200], gain: 0.2 }], tones: [{ f: [700, 1100], at: 0.08, dur: 0.06, gain: 0.2 }, { f: [850, 1300], at: 0.22, dur: 0.06, gain: 0.2 }, { f: [650, 1000], at: 0.36, dur: 0.07, gain: 0.18 }] },
+  harvest: { noise: [{ at: 0, dur: 0.14, f: [1100, 2600], gain: 0.3 }], tones: [note(523, 0.1, 0.08, "triangle", 0.35), note(784, 0.18, 0.16, "triangle", 0.35)] },
+  drop: { tones: [{ f: [520, 160], at: 0, dur: 0.12, gain: 0.5 }, { f: [300, 600], at: 0.13, dur: 0.06, gain: 0.2 }], noise: [{ at: 0.02, dur: 0.12, f: [900], gain: 0.2 }] },
+  stir: { noise: [{ at: 0, dur: 0.3, f: [500, 1100], gain: 0.25 }, { at: 0.32, dur: 0.3, f: [1100, 500], gain: 0.25 }], tones: [{ f: [240, 320], at: 0.1, dur: 0.07, gain: 0.15 }, { f: [280, 380], at: 0.45, dur: 0.07, gain: 0.15 }] },
+  ready: { tones: [note(1047, 0, 0.1, "triangle", 0.3), note(1319, 0.12, 0.1, "triangle", 0.3), note(1568, 0.24, 0.35, "sine", 0.35)] },
   find: { tones: [note(784, 0, 0.09, "triangle", 0.3), note(1175, 0.09, 0.09, "triangle", 0.3), note(1568, 0.18, 0.09, "triangle", 0.3), note(2093, 0.27, 0.3, "sine", 0.25)] },
   // Only the preview button: the weather itself is a recorded loop (see bed).
   weather: { noise: [{ at: 0, dur: 0.9, f: [1600, 700], gain: 0.35 }] },

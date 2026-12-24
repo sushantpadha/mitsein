@@ -2,7 +2,7 @@
 import type { Weather } from "./content/weather";
 import type { Timer } from "./timers";
 
-export const soundIds = ["sip", "pour", "fill", "actionSent", "actionReceived", "reaction", "kiss", "hug", "kick", "block", "crash", "focusStart", "focusEnd", "breakStart", "breakEnd", "chat", "join", "leave", "hop", "bonk", "pickup", "revive", "cast", "bite", "reel", "slip", "catch", "find", "weather"] as const;
+export const soundIds = ["sip", "pour", "fill", "actionSent", "actionReceived", "reaction", "kiss", "hug", "kick", "block", "crash", "focusStart", "focusEnd", "breakStart", "breakEnd", "chat", "join", "leave", "hop", "bonk", "pickup", "revive", "cast", "bite", "reel", "slip", "catch", "plant", "water", "harvest", "drop", "stir", "ready", "find", "weather"] as const;
 export type SoundId = (typeof soundIds)[number];
 export const soundLabels: Record<SoundId, string> = {
   sip: "Sip",
@@ -32,6 +32,12 @@ export const soundLabels: Record<SoundId, string> = {
   reel: "Fishing: a good pull",
   slip: "Fishing: a missed pull",
   catch: "Fishing: catch",
+  plant: "Garden: plant",
+  water: "Garden: water",
+  harvest: "Garden: harvest",
+  drop: "Cooking: into the pot",
+  stir: "Cooking: stir",
+  ready: "Cooking: Dish ready",
   find: "New in the Collection",
   weather: "Rain and wind outside",
 };
