@@ -6,7 +6,8 @@ const C = TUNING.cut;
 /** Whether a body of this radius sits wholly inside the pitch's outline (the diagonal corners cut off). */
 const onPitch = (b: Body, r: number, eps = 1e-6) =>
   b.x >= r - eps && b.x <= P.w - r + eps && b.y >= r - eps && b.y <= P.h - r + eps &&
-  [b.x + b.y - C, P.w - b.x + b.y - C, b.x + P.h - b.y - C, P.w - b.x + P.h - b.y - C].every((d) => d / Math.SQRT2 >= r - eps);
+  // The corners are alike, so the nearest one is enough.
+  (Math.min(b.x, P.w - b.x) * C.y + Math.min(b.y, P.h - b.y) * C.x - C.x * C.y) / Math.hypot(C.x, C.y) >= r - eps;
 /** The ball may also be in a net, between the posts. */
 const ballOk = (b: Body, eps = 1e-6) =>
   onPitch(b, TUNING.ball.r, eps) || (b.y >= GY0 + TUNING.ball.r - eps && b.y <= GY1 - TUNING.ball.r + eps && b.x >= -TUNING.goal.depth + TUNING.ball.r - eps && b.x <= P.w + TUNING.goal.depth - TUNING.ball.r + eps);

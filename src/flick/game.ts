@@ -56,8 +56,9 @@ const hash = (x: number, y: number) => {
 
 /** The pitch's outline as a distance: negative inside, positive outside, in px from the playfield's corner. */
 function outside(x: number, y: number): number {
-  const c = TUNING.cut, r = Math.SQRT1_2;
-  return Math.max(-x, x - P.w, -y, y - P.h, (c - (x + y)) * r, (c - (P.w - x + y)) * r, (c - (x + P.h - y)) * r, (c - (P.w - x + P.h - y)) * r);
+  // The corners are alike, so the nearest one is enough.
+  const c = TUNING.cut, cx = Math.min(x, P.w - x), cy = Math.min(y, P.h - y);
+  return Math.max(-x, x - P.w, -y, y - P.h, (c.x * c.y - cx * c.y - cy * c.x) / Math.hypot(c.x, c.y));
 }
 const inNet = (x: number, y: number) => y > GY0 && y < GY1 && (x < 0 ? x > -TUNING.goal.depth : x > P.w && x < P.w + TUNING.goal.depth);
 
@@ -173,12 +174,12 @@ export function flickScreen(o: { me: string; actions: FlickActions }): FlickScre
     c.fillRect(MX + P.w / 2 - 1, MY + P.h / 2 - 1, 2, 2);
     for (const side of [0, 1]) {
       const edge = (x: number, w: number) => (side ? P.w - x - w : x);
-      line(edge(0, 24), P.h / 2 - 34, 24, 1);
-      line(edge(0, 24), P.h / 2 + 34, 24, 1);
-      line(edge(24, 1), P.h / 2 - 34, 1, 69);
-      line(edge(0, 11), P.h / 2 - 24, 11, 1);
-      line(edge(0, 11), P.h / 2 + 24, 11, 1);
-      line(edge(11, 1), P.h / 2 - 24, 1, 49);
+      line(edge(0, 24), P.h / 2 - 25, 24, 1);
+      line(edge(0, 24), P.h / 2 + 25, 24, 1);
+      line(edge(24, 1), P.h / 2 - 25, 1, 51);
+      line(edge(0, 11), P.h / 2 - 19, 11, 1);
+      line(edge(0, 11), P.h / 2 + 19, 11, 1);
+      line(edge(11, 1), P.h / 2 - 19, 1, 39);
       c.fillRect(MX + (side ? P.w - 32 : 32) - 1, MY + P.h / 2 - 1, 2, 2);
     }
     // The goals: a frame round each net, and a post at each end of the line.

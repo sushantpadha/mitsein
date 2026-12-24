@@ -1192,8 +1192,8 @@ html.page-hidden .wx-cloud { animation: none; }
 .demo-pitch { background: #3a2f45; }
 .demo-pitch i { position: absolute; display: block; }
 .demo-pitch i[hidden], .demo-pitch b[hidden] { display: none; }
-.demo-pitch .demo-grass { inset: 2px 5px; background: linear-gradient(90deg, transparent 49.5%, #dff0dc 49.5% 50.5%, transparent 50.5%), repeating-linear-gradient(90deg, #49a862 0 12px, #419a58 12px 24px); clip-path: polygon(14px 0, calc(100% - 14px) 0, 100% 14px, 100% calc(100% - 14px), calc(100% - 14px) 100%, 14px 100%, 0 calc(100% - 14px), 0 14px); }
-.demo-net { right: 0; top: 19px; width: 5px; height: 18px; background: repeating-conic-gradient(#e8e6f2 0 25%, #8f8aa8 0 50%) 0 0 / 2px 2px; }
+.demo-pitch .demo-grass { inset: 2px 5px; background: linear-gradient(90deg, transparent 49.5%, #dff0dc 49.5% 50.5%, transparent 50.5%), repeating-linear-gradient(90deg, #49a862 0 12px, #419a58 12px 24px); clip-path: polygon(12px 0, calc(100% - 12px) 0, 100% 16px, 100% calc(100% - 16px), calc(100% - 12px) 100%, 12px 100%, 0 calc(100% - 16px), 0 16px); }
+.demo-net { right: 0; top: 22px; width: 5px; height: 13px; background: repeating-conic-gradient(#e8e6f2 0 25%, #8f8aa8 0 50%) 0 0 / 2px 2px; }
 .demo-net.left { right: auto; left: 0; }
 .demo-man { width: 8px; height: 8px; border-radius: 50%; border: 1px solid #16120f; }
 .demo-man.red { background: repeating-linear-gradient(90deg, #d8453c 0 1.5px, #f4f1e8 1.5px 3px); }
