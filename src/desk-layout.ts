@@ -108,9 +108,9 @@ export const ARCADE_QUEUE: Pt = { x: 8, y: -17 };
 export const arcadeSpot = (k: number): Pt => ({ x: ARCADE.x + ARCADE_QUEUE.x + (k >> 1) * 14, y: ARCADE.y + ARCADE_QUEUE.y - (k % 2) * 11 });
 /** The radio's feet (bottom-centre): on the rug in front of the Couch's right end. Tunable. */
 export const RADIO: Pt = { x: 130, y: 138 };
-/** The Collection's book on its stand, by its feet, and where a Character stands to read it. Tunable. */
-export const BOOK: Pt = { x: 46, y: 143 };
-export const BOOK_SPOT: Pt = { x: 54, y: 127 };
+/** The Collection's tome, floating on the back wall right of the window: the foot of its rune circle, and where a Character stands to read it. Tunable. */
+export const BOOK: Pt = { x: 141, y: 30 };
+export const BOOK_SPOT: Pt = { x: 144, y: 52 };
 /** Fixed furniture feet, and where a Character stands to use the machines. */
 export const REFILL_MACHINE = { x: 13, y: 46 };
 export const WATER_STATION = { x: 163, y: 46 };

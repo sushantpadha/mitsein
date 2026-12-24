@@ -130,7 +130,7 @@ export const quests: Topic[] = [
   },
   {
     title: "The Collection",
-    about: "The book in the Room.",
+    about: "The floating tome in the Room.",
     points: ["It shows every crop, fish and Dish the Room has found and what the Farm gave, who found each first, and hints for the rest."],
   },
   {

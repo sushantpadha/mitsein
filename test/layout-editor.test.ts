@@ -68,8 +68,8 @@ const DEFAULTS = {
   STAND_LEFT: { x: -21, y: -2 },
   STAND_RIGHT: { x: 2, y: -2 },
   ARCADE_QUEUE: { x: 8, y: -17 },
-  BOOK: { x: 46, y: 143 },
-  BOOK_SPOT: { x: 54, y: 127 },
+  BOOK: { x: 141, y: 30 },
+  BOOK_SPOT: { x: 144, y: 52 },
   // The Door and the Garden (src/garden/layout.ts).
   ROOM_DOOR: { x: 29, y: 39 }, ROOM_DOOR_SPOT: { x: 18, y: 28 }, GARDEN_DOOR: { x: 20, y: 41 }, GARDEN_DOOR_SPOT: { x: 12, y: 30 },
   ROOM_DOOR_PORCH: { x: 16, y: 56 }, GARDEN_DOOR_PORCH: { x: 12, y: 40 },

@@ -552,22 +552,22 @@ export const furniture = {
     ".g...gg..gg.", "......g.....", "......g.....", ".....g......", "..oooooooo..", "..otttttto..", "...otttttto.", "...otttttto.",
     "....otttto..", "....oooooo..",
   ].map((r) => r.padEnd(12, ".")), { g: "#5fae5a", G: "#3d7f3f", t: "#c9724a" }),
-  // The Collection's book, open on a little stand.
+  // The Collection's tome, floating: a violet-black cover with gold corners and a clasp plate (12x14).
   book: pix([
-    ".ooo....ooo.",
-    "owwwo..owwwo",
-    "owkkwooWkkwo",
-    "owwwwooWwwwo",
-    "owkkwooWkkwo",
-    "owwwwooWwwwo",
-    "orrrrrrrrrro",
-    "oooooddooooo",
-    "....oddo....",
-    "....oddo....",
-    "....oddo....",
-    "..ooddddoo..",
-    "..oooooooo..",
-  ], { W: "#e6dccb", r: "#b4303c", d: "#8a5a3b" }),
+    "oooooooooooo", "oGPPPPPPPPGo", "oPQQQQQQQQPo", "oPQPPPPPPQPo", "oPQPPGGPPQPo", "oPQPGGGGPQPo", "oPQPPGGPPQPo",
+    "oPQPPPPPPQPo", "oPQQQQQQQQPo", "oPPPPGGPPPPo", "oGPPGggGPPGo", "oWWWWWWWWWWo", "osssssssssso", "oooooooooooo",
+  ], { P: "#2e2147", Q: "#4d3a78", G: "#e0b83c", g: "#8a6416", W: "#e6dccb", s: "#b8a98c" }),
+  // The tome's effects, with no outline: the rune circle under it (bright when there is a new find), and its sparks.
+  tomeRunes: pix([
+    "......rrrrrRrrrr......", "...rRr..........rrr...", ".rrr..qqq....qqq..rrr.", "rrr..q..........q..rrr", "Rr..qq..........qq..rR",
+    "rrr..q..........q..rrr", ".rrr..qqq....qqq..rrr.", "...rrr..........rRr...", "......rrrrrRrrrr......",
+  ], { r: "rgba(150,120,255,.42)", q: "rgba(150,120,255,.22)", R: "rgba(200,180,255,.7)" }),
+  tomeRunesNew: pix([
+    "......rrrrrRrrrr......", "...rRr..........rrr...", ".rrr..qqq....qqq..rrr.", "rrr..q..........q..rrr", "Rr..qq..........qq..rR",
+    "rrr..q..........q..rrr", ".rrr..qqq....qqq..rrr.", "...rrr..........rRr...", "......rrrrrRrrrr......",
+  ], { r: "rgba(190,150,255,.8)", q: "rgba(190,150,255,.5)", R: "#f3e7ff" }),
+  tomeSpark: pix([".y.", "yYy", ".y."], { y: "rgba(255,226,122,.55)", Y: "#fff2b0" }),
+  tomeSparkDot: pix(["y"], { y: "#ffe27a" }),
   // The Radio Break Activity's radio, a boombox: handle, two speakers, and a tuning dial over the tape deck.
   radio: pix([
     "...ooooooooooo...", "...o.........o...",

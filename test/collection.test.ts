@@ -6,8 +6,8 @@ import { fish } from "../src/content/fish";
 import { goods } from "../src/content/goods";
 import { dishes } from "../src/content/recipes";
 import { CELEBRATE_FOR, newFinds, sortFinds } from "../src/finds";
-import { BOOK } from "../src/desk-layout";
-import { standable } from "../src/paths";
+import { BOOK, BOOK_SPOT, deskLayout, WATER_SPOT } from "../src/desk-layout";
+import { findPath, nearest, standable } from "../src/paths";
 import { roomFloor } from "../src/places";
 
 describe("The Collection's table", () => {
@@ -51,9 +51,16 @@ describe("A first find", () => {
   });
 });
 
-describe("The book's place in the Room", () => {
-  it("is not solid, so it moves no walk", () => {
+describe("The tome's place in the Room", () => {
+  it("has a reachable spot below it, clear of every Desk, in every theme", () => {
     for (const theme of ["lofi", "office", "christmas", "beach"] as const)
-      for (let n = 1; n <= 4; n++) expect(standable(roomFloor(n, theme), { x: BOOK.x - 8, y: BOOK.y - 16 }), `${theme}, ${n} desks`).toBe(true);
+      for (let n = 1; n <= 4; n++) {
+        const f = roomFloor(n, theme), home = nearest(f, deskLayout(n)[0].atDesk);
+        expect(standable(f, BOOK_SPOT), `${theme}, ${n} desks`).toBe(true);
+        expect(findPath(f, home, BOOK_SPOT).at(-1), `${theme}, ${n} desks`).toEqual(BOOK_SPOT);
+        for (const d of deskLayout(n)) expect(Math.abs(d.atDesk.x - BOOK_SPOT.x) >= 14 || Math.abs(d.atDesk.y - BOOK_SPOT.y) >= 10, `${theme}, ${n} desks`).toBe(true);
+      }
+    expect(BOOK_SPOT.y).toBeGreaterThan(BOOK.y);
+    expect(Math.abs(BOOK_SPOT.y - WATER_SPOT.y)).toBeGreaterThanOrEqual(10);
   });
 });

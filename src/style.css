@@ -198,7 +198,7 @@ h1, h2 { font-size: var(--fs); margin: 0.6em 0; }
 }
 .scene svg { display: block; }
 /* The vivid look (things-look.ts): what can be used, a touch brighter. The filter sits on the svg alone, which holds no positioned children, so nothing stacks differently. */
-.scene.vivid :is([data-thing]:not(.plot, .desk-top), .desk-art, .festival-use, .animal-gift) svg:not(.animal-paw svg, .animal-fx svg) { filter: saturate(1.2) brightness(1.06); }
+.scene.vivid :is([data-thing]:not(.plot, .desk-top), .desk-art, .festival-use, .animal-gift) svg:not(.animal-paw svg, .animal-fx svg, .tome > i svg) { filter: saturate(1.2) brightness(1.06); }
 /* One scene shows at a time: what is in the other one is gone, for screen readers and the keyboard too. */
 .scene[data-view="garden"] > :not([data-in="garden"], [data-in="both"], .floor-mark),
 .scene[data-view="farm"] > :not([data-in="farm"], [data-in="both"], .floor-mark),
@@ -813,6 +813,31 @@ button.bubble { cursor: pointer; box-shadow: 0 0 0 1px var(--accent); }
 @keyframes notes-pulse { 50% { opacity: 0.35; } }
 @media (prefers-reduced-motion: reduce) { .play-music.loading .notes { animation: none; } }
 
+/* The Collection's tome (22x24): it bobs over a faint rune circle, with sparks drifting up. A new find brightens all three. Only transform and opacity move. */
+.tome { position: absolute; width: 22px; height: 24px; }
+.tome > i, .tome-book { position: absolute; display: block; }
+.tome svg { display: block; }
+.tome-glow { left: -4px; top: -2px; width: 30px; height: 26px; background: radial-gradient(closest-side, #9d7bff, transparent); opacity: 0.22; }
+.tome.new .tome-glow { background: radial-gradient(closest-side, #ffd95a, transparent); opacity: 0.65; animation: tome-pulse 2.4s ease-in-out infinite; }
+.tome-runes { left: 0; bottom: 0; }
+.tome-runes-new, .tome.new .tome-runes:not(.tome-runes-new) { opacity: 0; }
+.tome.new .tome-runes-new { opacity: 1; }
+.tome-book { left: 5px; bottom: 6px; animation: tome-bob 2.4s steps(3) infinite; }
+.tome-spark { opacity: 0; animation: tome-drift 2.6s linear infinite; }
+.tome-spark.s1 { left: 4px; bottom: 12px; }
+.tome-spark.s2 { left: 15px; bottom: 10px; animation-delay: 0.9s; }
+.tome-spark.s3 { left: 10px; bottom: 14px; animation-delay: 1.7s; }
+.tome-spark.s4 { left: 2px; bottom: 9px; animation-delay: 1.3s; }
+.tome-spark.s5, .tome-spark.s6 { display: none; left: 17px; bottom: 14px; animation-delay: 0.4s; }
+.tome-spark.s6 { left: 7px; bottom: 11px; animation-delay: 2.1s; }
+.tome.new .tome-spark.s5, .tome.new .tome-spark.s6 { display: block; }
+@keyframes tome-bob { 50% { transform: translateY(-2px); } }
+@keyframes tome-drift { 0% { opacity: 0; transform: translateY(0); } 20% { opacity: 1; } 100% { opacity: 0; transform: translateY(-12px); } }
+@keyframes tome-pulse { 50% { opacity: 0.4; } }
+@media (prefers-reduced-motion: reduce) {
+  .tome-book, .tome-glow { animation: none; }
+  .tome-spark { animation: none; opacity: 0.7; transform: translateY(-6px); }
+}
 /* The radio bobs to the beat while anyone listens. */
 [data-name="radio"].playing > svg { animation: radio-bob 0.6s steps(2) infinite; }
 @keyframes radio-bob { 50% { transform: translateY(-1px); } }
