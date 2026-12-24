@@ -430,7 +430,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     const ask = ++gardenAsk;
     void import("./garden/ui").then((m) => {
       if (closed || ask !== gardenAsk) return;
-      garden ??= m.gardenUi({ roomId, popups, view: () => onScreen, walking: (uid) => scene.walking(uid), target: thing, mailbox: () => withLetters((l) => l.mailbox()) });
+      garden ??= m.gardenUi({ roomId, popups, view: () => onScreen, walking: (uid) => scene.walking(uid), target: thing, mailbox: () => withLetters((l) => l.mailbox()), decorate: () => useDecor() });
       garden.use(t);
     }, (e) => console.warn("The Garden didn't load:", e));
   }
@@ -685,6 +685,8 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     let shown = devHolds ? devHolds(view) : view;
     if (import.meta.env.DEV) shown = angler?.overlay(shown) ?? shown;
     onScreen = shown;
+    // So "Go to" and taps near it know a Merchant `?edit` holds.
+    if (import.meta.env.DEV) view.merchant = shown.merchant;
     sounds.weather(!document.hidden || pip ? shown.weather : null);
     scene.update(shown, sel, now);
     strip.update(view, sel, now);

@@ -779,6 +779,27 @@ button.bubble { cursor: pointer; box-shadow: 0 0 0 1px var(--accent); }
 .mailbox, .door-letter { position: absolute; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; line-height: 0; cursor: pointer; overflow: visible; }
 .door-letter { display: flex; align-items: center; justify-content: center; }
 .letters fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+/* The Merchant: it slides in as it fades up, and nods now and then. */
+.merchant { position: absolute; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; line-height: 0; cursor: pointer; overflow: visible; }
+.merchant > span { position: absolute; left: 0; bottom: 0; }
+.merchant svg { display: block; }
+.merchant-snail { opacity: 0; visibility: hidden; translate: -8px 0; pointer-events: none; }
+.merchant.here .merchant-snail { opacity: 1; visibility: visible; translate: none; pointer-events: auto; }
+.merchant.here .merchant-trail { opacity: 0; }
+.merchant.snow .merchant-trail { filter: brightness(.6) saturate(1.6); }
+.merchant-eyes { position: absolute; right: 0; top: 4px; animation: merchant-nod 4s steps(1) infinite; }
+@keyframes merchant-nod { 0%, 70% { translate: 0 0; } 75%, 90% { translate: 0 1px; } }
+@media (prefers-reduced-motion: no-preference) {
+  .merchant-snail { transition: opacity 1s, translate 1.6s ease-out, visibility 1.6s; }
+  .merchant-trail { transition: opacity 1s; }
+}
+@media (prefers-reduced-motion: reduce) { .merchant-eyes { animation: none; } }
+.merchant-shop { width: 100vw; max-width: 100%; }
+.merchant-shop p { margin: 4px 0; }
+.offer { border-top: 2px solid var(--ink-soft); padding: 6px 0; }
+.offer .plot-head { display: flex; align-items: center; gap: 8px; }
+.offer-actions { display: flex; flex-wrap: wrap; gap: 4px; }
+.offer-choice { margin-top: 4px; }
 .mailbox .mail-flag { position: absolute; display: none; left: 8px; top: -3px; }
 .mailbox.flag .mail-flag { display: block; }
 .letters { width: min(34ch, 100%); }

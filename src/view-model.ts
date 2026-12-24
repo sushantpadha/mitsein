@@ -1,5 +1,6 @@
 // Pure functions: raw Room state + who I am + `now` -> what the UI shows.
 import { shownDecor } from "./decor";
+import { merchantOn, type MerchantView } from "./merchant";
 import { isBirthday, validBirthday } from "./birthdays";
 import { dayOf, seasonOf, weatherOn, zoneOr, type Season, type Weather } from "./calendar";
 import type { LightPhase } from "./lighting";
@@ -136,6 +137,8 @@ export interface RoomView {
   found: Record<string, Found>;
   /** The Decorations the Room owns, by kind. */
   decorations: Record<string, { at: number; by: string }>;
+  /** Whether the Merchant is here today, its offers, and when it next comes. */
+  merchant: MerchantView;
   /** What stands in each shared place (see decor.ts), and on each Member's Desk, by kind. */
   decor: Record<string, string>;
   deskDecor: Record<string, string>;
@@ -170,7 +173,7 @@ export function roomView(state: RoomState, me: string, now: number): RoomView {
   const room = state.room, roomId = state.roomId ?? "";
   const tz = zoneOr(room?.meta.tz), day = dayOf(now, tz), season = seasonOf(day);
   const date = { roomId, tz, day, season, weather: weatherOn(roomId, day) };
-  if (!room) return { ...date, name: "", theme: "lofi", joinKey: "", members: [], events: [], inbox: [], physical: [], invitations: [], football: FOOTBALL_HOME, tower: towerOf(undefined), lastRead: {}, focusSpans: {}, focusTotal: 0, plots: Array(PLOT_COUNT).fill(undefined), pantry: [], found: {}, decorations: {}, decor: {}, deskDecor: {}, letters: [], newFinds: [] };
+  if (!room) return { ...date, name: "", theme: "lofi", joinKey: "", members: [], events: [], inbox: [], physical: [], invitations: [], football: FOOTBALL_HOME, tower: towerOf(undefined), lastRead: {}, focusSpans: {}, focusTotal: 0, plots: Array(PLOT_COUNT).fill(undefined), pantry: [], found: {}, decorations: {}, merchant: merchantOn(roomId, day, tz), decor: {}, deskDecor: {}, letters: [], newFinds: [] };
   const sky = { roomId, tz, day, focusTotal: room.focusTotal ?? 0 };
   const plots = Array.from({ length: PLOT_COUNT }, (_, i) => {
     const crop = (room.plots as Record<number, RawCrop> | undefined)?.[i];
@@ -283,7 +286,7 @@ export function roomView(state: RoomState, me: string, now: number): RoomView {
   const [biggest] = Object.entries(room.found ?? {})
     .flatMap(([kind, f]) => (f.size ? [{ kind, size: f.size, by: f.sizeBy!, at: f.at }] : []))
     .sort((a, b) => b.size - a.size || a.at - b.at);
-  return { ...date, decorations: room.decorations ?? {}, decor: shownDecor(room.decor), deskDecor: room.deskDecor ?? {}, found: room.found ?? {}, newFinds: newFinds(room.found, room.members[me]), biggest: biggest && { kind: biggest.kind, size: biggest.size, by: biggest.by }, name: room.meta.name, theme: room.meta.theme ?? "lofi", jamLink: room.meta.jamLink, joinKey: room.meta.joinKey, members, events, inbox, physical, invitations, football: room.football ?? FOOTBALL_HOME, tower: towerOf(room.tower), groupChat: room.chat?.group, lastRead: room.members[me]?.lastRead ?? {}, focusSpans: Object.fromEntries(members.map((m) => [m.uid, focusSpans(room.focusLog?.[m.uid], room.timers?.[m.uid], now)])), focusTotal: room.focusTotal ?? 0, radio: room.radio, plots, pantry, letters: lettersView(state.letters, state.lettersRead, (u) => state.profiles[u]?.name ?? "Someone", now, clearedAt) };
+  return { ...date, decorations: room.decorations ?? {}, merchant: merchantOn(roomId, day, tz, room.decorations), decor: shownDecor(room.decor), deskDecor: room.deskDecor ?? {}, found: room.found ?? {}, newFinds: newFinds(room.found, room.members[me]), biggest: biggest && { kind: biggest.kind, size: biggest.size, by: biggest.by }, name: room.meta.name, theme: room.meta.theme ?? "lofi", jamLink: room.meta.jamLink, joinKey: room.meta.joinKey, members, events, inbox, physical, invitations, football: room.football ?? FOOTBALL_HOME, tower: towerOf(room.tower), groupChat: room.chat?.group, lastRead: room.members[me]?.lastRead ?? {}, focusSpans: Object.fromEntries(members.map((m) => [m.uid, focusSpans(room.focusLog?.[m.uid], room.timers?.[m.uid], now)])), focusTotal: room.focusTotal ?? 0, radio: room.radio, plots, pantry, letters: lettersView(state.letters, state.lettersRead, (u) => state.profiles[u]?.name ?? "Someone", now, clearedAt) };
 }
 
 /** A chat's messages, oldest first. */

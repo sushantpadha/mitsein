@@ -68,7 +68,7 @@ export function seasonOf(day: string): Season {
 }
 
 /** FNV-1a with an extra mix, as a number in [0, 1). */
-function hash(s: string) {
+export function hash(s: string) {
   let h = 0x811c9dc5;
   for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193);
   h = Math.imul(h ^ (h >>> 16), 0x85ebca6b);

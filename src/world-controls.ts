@@ -12,13 +12,14 @@ import type { Holds } from "./effect-holds";
 
 const lights = { dawn: "Dawn", day: "Day", dusk: "Dusk", night: "Night" };
 const sown = { empty: "empty", ...Object.fromEntries(Object.entries(crops).flatMap(([k, c]) => STAGES.map((s) => [`${k}:${s}`, `${c.name}, ${s}`]))) };
-const selects: { key: "season" | "weather" | "light" | "pantry" | "mail" | `plot${number}`; label: string; options: Record<string, string> }[] = [
+const selects: { key: "season" | "weather" | "light" | "pantry" | "mail" | "merchant" | `plot${number}`; label: string; options: Record<string, string> }[] = [
   { key: "season", label: "Season", options: seasonNames },
   { key: "weather", label: "Weather", options: weatherNames },
   { key: "light", label: "Lighting", options: lights },
   ...Array.from({ length: PLOT_COUNT }, (_, i) => ({ key: `plot${i}` as const, label: `Plot ${i + 1}`, options: sown })),
   { key: "pantry", label: "Pantry", options: { empty: "empty", full: "full" } },
   { key: "mail", label: "Letter", options: { coming: "on its way", arrived: "arrived" } },
+  { key: "merchant", label: "Merchant", options: { visiting: "visiting", away: "away" } },
 ];
 
 export function worldSection(hold: (holds: Holds) => void, members: () => { uid: string; name: string }[]): HTMLElement {
