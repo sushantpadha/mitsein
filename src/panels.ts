@@ -226,7 +226,7 @@ function roomSettings(ctx: RoomContext): Panel {
 function fishingSection(): Panel {
   const box = h("input", { type: "checkbox", checked: easyCatch(), onchange: () => setEasyCatch(box.checked) });
   return {
-    el: section("Fishing", h("label", { class: "check" }, box, " Easy catch"), h("p", { class: "muted" }, "A wider net, slower fish and more tries, for the same fish. Saved on this device.")),
+    el: section("Fishing", h("label", { class: "check" }, box, " Easy catch"), h("p", { class: "muted" }, "A wider net, slower fish and more time, for the same fish. Saved on this device.")),
     update: () => void (box.checked = easyCatch()),
   };
 }

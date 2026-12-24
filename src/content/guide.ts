@@ -26,7 +26,7 @@ export const basics: Topic = {
     "On a Break, press Join when someone invites you, or tap the Couch, the Football or the Arcade.",
     "Tap the floor to walk there. Tap a thing to use it.",
     "Tap a friend, then Send, to give them a Heart, a Hug or a fresh drink.",
-    "The treble clef button in the corner of the Room plays or pauses music, any time, just for you.",
+    "The music notes button in the corner of the Room plays or pauses music, any time, just for you.",
     "On a phone, tap the open tab or its arrow to hide the panel and see more of the Room.",
   ],
 };
@@ -96,7 +96,7 @@ export const quests: Topic[] = [
       "The fish swims from side to side. Tap when it is over the net, the light patch. Each good tap pulls it in; the gold middle counts twice.",
       "Three pulls land most fish, four a strong one. Miss three times and it gets away, but you lose nothing.",
       `There are ${Object.keys(fish).length} kinds. Which ones bite depends on the season, the weather and the time of day.`,
-      "Easy catch, in Settings, gives a wider net, slower fish and more tries.",
+      "Easy catch, in Settings, gives a wider net, slower fish and more time.",
     ],
   },
   {

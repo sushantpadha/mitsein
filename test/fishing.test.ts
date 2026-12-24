@@ -3,7 +3,7 @@ import { biting, fish, type FishKind } from "../src/content/fish";
 import { fishArt } from "../src/content/fish-art";
 import { cropOf } from "../src/content/crops";
 import { seasons, weatherWeights } from "../src/content/weather";
-import { cast, modeOf, MODES, overNet, step, STEP, tuning, type Game } from "../src/garden/fishing";
+import { cast, MISS_COST, modeOf, MODES, overNet, step, STEP, tuning, type Game } from "../src/garden/fishing";
 import type { LightPhase } from "../src/lighting";
 
 const phases: LightPhase[] = ["dawn", "day", "dusk", "night"];
@@ -74,16 +74,55 @@ describe("Fishing", () => {
     expect([g.last, g.pulls, g.taps]).toEqual(["perfect", 2, 1]);
   });
 
-  it("forgives misses until the tries run out, and never moves the net onto the fish", () => {
+  it("takes time off for each miss until none is left, and never moves the net onto the fish", () => {
     let g = cast(9, water, false, "carp");
-    const tries: number[] = [];
+    let taps = 0, ms = 0;
     while (g.phase !== "caught" && g.phase !== "missed") {
       const was = g;
       g = step(g, !g.held && (g.phase === "bite" || (g.phase === "reel" && g.settle <= 0 && Math.abs(g.fish - g.net - modeOf(g).net / 2) > 0.25)), STEP);
-      if (g.taps > was.taps) tries.push(g.tries);
+      if (was.phase === "reel") ms += STEP;
+      if (g.taps > was.taps) {
+        taps++;
+        expect(g.time).toBeCloseTo(Math.max(0, was.time - STEP - MISS_COST));
+      }
       if (g.net !== was.net) expect(overNet(g)).toBe(false);
     }
-    expect([g.phase, tries]).toEqual(["missed", [2, 1, 0]]);
+    expect([g.phase, g.time]).toEqual(["missed", 0]);
+    expect(taps).toBeGreaterThan(3);
+    expect(ms).toBeLessThan(MODES.normal.time);
+  });
+
+  it("gives 20 s to land a fish, 35 on Easy catch", () => {
+    for (const [easy, time] of [[false, 20_000], [true, 35_000]] as const) {
+      let g = cast(3, water, easy);
+      while (g.phase !== "reel") g = step(g, g.phase === "bite", STEP);
+      g = step(g, false, time - 100);
+      expect(g.phase).toBe("reel");
+      expect(step(g, false, 200).phase).toBe("missed");
+    }
+  });
+
+  it("speeds up with each pull, half as much on Easy catch, and is at one pace in between", () => {
+    for (const easy of [false, true]) {
+      const pace = (pulls: number) => {
+        const g = { ...cast(3, water, easy, "minnow"), phase: "reel" as const, fish: 0.3, left: 1e6, pulls };
+        const a = step(g, false, STEP), b = step(a, false, STEP);
+        expect(b.fish - a.fish).toBeCloseTo(a.fish - g.fish, 9);
+        return a.fish - g.fish;
+      };
+      expect(pace(1) / pace(0)).toBeCloseTo(easy ? 1.075 : 1.15);
+      expect(pace(2) / pace(0)).toBeCloseTo(easy ? 1.15 : 1.3);
+    }
+  });
+
+  it("wanders up and down within the water, which changes nothing about a tap", () => {
+    let g = cast(9, water, false);
+    while (g.phase !== "reel") g = step(g, g.phase === "bite", STEP);
+    const highs: number[] = [];
+    while (g.phase === "reel") ((g = step(g, false, STEP)), highs.push(g.high));
+    expect(Math.max(...highs.map(Math.abs))).toBeLessThanOrEqual(1.02);
+    expect(Math.max(...highs) - Math.min(...highs)).toBeGreaterThan(0.8);
+    expect(overNet({ ...g, high: 1 })).toBe(overNet({ ...g, high: -1 }));
   });
 
   it("is easier on Easy catch, for the same fish", () => {

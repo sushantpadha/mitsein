@@ -2,10 +2,11 @@
 import type { Weather } from "./content/weather";
 import type { Timer } from "./timers";
 
-export const soundIds = ["sip", "pour", "fill", "actionSent", "actionReceived", "reaction", "kiss", "hug", "kissEnd", "hugEnd", "kick", "block", "crash", "focusStart", "focusEnd", "breakStart", "breakEnd", "chat", "join", "leave", "footsteps", "hop", "bonk", "pickup", "revive", "cast", "bite", "reel", "slip", "catch", "splash", "plant", "water", "harvest", "drop", "stir", "ready", "hen", "cow", "sheep", "ball", "munch", "egg", "milk", "wool", "farmCalls", "find", "weather"] as const;
+export const soundIds = ["sip", "eat", "pour", "fill", "actionSent", "actionReceived", "reaction", "kiss", "hug", "kissEnd", "hugEnd", "kick", "block", "crash", "focusStart", "focusEnd", "breakStart", "breakEnd", "chat", "join", "leave", "footsteps", "hop", "bonk", "pickup", "revive", "cast", "bite", "reel", "slip", "catch", "splash", "plant", "water", "harvest", "drop", "stir", "ready", "hen", "cow", "sheep", "ball", "henEat", "cowEat", "sheepEat", "egg", "milk", "wool", "farmCalls", "find", "weather"] as const;
 export type SoundId = (typeof soundIds)[number];
 export const soundLabels: Record<SoundId, string> = {
   sip: "Sip",
+  eat: "Bite of a Dish",
   pour: "Pour",
   fill: "Bottle fill",
   actionSent: "Action sent",
@@ -46,7 +47,9 @@ export const soundLabels: Record<SoundId, string> = {
   cow: "Farm: cow",
   sheep: "Farm: sheep",
   ball: "Farm: ball",
-  munch: "Farm: munch",
+  henEat: "Farm: hen eating",
+  cowEat: "Farm: cow eating",
+  sheepEat: "Farm: sheep eating",
   egg: "Farm: egg",
   milk: "Farm: milk",
   wool: "Farm: wool",

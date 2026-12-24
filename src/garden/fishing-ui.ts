@@ -9,7 +9,7 @@ import { lightPhase } from "../lighting";
 import type { SoundId } from "../sound-policy";
 import type { RoomView } from "../view-model";
 import { easyCatch } from "./easy";
-import { cast, modeOf, overNet, PERFECT, step, type Game } from "./fishing";
+import { cast, MISS_COST, modeOf, overNet, PERFECT, step, type Game } from "./fishing";
 import type { FishingPose } from "./fishing-client";
 import { PANTRY_CAP } from "./growth";
 
@@ -80,8 +80,8 @@ export function fishingUi(o: FishingOptions) {
   const word = h("b", { class: "fish-word" });
   const bar = h("div", { class: "fish-bar", "aria-hidden": "true" }, net, shadow, word);
   const pulls = h("span", { class: "fish-pips", role: "progressbar", "aria-label": "Pulled in", "aria-valuemin": "0" });
-  const tries = h("span", { class: "fish-pips fish-tries", role: "img" });
-  const gauge = h("div", { class: "fish-gauge", hidden: true }, bar, h("div", { class: "fish-score" }, pulls, tries));
+  const time = h("span", { class: "fish-time", role: "progressbar", "aria-label": "Seconds left", "aria-valuemin": "0" }, h("i"));
+  const gauge = h("div", { class: "fish-gauge", hidden: true }, bar, h("div", { class: "fish-score" }, pulls, time));
   const castBtn = h("button", { type: "button", class: "btn primary fish-cast", onclick: () => start() }, "Cast");
   const pullBtn = h("button", { type: "button", class: "btn primary fish-pull", }, "Pull");
   const card = h("div", { class: "fish-card", role: "group", "aria-label": "Your catch" });
@@ -167,11 +167,11 @@ export function fishingUi(o: FishingOptions) {
     word.textContent = g.last === "perfect" ? "Perfect!" : good ? "Nice!" : "Missed!";
     word.dataset.pull = g.last;
     // Restarts the animations.
-    for (const el of [word, bar]) (el.classList.remove("go"), void el.offsetWidth, el.classList.add("go"));
-    bar.dataset.pull = g.last;
+    for (const el of [word, bar, time]) (el.classList.remove("go"), void el.offsetWidth, el.classList.add("go"));
+    bar.dataset.pull = time.dataset.pull = g.last;
     o.hear(good ? "reel" : "slip");
     if (g.phase !== "reel") return;
-    say(good ? (g.last === "perfect" ? "Perfect: worth two pulls! Again." : "Got a pull in. Again!") : `Tap while it's over the net. ${g.tries} ${g.tries === 1 ? "try" : "tries"} left.`);
+    say(good ? (g.last === "perfect" ? "Perfect: worth two pulls! Again." : "Got a pull in. Again!") : `Tap while it's over the net. That cost ${MISS_COST / 1000} seconds.`);
   }
 
   function turn(g: Game, was: Game["phase"]) {
@@ -308,8 +308,11 @@ export function fishingUi(o: FishingOptions) {
       net.style.left = `${game.net * 100}%`;
       net.classList.toggle("on", overNet(game));
       shadow.style.left = `${game.fish * 100}%`;
+      if (!still.matches) shadow.style.top = `calc(50% + ${(game.high * 10).toFixed(1)}px)`;
       shadow.classList.toggle("left", game.dir === -1);
-      if (game.phase === "bite") word.textContent = "!";
+      word.classList.toggle("bang", game.phase === "bite");
+      // Whatever it last said has faded out for good.
+      if (game.phase === "bite") ((word.textContent = "!"), word.classList.remove("go"));
       score(game);
     }
     place();
@@ -317,19 +320,22 @@ export function fishingUi(o: FishingOptions) {
 
   /** Hue turns for the fish on the bar, clear of the water's blue: gold, green, violet, magenta, pink, red. */
   const SKINS = [0, 60, 225, 260, 295, 325];
+  const still = matchMedia("(prefers-reduced-motion: reduce)");
   let scored = "";
-  /** The pulls made and still to make, the tries left, and the shape of what is on the line. */
+  /** The pulls made and still to make, the time left, and the shape of what is on the line. */
   function score(g: Game) {
-    const key = [g.kind, g.pulls, g.need, g.tries].join();
+    const { time: all } = modeOf(g), secs = Math.ceil(g.time / 1000);
+    time.style.setProperty("--left", String(g.time / all));
+    const key = [g.kind, g.pulls, g.need, secs].join();
     if (key === scored) return;
     scored = key;
     shadow.replaceChildren(svg(fishArt[g.kind]));
-    const pips = (n: number, of: number) => Array.from({ length: of }, (_, i) => h("i", { class: i < n ? "full" : "" }));
-    pulls.replaceChildren(...pips(g.pulls, g.need));
+    pulls.replaceChildren(...Array.from({ length: g.need }, (_, i) => h("i", { class: i < g.pulls ? "full" : "" })));
     pulls.setAttribute("aria-valuemax", String(g.need));
     pulls.setAttribute("aria-valuenow", String(g.pulls));
-    tries.replaceChildren(...pips(g.tries, modeOf(g).tries));
-    tries.setAttribute("aria-label", `${g.tries} ${g.tries === 1 ? "try" : "tries"} left`);
+    time.classList.toggle("low", secs <= 5);
+    time.setAttribute("aria-valuemax", String(all / 1000));
+    time.setAttribute("aria-valuenow", String(secs));
   }
 
   const narrow = () => (o.stage.ownerDocument.defaultView?.innerWidth ?? 0) < 600;
