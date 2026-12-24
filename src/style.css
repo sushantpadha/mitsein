@@ -794,14 +794,15 @@ html.page-hidden .wx-cloud { animation: none; }
 .guide summary { padding: 10px 2px; cursor: pointer; }
 
 /* Play or pause the music, in the corner of the Room and in the radio's bubble. */
-.play-music { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
-.play-music:not(.wide) { position: absolute; right: 6px; bottom: 6px; z-index: 4; width: 40px; height: 40px; }
-.play-music.on { color: var(--accent); }
+.play-music, .play-sound { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.play-sound, .play-music:not(.wide) { position: absolute; right: 6px; bottom: 6px; z-index: 4; width: 40px; height: 40px; }
+.play-sound { right: 52px; }
+.play-music.on, .play-sound.on { color: var(--accent); }
 /* The beamed notes, two screen pixels to one of its own, with a mark for off, loading or failed. */
 .notes { position: relative; display: block; flex: none; width: 24px; height: 30px; }
 .notes > svg { position: absolute; left: 0; top: 0; width: 24px; height: 30px; }
 .play-music.wide .notes { margin-block: calc((var(--lh) - 30px) / 2); }
-.play-music.off .notes > svg:first-child { opacity: 0.4; }
+.play-music.off .notes > svg:first-child, .play-sound.off .notes > svg:first-child { opacity: 0.4; }
 .play-music.loading .notes { animation: notes-pulse 1s ease-in-out infinite; }
 @keyframes notes-pulse { 50% { opacity: 0.35; } }
 @media (prefers-reduced-motion: reduce) { .play-music.loading .notes { animation: none; } }

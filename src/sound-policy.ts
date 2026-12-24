@@ -70,7 +70,7 @@ export const soundLabels: Record<SoundId, string> = {
 /** What the tome's secret sounds like in each theme. */
 export const partySounds = { lofi: "partyLofi", office: "partyOffice", christmas: "partyChristmas", beach: "partyBeach" } as const;
 
-export const groups = ["effects", "music"] as const;
+export const groups = ["effects", "music", "ambience"] as const;
 export type SoundGroup = (typeof groups)[number];
 /** Every sound effect is in the Effects group; Music is the audio files in `sounds.ts`. */
 export const groupOf = (_: SoundId): SoundGroup => "effects";
@@ -82,7 +82,7 @@ export interface SoundSettings {
   /** Effects switched off one by one. */
   off: SoundId[];
 }
-export const defaultSettings = (): SoundSettings => ({ volume: 0.3, groups: { effects: true, music: true }, off: [] });
+export const defaultSettings = (): SoundSettings => ({ volume: 0.3, groups: { effects: true, music: true, ambience: true }, off: [] });
 
 /**
  * Whether the music plays on this device: its toggle is on, the volume is up, and it has a reason to. `wanted` is the
@@ -136,10 +136,12 @@ export interface Playback {
 const SILENT: Playback = { play: false, volume: 0, pan: 0 };
 const timerSounds: SoundId[] = ["focusStart", "focusEnd", "breakStart", "breakEnd"];
 
-export function soundPolicy(e: SoundEvent, s: SoundSettings): Playback {
+/** `quiet`: the sound button is off. It leaves my timer's chimes alone. */
+export function soundPolicy(e: SoundEvent, s: SoundSettings, quiet = false): Playback {
   const mine = e.by === e.me;
   if (!e.visible || !s.groups[groupOf(e.sound)] || s.off.includes(e.sound) || s.volume <= 0) return SILENT;
   if (mine && e.viaMeTab) return SILENT;
+  if (quiet && !timerSounds.includes(e.sound)) return SILENT;
   // In a Focus, only my own timer ringing gets through.
   if (e.myFocus && !(mine && timerSounds.includes(e.sound))) return SILENT;
   const pan = mine ? 0 : Math.max(-1, Math.min(1, (e.at ?? 0.5) * 2 - 1)) * MAX_PAN;

@@ -195,6 +195,7 @@ function context(): AudioContext | null {
 function unlock() {
   const c = context();
   if (c && c.state !== "running") void c.resume().catch(() => {});
+  syncAmbience();
 }
 // Sign-in is a gesture, but a reload with a saved session has none: take the first touch or key.
 for (const e of ["pointerdown", "keydown", "touchend"]) addEventListener(e, unlock, { passive: true });
@@ -322,6 +323,7 @@ function ritualAudio(elapsed: number) {
   effectGain.connect(c.destination);
   inRitual = true;
   bed();
+  syncAmbience();
   const abort = new AbortController();
   async function playClip(name: string, gain: GainNode) {
     if (!ctx) return;
@@ -350,6 +352,7 @@ function ritualAudio(elapsed: number) {
     effectGain.disconnect();
     inRitual = false;
     bed();
+    syncAmbience();
   };
 }
 
@@ -384,9 +387,61 @@ function bed() {
   }
 }
 
+const ambienceTracks = new Map([
+  ["office", "ambience-office"],
+  ["beach", "ambience-beach"],
+  ["christmas", "ambience-christmas"],
+  ["court", "ambience-doom-castle"],
+]);
+/** The sound button was pressed off: no ambience, and no effects but my timer's. A Break starting turns it back on. */
+let quiet = false;
+let resting = false;
+let ambienceTrack: string | undefined;
+let ambienceEl: HTMLAudioElement | undefined;
+
+function syncAmbience() {
+  if (quiet || inRitual || !ambienceTrack || !settings.groups.ambience || settings.volume === 0) {
+    ambienceEl?.pause();
+    return;
+  }
+
+  const src = new URL(file(ambienceTrack), location.href).href;
+  ambienceEl ??= new Audio();
+  ambienceEl.loop = true;
+  ambienceEl.volume = settings.volume;
+  if (ambienceEl.src !== src) ambienceEl.src = src;
+  if (ambienceEl.paused && !ambienceEl.error) void ambienceEl.play().catch(() => {});
+}
+
 export const sounds = {
   ritualAudio,
+  ambience(theme?: string) {
+    const next = theme === undefined ? undefined : ambienceTracks.get(theme);
+    if (next === ambienceTrack) return;
+    ambienceTrack = next;
+    syncAmbience();
+  },
   unlock,
+  /** Whether the sound button shows on: ambience, or outside a Focus effects, can be heard. */
+  soundOn: () => !quiet && settings.volume > 0 && (settings.groups.ambience || (!focusing && settings.groups.effects)),
+  /** The sound button. Turning on also turns up whatever kept it silent. */
+  toggleSound() {
+    const on = !sounds.soundOn();
+    quiet = !on;
+    if (on && !sounds.soundOn())
+      return sounds.set({ ...settings, volume: settings.volume || defaultSettings().volume, groups: { ...settings.groups, ambience: true, effects: settings.groups.effects || !focusing } });
+    syncAmbience();
+    listeners.forEach((l) => l());
+  },
+  /** Tell the audio whether I am on a Break; called every tick. */
+  rest(on: boolean) {
+    const started = on && !resting;
+    resting = on;
+    if (!started || !quiet) return;
+    quiet = false;
+    syncAmbience();
+    listeners.forEach((l) => l());
+  },
   /** Tell the audio whether I am in a Focus; called every tick. */
   focus(on: boolean) {
     // Each Focus start or end lets the music look after itself again, whatever was pressed before.
@@ -412,6 +467,8 @@ export const sounds = {
   /** The play button. Turns up whatever kept the music silent. Works at any time, for this device only. */
   play(next = track) {
     wanted = true;
+    // Turning the volume up from nothing for the music mustn't bring the other sounds with it.
+    if (settings.volume <= 0) quiet = true;
     track = next;
     music.blocked = false;
     forgetFailure();
@@ -428,8 +485,10 @@ export const sounds = {
   },
   /** The Room has closed: everything stops, and the next one starts afresh. */
   stop() {
+    sounds.ambience();
+    ambienceEl = undefined;
     wanted = radio = null;
-    focusing = false;
+    focusing = quiet = resting = false;
     music.blocked = false;
     forgetFailure();
     bed();
@@ -438,6 +497,7 @@ export const sounds = {
   /** Change settings and keep them on this device. */
   set(next: SoundSettings) {
     settings = next;
+    syncAmbience();
     try {
       localStorage.setItem(KEY, JSON.stringify(next));
     } catch {}
@@ -450,7 +510,7 @@ export const sounds = {
   },
   /** An event in the Room: the policy decides whether it is heard. */
   event(e: SoundEvent) {
-    const p = soundPolicy(e, settings);
+    const p = soundPolicy(e, settings, quiet);
     if (p.play) playNow(e.as ?? e.sound, p.volume, p.pan, e.pitch);
   },
   /** The preview button: plays at the master volume whatever the toggles say. */

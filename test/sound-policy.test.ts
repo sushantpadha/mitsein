@@ -32,8 +32,8 @@ describe("sound policy", () => {
   it("respects a switched-off effect and group", () => {
     expect(soundPolicy(ev(), { ...settings(), off: ["sip"] }).play).toBe(false);
     expect(soundPolicy(ev({ sound: "pour" }), { ...settings(), off: ["sip"] }).play).toBe(true);
-    expect(soundPolicy(ev(), { ...settings(), groups: { effects: false, music: true } }).play).toBe(false);
-    expect(soundPolicy(ev(), { ...settings(), groups: { effects: true, music: false } }).play).toBe(true);
+    expect(soundPolicy(ev(), { ...settings(), groups: { effects: false, music: true, ambience: true } }).play).toBe(false);
+    expect(soundPolicy(ev(), { ...settings(), groups: { effects: true, music: false, ambience: true } }).play).toBe(true);
   });
   it("is silent at zero volume", () => {
     expect(soundPolicy(ev(), { ...settings(), volume: 0 }).play).toBe(false);

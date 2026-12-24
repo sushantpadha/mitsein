@@ -244,7 +244,7 @@ function soundsSection(): Panel {
     "aria-label": "Master volume",
     oninput: () => sounds.set({ ...sounds.settings(), volume: Number(volume.value) / 100 }),
   });
-  const groupLabel: Record<SoundGroup, string> = { effects: "Effects", music: "Music" };
+  const groupLabel: Record<SoundGroup, string> = { effects: "Effects", music: "Music", ambience: "Ambience" };
   const groupBtns = groups.map((g) =>
     h("button", { class: "btn small", "data-group": g, onclick: () => sounds.set({ ...sounds.settings(), groups: { ...sounds.settings().groups, [g]: !sounds.settings().groups[g] } }) }, groupLabel[g]),
   );

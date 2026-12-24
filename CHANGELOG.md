@@ -29,7 +29,7 @@ All notable changes to Mitsein are recorded here. The format follows [Keep a Cha
 - The Press Start 2P font is gone. Anyone who had picked it gets m6x11, and so does the logo.
 - The text bubble that floated over a Character with an unreacted Action is gone; the bell has it. The heart, hug or drink still flies and pops on the Characters.
 - Football and Pool share the lobby, scoreboard, winner screen and the code that keeps a stuck turn moving.
-- Sounds are now Effects and Music only. The Music (before "Lofi") starts by itself when your Focus starts and stops when it ends, whatever you pressed before. The Focus loops (Rain, Café, Fireplace, Wind) and the rain and wind heard outside are gone; the weather you see stays.
+- Sounds have separate toggles for Effects, Music and Ambience. Office, Beach, Cold Christmas and Doom Castle each play their own background loop, including during Focus. A new sound button beside the music button mutes that loop, and on a Break the effects too. It turns back on when a Break starts. The Music (before "Lofi") starts by itself when your Focus starts and stops when it ends, whatever you pressed before. The Focus loops (Rain, Café, Fireplace, Wind) and the rain and wind heard outside are gone; the weather you see stays.
 - **Outlines now say what you can use:** a bold dark outline round everything usable (machines, Couch, Radio, Arcade, Door and Gates, Desks, Pond, Campfire, Pantry, Mailbox, Merchant, festival things and every animal, chicks too), and a thinner grey one on scenery you can't use, in all three scenes.
 - Things you can use are also a touch brighter than the scenery.
 - The radio is now a classic boombox.

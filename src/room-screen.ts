@@ -15,7 +15,7 @@ import { namer } from "./garden/names";
 import { notifier } from "./notifier";
 import { loadAlertPrefs, roomAlerts } from "./room-alerts";
 import { radioFor, trackLabel, tracks } from "./radio";
-import { playButton } from "./play-button";
+import { playButton, soundButton } from "./play-button";
 import { arcadeLines } from "./arcade-scores";
 import { partyAsk, partyCalls, partyFinishes, partyStart, partyWaiting, PARTY_LATE, PARTY_WAIT } from "./party-start";
 import { partySounds, timerSound, type SoundId } from "./sound-policy";
@@ -430,7 +430,13 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     onLantern: (uid) => withGarden((g) => g.lantern(uid, scene.el.querySelector<HTMLElement>(`[data-lantern="${uid}"]`)!)),
     // A bubble points at something in the scene just left. A tap not yet sent was meant for it too.
     // The "Go to" list names the Door on screen; the view can change between the Room's updates.
-    onView: (s) => ((s === "farm" && !closed ? calls.start : calls.stop)(), popups.close(), taps.cancel(), queueMicrotask(() => view && panels.timer.update(view))),
+    onView: (s) => {
+      if (!closed) sounds.ambience(s === "room" ? view?.theme : undefined);
+      (s === "farm" && !closed ? calls.start : calls.stop)();
+      popups.close();
+      taps.cancel();
+      queueMicrotask(() => view && panels.timer.update(view));
+    },
     onChoose: (cancel) => pickDrink(refillWith(cancel), myDrink(), cancel),
     // The scene's motions run on after the screen closes: they mustn't write or be heard then.
     onPour: (by, vessel) => !closed && hear(vessel === "mug" ? "pour" : "fill", by),
@@ -814,8 +820,8 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
   // "Join X's Break" offers float over the top of the stage.
   const banner = h("div", { class: "break-banner", role: "group", "aria-label": "Break invitations" });
   let bannerKey = "";
-  const music = playButton();
-  stage.append(h("div", { class: "scene-scroll" }, sceneBox), banner, music);
+  const music = playButton(), sound = soundButton();
+  stage.append(h("div", { class: "scene-scroll" }, sceneBox), banner, sound, music);
   const screen = h(
     "div",
     { class: "room-screen" },
@@ -952,14 +958,17 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     }
     if (phased && mine?.timer.phase !== phased.phase) (phased.popup.close(), (phased = undefined));
     sounds.focus(mine?.timer.phase === "focus");
+    sounds.rest(mine?.timer.phase === "break");
     sounds.radio(mine ? radioFor(mine, view.radio) : null);
     music.sync();
+    sound.sync();
     let shown = devHolds ? devHolds(view) : view;
     if (import.meta.env.DEV) shown = angler?.overlay(shown) ?? shown;
     onScreen = shown;
     // So "Go to" and taps near it know a Merchant or festival `?edit` holds.
     if (import.meta.env.DEV) (view.merchant = shown.merchant), (view.festival = shown.festival);
     scene.update(shown, sel, now);
+    sounds.ambience(mine && scene.shown() === "room" ? shown.theme : undefined);
     strip.update(view, sel, now);
     hopLauncher.update(view);
     flick.update(view);
@@ -1163,7 +1172,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     closeTower();
     chat.dispose();
     (clearInterval(tick), offWalk(), sounds.stop());
-    music.dispose();
+    sound.dispose(), music.dispose();
     ro.disconnect();
     taps.dispose();
     for (const e of activity) removeEventListener(e, active);
