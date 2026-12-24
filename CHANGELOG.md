@@ -4,6 +4,8 @@ All notable changes to Mitsein are recorded here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+## [v0.3.0] - TBD
+
 Two new games in the Arcade, two new Rooms, and a proper welcome for the friends you invite.
 
 ### Added
