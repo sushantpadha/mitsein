@@ -63,6 +63,9 @@ export const cues: Record<string, (h: Here) => boolean> = {
 export const due = (seen: Seen | undefined, h: Here, order: string[]) =>
   seen?.mode === "guided" && h.phase !== "focus" ? order.find((t) => !seen.done.includes(t) && cues[t]?.(h)) : undefined;
 
+/** Whether the menu of activities, asked for by the welcome or the basics ending, may show now: not in a Focus, and over nothing else. */
+export const menuDue = (o: { waiting: boolean; phase?: Timer["phase"]; calm: boolean }) => o.waiting && o.phase !== "focus" && o.calm;
+
 /** The Room screen's hooks. */
 export interface TourOptions {
   uid: string;
@@ -80,6 +83,8 @@ export interface TourOptions {
   /** Nobody else is in the Room. */
   alone(): boolean;
   closed(): boolean;
+  /** The menu's "Try it out": walks to an activity (or a game of the Arcade) and uses it, as a tap would. */
+  tryIt(id: string): void;
 }
 
 /**
@@ -91,6 +96,8 @@ export function createTour(o: TourOptions) {
   let ticks = 0;
   let shownThisVisit = false;
   let loading = false;
+  /** The welcome or the basics are over, and the menu waits for a calm moment. */
+  let menuWaits = false;
   /** The tour's popup, and whether it was asked for in a Focus. */
   let up: Popup | undefined, inFocus = false;
   let ui: Promise<typeof import("./tour-ui")> | undefined;
@@ -102,6 +109,8 @@ export function createTour(o: TourOptions) {
     alone: o.alone,
     opened: (p: Popup) => void (up = p),
     guided: () => save({ mode: "guided", done: seen?.done ?? [] }),
+    later: () => void (menuWaits = true),
+    tryIt: o.tryIt,
     done: (title: string) => !seen?.done.includes(title) && save({ mode: seen?.mode ?? "self", done: [...(seen?.done ?? []), title] }),
   });
   async function run(f: (m: typeof import("./tour-ui")) => void) {
@@ -125,8 +134,17 @@ export function createTour(o: TourOptions) {
       if (!focusing) inFocus = false;
       else if (up && !inFocus) up.close();
       if (focusing && !inFocus) up = undefined;
-      if (quiet() || shownThisVisit || loading || o.closed() || ++ticks < 2) return;
+      if (quiet() || loading || o.closed()) return;
       const here = o.here();
+      if (menuDue({ waiting: menuWaits, phase: here?.phase, calm: !!here && o.calm() })) {
+        menuWaits = false;
+        return void run((m) => {
+          if (!o.calm()) return void (menuWaits = true);
+          shownThisVisit = true;
+          m.menu(ctl());
+        });
+      }
+      if (shownThisVisit || ++ticks < 2) return;
       if (!here || !o.calm()) return;
       if (isNewcomer({ seen, joinedAt: o.joinedAt(), now: o.now() })) {
         return void run((m) => {
@@ -148,6 +166,12 @@ export function createTour(o: TourOptions) {
           m.walk(ctl(), title);
         });
       });
+    },
+    /** From "?": the menu of activities, whenever. */
+    menu() {
+      inFocus = o.here()?.phase === "focus";
+      shownThisVisit = true;
+      return run((m) => m.menu(ctl()));
     },
     /** From "?": the welcome and the basics (`null`), or one section's walkthrough. Never counts as the visit's. */
     start(title: string | null) {

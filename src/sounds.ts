@@ -54,6 +54,8 @@ export const recipes: Record<SoundId, Recipe> = {
   click: { tones: [{ f: [2400, 1500], at: 0, dur: 0.035, type: "triangle", gain: 0.35 }], noise: [{ at: 0, dur: 0.02, f: [4000], gain: 0.3 }] },
   cushion: { tones: [{ f: [210, 120], at: 0, dur: 0.07, gain: 0.45 }], noise: [{ at: 0, dur: 0.04, f: [700, 400], gain: 0.3 }] },
   pot: { tones: [{ f: [330, 110], at: 0, dur: 0.2, gain: 0.55 }, note(880, 0.16, 0.05, "triangle", 0.15)], noise: [{ at: 0.02, dur: 0.14, f: [1200, 500], gain: 0.25 }] },
+  // A book leaf: a soft papery rustle, two short bursts of filtered noise with no tone, well under the quietest effect.
+  pageTurn: { noise: [{ at: 0, dur: 0.07, f: [3200, 1800], gain: 0.3 }, { at: 0.06, dur: 0.11, f: [2200, 1200], gain: 0.2 }] },
   block: { tones: [note(520, 0, 0.05, "square", 0.25), note(390, 0.06, 0.06, "square", 0.2)], noise: [{ at: 0, dur: 0.03, f: [2500], gain: 0.3 }] },
   crash: {
     tones: [{ f: [220, 70], at: 0, dur: 0.4, gain: 0.5 }, note(330, 0.1, 0.05, "square", 0.2), note(280, 0.2, 0.05, "square", 0.2), note(410, 0.28, 0.05, "square", 0.18), note(250, 0.38, 0.06, "square", 0.15)],

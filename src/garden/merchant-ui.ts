@@ -27,8 +27,8 @@ const art = (markup: string | undefined) => h("span", { class: "item-art", "aria
 /** Pantry items to choose from on one page. */
 const ITEMS_PER_PAGE = 5;
 
-export function merchantShop(o: { roomId: string; view(): RoomView | null; name(uid: string): string; decorate(): void }) {
-  const book = createBook("The Merchant's offers", "merchant-shop"), el = book.el;
+export function merchantShop(o: { roomId: string; view(): RoomView | null; name(uid: string): string; decorate(): void; turned?(): void }) {
+  const book = createBook("The Merchant's offers", "merchant-shop", o.turned), el = book.el;
   /** Items the Member chose, by offer and want; unset, the default is taken. */
   const picked = new Map<string, Set<string>>();
   const choosing = new Set<string>();

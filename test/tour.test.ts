@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { basics, quests } from "../src/content/guide";
 import { basicsSteps, controls, walkthroughs, welcome } from "../src/content/tour";
 import { allThings } from "../src/things";
-import { createTour, cues, due, isNewcomer, loadSeen, NEW_FOR, saveSeen, type Here, type Seen } from "../src/tour";
+import { createTour, cues, due, isNewcomer, menuDue, loadSeen, NEW_FOR, saveSeen, type Here, type Seen } from "../src/tour";
 
 const ids = new Set<string>([...allThings().map((t) => t.id), ...controls]);
 
@@ -73,16 +73,24 @@ describe("when a walkthrough starts by itself", () => {
 });
 
 vi.stubGlobal("location", { search: "" });
-const closed = vi.hoisted(() => ({ times: 0 }));
-vi.mock("../src/tour-ui", () => ({ walk: (c: { opened(p: { close(): void }): void }) => c.opened({ close: () => void closed.times++ }), welcome: () => {} }));
+const closed = vi.hoisted(() => ({ times: 0, menus: 0 }));
+vi.mock("../src/tour-ui", () => ({
+  walk: (c: { opened(p: { close(): void }): void }) => c.opened({ close: () => void closed.times++ }),
+  // The welcome closed at once, any way: the menu is due.
+  welcome: (c: { later(): void }) => c.later(),
+  menu: () => void closed.menus++,
+}));
+const calm = { on: true };
 describe("a Focus starting while a walkthrough is up", () => {
   const visit = (phase: Here["phase"]) => {
     const here: Here = { scene: "room", phase, others: 0, merchant: false, festival: false, found: false };
     const tour = createTour({
       uid: "a", popups: {} as never, storage: { get: () => null, set: () => {} },
-      joinedAt: () => 0, now: () => 0, calm: () => true, here: () => here, target: () => null, alone: () => true, closed: () => false,
+      joinedAt: () => 0, now: () => 0, calm: () => calm.on, here: () => here, target: () => null, alone: () => true, closed: () => false, tryIt: () => {},
     });
     closed.times = 0;
+    closed.menus = 0;
+    calm.on = true;
     return { here, tour };
   };
   it("closes it, once", async () => {
@@ -100,5 +108,45 @@ describe("a Focus starting while a walkthrough is up", () => {
     await tour.start("Fishing");
     tour.see();
     expect(closed.times).toBe(0);
+  });
+});
+
+describe("the menu of activities", () => {
+  it("is due when asked for, outside a Focus and over nothing else", () => {
+    expect(menuDue({ waiting: true, phase: "none", calm: true })).toBe(true);
+    expect(menuDue({ waiting: true, phase: "break", calm: true })).toBe(true);
+    expect(menuDue({ waiting: false, phase: "none", calm: true })).toBe(false);
+    expect(menuDue({ waiting: true, phase: "focus", calm: true })).toBe(false);
+    expect(menuDue({ waiting: true, phase: "none", calm: false })).toBe(false);
+  });
+  const newcomer = () => {
+    const here: Here = { scene: "room", phase: "none", others: 0, merchant: false, festival: false, found: false };
+    const tour = createTour({
+      uid: "n", popups: {} as never, storage: { get: () => null, set: () => {} },
+      joinedAt: () => 0, now: () => 0, calm: () => calm.on, here: () => here, target: () => null, alone: () => true, closed: () => false, tryIt: () => {},
+    });
+    closed.menus = 0;
+    calm.on = true;
+    const tick = async () => (tour.see(), await new Promise((r) => setTimeout(r, 0)));
+    return { here, tour, tick };
+  };
+  it("follows the welcome once, when calm, and not in a Focus", async () => {
+    const { here, tick } = newcomer();
+    await tick();
+    await tick();
+    expect(closed.menus).toBe(0);
+    here.phase = "focus";
+    await tick();
+    expect(closed.menus).toBe(0);
+    calm.on = false;
+    here.phase = "break";
+    await tick();
+    expect(closed.menus).toBe(0);
+    calm.on = true;
+    await tick();
+    expect(closed.menus).toBe(1);
+    await tick();
+    await tick();
+    expect(closed.menus).toBe(1);
   });
 });

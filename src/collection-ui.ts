@@ -10,6 +10,7 @@ import { h, svg } from "./dom";
 import type { NewFind } from "./finds";
 import { namer } from "./garden/names";
 import type { Popups } from "./popup";
+import type { SoundId } from "./sound-policy";
 import type { RoomView } from "./view-model";
 import { untilThere } from "./walk-end";
 
@@ -20,6 +21,8 @@ export interface CollectionUiOptions {
   stage: HTMLElement;
   view(): RoomView | null;
   walking(uid: string): boolean;
+  /** Plays a sound on this device. */
+  hear?(sound: SoundId): void;
 }
 export type CollectionUi = ReturnType<typeof collectionUi>;
 
@@ -75,7 +78,7 @@ export function collectionUi(o: CollectionUiOptions) {
   const cancel = () => (waiting?.(), (waiting = undefined));
 
   function book() {
-    const pages = createBook("Collection entries", "collection"), body = pages.el;
+    const pages = createBook("Collection entries", "collection", () => o.hear?.("pageTurn")), body = pages.el;
     let shown = "";
     const mine = () => {
       const view = o.view()!;

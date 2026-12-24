@@ -82,3 +82,6 @@ export const walkthroughs: Record<string, Step[]> = {
   "The Collection": [{ target: "book", text: "This tome remembers every crop, fish and Dish you've found together, and who found each one first. It has hints for the ones still out there." }],
   "Making it yours": [{ target: "gear", text: "Make yourself at home. In Settings you can change your Character, the Room's theme, the sounds and the text, and add your birthday." }],
 };
+
+/** What "Try it out" says at the Garden on a day with no festival on. */
+export const noFestival = "The festival comes on Saturday and Sunday. Drop by the Garden then.";
