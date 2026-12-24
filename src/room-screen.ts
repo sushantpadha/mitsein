@@ -37,6 +37,7 @@ import { floorTaps } from "./floor-tap";
 import { thingUser } from "./use-things";
 import { allThings, type GoId, type Thing, type ThingId } from "./things";
 import { wayOut } from "./ways";
+import { onWalkEnd } from "./walk-end";
 
 export const shareLink = (joinKey: string) => `${location.origin}${location.pathname}#/j/${joinKey}`;
 
@@ -846,6 +847,8 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     } else if (arcadeAsked && (arcadeReached || atArcade(playing))) arcadeAsked = false;
   }
   const tick = setInterval(refresh, 1000);
+  // When my walk ends, what waits for it (the Arcade's list, the fishing line) shows at once, not at the next second.
+  const offWalk = onWalkEnd((uid) => uid === me.uid && !closed && refresh());
   // The Garden's drawing, fetched once nothing else is going on, so that going out doesn't wait for it.
   (window.requestIdleCallback ?? ((f: () => void) => setTimeout(f, 2000)))(() => !closed && scene.preload());
 
@@ -990,7 +993,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     shootout.dispose();
     closeTower();
     chat.dispose();
-    (clearInterval(tick), sounds.stop());
+    (clearInterval(tick), offWalk(), sounds.stop());
     music.dispose();
     ro.disconnect();
     taps.dispose();
