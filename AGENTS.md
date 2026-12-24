@@ -9,13 +9,16 @@
 
 ## Working with the human
 
+This project is vibe coded: you own issues, design choices and implementation. Decide and carry on.
+
 - Never remove or reword a hard rule above. Propose the change instead.
-- Small edits: just make them, fast. Don't plan or ask questions for a one-line tweak.
-- After a change the human will look at, restart the dev server so they see it. Stop stale servers first.
+- Ask the human for playtesting, UI and layout calls, performance review, and now and then a retro or maintenance pass.
+- **Placement, game difficulty, intuitive UI and good-looking UI** are your weak spots. Grill before building, show it early, and have the human playtest or tune it. A one-line tweak they asked for needs no questions.
+- **Art assets** are a strength given some direction. Ask for the direction, offer 2 or 3 sprites, and finish the rest yourself.
 - When the human hand-tunes values (Layout Editor output, walls, `SIT_IN`, walk paths), keep them when you merge. Say so if your change would move them.
 - Before reporting done, check every item in the human's notes against the code. Unapplied notes have been reported as done before.
-- Keep docs short and plain.
-- For several small unrelated tickets, suggest doing them in parallel worktrees. Merge them, give a demo, and once it's settled, delete every worktree and branch.
+- After a change the human will look at, restart the dev server so they see it. Stop stale servers first.
+- Run several small unrelated tickets in parallel worktrees. Merge them, give a demo, and once it's settled, remove every worktree and branch.
 
 ## Checks
 
@@ -28,19 +31,11 @@ For a code change, run these and nothing more unless asked:
 
 `scripts/doctor.sh` checks the dev setup (emulators, stale emulator rules, dev sign-in in `dist`, unpushed commits, attached phone). Run it first when something looks off.
 
-## UI layout and art
-
-The human tunes layout with the dev Layout Editor (`?edit`) and leaves art notes there. When they paste a "Copy for Claude" block, apply it to `src/desk-layout.ts`. See `docs/ui-polish.md`.
-
 ## Docs
 
-- `docs/agents/codebase.md`: code layout, testing conventions and traps.
-- `GLOSSARY.md` and `docs/adr/`: see `docs/agents/domain.md`.
+- `docs/agents/codebase.md`: code layout, testing conventions and traps. Read before changing code.
+- `docs/ui-polish.md`: the dev Layout Editor (`?edit`). Read when the human pastes a "Copy for Claude" block, and apply it to `src/desk-layout.ts`.
+- `docs/agents/domain.md`: how to use `GLOSSARY.md` and `docs/adr/`.
+- `docs/release.md`: read before deploying, since every deploy ships under a new release tag. Add each user-visible change to `[Unreleased]` in `CHANGELOG.md`.
+- `docs/agents/issue-tracker.md` and `docs/agents/triage-labels.md`: GitHub issues (`sushantpadha/mitsein`) via `gh`.
 - `docs/goals.md`: ideas not yet ticketed.
-- `CHANGELOG.md` and `docs/release.md`: add each user-visible change to `[Unreleased]`. Every deploy ships under a new release tag, so read `docs/release.md` before deploying.
-- Issues: GitHub (`sushantpadha/mitsein`) via `gh`. See `docs/agents/issue-tracker.md`. Triage labels (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`): `docs/agents/triage-labels.md`.
-
-## Model usage
-
-- Use cheaper agents (Claude: `model: "haiku"` or `"sonnet"`; Codex: GPT-6.2 Sol low) for subtasks and skill calls wherever possible.
-- Use smart agents (Claude: Opus or better; Codex: GPT-6.3 Astra medium-high or better) only for really intense work.
