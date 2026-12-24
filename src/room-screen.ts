@@ -683,12 +683,15 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
   }
   /** This many taps on the tome, each within `TAP_GAP` ms of the last, are one triple tap (party.ts). */
   const SECRET = 3, TAP_GAP = 400;
-  let bookTaps = 0, tapped = -Infinity;
+  /** After the third tap, further ones are the same burst running on, so they don't open the book, until this long a pause (ms). */
+  const BURST_END = 1500;
+  let bookTaps = 0, tapped = -Infinity, ignoreUntil = -Infinity;
   function useBook() {
     const ask = ++bookAsk, at = Date.now();
+    if (at < ignoreUntil) return void (ignoreUntil = at + BURST_END);
     bookTaps = at - tapped < TAP_GAP ? bookTaps + 1 : 1;
     tapped = at;
-    if (bookTaps === SECRET) return (bookTaps = 0), startParty();
+    if (bookTaps === SECRET) return (bookTaps = 0), (ignoreUntil = at + BURST_END), startParty();
     if (bookTaps > 1) scene.stirTome();
     withCollection((c) => ask === bookAsk && c.use(at, TAP_GAP));
   }

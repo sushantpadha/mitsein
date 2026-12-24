@@ -144,7 +144,16 @@ export function createPopups(root: HTMLElement, o: { scene: HTMLElement; area: H
       const k = r.width / o.scene.offsetWidth;
       return target && { x: r.x - base.x + target.x * k, y: r.y - base.y + target.y * k, w: target.w * k, h: target.h * k };
     };
+    // A modal sits in the middle of the `area` (the Room, beside the side panel), or of the whole screen where it is too wide for that.
+    const centre = () => {
+      box.style.left = box.style.right = "";
+      const base = layer.getBoundingClientRect(), r = o.area.getBoundingClientRect();
+      if (!r.width || box.offsetWidth + 2 * MARGIN > r.width) return;
+      box.style.left = `${r.left - base.left}px`;
+      box.style.right = `${base.right - r.right}px`;
+    };
     const position = () => {
+      if (kind === "modal" && !quiet) return centre();
       if (!wedge) return;
       const at = locate();
       if (!at) return;
@@ -158,7 +167,7 @@ export function createPopups(root: HTMLElement, o: { scene: HTMLElement; area: H
       wedge.style.top = `${Math.round(cy - 5 - box.clientTop)}px`;
       wedge.style.rotate = `${POINT[p.side].turn}deg`;
     };
-    const resized = wedge && new ResizeObserver(position);
+    const resized = quiet ? null : new ResizeObserver(position);
 
     const entry: Open = {
       popup,
@@ -193,7 +202,7 @@ export function createPopups(root: HTMLElement, o: { scene: HTMLElement; area: H
     }
     listen();
     position();
-    if (resized) for (const el of [layer, box, o.scene.parentElement!]) resized.observe(el);
+    if (resized) for (const el of [layer, box, o.area, o.scene.parentElement!]) resized.observe(el);
     if (!quiet) (c.focus ?? c.content.querySelector<HTMLElement>("button, a[href], input, [tabindex]") ?? box).focus({ preventScroll: true });
     return popup;
   }
