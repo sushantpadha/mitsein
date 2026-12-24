@@ -15,10 +15,9 @@ import { FARM_GATE_PORCH, STANDS } from "../farm/layout";
 import { GARDEN_DOOR_SPOT, MAILBOX_SPOT, MERCHANT_SPOT, plotSpot, PLOTS } from "../garden/layout";
 import { memoryServer } from "../memory-store";
 import { roomClient, type Character, type Presence, type RoomTheme } from "../room-client";
-import type { RawTurn } from "../shootout/play";
 import type { BreakActivity } from "../timers";
 import type { ForcedFish } from "../garden/fishing-ui";
-import { playOut, redScores } from "../shootout/sim";
+import { bothPlay as flickBothPlay, playOut as flickPlayOut, playUntil as flickPlayUntil, redScores } from "../flick/sim";
 import { groupLeft, type Standing as StandingNow } from "../pool/play";
 import { bothPlay, playOut as poolPlayOut, playUntil as poolPlayUntil, redPots } from "../pool/sim";
 
@@ -418,7 +417,7 @@ function atCampfire(name: string, title: string, clicks: string[], build?: (s: S
 /** `alice` on a Break doing `activity`, `bob` in Focus. */
 async function onBreak({ roomId, people: { alice, bob } }: Stage, activity: BreakActivity) {
   // The minigames start from the Arcade: the page picks one there, which opens its screen.
-  if (activity === "tower" || activity === "hop" || activity === "pool" || activity === "shootout") activity = "arcade";
+  if (activity === "tower" || activity === "hop" || activity === "pool" || activity === "flick") activity = "arcade";
   await bob.client.startFocus(roomId);
   await alice.client.startBreak(roomId);
   await alice.client.setBreakActivity(roomId, activity);
@@ -429,19 +428,19 @@ const ARCADE_GAME = ['.tab[data-tab="timer"]', '[data-go="arcade"]'];
 const allHere = () => true;
 
 const POOL_GO = [...ARCADE_GAME, ".arcade-game:nth-of-type(3)"];
-const SHOOTOUT_GO = [...ARCADE_GAME, ".arcade-game:nth-of-type(4)"];
+const FLICK_GO = [...ARCADE_GAME, ".arcade-game:nth-of-type(4)"];
 /** Everyone on a Break, the first (who the page is) at the Arcade ready to pick `game`, the rest already at it, and the teams picked. */
-async function gameTeams(game: "pool" | "shootout", { roomId, people }: Stage, red: Name[], blue: Name[]) {
+async function gameTeams(game: "pool" | "flick", { roomId, people }: Stage, red: Name[], blue: Name[]) {
   const names = Object.keys(people) as Name[];
   for (const [i, n] of names.entries()) {
     await people[n].client.startBreak(roomId);
     await people[n].client.setBreakActivity(roomId, i === 0 ? "arcade" : game);
   }
   for (const [team, who] of [["red", red], ["blue", blue]] as const)
-    for (const n of who) await (game === "pool" ? people[n].client.choosePoolTeam(roomId, team) : people[n].client.chooseShootoutTeam(roomId, team));
+    for (const n of who) await (game === "pool" ? people[n].client.choosePoolTeam(roomId, team) : people[n].client.chooseFlickTeam(roomId, team));
 }
 const poolTeams = (s: Stage, red: Name[], blue: Name[]) => gameTeams("pool", s, red, blue);
-const shootoutTeams = (s: Stage, red: Name[], blue: Name[]) => gameTeams("shootout", s, red, blue);
+const flickTeams = (s: Stage, red: Name[], blue: Name[]) => gameTeams("flick", s, red, blue);
 
 const HUG = ['[aria-label="Physical"] [data-kind="hug"]'];
 
@@ -456,7 +455,7 @@ const breaks: Record<BreakActivity, { title: string; build?: Scene["build"]; cli
   radio: { title: "at the Radio", build: (s) => s.people.alice.client.setRadio(s.roomId, 1) },
   arcade: { title: "at the Arcade", clicks: ARCADE_GAME },
   pool: { title: "playing Pool", clicks: POOL_GO },
-  shootout: { title: "playing the penalty shootout", clicks: SHOOTOUT_GO },
+  flick: { title: "playing Football", clicks: FLICK_GO },
   tower: { title: "playing the Tower", clicks: [...ARCADE_GAME, ".arcade-game:nth-of-type(1)"] },
   hop: {
     title: "playing Desk Hop",
@@ -910,39 +909,39 @@ export const scenes: Scene[] = [
     clicks: [".fishing-panel"],
     fire: { kind: "pike" },
   },
-  { name: "shootout-lobby", title: "Penalty shootout: the lobby, Red and Blue with one watching", people: ["alice", "bob", "cara", "dev"], build: (s) => shootoutTeams(s, ["alice", "cara"], ["bob"]), clicks: SHOOTOUT_GO },
+  { name: "flick-lobby", title: "Football: the lobby, Red and Blue with one watching", people: ["alice", "bob", "cara", "dev"], build: (s) => flickTeams(s, ["alice", "cara"], ["bob"]), clicks: FLICK_GO },
   {
-    name: "shootout-kick",
-    title: "Penalty shootout: your kick, aim picked and the power meter running",
+    name: "flick-aim",
+    title: "Football: your flick, a player picked by key and aimed with the arrow keys; the line is a short fixed length",
     people: ["alice", "bob", "cara"],
     async build(s) {
-      await shootoutTeams(s, ["alice", "cara"], ["bob"]);
-      await s.people.alice.client.startShootout(s.roomId, allHere);
+      await flickTeams(s, ["alice", "cara"], ["bob"]);
+      await s.people.alice.client.startFlick(s.roomId, allHere);
     },
-    clicks: [...SHOOTOUT_GO, '[aria-label="high middle"]'],
+    clicks: FLICK_GO,
+    keys: ["2", "ArrowRight", "ArrowRight", "ArrowUp"],
   },
   {
-    name: "shootout-keeper",
-    title: "Penalty shootout: the keeper's pick, the kick already in but hidden",
-    people: ["bob", "alice", "cara"],
-    async build(s) {
-      await shootoutTeams(s, ["alice", "cara"], ["bob"]);
-      await s.people.alice.client.startShootout(s.roomId, allHere);
-      const turn = (await s.people.alice.store.get(`shootout/${s.roomId}/state/turn`)) as RawTurn;
-      await s.people[turn.kicker === s.people.alice.uid ? "alice" : "cara"].client.shootoutKick(s.roomId, turn, { col: 2, row: 1, power: 60 });
-    },
-    clicks: [...SHOOTOUT_GO, '[aria-label="low left"]'],
-  },
-  {
-    name: "shootout-winner",
-    title: "Penalty shootout: the winner screen, Red over Blue",
+    name: "flick-mid",
+    title: "Football: a few flicks in, with a goal on the board",
     people: ["alice", "bob", "cara"],
     async build(s) {
-      await shootoutTeams(s, ["alice", "cara"], ["bob"]);
-      await s.people.alice.client.startShootout(s.roomId, allHere);
-      await playOut(Object.values(s.people), s.roomId, allHere, redScores);
+      await flickTeams(s, ["alice", "cara"], ["bob"]);
+      await s.people.alice.client.startFlick(s.roomId, allHere);
+      await flickPlayUntil(Object.values(s.people), s.roomId, allHere, flickBothPlay, (st) => st.flicks >= 6 && st.score.red + st.score.blue >= 1);
     },
-    clicks: SHOOTOUT_GO,
+    clicks: FLICK_GO,
+  },
+  {
+    name: "flick-winner",
+    title: "Football: the winner screen, Red over Blue",
+    people: ["alice", "bob", "cara"],
+    async build(s) {
+      await flickTeams(s, ["alice", "cara"], ["bob"]);
+      await s.people.alice.client.startFlick(s.roomId, allHere);
+      await flickPlayOut(Object.values(s.people), s.roomId, allHere, redScores);
+    },
+    clicks: FLICK_GO,
   },
   { name: "pool-lobby", title: "Pool: the lobby, Red and Blue with one watching", people: ["alice", "bob", "cara", "dev"], build: (s) => poolTeams(s, ["alice", "cara"], ["bob"]), clicks: POOL_GO },
   {
