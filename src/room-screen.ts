@@ -27,7 +27,6 @@ import { openGameFrame, type GameFrame } from "./game-frame";
 import type { ReactionKind, RoomState, Vessel } from "./room-client";
 import { drinkGroups, drinkInfo, drinkName, type DrinkKind } from "./drinks";
 import { createScene, fitScale, ROOM_H, ROOM_W } from "./room-scene";
-import { ARCADE, RADIO } from "./desk-layout";
 import { atArcade } from "./timers";
 import { createStrip } from "./status-strip";
 import { createHopLauncher } from "./hop/launcher";

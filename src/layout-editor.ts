@@ -3,7 +3,7 @@
 // Lazy-imported behind `import.meta.env.DEV`, so production builds drop it. State lives in localStorage
 // only; nothing goes to Firebase or files.
 import { deskProps, icons, partyArt, plateArt } from "./assets";
-import { deskLayout, DESK_H, propPlaces, ROOM_H, ROOM_W, WALL } from "./desk-layout";
+import { DESK_H, propPlaces, ROOM_H, ROOM_W, WALL } from "./desk-layout";
 import { findPath, TOP } from "./paths";
 import { REACH, sceneThings, thingsOnScreen } from "./things";
 import { sceneFloor, spotAt } from "./places";

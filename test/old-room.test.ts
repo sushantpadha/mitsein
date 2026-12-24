@@ -47,7 +47,7 @@ describe("a Room from before the Garden", () => {
   });
 
   it("takes its first opener's time zone and leaves the old data as it was", async () => {
-    const { roomId, clock, alice, bob, see } = await open();
+    const { roomId, alice, bob, see } = await open();
     const before = await kept(alice, roomId);
     for (const who of [alice, bob]) await who.client.connect(roomId, "phone").markActive();
     await alice.client.trimEvents(roomId);

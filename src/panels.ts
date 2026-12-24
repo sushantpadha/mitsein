@@ -12,7 +12,7 @@ import { client } from "./client";
 import { notifier } from "./notifier";
 import { draftKey } from "./letters";
 import { alertLabels, loadAlertPrefs, saveAlertPrefs, type AlertKind } from "./room-alerts";
-import { drinkInfo, drinkName, type DrinkKind } from "./drinks";
+import type { DrinkKind } from "./drinks";
 import { actionKinds, BOTTLE_FULL, physicalKinds, type Character, type Vessel } from "./room-client";
 import { serveControls } from "./serve-ui";
 import { groups, soundIds, soundLabels, type SoundGroup } from "./sound-policy";
@@ -87,12 +87,10 @@ function characterEditor(): Panel {
   ];
   const choices = groups.flatMap(([, cs]) => cs);
   // The Wardrobe: a full screen over the sheet, one group at a time.
-  let shown = 0;
   const wardPreview = h("div", { class: "preview" });
   const rows = groups.map(([label, cs]) => h("div", { class: "row", role: "group", "aria-label": label }, ...cs.map((c) => c.b)));
   const groupTabs = groups.map(([label], i) => h("button", { class: "btn small choice", role: "tab", onclick: () => showGroup(i) }, label));
   const showGroup = (i: number) => {
-    shown = i;
     rows.forEach((r, j) => (r.hidden = j !== i));
     groupTabs.forEach((t, j) => t.setAttribute("aria-pressed", String(j === i)));
   };
@@ -123,7 +121,6 @@ function characterEditor(): Panel {
 }
 
 function roomSettings(ctx: RoomContext): Panel {
-  let view: RoomView | undefined;
   const name = h("input", { class: "input", maxLength: 60, "aria-label": "Room name" });
   const link = h("input", { class: "input", readOnly: true, "aria-label": "Share link", onfocus: () => link.select() });
   const status = h("p", { class: "muted", role: "status" });
@@ -202,7 +199,6 @@ function roomSettings(ctx: RoomContext): Panel {
   return {
     el,
     update(v) {
-      view = v;
       if (name.ownerDocument.activeElement !== name) name.value = v.name;
       for (const [t, b] of themes) b.setAttribute("aria-pressed", String(v.theme === t));
       link.value = ctx.shareLink(v.joinKey);

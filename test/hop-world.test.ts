@@ -3,7 +3,7 @@ import { art, artSize } from "../src/hop/art";
 import { DOWN_S, hopBlocker, newSim, revive, step, tryLeap, tryMove, LEAP_COOLDOWN_S, type Sim } from "../src/hop/sim";
 import { liveRun } from "../src/hop/live";
 import {
-  COLS, chainsOf, runChains, gateIndexOf, gateOpens, gateRowOf, isGateRow, platesOf, ropeLimit, ROPE_MAX, GATE_BONUS, hitAt, isBlocked, itemUnder, kindOf, laneAt, makeLane, objectsAt, pickupAt, planeWarn, roombaFront, scoreOf, SAFE_ROWS, PLANE_WARN_S, type Lane, type LaneKind,
+  COLS, chainsOf, runChains, gateIndexOf, gateOpens, gateRowOf, isGateRow, platesOf, ropeLimit, ROPE_MAX, GATE_BONUS, hitAt, isBlocked, itemUnder, kindOf, laneAt, makeLane, objectsAt, pickupAt, planeWarn, roombaFront, scoreOf, SAFE_ROWS, PLANE_WARN_S, type LaneKind,
 } from "../src/hop/world";
 
 const SEEDS = [1, 42, 977, 123456789, 4294967295];

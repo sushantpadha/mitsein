@@ -11,7 +11,7 @@ import { deskDish, foodColor, plate } from "./dish-view";
 import { accessoryArt, actionArt, bases, blushSprite, deskProps, furniture, gifts, icons, motionArt, profileArt, profiles, sideAccessoryArt, spriteSize, gameBadges, xmasTree, type AccessoryPlace } from "./assets";
 import { machinePlan, motions, nextMotion, TOP_UP_MS, WALK_STEP, type MachinePlan, type Motion } from "./motion";
 import {
-  besideSpot, type Box, COUCH, DESK_H, DESK_W, footballFloor, iso, kickTarget, propPlaces, REFILL_CUP, REFILL_MACHINE, REFILL_SPOT, ROOM_H, ROOM_W, roll, route, steps, ARCADE,
+  besideSpot, type Box, COUCH, DESK_H, DESK_W, footballFloor, iso, kickTarget, propPlaces, REFILL_CUP, REFILL_MACHINE, REFILL_SPOT, ROOM_H, ROOM_W, roll, route, ARCADE,
   WALL, WATER_CUP, WATER_SPOT, WATER_STATION, characterZ, floorZ, footballZ, lowRoute, machineSpot, sweep, DESK_SIGN, FOCUS_PLANT, RADIO, BOOK, GIFTS, TALL_PLANT_LEFT, TALL_PLANT_RIGHT, XMAS_TREE,
 } from "./desk-layout";
 import { signText } from "./working-on";
@@ -22,7 +22,7 @@ import { radioFor, trackLabel } from "./radio";
 import { lightPhase } from "./lighting";
 import { applyLighting, memberColor, memberStyle } from "./theme";
 import { paintWeather, weatherSlot } from "./weather-view";
-import { drinkInfo, drinkName, drinkOf, type DrinkKind } from "./drinks";
+import { drinkInfo, drinkOf, type DrinkKind } from "./drinks";
 import { across, chosen, fillLegs, floorOf, footfall, frames, gestureCut, gestureReturn, gestureWalk, pace, walkUpMs, type From, type Leg, type Surface } from "./physical-walk";
 import { hearable } from "./farm/calls";
 import { FARM_GATE, GARDEN_GATE } from "./farm/layout";

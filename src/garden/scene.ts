@@ -19,7 +19,7 @@ import { plotName, STAGES } from "./growth";
 import { festivalSpot } from "./festival-scene";
 import { merchantSpot } from "./merchant-scene";
 import { namer, signText } from "./names";
-import { BUSH, CAMPFIRE, CAMPFIRE_SPOTS, DECOR, FISHING_FACES, FISHING_SPOTS, MAILBOX, PANTRY, plotBox, PLOTS, POND, SIGN, TREE } from "./layout";
+import { BUSH, CAMPFIRE, DECOR, FISHING_FACES, FISHING_SPOTS, MAILBOX, PANTRY, plotBox, PLOTS, POND, SIGN, TREE } from "./layout";
 
 export interface GardenHandlers {
   /** A Plot, the Pantry's crate, the Mailbox, the Merchant, the festival, the Pond or its sign, or the Campfire was pressed. */

@@ -2,7 +2,7 @@
 // animal and the ball are at any moment. Pure, and worked out from the stored throw's `at` alone, so every screen draws
 // the same and nothing more is stored.
 import { hash } from "../calendar";
-import { animalOf, species, type AnimalId, type Species } from "../content/animals";
+import { animalOf, type AnimalId, type Species } from "../content/animals";
 import { standable, type Floor } from "../paths";
 import { farmFloor, STANDS } from "./layout";
 import type { FarmPlay } from "./client";
