@@ -11,91 +11,62 @@
 
 ## What it is
 
-Mitsein is a shared room for two to four people, usually a couple or close friends who live apart. Each of you sits at your own Desk as a little cat, dog or octopus. You don't have to call, and you don't have to talk. You just open the Room and see that the other person is there: typing, sipping coffee, watering their plant, or asleep at their Desk because they've gone offline.
+Mitsein is a shared room for two to four people, usually a couple or close friends who live apart. Each of you sits at a Desk as a cat, a dog or an octopus. You open the Room and see that the other person is there: typing, sipping coffee, or asleep at their Desk because they went offline. You don't have to call or talk.
 
-When you want more than presence, it's one click away: send a Heart, walk over for a Hug, refill their Mug, start a Break together on the Couch, or head out to the Garden.
-
-## New here?
-
-If a friend sent you a link, sign in, pick a Character and leave the page open. That's enough: they can see you're there. When you want to work, start a Focus or join theirs. When it ends, take a Break together, or play some music from the corner of the Room. Everything else is an optional side quest.
-
-[How to use Mitsein](docs/guide.md) starts with just that, then explains each side quest and minigame for anyone who wants to explore. The same guide is behind the **?** button in the Room.
+To start, open [Mitsein](https://sushantpadha.github.io/mitsein/), sign in with Google, make a Room and send the invite link. If a friend sent you a link, sign in, pick a Character and leave the page open.
 
 ## Features
 
-**Being there**
-- **Rooms** hold up to four Members. Make one, share the invite link, and it stays yours between visits.
-- **Characters**: pick a cat, dog or octopus, a colour and a few accessories.
-- **Presence**: Characters show who is online, away or offline. Offline ones nod off at their Desk.
-- **Desks** come with a monitor, keyboard, mouse, notebook, plant, Mug and Water Bottle, and seated Characters type, write, drink and water the plant on their own.
-- **Walking**: with no timer or on a Break, tap the floor to walk there, or tap a thing to walk over and use it. "Go to" lists the places, so the keyboard works too.
-- **Birthdays**: add a day and month to a Room, and on the day your Desk gets a cake and a banner.
+- **Presence.** Characters show who is online, away or offline, and what each person is working on.
+- **Focus and Breaks.** Run your own timer or join a friend's, and see how long you focused together this week.
+- **Gestures.** Send a Heart, walk over for a Hug, or refill someone's Mug. A bell lists what you were sent.
+- **Chat and Letters.** Every pair has a private chat. A Letter opens the next morning.
+- **Music.** Lofi tracks play during your Focus, or whenever you press the notes button.
+- **Arcade.** Four minigames for a Break: the Tower, Desk Hop, Pool and a penalty shootout.
+- **Garden and Farm.** Grow crops, fish, cook, and look after hens, cows and sheep. Nothing wilts or goes hungry.
+- **Things to find.** There is a Collection to fill, a Merchant who visits midweek, and a festival each season.
+- **Looks.** Choose the Room's theme, the panels and the font. Light follows your clock, and weather and seasons change.
 
-**Small gestures**
-- **Actions**: send a Smile, Heart or Marshmallow that flies across the Room, or get up and walk over for a Kiss or a Hug.
-- **Drinks** drain as Characters sip. Tap the Refill Machine or Water Station and your Character fetches the drink from your Desk and fills it, or refill someone else's.
-- **Inbox**: Actions you miss wait for you, with repeats bundled together, and so do Letters and Dishes you were served.
-- **Chat**: a private chat for every pair, plus a group chat once a third Member joins.
-
-**Working side by side**
-- **Focus timer**: everyone runs their own, or joins someone else's to share its end time.
-- **Working on**: a short line saying what you're working on, on your chip and on a sign at your Desk.
-- **This week**: how long you focused together with each Member since Monday.
-- **Breaks**: start one and the others are invited. Everyone on Break shares an end time and can hang out on the Couch, kick the Football around, stand, listen to the Radio together, play minigames at the Arcade, or fish and cook in the Garden.
-- **Music**: play or pause tracks at any time, just for you. They also play by themselves during your Focus.
-- **Follow** someone to copy their Focus and Break, and to walk where they go on it.
-- **Themes**: switch the Room between a lofi night room, an office, Christmas and a beach. Lighting follows your own clock from dawn to night. Each week is a new season and each day has its own weather, the same for everyone in the Room.
-- **Notifications** for new Actions while a Mitsein tab is open in the background, and, if you turn them on, for someone coming Online, starting a Break or inviting you, or a Letter arriving.
-- **Installable** as a web app on phones.
-
-**Side quests in the Garden and the Farm**
-- **Crops**: plant seeds in six Plots. They grow as the Room focuses, a daily watering or rain helps, nothing wilts, and the harvest goes into a shared Pantry. Each season brings two more crops.
-- **The Farm**: through a Gate in the Garden live three hens, two cows and two sheep. Pet them and play with them any time you can walk. They grow as the Room focuses, then give eggs, milk and wool, and a daily treat from the Pantry helps. None of them ever goes hungry.
-- **Fishing**: on a Break, tap when the fish swims over the net to pull in one of sixteen kinds. There is an Easy catch setting.
-- **Cooking**: on a Break, put two or three things from the Pantry in the pot, then serve the Dish to someone or eat it yourself.
-- **Letters**: they open the next morning, and only the reader can open them. Tuck in something from the Pantry.
-- **Collection**: an album of every crop, fish and Dish the Room has found and what the Farm gave, and who found it first.
-- **Merchant and Decorations**: a snail visits on Wednesdays and Thursdays and trades pieces for the Room, the Garden and your Desk.
-- **Festivals**: each season's week ends with one, from Blossom Picnic to Snow Day. Take part any time that weekend, and the Room gets a keepsake.
-
-## Using it
-
-1. Open [Mitsein](https://sushantpadha.github.io/mitsein/) and sign in with Google.
-2. Create a Room and send the invite link to your people.
-3. Each of them signs in, picks a Character and takes a Desk.
-
-Then click a Character to send them an Action, use the side panel for your focus timer or a Break, and open Chat to talk.
+[How to use Mitsein](docs/guide.md) explains each one. The same guide is behind the **?** button in the Room.
 
 ## How it works
 
-Mitsein is a static site with no server of its own. The browser talks straight to Firebase: Google sign-in for accounts, and the Realtime Database for sync and presence, all on the free Spark plan. Access control lives in [`database.rules.json`](database.rules.json), and the reasoning is in [`docs/adr/`](docs/adr/).
+Mitsein is a static site on GitHub Pages, written in TypeScript with no UI framework and built with Vite. It has no server of its own. The browser talks straight to Firebase, which handles Google sign-in and the Realtime Database on the free plan.
 
-The Room is drawn with plain DOM and SVG sprites in vanilla TypeScript, built with Vite.
+There are three scenes: the Room, the Garden and the Farm. Each is plain DOM with pixel art drawn as SVG. The Garden's and Farm's art loads separately, so the Room opens sooner.
 
-One catch of having no server: notifications only arrive while a Mitsein page is open. Closed tabs and iOS get none, which is why missed Actions wait in the Inbox.
+The Room syncs in three steps:
+
+1. Every open page watches the Room's data in the database.
+2. When you do something, your page writes a small change, such as "Break started" or "walked here". Firebase sends it to everyone else.
+3. Each page works out the picture from that data and the shared server time. Crop growth, weather and the animals' positions are calculated this way, so everyone sees the same Room.
+
+When you lose your connection, Firebase marks you offline. The [database rules](database.rules.json) decide who may read and write what. They keep strangers out of a Room, but they trust friends to play fair ([why](docs/adr/0004-rules-do-not-enforce-fair-play.md)).
+
+Having no server has one cost: notifications only arrive while a Mitsein page is open.
 
 ## Development
 
-You need Node. The Firebase CLI comes in as a dev dependency (its emulators also need Java).
+You need Node, and Java for the Firebase emulators.
 
 ```sh
 npm install
-npm run dev:emu     # Firebase emulators + Vite on http://localhost:5173
-npm run test:fast   # unit and in-memory tests, no emulators
-npm test            # all tests, against the emulators
-npm run check:sandbox  # load every sandbox scene on desktop and phone sizes
-npm run build       # typecheck and build into dist/
+npm run dev:emu        # emulators and the site on http://localhost:5173
+npm run test:fast      # tests that need no emulators
+npm test               # all tests, on the emulators (stop dev:emu first)
+npm run check:sandbox  # opens every sandbox scene at desktop and phone size
+npm run build          # type-checks and builds into dist/
 ```
 
-In development you can skip Google sign-in by adding `?as=<name>` to the URL, for example `?as=alice`. Open the same Room as two names in two browsers to test multiplayer.
+Add `?as=alice` to the local URL to skip Google sign-in, and open the same Room as `?as=bob` in a second browser to try it with two people. `?sandbox` lists ready-made Rooms that need no emulators.
 
-`?sandbox` on the dev server opens ready-made Rooms held in memory, with no emulators or sign-in.
+These docs have the details:
 
-- `scripts/doctor.sh` checks the dev setup.
-- `scripts/deploy.sh` deploys the database rules and the site to production.
-- `scripts/brand.mjs` rebuilds the logo, app icons and link-preview image (`docs/brand/`, `public/icons/`, `public/logo.svg`, `public/og.png`).
-
-More docs: [`docs/guide.md`](docs/guide.md) for players, [`GLOSSARY.md`](GLOSSARY.md) for the terms used in code and docs, and [`docs/ui-polish.md`](docs/ui-polish.md) for UI debugging and the `?edit` layout editor.
+- [Codebase notes](docs/agents/codebase.md): code layout, testing and known traps.
+- [Glossary](GLOSSARY.md): the terms used in the code and docs.
+- [Decisions](docs/adr/): why there is no server, why the Room is DOM and SVG, and others.
+- [UI polish](docs/ui-polish.md): browser checks and the layout editor.
+- [Releases](docs/release.md) and the [changelog](CHANGELOG.md).
 
 ## Credits
 
