@@ -110,7 +110,6 @@ export function poolScreen(o: { me: string; actions: PoolActions }): PoolScreen 
   const bg = document.createElement("canvas");
   bg.width = W;
   bg.height = H;
-  const px = (c: CanvasRenderingContext2D, x: number, y: number, w = 1, hh = 1) => c.fillRect(Math.round(x), Math.round(y), w, hh);
   function drawDisc(c: CanvasRenderingContext2D, cx: number, cy: number, r: number) {
     for (let y = -Math.ceil(r); y <= Math.ceil(r); y++) for (let x = -Math.ceil(r); x <= Math.ceil(r); x++) if (x * x + y * y <= r * r) c.fillRect(Math.round(cx) + x, Math.round(cy) + y, 1, 1);
   }

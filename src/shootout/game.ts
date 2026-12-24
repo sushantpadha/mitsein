@@ -3,12 +3,12 @@
 // launcher keeps the match moving.
 import { furniture } from "../assets";
 import { h, svg } from "../dom";
-import { characterSprite, fitScale } from "../room-scene";
+import { fitScale } from "../room-scene";
 import type { SoundId } from "../sound-policy";
 import { otherTeam, teamName, type Team } from "../team-match";
 import { drawBoard, endButton, personTag, teamLobby, teamOver } from "../team-match-ui";
 import type { RoomView } from "../view-model";
-import { cellName, COLS, inSweetSpot, meterAt, moveCell, ROWS, TUNING, type Cell, type Kick, type Outcome } from "./kick";
+import { cellName, COLS, inSweetSpot, meterAt, moveCell, ROWS, TUNING, type Cell, type Kick } from "./kick";
 import { shootoutView, shotsOf, SHOOTOUT, type Available, type RawShootout, type RawShot, type RawTurn, type ShootoutView } from "./play";
 import "./shootout.css";
 
