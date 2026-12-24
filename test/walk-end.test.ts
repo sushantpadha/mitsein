@@ -23,6 +23,17 @@ describe("walk ends", () => {
     await Promise.resolve();
     expect(seen).toEqual(["once", "always", "always"]);
   });
+
+  it("don't reach a listener that an earlier one let go", async () => {
+    const seen: string[] = [];
+    let off = () => {};
+    const first = onWalkEnd(() => off());
+    off = onWalkEnd(() => seen.push("late"));
+    walkEnded("alice");
+    await Promise.resolve();
+    first();
+    expect(seen).toEqual([]);
+  });
 });
 
 describe("waiting for a walk to end", () => {

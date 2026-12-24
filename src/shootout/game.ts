@@ -3,11 +3,12 @@
 // launcher keeps the match moving.
 import { furniture } from "../assets";
 import { h, svg } from "../dom";
-import { characterSprite, fitScale } from "../room-scene";
+import { fitScale } from "../room-scene";
 import type { SoundId } from "../sound-policy";
-import { canStart, otherTeam, teamName, TEAMS, type Team } from "../team-match";
-import type { MemberView, RoomView } from "../view-model";
-import { cellName, COLS, inSweetSpot, meterAt, moveCell, ROWS, TUNING, type Cell, type Kick, type Outcome } from "./kick";
+import { otherTeam, teamName, type Team } from "../team-match";
+import { drawBoard, endButton, personTag, teamLobby, teamOver } from "../team-match-ui";
+import type { RoomView } from "../view-model";
+import { cellName, COLS, inSweetSpot, meterAt, moveCell, ROWS, TUNING, type Cell, type Kick } from "./kick";
 import { shootoutView, shotsOf, SHOOTOUT, type Available, type RawShootout, type RawShot, type RawTurn, type ShootoutView } from "./play";
 import "./shootout.css";
 
@@ -61,12 +62,17 @@ export function shootoutScreen(o: { me: string; actions: ShootoutActions }): Sho
   let shown: number | undefined;
   let reveal: { shot: RawShot & { k: number }; until: number } | null = null;
   let phase: string | undefined;
-  let confirmEnd = 0;
 
   // Static parts.
-  const board = h("div", { class: "so-board" });
-  const lobby = h("div", { class: "so-card frame so-lobby" });
-  const over = h("div", { class: "so-card frame so-over" });
+  const board = h("div", { class: "tm-board" });
+  const lobbyCard = teamLobby({
+    title: "Penalty shootout",
+    rules: `Kick ${SHOOTOUT.perRound} each a round. A level round goes to one more kick each. Win ${SHOOTOUT.roundsToWin} rounds to win. Uneven teams are fine.`,
+    actions: { join: (team) => void actions.join(team), start: () => void actions.start() },
+  });
+  const overCard = teamOver({ actions: { again: () => void actions.again(), back: () => actions.back() } });
+  const lobby = lobbyCard.el;
+  const over = overCard.el;
   const sky = h("div", { class: "so-sky" });
   const net = h("div", { class: "so-goal" });
   const cells = Array.from({ length: COLS * ROWS }, (_, i) => {
@@ -93,16 +99,16 @@ export function shootoutScreen(o: { me: string; actions: ShootoutActions }): Sho
   const ro = new ResizeObserver(fit);
   ro.observe(stage);
 
-  const status = h("p", { class: "so-status", "aria-live": "polite" });
-  const mark = h("span", { class: "so-mark" });
-  const sweet = h("span", { class: "so-sweet" });
-  const meter = h("div", { class: "so-meter", role: "meter", "aria-label": "Kick power: stop it in the green", "aria-valuemin": "0", "aria-valuemax": "100", "aria-valuenow": "0" }, sweet, mark);
+  const status = h("p", { class: "tm-status", "aria-live": "polite" });
+  const mark = h("span", { class: "tm-mark" });
+  const sweet = h("span", { class: "tm-sweet" });
+  const meter = h("div", { class: "tm-meter", role: "meter", "aria-label": "Kick power: stop it in the green", "aria-valuemin": "0", "aria-valuemax": "100", "aria-valuenow": "0" }, sweet, mark);
   const powerText = (p: number) => `${p}, ${inSweetSpot(p) ? "in the green" : p > TUNING.sweet.to ? "too hard" : "too soft"}`;
-  const go = h("button", { class: "btn primary so-go", type: "button", onclick: () => commit() }, "Kick!");
-  const stop = h("button", { class: "btn small quiet so-end", type: "button", onclick: () => endMatch() }, "End the match");
-  const controls = h("div", { class: "so-controls" }, meter, go);
-  const bar = h("div", { class: "so-bar frame" }, status, controls, stop);
-  const el = h("div", { class: "shootout", role: "group", "aria-label": "Penalty shootout", tabindex: -1, onkeydown: key }, board, h("div", { class: "so-main" }, lobby, stage, over), bar);
+  const go = h("button", { class: "btn primary tm-go", type: "button", onclick: () => commit() }, "Kick!");
+  const stop = endButton(() => void actions.end());
+  const controls = h("div", { class: "tm-controls" }, meter, go);
+  const bar = h("div", { class: "tm-bar frame" }, status, controls, stop);
+  const el = h("div", { class: "shootout tm-root", role: "group", "aria-label": "Penalty shootout", tabindex: -1, onkeydown: key }, board, h("div", { class: "tm-main" }, lobby, stage, over), bar);
   // The sweet spot on the meter is the tuned band.
   sweet.style.left = `${TUNING.sweet.from}%`;
   sweet.style.width = `${TUNING.sweet.to - TUNING.sweet.from}%`;
@@ -112,8 +118,7 @@ export function shootoutScreen(o: { me: string; actions: ShootoutActions }): Sho
   const nameOf = (uid: string) => (uid === o.me ? "You" : name(uid));
   const busy = () => !!reveal && performance.now() < reveal.until;
 
-  const sprite = (m: MemberView | undefined, team: Team | undefined, label: string) =>
-    h("span", { class: `so-body${team ? ` team-${team}` : ""}` }, h("span", { class: "so-sprite" }, m ? characterSprite(m.character) : ""), h("span", { class: "so-name" }, label));
+  const sprite = personTag;
 
   // --- What I can do now.
   const myTurn = () => (sv.phase === "play" && !busy() && !sending ? sv.owe : null);
@@ -175,92 +180,22 @@ export function shootoutScreen(o: { me: string; actions: ShootoutActions }): Sho
     draw();
     if (from instanceof HTMLButtonElement && from.classList.contains("so-cell")) cells.find((x) => same(x.c, c))?.b.focus();
   }
-  function endMatch() {
-    const now = performance.now();
-    if (now > confirmEnd) {
-      confirmEnd = now + 4000;
-      stop.textContent = "Really end it?";
-      setTimeout(() => (stop.textContent = "End the match"), 4000);
-      return;
-    }
-    confirmEnd = 0;
-    void actions.end();
-  }
-
   // --- Drawing.
-  const tag = (t: Team) => h("span", { class: `so-tag team-${t}` }, teamName(t));
-  function pips(t: Team) {
-    const round = sv.standing.current ?? sv.standing.rounds[sv.standing.rounds.length - 1];
-    const shots = round?.shots[t] ?? [];
-    return Array.from({ length: Math.max(SHOOTOUT.perRound, shots.length) }, (_, i) => (i < shots.length ? (shots[i].points ? "●" : "✕") : "○"));
-  }
-  function drawBoard() {
-    if (sv.phase === "none" || sv.phase === "lobby") return board.replaceChildren();
-    const s = sv.standing;
-    const round = s.current ?? s.rounds[s.rounds.length - 1];
-    const side = (t: Team) => {
-      const p = pips(t);
-      const shots = round.shots[t];
-      return h(
-        "div",
-        { class: `so-side team-${t}${sv.up === t && sv.phase === "play" ? " up" : ""}` },
-        tag(t),
-        h("span", { class: "so-rounds", "aria-label": `${teamName(t)} has won ${s.wins[t]} of ${SHOOTOUT.roundsToWin} rounds` }, `${s.wins[t]} won`),
-        h("span", { class: "so-pips", "aria-label": `${teamName(t)} this round: ${shots.map((x) => (x.points ? "goal" : "miss")).join(", ") || "no kicks yet"}` }, p.join(" ")),
-        h("span", { class: "so-score" }, String(round.score[t])),
-      );
-    };
-    board.replaceChildren(side("red"), h("span", { class: "so-round" }, `Round ${round.index + 1}`, round.suddenDeath ? h("small", {}, "one more each") : ""), side("blue"));
-  }
+  const drawBoard0 = () => drawBoard(board, { phase: sv.phase, standing: sv.standing, up: sv.up }, SHOOTOUT, { hit: "goal", miss: "miss", none: "no kicks yet" });
 
-  let lobbyKey = "";
-  function drawLobby() {
-    const v = view!;
-    const inTeam = new Set(Object.keys(state.teams ?? {}));
-    const ready = canStart(state.teams ?? {}, available) && !!sv.mine;
-    const key = JSON.stringify([sv.teams, v.members.map((m) => [m.uid, m.name, m.character, available(m.uid)]), sv.mine, ready, sv.phase]);
-    if (key === lobbyKey) return;
-    lobbyKey = key;
-    /** Those still in the Room; one who left it has gone from the team too. */
-    const here = (t: Team) => sv.teams[t].filter((u) => member(u));
-    const column = (t: Team) =>
-      h(
-        "div",
-        { class: `so-team team-${t}` },
-        h("h3", {}, teamName(t)),
-        h(
-          "ul",
-          { class: "so-roster", "aria-label": `${teamName(t)} team` },
-          ...(here(t).length
-            ? here(t).map((u) => h("li", { class: available(u) ? "" : "away" }, sprite(member(u), t, nameOf(u)), available(u) ? "" : h("small", {}, "not here")))
-            : [h("li", { class: "empty" }, "Nobody yet")]),
-        ),
-        h("button", { class: "btn small", type: "button", "aria-pressed": String(sv.mine === t), onclick: () => void actions.join(sv.mine === t ? null : t) }, sv.mine === t ? `Leave ${teamName(t)}` : `Join ${teamName(t)}`),
-      );
-    const watching = v.members.filter((m) => !inTeam.has(m.uid) && m.timer.phase === "break" && m.activity === "football");
-    lobby.replaceChildren(
-      h("h3", { class: "so-title" }, "Penalty shootout"),
-      h("p", {}, `Kick ${SHOOTOUT.perRound} each a round. A level round goes to one more kick each. Win ${SHOOTOUT.roundsToWin} rounds to win. Uneven teams are fine.`),
-      h("div", { class: "so-teams" }, column("red"), column("blue")),
-      watching.length ? h("p", { class: "so-watching" }, `Watching: ${watching.map((m) => nameOf(m.uid)).join(", ")}`) : "",
-      h("button", { class: "btn primary", type: "button", disabled: !ready, onclick: () => void actions.start() }, "Start"),
-      ready ? "" : h("p", { class: "so-hint" }, !sv.mine ? "Join a team to start." : "Needs someone here on each team."),
-    );
-  }
+  const drawLobby = () =>
+    lobbyCard.update({
+      view: view!,
+      teams: state.teams,
+      rosters: sv.teams,
+      mine: sv.mine,
+      phase: sv.phase,
+      available,
+      watching: (m) => m.timer.phase === "break" && m.activity === "football",
+      nameOf,
+    });
 
-  function drawOver() {
-    const w = sv.winner;
-    const names = (t: Team) => sv.teams[t].map(nameOf).join(", ") || "nobody";
-    const rows = sv.standing.rounds.filter((r) => r.winner).map((r) => h("li", {}, `Round ${r.index + 1}: Red ${r.score.red} – ${r.score.blue} Blue, ${teamName(r.winner!)}`));
-    over.replaceChildren(
-      h("h3", { class: "so-title" }, sv.abandoned ? "Called off" : `${teamName(w!)} wins!`),
-      sv.abandoned
-        ? h("p", {}, "A team was left with nobody playing, so there is no winner.")
-        : h("div", { class: "so-result" }, h("p", { class: `so-winner team-${w}` }, "Winner: ", tag(w!), ` ${names(w!)}`), h("p", { class: "so-loser" }, "Loser: ", tag(otherTeam(w!)), ` ${names(otherTeam(w!))}`)),
-      rows.length ? h("ol", { class: "so-rounds-list" }, ...rows) : "",
-      h("div", { class: "row" }, h("button", { class: "btn primary", type: "button", onclick: () => void actions.again() }, "Play again"), h("button", { class: "btn", type: "button", onclick: () => actions.back() }, "Back to Room")),
-    );
-  }
+  const drawOver = () => overCard.update({ teams: sv.teams, standing: sv.standing, winner: sv.winner, abandoned: sv.abandoned, nameOf });
 
   /** Who stands on the pitch: the shot being played out, else the turn under way. Redrawn only when it changes. */
   let peopleKey = "";
@@ -341,7 +276,7 @@ export function shootoutScreen(o: { me: string; actions: ShootoutActions }): Sho
     stage.hidden = mode !== "play";
     over.hidden = mode !== "over";
     el.dataset.mode = mode;
-    drawBoard();
+    drawBoard0();
     if (mode === "lobby") drawLobby();
     if (mode === "over") drawOver();
     if (mode === "play") (fit(), drawPeople());

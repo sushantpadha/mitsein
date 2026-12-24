@@ -1,0 +1,88 @@
+// The welcome (a modal) and the walkthroughs (attached bubbles), drawn with the popups every other card uses. Its own chunk.
+// It only points and explains: nothing here moves a Character, starts a timer, or sends or spends anything.
+import { basics } from "./content/guide";
+import { basicsSteps, walkthroughs, welcome as words, type Step } from "./content/tour";
+import { h } from "./dom";
+import type { Popup, Popups } from "./popup";
+import type { TourTarget } from "./content/tour";
+
+interface Ctl {
+  popups: Popups;
+  target(id: TourTarget): HTMLElement | null;
+  alone(): boolean;
+  /** They chose "Show me around". */
+  guided(): void;
+  /** A walkthrough ran to its end or was left: it won't start by itself again. */
+  done(title: string): void;
+  /** The popup now up, so that a Focus can close it. */
+  opened(p: Popup): void;
+}
+
+/** The welcome, once. "Show me around" goes on to the basics; closing it any other way leaves the person to look around. */
+export function welcome(c: Ctl) {
+  const pick = (go: boolean) => () => {
+    popup.close();
+    if (!go) return;
+    c.guided();
+    walk(c, basics.title);
+  };
+  const first = h("button", { class: "btn primary", type: "button", onclick: pick(true) }, words.show);
+  const content = h(
+    "div",
+    { class: "tour-welcome" },
+    ...words.lines.map((l) => h("p", {}, l)),
+    h("div", { class: "row" }, first, h("button", { class: "btn", type: "button", onclick: pick(false) }, words.alone)),
+  );
+  const popup: Popup = c.popups.modal({ title: words.title, content, focus: first });
+  c.opened(popup);
+}
+
+/** The steps of one guide section, one bubble at a time. */
+export function walk(c: Ctl, title: string) {
+  const steps = title === basics.title ? basicsSteps : walkthroughs[title];
+  if (!steps?.length) return;
+  const name = title === basics.title ? "The basics" : title;
+  let at = 0;
+  let moving = false;
+  let current: Popup | undefined;
+  const show = (): void => {
+    const step = steps[at];
+    const where = c.alone() && step.alone ? step.alone : step;
+    const el = c.target(where.target);
+    // Nothing to point at: skip it rather than point at nothing.
+    if (!el) {
+      if (at < steps.length - 1) return at++, show();
+      moving = false;
+      return current ? current.close() : finish();
+    }
+    const last = at === steps.length - 1;
+    const go = (to: number) => () => ((at = to), (moving = true), show());
+    const text = h("p", { id: `tour-text-${at}`, class: "tour-text" }, where.text);
+    const next = h("button", { class: "btn primary", type: "button", "aria-describedby": text.id, onclick: last ? () => popup.close() : go(at + 1) }, last ? "Done" : "Next");
+    const content = h(
+      "div",
+      { class: "tour" },
+      text,
+      h(
+        "div",
+        { class: "row" },
+        h("button", { class: "btn", type: "button", hidden: at === 0, onclick: go(at - 1) }, "Back"),
+        next,
+        h("button", { class: "btn", type: "button", hidden: last, onclick: () => popup.close() }, "Skip"),
+      ),
+    );
+    const popup: Popup = (current = c.popups.bubble({
+      target: el,
+      label: steps.length > 1 ? `${name}, ${at + 1} of ${steps.length}` : name,
+      content,
+      focus: next,
+      loose: true,
+      side: (step as Step).side,
+      // Replaced by the next step, it isn't closed; closed any other way, the walkthrough is over.
+      onclose: () => (moving ? (moving = false) : finish()),
+    }));
+    c.opened(popup);
+  };
+  const finish = () => c.done(title);
+  show();
+}

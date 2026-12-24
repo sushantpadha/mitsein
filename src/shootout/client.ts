@@ -3,6 +3,7 @@
 // picks of a shot are in (`database.rules.json`).
 import { serverTimestamp, type Store } from "../store";
 import { canStart, pickTurn, rosters, standing, type Team } from "../team-match";
+import { teamMatchWrites } from "../team-match-client";
 import { TUNING, resolveKick, type Cell, type Kick } from "./kick";
 import { matchOf, shotsOf, turnAfter, type Available, type RawPicks, type RawShootout, type RawShot, type RawTurn } from "./play";
 
@@ -12,29 +13,18 @@ const picks = (roomId: string) => `shootout/${roomId}/picks`;
 export function shootoutClient(store: Store, uid: () => string) {
   const turnOf = (who: { kicker: string; keeper: string }, n: number, k: number, extra: Partial<RawTurn> = {}) => ({ n, k, kicker: who.kicker, keeper: who.keeper, at: serverTimestamp(), ...extra });
   /** The state now, from the database. */
-  const read = async (roomId: string): Promise<RawShootout> => (await store.get(state(roomId))) ?? {};
+  const lobby = teamMatchWrites(store, uid, "shootout", { clear: ["shots", "turn", "abandoned"], extra: (roomId) => [picks(roomId)] });
+  const read = (roomId: string) => lobby.read<RawShootout>(roomId);
 
   const client = {
     /** Streams the shootout's public state (empty when there is none). Returns unsubscribe. */
-    watchShootout(roomId: string, on: (s: RawShootout) => void, onError: (e: Error) => void = () => {}) {
-      return store.watch(state(roomId), (s) => on(s ?? {}), onError);
-    },
+    watchShootout: (roomId: string, on: (s: RawShootout) => void, onError?: (e: Error) => void) => lobby.watch(roomId, on, onError),
 
     /** Opens a lobby if there is none or the last match is over (its teams are kept); does nothing if one is open. */
-    async openShootoutLobby(roomId: string): Promise<void> {
-      const s = await read(roomId);
-      if (s.phase === "lobby") return;
-      if (s.phase === "play") throw new Error("a shootout is on");
-      // The teams stay, as each Member's own entry; what the last match left is cleared.
-      const clear = s.phase === "over" ? { [`${state(roomId)}/shots`]: null, [`${state(roomId)}/turn`]: null, [`${state(roomId)}/abandoned`]: null } : {};
-      await store.update({ [`${state(roomId)}/phase`]: "lobby", ...clear, [picks(roomId)]: null });
-    },
+    openShootoutLobby: (roomId: string) => lobby.openLobby(roomId, "shootout"),
 
     /** Puts me on a team, or off with null, opening the lobby if need be. Only before the match starts. */
-    async chooseShootoutTeam(roomId: string, team: Team | null): Promise<void> {
-      await client.openShootoutLobby(roomId);
-      await store.set(`${state(roomId)}/teams/${uid()}`, team);
-    },
+    chooseShootoutTeam: (roomId: string, team: Team | null) => lobby.chooseTeam(roomId, "shootout", team),
 
     /** Starts the match from the lobby: red kicks first. `available` is who may play now. */
     async startShootout(roomId: string, available: Available): Promise<void> {
@@ -102,7 +92,7 @@ export function shootoutClient(store: Store, uid: () => string) {
       const chosen = options.find((x) => x.turn);
       if (!chosen) {
         // Nobody left on a team ends it; someone merely slow, with no one to take their place, holds it up.
-        if (!pickTurn(m, (u) => available(u) || stays(u))) return client.endShootout(roomId, true);
+        if (!pickTurn(m, (u) => available(u) || stays(u))) return lobby.end(roomId, true);
         return;
       }
       const next = chosen.turn!;
@@ -115,9 +105,7 @@ export function shootoutClient(store: Store, uid: () => string) {
     },
 
     /** Ends the match: `abandoned` when a team was left empty (no winner). Any Member may. */
-    async endShootout(roomId: string, abandoned = false): Promise<void> {
-      await store.update({ [`${state(roomId)}/phase`]: "over", ...(abandoned ? { [`${state(roomId)}/abandoned`]: true } : {}) }, { [`${state(roomId)}/phase`]: "play" });
-    },
+    endShootout: (roomId: string, abandoned = false) => lobby.end(roomId, abandoned),
   };
   return client;
 }

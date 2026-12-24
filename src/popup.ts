@@ -67,6 +67,8 @@ export interface BubbleOptions extends Common {
   /** Its name, shown over the content. */
   label: string;
   side?: Side;
+  /** A tour's bubble: no backdrop, so what it points at can still be tapped, and no tap outside closes it. The panel stays as it is. */
+  loose?: boolean;
 }
 export interface ModalOptions extends Common {
   title: string;
@@ -112,7 +114,7 @@ export function createPopups(root: HTMLElement, o: { scene: HTMLElement; area: H
     }
   }
 
-  function show(kind: "bubble" | "modal", name: string, c: Common, target?: Box | HTMLElement, side?: Side, quiet?: boolean): Popup {
+  function show(kind: "bubble" | "modal", name: string, c: Common, target?: Box | HTMLElement, side?: Side, quiet?: boolean, loose?: boolean): Popup {
     const active = layer.ownerDocument.activeElement as HTMLElement | null;
     // Replacing a popup from inside it: the new one hands focus back to what opened the first.
     const from = open?.box.contains(active) ? open.from : active === layer.ownerDocument.body ? null : active;
@@ -127,7 +129,7 @@ export function createPopups(root: HTMLElement, o: { scene: HTMLElement; area: H
     const scroll = h("div", { class: "popup-scroll" }, h("div", { class: "popup-head" }, h(kind === "modal" ? "h2" : "span", { class: "popup-title" }, name), x), c.content);
     const box = (popup.el = h("div", { class: `popup frame popup-${kind}${quiet ? " popup-quiet" : ""}`, role: "dialog", "aria-label": name, tabindex: -1 }, scroll));
     if (wedge) box.prepend(wedge);
-    const backdrop = quiet ? null : h("div", { class: `popup-backdrop${kind === "modal" ? " dim" : ""}`, onclick: () => popup.close() });
+    const backdrop = quiet || loose ? null : h("div", { class: `popup-backdrop${kind === "modal" ? " dim" : ""}`, onclick: () => popup.close() });
 
     let last: Box | undefined;
     const locate = () => {
@@ -174,7 +176,7 @@ export function createPopups(root: HTMLElement, o: { scene: HTMLElement; area: H
         box.remove();
         if (card) card.box.hidden = !!open;
         listen();
-        if (!quiet) o.onopen?.(false);
+        if (!quiet && !loose) o.onopen?.(false);
         if (back && held) restore([entry.from, target && "nodeType" in target ? target : null, o.home()]);
         c.onclose?.();
       },
@@ -186,8 +188,8 @@ export function createPopups(root: HTMLElement, o: { scene: HTMLElement; area: H
     } else {
       open = entry;
       if (card) card.box.hidden = true;
-      layer.append(backdrop!, box);
-      o.onopen?.(true);
+      layer.append(...(backdrop ? [backdrop] : []), box);
+      if (!loose) o.onopen?.(true);
     }
     listen();
     position();
@@ -197,8 +199,10 @@ export function createPopups(root: HTMLElement, o: { scene: HTMLElement; area: H
   }
 
   return {
-    bubble: (b: BubbleOptions) => show("bubble", b.label, b, b.target, b.side),
+    bubble: (b: BubbleOptions) => show("bubble", b.label, b, b.target, b.side, false, b.loose),
     modal: (m: ModalOptions) => show("modal", m.title, m, undefined, undefined, m.quiet),
+    /** Whether any popup is up, a quiet card included. */
+    busy: () => !!(open || card),
     /** Closes the popup in front, leaving a quiet card: that one is closed by its own handle. */
     close: () => open?.popup.close(),
     /** The screen is going: closes both. */

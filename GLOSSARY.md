@@ -218,7 +218,7 @@ The sofa at the bottom of the Room where Characters sit during a Break.
 _Avoid_: Sofa, lounge, Break spot
 
 **Break Activity**:
-What a Character does during a Break: sit on the Couch (the default), play with the Football, stand (beside the Couch, or at its Place), sit at its own Desk, listen to the Radio, play minigames at the Arcade (picking one, then the Tower or Desk Hop), fish at the Pond, or cook at the Campfire. Tapping the matching thing, or picking it under "Go to", walks there; a Follower takes it up too.
+What a Character does during a Break: sit on the Couch (the default), play with the Football, stand (beside the Couch, or at its Place), sit at its own Desk, listen to the Radio, play minigames at the Arcade (picking one, then the Tower, Desk Hop or Pool), fish at the Pond, or cook at the Campfire. Tapping the matching thing, or picking it under "Go to", walks there; a Follower takes it up too.
 _Avoid_: Action (that is a gesture sent to another Member), break action
 
 **Place**:
@@ -234,15 +234,19 @@ A penalty minigame between two Teams, started from a button in the Room while at
 _Avoid_: Penalty game, shoot-out (as a name), Football minigame
 
 **Team**:
-Red or Blue, in a Shootout. A Member picks one in the lobby before it starts, and keeps it until the match ends. The pool minigame to come will use the same Teams, Rounds and winner screen.
+Red or Blue, in a Shootout or a Pool match. A Member picks one in the lobby before it starts, and keeps it until the match ends. Both games use the same Teams, Rounds and winner screen.
 _Avoid_: Side, party (that is Desk Hop's Chain)
 
 **Round**:
-A Shootout's unit of scoring: each Team takes 3 kicks, and the Team that scored more wins the Round. A level Round goes on one kick each at a time until one Team is ahead.
+A match's unit of scoring: each Team takes 3 kicks in a Shootout, or 5 shots in Pool, and the Team that scored more wins the Round. In Pool a Round also ends once a Team clears the table, but never before both Teams have had the same number of shots. A level Round goes on one kick or shot each at a time until one Team is ahead.
 _Avoid_: Set, half
 
+**Pool**:
+A minigame for two Teams at one table, picked from the Arcade's list. Teams take turns, and Members rotate within their Team. The shooter drags back from the white ball to aim and set the power; every ball potted scores for their Team, and a potted white ball only goes back to its start. The shooter's screen works out the roll and stores it, so every screen shows the same table. A Round is 5 shots each, or fewer if a Team clears the table; first to win 2 of 3 Rounds wins.
+_Avoid_: Billiards, snooker
+
 **Arcade**:
-The cabinet in the Room's lower-left corner. Members whose Break Activity is minigames stand beside it, with their game's icon overhead once they pick one. Tapping it pops the list of minigames; while the game itself plays in its own game screen.
+The cabinet in the Room's lower-left corner. Members whose Break Activity is minigames stand beside it, with their game's icon overhead once they pick one. Tapping it pops the list of minigames (the Tower, Desk Hop and Pool); while the game itself plays in its own game screen.
 _Avoid_: Game Door, game corner
 
 **Tower Room**:

@@ -145,8 +145,9 @@ export const blushSprite = (base: BaseName, color: string) => {
 
 /** An Accessory's art for a Base, with its shift. Undefined for "" or an unknown id. */
 export function accessoryArt(place: AccessoryPlace, id: string, base: BaseName): { svg: string; at: [number, number] } | undefined {
+  // The id is a Member's stored text, so only the table's own keys count, not "constructor".
+  if (!Object.hasOwn(accessories[place], id)) return undefined;
   const item = (accessories[place] as Record<string, { svg: string }>)[id];
-  if (!item) return undefined;
   if (place === "face" && id === "blush") return { svg: blushSprite(base, "#f58fa8"), at: [0, 0] };
   return { svg: item.svg, at: anchors[base].at[place] };
 }
@@ -182,8 +183,7 @@ const sideAt: Record<BaseName, Record<AccessoryPlace, [number, number]>> = {
 
 /** An Accessory's side view for a Base, with its shift. Undefined for "" or an unknown id. */
 export function sideAccessoryArt(place: AccessoryPlace, id: string, base: BaseName): { svg: string; at: [number, number] } | undefined {
-  const svg = sideAccessories[place][id];
-  return svg ? { svg, at: sideAt[base][place] } : undefined;
+  return Object.hasOwn(sideAccessories[place], id) ? { svg: sideAccessories[place][id], at: sideAt[base][place] } : undefined;
 }
 
 /**
@@ -753,4 +753,5 @@ export const towerBlockArt = pix(["ooooo", "oyyyo", "oxxxo", "ooooo"], { y: TOWE
 export const gameBadges = {
   tower: pix(["ooooooo", "oyyyyyo", "ooooooo", "oxoxoxo", "ooooooo", "oyyyyyo", "ooooooo"], { y: "#f6d6a4", x: "#d39a5c" }),
   hop: pix(["..ooo..", ".orrro.", "..ooo..", "...o...", "ooooooo", "oaaaaao", "ooooooo"], { r: "#e0605a", a: "#6a4c9c" }),
+  pool: pix(["..ooo..", ".ooooo.", "oooowoo", "ooowwwo", "oooowoo", ".ooooo.", "..ooo.."], { w: "#f4f1e8" }),
 };

@@ -1,0 +1,43 @@
+/* What the team games share: the lobby, the scoreboard, the winner screen and the bar under the table. Each game's
+   root has `tm-root`, which holds the team colours. Sizes are CSS px; a game's table is its own. */
+.tm-root { --red: #c4453c; --blue: #3c6fc4; --ink-dark: #1d1a2b; }
+.tm-root [hidden] { display: none !important; }
+.tm-main { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.tm-tag { display: inline-block; padding: 0 6px; border: 1px solid var(--ink-dark); color: #fff; }
+.tm-tag.team-red, .tm-name.team-red { background: var(--red); }
+.tm-tag.team-blue, .tm-name.team-blue { background: var(--blue); }
+.tm-board { display: grid; grid-template-columns: 1fr auto 1fr; gap: 6px; align-items: center; color: var(--on-dark); }
+.tm-side { display: flex; flex-wrap: wrap; gap: 2px 6px; align-items: center; }
+.tm-side.team-blue { justify-content: flex-end; text-align: right; }
+.tm-side.up .tm-tag::before { content: "▶ "; }
+.tm-side.team-blue.up .tm-tag::before { content: "◀ "; }
+.tm-pips { letter-spacing: 1px; white-space: nowrap; }
+.tm-score { font-size: 1.4em; line-height: 1; }
+.tm-round { display: grid; text-align: center; }
+.tm-round small { font-size: 0.7em; }
+.tm-card { overflow: auto; padding: 10px; display: grid; gap: 8px; align-content: start; }
+.tm-card > * { margin: 0; }
+.tm-title { margin: 0; }
+.tm-teams { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.tm-team { display: grid; gap: 6px; align-content: start; padding: 6px; border: 1px solid var(--ink-dark); }
+.tm-team h3 { margin: 0; }
+.tm-team.team-red h3 { color: var(--red); }
+.tm-team.team-blue h3 { color: var(--blue); }
+.tm-roster { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; min-height: 22px; }
+.tm-roster li { display: flex; align-items: center; gap: 6px; }
+.tm-roster li.away { opacity: 0.6; }
+.tm-roster li.empty { color: var(--ink-soft); }
+.tm-roster .tm-body { display: inline-flex; align-items: center; gap: 4px; position: relative; }
+.tm-roster .tm-sprite { position: relative; display: inline-block; width: 16px; height: 16px; zoom: 1.5; image-rendering: pixelated; }
+.tm-roster .tm-name { position: static; transform: none; font-size: inherit; line-height: inherit; padding: 0; background: none; color: inherit; }
+.tm-hint, .tm-watching { color: var(--ink-soft); }
+.tm-result p { margin: 2px 0; }
+.tm-winner { font-weight: bold; }
+.tm-rounds-list { margin: 0; padding-left: 20px; }
+.tm-sprite .character { position: absolute; inset: 0; }
+.tm-bar { display: grid; gap: 6px; padding: 8px; justify-items: center; }
+.tm-status { margin: 0; text-align: center; }
+.tm-controls { display: flex; gap: 8px; align-items: center; justify-content: center; width: 100%; }
+.tm-meter { position: relative; flex: 1; max-width: 320px; height: 18px; background: var(--offline); border: var(--px) solid var(--frame); overflow: hidden; }
+.tm-sweet { position: absolute; top: 0; bottom: 0; background: var(--break); }
+.tm-mark { position: absolute; top: -2px; bottom: -2px; left: 0; width: 3px; margin-left: -1px; background: var(--frame); }

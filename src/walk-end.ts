@@ -12,7 +12,8 @@ export function onWalkEnd(f: (uid: string) => void): () => void {
 /** The scene calls this as a walk ends. The listeners run once the update that ended it is over, not inside it. */
 export function walkEnded(uid: string) {
   queueMicrotask(() => {
-    for (const f of [...listeners]) f(uid);
+    // One may let another go while they are told.
+    for (const f of [...listeners]) if (listeners.has(f)) f(uid);
   });
 }
 

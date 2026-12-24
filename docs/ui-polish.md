@@ -1,32 +1,16 @@
 # Debugging, fixing and polishing the UI
 
-**Hard rule:** Never point a browser or script at production Firebase.
+The hard rules and the checks for a change are in [`CLAUDE.md`](../CLAUDE.md), and how to run the app is in the [README](../README.md#development). While `dev:emu` is up, run tests with `npx vitest run`: `npm test` starts its own emulators and clashes with the running ones.
 
-## Run the app locally
-
-Start the Firebase emulators and the Vite dev server together:
-
-```sh
-npm run dev:emu
-```
-
-Then open `http://localhost:5173/?as=alice`. The `?as=<name>` parameter signs you in as a fake Google account through the Auth emulator, and it only works on the dev server.
-
-If something looks off (emulators not answering, stale rules, a dev sign-in leaking into `dist`), run `scripts/doctor.sh` first.
-
-While `dev:emu` is up, run tests with `npx vitest run`. `npm test` starts its own emulators and clashes with the running ones.
-
-## Check a change
+## Browsers for agents
 
 Claude Code reads `.mcp.json`. Codex reads `.codex/config.toml` after you trust the project. Start a new session after approving the project settings. Both files define `pw-desktop` at 1440 by 900 and `pw-mobile` as a Pixel 7. Keep the browser settings in sync.
 
-The human's own play, followed by a new prompt, is the main feedback loop. Layout and art questions go through the Layout Editor below, not agent screenshots. Agents keep to the checks in `CLAUDE.md`: type check, tests, and one page load per UI change that reads the console.
-
-When a change touches what other Members see, open the same Room as two people, for example `?as=alice` on desktop and `?as=bob` on mobile, and confirm each side sees the other's changes.
+Layout and art questions go through the Layout Editor below, not agent screenshots.
 
 ## Sandbox scenes
 
-`?sandbox` on the dev server lists scenes: the real Room screen on the in-memory store, with no sign-in or emulators. `&as=bob` picks who you are and `&edit` adds the Layout Editor. ⚒ in the header switches person and moves the clock. Scenes are in `src/sandbox/scenes.ts`; add one there for a new state worth looking at.
+`?sandbox` on the dev server lists scenes: the real Room screen on the in-memory store, with no sign-in or emulators. `&as=bob` picks who you are and `&edit` adds the Layout Editor. ⚒ in the header switches person and moves the clock. Scenes are in `src/sandbox/scenes.ts`; add one there for a new state worth looking at. No scene shows the first-time welcome by itself; the `tour-*` scenes (welcome, the basics with and without a friend, a feature) turn it on and start from a clean device.
 
 `npm run check:sandbox` loads every scene at desktop and phone size and fails on console errors and warnings, uncaught exceptions, requests leaving localhost and unlabelled controls. `npm run check:sandbox -- <name>` checks one. It runs its own server, so `dev:emu` may be up or not.
 
@@ -39,7 +23,7 @@ For new art:
 - **Usable** (a row in `src/things.ts`, or part of one): draw it with `pix()` and an `o` edge with no gap and no pale or mid colour on the silhouette. Add its sprites to the `art` table in `test/outlines.test.ts`; a new `ThingId` without a row is a type error, and a gap fails the test.
 - **Scenery**: draw it with `scenic()` (same rows, same size; each `o` becomes a half-pixel strip in `THIN` from `src/outline.ts`). For CSS-drawn scenery use `THIN` at 0.5px. The Pond is CSS: its bank's outer ring is `INK`, checked on the page by `check:sandbox`.
 - `check:sandbox` marks each svg `data-edge="bold"` or `"thin"`. Every shown `[data-thing]` must hold a bold one, and no bold one may sit outside the usable things, Characters, Desks, Plots, Decorations and effects (the list is `BOLD_OK` in `src/sandbox/checks.ts`).
-- The painter works on `scenic()` sprites, and "Copy for Claude" prints a `scenic()` call for them.
+- The painter works on `scenic()` sprites, and "Copy for Agent" prints a `scenic()` call for them.
 
 **Brighter usable things.** `VIVID` in `src/things-look.ts` puts a `vivid` class on `.scene` (saturate 1.2, brightness 1.06 on usable things' art, not Characters or Plots). It is on. On the dev server `?vivid` and `?vivid=0` override it, with `?sandbox=...` too.
 
@@ -117,7 +101,7 @@ If you tweaked things and closed the chat, the agent can still read the saved st
 
 ## Where the layout lives in code
 
-Room placements mostly live in `src/desk-layout.ts`. The Garden and Farm register placements in `src/garden/layout.ts` and `src/farm/layout.ts`. "Copy for Agent" names the file for each edit. `WALL`, the back wall's height, is display-only.
+Room placements mostly live in `src/desk-layout.ts`. The Garden and Farm register placements in `src/garden/layout.ts` and `src/farm/layout.ts`. "Copy for Agent" names the file for each edit. The editor only shows `WALL`, the back wall's height; walks and the Football use it too.
 
 The art itself is in `src/assets.ts`, and `src/room-scene.ts` draws the Room and handles stacking (everything on the floor gets `z-index` equal to its feet's `y`). Items the editor can note carry a `data-name` attribute there, and Desk props also carry `data-prop`.
 

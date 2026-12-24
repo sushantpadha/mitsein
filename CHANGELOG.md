@@ -6,11 +6,14 @@ All notable changes to Mitsein are recorded here. The format follows [Keep a Cha
 
 ### Added
 
+- **A first-time welcome and walkthroughs.** Someone new to Mitsein sees a short welcome that says what it is for (shared focus first), then "Show me around" (five bubbles pointing at their Desk, Timer, the Break, a friend or the invite link, and the music button) or "I'll look around myself". Every section of the **?** guide has its own walkthrough of one to three bubbles, started by "Show me" there, and, for those who took the tour, shown by itself the first time they get there on a Break or with no timer. Never during a Focus, over another popup or a game, and at most one a visit. What was seen is kept on this device for each person, so a second device shows the welcome again. Others in the Room see nothing of it.
 - **Accessibility** in Settings, with a new switch, "Highlight things you can use": what you can use right now glows with a slow pulse (steady with reduced motion), Plots too, and it follows a Focus starting or ending. Off by default, saved on this device. Easy catch moved there and keeps its setting.
 - **Football:** a penalty shootout between two teams, started from the "Penalty shootout" button at the top of the Room while you are at the Football (or "Go to: Shootout"). Pick Red or Blue in the lobby, with at least one Member each (uneven teams are fine). The kicker picks where to aim and stops a power meter; a keeper from the other team picks where to dive, and both show at once. Each team kicks 3 a round, a level round gets one more kick each, and the first to win 2 rounds wins. Anyone else on a Break at the Football can watch. A Member who starts a Focus or goes Offline for about 20 seconds is skipped, and a team left with nobody ends the match with no winner. Works with touch and with the arrow keys and Space, and has its own sounds in Effects.
+- **Arcade:** Pool, a minigame for two teams on one table, from the Arcade's "Choose a minigame" list. Red and Blue take 5 shots each a round (a round ends sooner when a team clears the table, and a level round goes to one more shot each), best of 3 rounds, with the same lobby and winner screen as the shootout. Drag back from the white ball to aim and set the power, or use the arrow keys and Enter; a dotted guide line shows what the shot touches first. The shooter's screen works out the roll and every screen shows that result. It has no place in the Room yet. Sounds are in Effects.
 
 ### Changed
 
+- The shootout and Pool share the lobby, scoreboard, winner screen and the code that keeps a stuck turn moving. The shootout looks and plays the same.
 - Sounds are now Effects and Music only. The Music (before "Lofi") starts by itself when your Focus starts and stops when it ends, whatever you pressed before. The Focus loops (Rain, Café, Fireplace, Wind) and the rain and wind heard outside are gone; the weather you see stays.
 - **Outlines now say what you can use:** a bold dark outline round everything usable (machines, Couch, Radio, Arcade, Door and Gates, Desks, Pond, Campfire, Pantry, Mailbox, Merchant, festival things and every animal, chicks too), and a thinner grey one on scenery you can't use, in all three scenes.
 - Things you can use are also a touch brighter than the scenery.
@@ -21,6 +24,10 @@ All notable changes to Mitsein are recorded here. The format follows [Keep a Cha
 - **Quicker taps (#88):** a tap on your Mug or Water Bottle, or a "Drink water" sent to you, starts the sip at once, not after the working motion under way (up to 3 s, 6 s at the plant). The Arcade's list, the pot, the Plot and animal bubbles and the fishing line open the moment your walk ends, not on the next look. The Pond and the Campfire no longer wait for the database before you walk there.
 
 - **Farm:** Pet shows a paw stroking the animal's head. Play throws a ball that the animal fetches and brings back, the same on every screen. Pet and Play wait until it is back.
+
+### Fixed
+
+- A profile saved with an Accessory that doesn't exist can no longer stop the Room from drawing for everyone.
 
 ### Removed
 

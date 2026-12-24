@@ -215,7 +215,7 @@ export function weather(): HTMLElement[] {
 function effect(plot: HTMLElement, chore: Chore) {
   const bits =
     chore.kind === "harvest"
-      ? [svg(produce[chore.crop as keyof typeof produce] ?? unknownItem)]
+      ? [svg(chore.crop && Object.hasOwn(produce, chore.crop) ? produce[chore.crop as keyof typeof produce] : unknownItem)]
       : [0, 1, 2].map((i) => h("i", { style: { animationDelay: `${i * 0.12}s` } }));
   const el = h("span", { class: `plot-fx fx-${chore.kind}`, "aria-hidden": "true" }, ...bits);
   plot.append(el);

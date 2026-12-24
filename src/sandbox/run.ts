@@ -5,6 +5,7 @@ import { useClient } from "../client";
 import { clock } from "../clock";
 import { h } from "../dom";
 import { setGlow } from "../things-look";
+import { tourDev } from "../tour";
 import { openRoom } from "../room-screen";
 import { pageChecks } from "./checks";
 import { openScene, SANDBOX_MARKER, scenes, type Name, type Scene, type Stage } from "./scenes";
@@ -64,6 +65,9 @@ async function show(root: HTMLElement, scene: Scene, as: string | null) {
   async function open() {
     const person = stage.people[who];
     setGlow(!!scene.glow);
+    // A tour scene starts from a clean device, as a newcomer's; any other never shows the welcome over what it checks.
+    tourDev.on = !!scene.tour;
+    if (scene.tour) for (const k of Object.keys(localStorage)) if (k.startsWith("mitsein:")) localStorage.removeItem(k);
     useClient(person.client);
     root.replaceChildren();
     // Opening the Room connects, which forgets my Place; the scene's is put back below.
@@ -81,6 +85,10 @@ async function show(root: HTMLElement, scene: Scene, as: string | null) {
   }
   await open();
   for (const selector of scene.clicks ?? []) (await found(selector)).click();
+  for (const k of scene.keys ?? []) {
+    await frame();
+    document.activeElement?.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true }));
+  }
   if (scene.fire) dispatchEvent(new CustomEvent("mitsein:fish", { detail: scene.fire }));
   await frame();
 }

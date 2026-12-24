@@ -28,6 +28,7 @@ export const basics: Topic = {
     "Tap a friend, then Send, to give them a Heart, a Hug or a fresh drink.",
     "The music notes button in the corner of the Room plays or pauses music, any time, just for you.",
     "On a phone, tap the open tab or its arrow to hide the panel and see more of the Room.",
+    "Want a walk through? Take the tour again, or press Show me under any heading here, and a bubble points it out. It only points: nothing is started, sent or spent.",
   ],
 };
 
@@ -66,6 +67,8 @@ export const quests: Topic[] = [
       "Radio: tap it to choose a track. On a Break, everyone listening hears the same one.",
       "Arcade, Tower: take turns pulling blocks out and stacking them on top.",
       "Arcade, Desk Hop: hop across the office floor, alone or together, ahead of the Roomba.",
+      "Arcade, Pool: Red and Blue take turns at one table, 5 shots each a round. Pick Pool at the Arcade, join a team in the lobby, then start. On your shot, drag back from the white ball: the shot goes the other way, and the further you pull, the harder it hits (a dotted line shows what it touches first). Then press Shoot! With a keyboard, the arrow keys turn and set the power, and Enter shoots. Every ball you pot scores; the white ball just goes back. A round ends after 5 shots each, or sooner when a team clears the table; a level round goes to one more shot each. Win 2 rounds to win.",
+      "Pool sounds (cue, ball hits ball, cushion, potted) are in Effects, under Sounds in Settings.",
     ],
   },
   {
