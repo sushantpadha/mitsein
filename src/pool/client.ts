@@ -1,4 +1,4 @@
-// Pool's writes, spread into the Room client. It lives at top-level `pool/$roomId`, as the shootout does, so it
+// Pool's writes, spread into the Room client. It lives at top-level `pool/$roomId`, as Football does, so it
 // doesn't stream with the whole Room. Only the Member whose turn it is writes a shot, and the same write moves the turn
 // on (`database.rules.json`); everyone's screen shows what that Member's screen rolled.
 import { serverTimestamp, type Store } from "../store";
