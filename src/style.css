@@ -1147,3 +1147,21 @@ html.page-hidden .wx-cloud { animation: none; }
 .send-menu .muted { margin: 2px 0; }
 /* That one is about me, not them; the Send tab has it. */
 .send-menu [data-serve="self"] { display: none; }
+
+/* The menu after the tour, and its demos (tour-demos.ts): a 128x56 scene, drawn at twice its size on a phone and three times on a wide screen. */
+.tour-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(116px, 1fr)); gap: 6px; margin-bottom: 10px; }
+.tour-tile { display: grid; justify-items: center; align-content: center; gap: 6px; min-height: 76px; }
+.tour-icon { display: grid; place-items: center; height: 32px; }
+.tour-icon svg { height: 32px; width: auto; }
+.tour-demo { --k: 2; display: grid; justify-items: center; }
+@media (min-width: 600px) { .tour-demo { --k: 3; } }
+.demo-view { width: calc(128px * var(--k) + 4px); height: calc(56px * var(--k) + 4px); overflow: hidden; border: 2px solid var(--frame); }
+.demo-pond { position: relative; width: 128px; height: 56px; transform: scale(var(--k)); transform-origin: 0 0; letter-spacing: 0; background: linear-gradient(90deg, #6fae52 0 30px, #c9a86a 30px 34px, #4f97b8 34px); }
+.demo-sprite { position: absolute; line-height: 0; }
+.demo-line { position: absolute; inset: 0; width: 128px; height: 56px; }
+.demo-bang { position: absolute; left: 19px; top: 2px; font-size: 16px; line-height: 14px; color: #ffd34d; text-shadow: 1px 0 #2e222f, -1px 0 #2e222f, 0 1px #2e222f, 0 -1px #2e222f; }
+.demo-sprite[hidden], .demo-bang[hidden], .demo-tap[hidden] { display: none; }
+.demo-gauge { display: grid; gap: 4px; margin-top: 6px; }
+.demo-gauge.off { opacity: 0.35; }
+.demo-tap { position: absolute; left: 67%; top: 1px; translate: -50% 0; color: #fff; text-shadow: 1px 0 #1c2f45, -1px 0 #1c2f45, 0 1px #1c2f45, 0 -1px #1c2f45; }
+.demo-words { min-height: calc(2 * var(--lh)); margin: 8px 0 0; text-align: center; color: var(--ink-soft); }

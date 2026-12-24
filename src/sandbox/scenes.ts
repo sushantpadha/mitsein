@@ -565,6 +565,8 @@ export const scenes: Scene[] = [
   { name: "tour-welcome", title: "The welcome, for someone new", people: ["alice"], tour: true },
   { name: "tour-basics", title: "The basics, from the first step (with a friend)", people: ["alice", "bob"], tour: true, clicks: [HELP, TOUR(basics.title)] },
   { name: "tour-basics-alone", title: "The basics, from the first step (alone)", people: ["alice"], tour: true, clicks: [HELP, TOUR(basics.title)] },
+  { name: "tour-menu", title: "The menu of activities after the basics", people: ["alice", "bob"], tour: true, clicks: [HELP, TOUR(basics.title), ...Array(5).fill(".tour .btn.primary")] },
+  { name: "tour-fishing", title: "The menu's Fishing demo", people: ["alice", "bob"], tour: true, clicks: [HELP, TOUR(basics.title), ...Array(5).fill(".tour .btn.primary"), '[data-activity="fishing"]'] },
   { name: "tour-breaks", title: "A feature's walkthrough: Breaks and minigames", people: ["alice", "bob"], tour: true, clicks: [HELP, TOUR("Breaks and minigames")], build: (s) => onBreak(s, "couch") },
   {
     name: "working",

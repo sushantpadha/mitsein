@@ -129,17 +129,24 @@ export function createTour(o: TourOptions) {
       const here = o.here();
       if (!here || !o.calm()) return;
       if (isNewcomer({ seen, joinedAt: o.joinedAt(), now: o.now() })) {
-        shownThisVisit = true;
-        // Recorded as shown at once: closing it any way means "I'll look around myself".
-        save({ mode: "self", done: [] });
-        return void run((m) => m.welcome(ctl()));
+        return void run((m) => {
+          // Something else may have opened while it loaded: then it waits for that to close.
+          if (shownThisVisit || !o.calm()) return;
+          shownThisVisit = true;
+          // Recorded as shown at once: closing it any way means "I'll look around myself".
+          save({ mode: "self", done: [] });
+          m.welcome(ctl());
+        });
       }
       if (seen?.mode !== "guided") return;
       void import("./content/guide").then((g) => {
         const title = due(seen, here, g.quests.map((q) => q.title));
         if (!title || shownThisVisit || loading || o.closed() || !o.calm()) return;
-        shownThisVisit = true;
-        void run((m) => m.walk(ctl(), title));
+        void run((m) => {
+          if (shownThisVisit || !o.calm()) return;
+          shownThisVisit = true;
+          m.walk(ctl(), title);
+        });
       });
     },
     /** From "?": the welcome and the basics (`null`), or one section's walkthrough. Never counts as the visit's. */
