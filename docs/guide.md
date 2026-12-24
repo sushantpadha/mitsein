@@ -110,7 +110,7 @@ Each week is a new season, and each day has its own weather.
 
 ### The Collection
 
-The book in the Room.
+The floating tome in the Room.
 
 - It shows every crop, fish and Dish the Room has found and what the Farm gave, who found each first, and hints for the rest.
 

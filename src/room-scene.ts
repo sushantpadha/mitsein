@@ -274,11 +274,6 @@ function office() {
     bg({ left: `${OFFICE_WIN.x - 1}px`, top: `${OFFICE_WIN.y - 1}px`, width: `${OFFICE_WIN.w + 2}px`, height: `${OFFICE_WIN.h + 2}px`, border: "1px solid #8d96a0" }),
     weatherSlot("sill", sillOf(OFFICE_WIN), "office"),
     weatherSlot("label", OFFICE_WIN, "office"),
-    // Whiteboard with marker scribbles, right of the sign.
-    bg({ left: "128px", top: "7px", width: "22px", height: "15px", background: "#f6f7f4", border: "1px solid #9aa1a8" }),
-    bg({ left: "131px", top: "10px", width: "12px", height: "1px", background: "#3b6fb6" }),
-    bg({ left: "131px", top: "13px", width: "16px", height: "1px", background: "#c0443d" }),
-    bg({ left: "131px", top: "16px", width: "9px", height: "1px", background: "#3b6fb6" }),
     // Wall clock under the sign.
     bg({ left: `${WIN.x + WIN.w / 2 - 4}px`, top: "23px", width: "8px", height: "8px", borderRadius: "50%", background: "#fbfaf5", boxShadow: "inset 0 0 0 1px #333", backgroundImage: "linear-gradient(#333,#333),linear-gradient(#333,#333)", backgroundSize: "1px 3px,3px 1px", backgroundPosition: "3.5px 1px,3.5px 3.5px", backgroundRepeat: "no-repeat" }),
     // Break-area mat under the Couch.
@@ -486,7 +481,17 @@ export function createScene(handlers: SceneHandlers) {
   let ballAt: Pt = { x: 0, y: 0 };
   // The arcade cabinet: where Members off playing a game stand. Tapping it opens my game.
   const radio = named(usable(stand(furniture.radio, RADIO.x, RADIO.y), "radio", "Radio", use("radio")), "radio");
-  const book = named(usable(stand(furniture.book, BOOK.x, BOOK.y), "book", "Collection", use("book")), "book");
+  // The Collection's tome: it floats over a rune circle with a few sparks; a new find lights it (see update).
+  const tomeFx = (art: string, cls: string) => h("i", { class: cls, "aria-hidden": "true" }, svg(art));
+  const book = named(usable(h("span", { class: "tome" }), "book", "Collection", use("book")), "book");
+  book.append(
+    h("i", { class: "tome-glow", "aria-hidden": "true" }),
+    tomeFx(furniture.tomeRunes, "tome-runes"),
+    tomeFx(furniture.tomeRunesNew, "tome-runes tome-runes-new"),
+    h("span", { class: "tome-book" }, svg(furniture.book)),
+    ...[1, 2, 3, 4, 5, 6].map((n) => tomeFx(n % 2 ? furniture.tomeSpark : furniture.tomeSparkDot, `tome-spark s${n}`)),
+  );
+  place(book, BOOK.x - 11, BOOK.y - 24, floorZ(BOOK.y));
   const arcade = named(usable(stand(furniture.arcade, ARCADE.x, ARCADE.y), "arcade", "Arcade", use("arcade")), "arcade");
   // Day and night: one tint over the whole stage from my own clock, swapped only when the phase changes.
   const light = h("div", { class: "light", "data-in": "both", "aria-hidden": "true" });
@@ -1597,6 +1602,7 @@ export function createScene(handlers: SceneHandlers) {
       // The radio bobs while anyone listens; its label says what I hear, or how to tune in.
       const me = view.members.find((m) => m.isMe);
       const hearing = me && radioFor(me, view.radio);
+      book.classList.toggle("new", view.newFinds.length > 0);
       radio.classList.toggle("playing", view.members.some((m) => m.timer.phase === "break" && m.activity === "radio"));
       radio.setAttribute("aria-label", hearing ? `Radio: ${trackLabel(hearing.track)}. Choose track` : "Radio. Choose track");
       radio.title = hearing ? `Radio: ${trackLabel(hearing.track)}` : "Radio";

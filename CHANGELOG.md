@@ -15,6 +15,7 @@ All notable changes to Mitsein are recorded here. The format follows [Keep a Cha
 - Things you can use are also a touch brighter than the scenery.
 - The radio is now a classic boombox.
 - In Cold Christmas, the tree stands in the right corner with the gifts under it, and no longer covers the Arcade.
+- The Collection is now a floating tome over a rune circle, high on the back wall right of the window, in place of the book on a stand. It glows when there is a new find.
 - The Layout Editor button is now named "Copy for Agent".
 
 - **Farm:** Pet shows a paw stroking the animal's head. Play throws a ball that the animal fetches and brings back, the same on every screen. Pet and Play wait until it is back.

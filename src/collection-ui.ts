@@ -1,4 +1,4 @@
-// The Collection's book (walk to it, then the modal) and the little celebration of a first find. Its own chunk: import it
+// The Collection's tome (walk to it, then the modal) and the little celebration of a first find. Its own chunk: import it
 // with `import()`, as it draws every crop and fish.
 import { dayOf, daysBetween } from "./calendar";
 import { client } from "./client";
@@ -102,7 +102,7 @@ export function collectionUi(o: CollectionUiOptions) {
 
   return {
     cancel,
-    /** Walks me to the book, then opens it. */
+    /** Walks me to the tome, then opens it. */
     use() {
       cancel();
       const me = () => o.view()?.members.find((m) => m.isMe);
