@@ -315,6 +315,8 @@ export function fishingUi(o: FishingOptions) {
     place();
   }
 
+  /** Hue turns for the fish on the bar, clear of the water's blue: gold, green, violet, magenta, pink, red. */
+  const SKINS = [0, 60, 225, 260, 295, 325];
   let scored = "";
   /** The pulls made and still to make, the tries left, and the shape of what is on the line. */
   function score(g: Game) {
@@ -367,6 +369,7 @@ export function fishingUi(o: FishingOptions) {
     }
     if (forced) game.left = 1;
     if (forced?.hooked) game = step(step(game, false, 20), true, 20);
+    shadow.style.setProperty("--skin", `${SKINS[Math.floor(Math.random() * SKINS.length)]}deg`);
     pose("wait");
     o.hear("cast");
     say(game.phase === "reel" ? "Hooked! Tap when it swims over the net." : "Waiting for a bite…");

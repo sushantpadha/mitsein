@@ -948,14 +948,14 @@ button.bubble { cursor: pointer; box-shadow: 0 0 0 1px var(--accent); }
 .fish-pull, .fish-cast { min-height: 56px; width: 100%; touch-action: none; }
 .fish-pull.down { translate: 0 2px; filter: brightness(1.15); }
 .fish-pull[hidden], .fish-cast[hidden], .fish-card[hidden], .fish-gauge[hidden] { display: none; }
-/* The water, side to side: the net is the light patch, its middle the perfect one, and the fish a shadow. */
+/* The water, side to side: the net is the light patch, its middle the perfect one, and the fish a random colour each cast. */
 .fish-gauge { display: grid; gap: 4px; }
 .fish-bar { position: relative; height: 52px; border: 2px solid var(--frame); background: linear-gradient(#86cfdd, #57a8c8 45%, #2f6c94); overflow: hidden; }
 .fish-net { position: absolute; top: 0; bottom: 0; background: #f4f0a070; box-shadow: inset 0 0 0 2px #fbf5c8; display: flex; justify-content: center; }
 .fish-net > i { background: #ffd34d90; }
 .fish-net.on { background: #d8f5a0b0; }
 .fish-net[hidden], .fish-shadow[hidden] { display: none; }
-.fish-shadow { position: absolute; top: 50%; width: 44px; translate: -50% -50%; line-height: 0; filter: brightness(0) opacity(0.75); }
+.fish-shadow { position: absolute; top: 50%; width: 44px; translate: -50% -50%; line-height: 0; filter: sepia(1) saturate(5) hue-rotate(var(--skin, 0deg)); }
 .fish-shadow svg { width: 100%; height: auto; }
 /* The sprites face left. */
 .fish-shadow:not(.left) svg { transform: scaleX(-1); }
