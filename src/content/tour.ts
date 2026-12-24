@@ -6,7 +6,7 @@ import type { ThingId } from "../things";
 import { animals } from "./animals";
 
 /** Controls the Room screen can point at, besides the things in `src/things.ts`. */
-export const controls = ["tab-timer", "tab-send", "strip", "music", "help", "gear"] as const;
+export const controls = ["tab-timer", "tab-send", "strip", "music", "help", "bell", "gear"] as const;
 export type Control = (typeof controls)[number];
 export type TourTarget = ThingId | Control;
 
@@ -35,7 +35,7 @@ export const basicsSteps: Step[] = [
   { target: "couch", text: "On a Break, tap the floor to walk there. Tap a thing, like the Couch, to use it." },
   {
     target: "strip",
-    text: "Tap a friend, then Send, to give them a Heart, a Hug or a fresh drink.",
+    text: "Tap a friend's Character to open a menu: a Heart, a Hug or a fresh drink.",
     alone: { target: "gear", text: "Nobody else is here yet. Your invite link is in Settings, under Room. Send it to a friend." },
   },
   { target: "music", text: "Music plays or pauses here, just for you. The ? at the top has everything else." },
@@ -47,10 +47,11 @@ const hen = animals.find((a) => a.species === "hen")!.id;
 export const walkthroughs: Record<string, Step[]> = {
   "Focus together": [
     { target: "tab-timer", text: "Set your own Focus and Break lengths here. Joining someone shares their end time." },
-    { target: "strip", text: "Tap a friend, then Send, then Follow, to join their Focus and Breaks and go where they go." },
+    { target: "strip", text: "Tap a friend's Character, then Follow, to join their Focus and Breaks and go where they go." },
   ],
   "Small gestures": [
-    { target: "tab-send", text: "Pick a friend, then send a Smile, a Heart or a Marshmallow. For a Kiss, a Hug or a fresh drink, your Character walks over." },
+    { target: "tab-send", text: "Tap a friend's Character, or pick one here, then send a Smile, a Heart or a Marshmallow. For a Kiss, a Hug or a fresh drink, your Character walks over." },
+    { target: "bell", text: "The bell lists what friends sent you this session, and anything waiting for your Reaction. A dot means something new." },
     { target: "refill", text: "Tap your Mug or Water Bottle to sip. The Refill Machine and the Water Station fill them up." },
   ],
   "Breaks and minigames": [

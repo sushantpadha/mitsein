@@ -10,6 +10,7 @@ import type { LetterView } from "./letters";
 import { findName } from "./content/collection";
 import { dishName } from "./dish-view";
 import type { NewFind } from "./finds";
+import type { SentItem } from "./sent-log";
 
 const art = (kind: string) => actionArt[kind] ?? { label: kind };
 
@@ -63,5 +64,46 @@ export function inboxCard(groups: Bundle[], physical: PhysicalLine[], members: r
     ),
     groups.length > 1 ? h("div", {}, h("p", { class: "muted" }, "React to all:"), reactionButtons((k) => onReact(groups.flatMap((g) => g.ids), k), "everything")) : null,
     h("button", { class: "btn small", onclick: onDismiss }, "Dismiss"),
+  );
+}
+
+const sentSentence = (i: SentItem) =>
+  i.type === "physical" ? physicalSentence(i.fromName, i.kind as PhysicalKind, i.drink as DrinkKind | undefined, i.dish) : i.type === "reaction" ? `${i.fromName} reacted: ${art(i.kind).label}` : `${i.fromName} sent you ${art(i.kind).label}`;
+
+/** The sentence a screen reader hears when `i` arrives. */
+export const sentAnnounce = sentSentence;
+
+/**
+ * The bell's panel: Actions still waiting for my Reaction (the way into the Reaction popover that the bubble over my head
+ * used to be), then what was sent to me this session, newest first.
+ */
+export function sentCard(items: readonly SentItem[], waiting: Bundle[], members: readonly MemberView[], now: number, onReact: (g: Bundle) => void) {
+  const time = (at: number) => ago(Math.max(0, now - at)).replace(" ago", "");
+  return h(
+    "div",
+    { class: "card sent" },
+    waiting.length
+      ? h(
+          "div",
+          { class: "sent-waiting", role: "group", "aria-label": "Waiting for your Reaction" },
+          ...waiting.map((g) => {
+            const what = `${describe(g.kind, g.count)} from ${g.fromName}`;
+            return h(
+              "div",
+              { class: "sent-row", style: memberStyle(members, g.from) },
+              h("span", { class: "sticker" }, actionIcon(g.kind)),
+              h("span", { class: "sent-what" }, what),
+              h("button", { class: "btn small", "data-bundle": g.ids[0], "aria-label": `React to ${what}`, onclick: () => onReact(g) }, "React"),
+            );
+          }),
+        )
+      : null,
+    items.length
+      ? h(
+          "ul",
+          { class: "inbox-list sent-list", "aria-label": "Sent to you this session" },
+          ...items.map((i) => h("li", { style: memberStyle(members, i.from) }, h("p", {}, actionArt[i.kind]?.icon ? h("span", { class: "sticker" }, actionIcon(i.kind)) : null, ` ${sentSentence(i)} · ${time(i.at)}`))),
+        )
+      : h("p", { class: "muted" }, "Nothing sent to you yet this session."),
   );
 }

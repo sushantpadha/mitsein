@@ -5,7 +5,8 @@ import type { User } from "firebase/auth";
 import { h, svg } from "./dom";
 import { createPopups, type Popup } from "./popup";
 import { client } from "./client";
-import { inboxCard, physicalSentence, reactionPopover } from "./inbox";
+import { inboxCard, physicalSentence, reactionPopover, sentAnnounce, sentCard } from "./inbox";
+import { sentLog } from "./sent-log";
 import { bitten } from "./dish-view";
 import { BITE_AT } from "./motion";
 import { sortFinds, type NewFind } from "./finds";
@@ -19,7 +20,7 @@ import { arcadeLines } from "./arcade-scores";
 import { timerSound, type SoundId } from "./sound-policy";
 import type { Timer } from "./timers";
 import { sounds } from "./sounds";
-import { actionsPanel, mePanel, timerPanel, timerText, type Panel } from "./panels";
+import { actionsPanel, mePanel, sendPanel, timerPanel, timerText, type Panel } from "./panels";
 import { actionArt, gameBadges } from "./assets";
 import { chatPanel } from "./chat-panel";
 import { towerRoom, type TowerRoom } from "./tower-room";
@@ -32,7 +33,7 @@ import { createStrip } from "./status-strip";
 import { createHopLauncher } from "./hop/launcher";
 import { createShootoutLauncher } from "./shootout/launcher";
 import { createPoolLauncher } from "./pool/launcher";
-import { roomView, type RoomView } from "./view-model";
+import { roomView, type Bundle, type RoomView } from "./view-model";
 import { follower } from "./follow";
 import { floorTaps } from "./floor-tap";
 import { thingUser } from "./use-things";
@@ -240,6 +241,12 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
   // The ⚙ sheet: everything set once (You, Sounds, Character, Room), out of the way of the panels.
   const gear = h("button", { class: "btn small", "aria-label": "Settings", "aria-haspopup": "dialog", onclick: () => openSheet() }, "⚙");
   const help = h("button", { class: "btn small", "aria-label": "How to use Mitsein", title: "How to use Mitsein", "aria-haspopup": "dialog", onclick: () => openGuide() }, "?");
+  // The bell: what was sent to me this session, and the dot for what I haven't seen. Nothing here pops up by itself.
+  const sent = sentLog();
+  const bellDot = h("span", { class: "dot", "aria-hidden": "true" });
+  const bell = h("button", { class: "btn small bell", "aria-label": "Sent to you", title: "Sent to you", "aria-haspopup": "dialog", onclick: () => openBell() }, "🔔", bellDot);
+  /** Tells a screen reader of an arrival; never in a Focus. */
+  const sentSays = h("div", { class: "sr-only", role: "status", "aria-live": "polite" });
   function openGuide() {
     void import("./guide-ui").then(
       (m) => {
@@ -416,17 +423,69 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     onStep: (surface) => !closed && hear("footsteps", me.uid, false, surface === "grass"),
     onServed: (by, to) => !closed && hear(to === me.uid ? "actionReceived" : "actionSent", by),
     onKick: (path) => client.kickFootball(roomId, path[path.length - 1].x, path[path.length - 1].y, path.slice(0, -1)).catch((e) => console.warn("Kick not sent:", e)),
-    onBubble: (g) => {
-      const mine = scene.el.querySelector<HTMLElement>(".character-btn.me")!;
-      const react = (kind: ReactionKind) => {
-        popup.close();
-        mine.focus();
-        client.react(roomId, g.ids, kind).catch((e) => console.warn("Reaction not sent:", e));
-      };
-      const { label, content } = reactionPopover(g.kind, g.count, react);
-      const popup = popups.bubble({ target: mine, label, content });
-    },
+    onCharacter: (uid, from) => openSend(uid, from),
   });
+  /** The Reaction popover for a waiting Bundle, pointing at my Character. */
+  function openReaction(g: Bundle) {
+    const mine = scene.el.querySelector<HTMLElement>(".character-btn.me")!;
+    const react = (kind: ReactionKind) => {
+      popup.close();
+      mine.focus();
+      client.react(roomId, g.ids, kind).catch((e) => console.warn("Reaction not sent:", e));
+    };
+    const { label, content } = reactionPopover(g.kind, g.count, react);
+    const popup = popups.bubble({ target: mine, label, content });
+  }
+  /** The bell's list, over the bell. It has the last 20 sent to me and the Actions still waiting for a Reaction. */
+  let bellPop: Popup | undefined;
+  let bellKey = "";
+  const bellBody = h("div", { tabindex: -1, role: "group", "aria-label": "Sent to you" });
+  function drawBell() {
+    const n = sent.unread();
+    bell.classList.toggle("unread", n > 0);
+    bell.setAttribute("aria-label", n ? `Sent to you, ${n} new` : "Sent to you");
+    if (!bellPop || !view) return;
+    const waiting = view.members.find((m) => m.isMe)?.pending ?? [];
+    const key = JSON.stringify([sent.list().map((i) => i.id), waiting.map((g) => g.ids), Math.floor(client.now() / 60_000)]);
+    if (key === bellKey) return;
+    bellKey = key;
+    const held = bellBody.contains(bellBody.ownerDocument.activeElement) ? (bellBody.ownerDocument.activeElement as HTMLElement).dataset.bundle : undefined;
+    bellBody.replaceChildren(sentCard(sent.list(), waiting, view.members, client.now(), openReaction));
+    if (held) (bellBody.querySelector<HTMLElement>(`[data-bundle="${held}"]`) ?? bellBody).focus({ preventScroll: true });
+  }
+  function openBell() {
+    if (bellPop) return bellPop.close();
+    sent.show();
+    bellKey = "";
+    bellPop = popups.bubble({
+      target: bell,
+      side: "below",
+      label: "Sent to you",
+      content: bellBody,
+      focus: bellBody,
+      onclose: () => ((bellPop = undefined), sent.hide(), drawBell()),
+    });
+    drawBell();
+  }
+  /** The send menu: the Send panel in a bubble on `from`, for `uid`. It is a second copy of the panel, not a second copy of its code. */
+  let sendPop: { popup: Popup; panel: Panel } | undefined;
+  function openSend(uid: string, from: HTMLElement) {
+    if (uid === me.uid || !view) return;
+    picked = uid;
+    store.set(TARGET_KEY, uid);
+    const name = view.members.find((m) => m.uid === uid)?.name ?? "them";
+    const menu = sendPanel(ctx);
+    const content = h("div", { class: "send-menu" }, menu.el);
+    // A send that finishes there closes the menu; one that asks for more (a Dish, a Drink) keeps or replaces it.
+    content.addEventListener("click", (e) => {
+      const b = (e.target as Element).closest<HTMLButtonElement>("button[data-kind]");
+      if (b && !b.disabled && b.dataset.kind !== "serve" && b.dataset.kind !== "fill-mug") queueMicrotask(() => popup.close());
+    });
+    const popup = popups.bubble({ target: from, label: `Send to ${name}`, content, onclose: () => sendPop?.popup === popup && (sendPop = undefined) });
+    sendPop = { popup, panel: menu };
+    menu.update(view);
+    refresh();
+  }
   function refillBottle() {
     if (scene.occupied(me.uid)) return;
     ctx.refill();
@@ -690,7 +749,8 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
   const screen = h(
     "div",
     { class: "room-screen" },
-    h("header", { class: "room-header" }, h("a", { class: "btn small", href: "#/", "aria-label": "My Rooms" }, "◂"), title, jamChip, zoomReset, help, gear),
+    h("header", { class: "room-header" }, h("a", { class: "btn small", href: "#/", "aria-label": "My Rooms" }, "◂"), title, jamChip, zoomReset, help, bell, gear),
+    sentSays,
     stage,
     h("aside", { class: "side" }, stripEl, panel, tabbar),
     sheet,
@@ -747,7 +807,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     },
     alone: () => !view?.members.some((m) => !m.isMe),
     target: (id) =>
-      pointAt(scene.el, scene.shown(), { "tab-timer": tabButtons[1], "tab-send": tabButtons[0], strip: stripEl, music, help, gear }, id),
+      pointAt(scene.el, scene.shown(), { "tab-timer": tabButtons[1], "tab-send": tabButtons[0], strip: stripEl, music, help, bell, gear }, id),
     closed: () => closed,
   });
 
@@ -830,6 +890,8 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     syncShootBtn();
     if (following) followUp(view);
     for (const p of [...Object.values(panels), settings]) p.update(view);
+    if (sendPop) (sendPop.panel.update(view), popups.place());
+    drawBell();
     garden?.update();
     cooking?.update();
     if (shown.letters.length || letters) withLetters((l) => l.update());
@@ -904,6 +966,10 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
         if (e.to === me.uid) {
           if (e.type === "action" && e.kind === "drink-water") scene.queueMotion(me.uid, "bottle");
           const from = view.members.find((m) => m.uid === e.from)?.name ?? "Someone";
+          const item = { id: e.id, at: e.at, from: e.from, fromName: from, type: e.type, kind: e.kind, drink: e.type === "physical" ? e.drink : undefined, dish: e.type === "physical" ? e.dish : undefined };
+          // Only the dot, and in a Focus not even a word to a screen reader.
+          if (e.from !== me.uid && sent.add(item, { focus: view.members.find((m) => m.isMe)?.timer.phase === "focus" })) sentSays.replaceChildren(h("p", {}, sentAnnounce(item)));
+          drawBell();
           notifier.notify(e.type === "physical" ? physicalSentence(from, e.kind, e.drink, e.dish) : `${from}: ${actionArt[e.kind]?.label ?? e.kind}`);
         }
       }

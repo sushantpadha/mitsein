@@ -26,7 +26,7 @@ The heart of it: working side by side.
 
 - Set your own Focus and Break lengths in Timer. Joining someone shares their end time.
 - "Working on" puts a short line on your chip and a sign on your Desk.
-- Follow (tap a friend, then Send) joins their Focus and Breaks and goes where they go.
+- Follow (tap a friend's Character, then Follow) joins their Focus and Breaks and goes where they go.
 - This week, in Timer, adds up the time you focused together. Crops in the Garden grow with everyone's Focus.
 - In a Focus you can still refill, sip, play music and chat. Walking and games wait for the Break.
 
@@ -36,6 +36,7 @@ Ways to say hi without talking.
 
 - Smiles, Hearts and Marshmallows fly across the Room. For a Kiss, a Hug or a refill your Character walks over.
 - Tap your Mug or Water Bottle to sip. Tap the coffee machine or the water station to refill: your Character gets the drink from your Desk first.
+- Tap a friend's Character to open a menu of what you can send. The bell at the top lists the last 20 things sent to you this session and what waits for your Reaction; a dot means something new, and a Focus gets only the dot.
 - Anything sent while you were away waits for you, and you can react to it.
 - Chat has a private tab for each pair, and a group once there are three of you.
 

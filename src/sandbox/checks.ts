@@ -149,4 +149,19 @@ function outlines() {
   return [...new Set(out)];
 }
 
-export const pageChecks: (() => string[])[] = [unlabelled, popupsOffScreen, things, decorations, outlines];
+/** A tap on another Member's Character must hit its button (which opens the send menu), never the floor under it, which would start a walk. And no text floats over a Character. */
+function characterTaps() {
+  const scene = document.querySelector<HTMLElement>(".room-screen .scene");
+  if (!scene) return [];
+  const out: string[] = [];
+  if (scene.querySelector(".bubbles, .bubble")) out.push("a text bubble floats over a Character");
+  for (const el of scene.querySelectorAll<HTMLElement>(".character-btn:not(.me)")) {
+    if (!el.getClientRects().length) continue;
+    const r = el.getBoundingClientRect();
+    const hit = document.elementsFromPoint(r.x + r.width / 2, r.y + r.height / 2).find((e) => e.closest(".scene") && !e.closest(".popups"));
+    if (!hit?.closest("button, a, [role=button], .tappable")) out.push(`a tap on ${el.dataset.name ?? "a Character"} would reach the floor and start a walk`);
+  }
+  return out;
+}
+
+export const pageChecks: (() => string[])[] = [unlabelled, popupsOffScreen, things, decorations, outlines, characterTaps];

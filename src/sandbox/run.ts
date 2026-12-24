@@ -84,6 +84,7 @@ async function show(root: HTMLElement, scene: Scene, as: string | null) {
     if (stood) await person.store.set(places, stood);
   }
   await open();
+  await scene.after?.(stage);
   for (const selector of scene.clicks ?? []) (await found(selector)).click();
   for (const k of scene.keys ?? []) {
     await frame();
