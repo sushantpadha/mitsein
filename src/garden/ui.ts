@@ -8,6 +8,7 @@ import { itemOf } from "../content/items";
 import { isDish } from "../content/recipes";
 import { h, svg } from "../dom";
 import type { Popup, Popups } from "../popup";
+import type { SoundId } from "../sound-policy";
 import type { Thing } from "../things";
 import type { RoomView } from "../view-model";
 import { animalBubble } from "../farm/ui";
@@ -26,6 +27,8 @@ export interface GardenUiOptions {
   walking(uid: string): boolean;
   /** The thing's element in the scene, for a bubble to point at. */
   target(id: Thing["id"]): HTMLElement;
+  /** Plays a sound as mine. */
+  hear(sound: SoundId, pitch?: number): void;
   /** Opens the Mailbox, once my Character is at it. */
   mailbox(): void;
   /** Opens the Decorations' list. */

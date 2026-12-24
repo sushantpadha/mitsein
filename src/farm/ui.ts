@@ -9,6 +9,7 @@ import { pic, type BubbleKit } from "../garden/ui";
 import type { AnimalView, RoomView } from "../view-model";
 import { animalArt, lookOf } from "./animal-art";
 import type { FarmPlay } from "./client";
+import { hearable, mineSound, playSound, type Doing } from "./calls";
 import { mealFor } from "./growth";
 
 /** "carrots, pumpkin or corn". */
@@ -22,6 +23,7 @@ export function animalBubble(id: AnimalId, o: BubbleKit) {
   let note = `${name} is glad you came.`;
   /** A feeding or collecting is on its way. */
   let busy = false;
+  const heard: Record<string, number> = {};
   const button = (act: string, label: (string | Node)[], onclick: () => void, cls = "btn small") => {
     const b = h("button", { type: "button", class: cls, "data-act": act, onclick }, ...label);
     return (b.disabled = busy), b;
@@ -29,6 +31,8 @@ export function animalBubble(id: AnimalId, o: BubbleKit) {
   /** Petting and playing are never used up, and the bubble stays: again is another press. */
   const together = (play: FarmPlay["kind"], label: string) => {
     const b = button(play, [label], () => {
+      const [sound, pitch] = playSound(play, animal());
+      if (hearable(heard, "", sound, Date.now())) o.hear(sound, pitch);
       client.playWith(o.roomId, id, play).catch((e) => console.warn("Farm:", e));
       note = `${name} ${kind[play === "pet" ? "petted" : "played"]}`;
       draw(true);
@@ -36,7 +40,7 @@ export function animalBubble(id: AnimalId, o: BubbleKit) {
     return (b.disabled = false), b;
   };
   /** Feeds or collects, says how it went, and shows what is there now. */
-  const act = (run: () => Promise<string>, said: Record<string, string>) => () => {
+  const act = (did: Doing, run: () => Promise<string>, said: Record<string, string>) => () => {
     const pressed = (body.ownerDocument.activeElement as HTMLElement | null)?.dataset?.act;
     busy = true;
     draw(true);
@@ -48,7 +52,11 @@ export function animalBubble(id: AnimalId, o: BubbleKit) {
       const now = body.ownerDocument.activeElement;
       if (body.isConnected && (!now || now === body.ownerDocument.body || body.contains(now))) o.refocus(body, pressed);
     };
-    run().then((result) => end(said[result] ?? "Someone got there first."), (e) => (console.warn("Farm:", e), end("That didn't save. Try again.")));
+    run().then((result) => {
+      const sound = mineSound(did, result, animal().species);
+      if (sound) o.hear(sound);
+      end(said[result] ?? "Someone got there first.");
+    }, (e) => (console.warn("Farm:", e), end("That didn't save. Try again.")));
   };
   const full = `The Pantry is full (${PANTRY_CAP}). This will wait.`;
 
@@ -63,7 +71,7 @@ export function animalBubble(id: AnimalId, o: BubbleKit) {
       h("p", {}, "A snack, once a day:"),
       ...have.map(({ k, item, n }) => {
         const minutes = mealFor(a, k), label = itemOf(k).name;
-        const feed = act(() => client.feed(o.roomId, id, item.id), { fed: `${name} munches it. ${minutes} min closer.`, done: `${name} has had a snack today.`, ready: `${name} is ready already.` });
+        const feed = act("feed", () => client.feed(o.roomId, id, item.id), { fed: `${name} munches it. ${minutes} min closer.`, done: `${name} has had a snack today.`, ready: `${name} is ready already.` });
         const b = button(`feed-${k}`, [pic(itemOf(k).art), h("span", {}, h("b", {}, `${label}${n > 1 ? ` ×${n}` : ""}`), ` −${minutes} min${k === a.favourite ? " ♥" : ""}`)], feed, "btn small seed");
         b.setAttribute("aria-label", `Feed ${name} ${label.toLowerCase()}${k === a.favourite ? ", the favourite" : ""}: ${minutes} min less`);
         return b;
@@ -73,7 +81,7 @@ export function animalBubble(id: AnimalId, o: BubbleKit) {
   function content(a: AnimalView, view: RoomView): Node[] {
     const good = goods[kind.gives], isFull = view.pantry.length >= PANTRY_CAP;
     const state = a.ready ? `${name} has ${good.some} for you.` : a.young ? `Still a ${kind.young}. About ${a.left} min of Focus to grow up.` : `About ${a.left} min of Focus to ${good.next}.`;
-    const collect = button("collect", [kind.collect], act(() => client.collect(o.roomId, id, a.n), { collected: `${good.name}, into the Pantry. Thank you, ${name}!`, unready: "Not just yet.", full }), "btn primary");
+    const collect = button("collect", [kind.collect], act("collect", () => client.collect(o.roomId, id, a.n), { collected: `${good.name}, into the Pantry. Thank you, ${name}!`, unready: "Not just yet.", full }), "btn primary");
     if (isFull) collect.disabled = true;
     return [
       h("div", { class: "plot-head" }, pic(animalArt(id, a.species, lookOf(a))), h("span", {}, h("b", {}, name), ` · ${a.young ? kind.young : kind.noun}`)),

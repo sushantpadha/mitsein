@@ -7,6 +7,7 @@ import { createPopups, type Popup } from "./popup";
 import { client } from "./client";
 import { inboxCard, physicalSentence, reactionPopover } from "./inbox";
 import { sortFinds, type NewFind } from "./finds";
+import { farmCalls } from "./farm/calls";
 import { namer } from "./garden/names";
 import { notifier } from "./notifier";
 import { loadAlertPrefs, roomAlerts } from "./room-alerts";
@@ -72,7 +73,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
   let onScreen: RoomView | null = null;
   // Sounds. My own sips and refills from tapping my Mug or Bottle stay silent; the rest is told apart by what changed in the Room.
   const panel_ = { drinks: 0, drinkAt: 0, refillAt: 0 };
-  const hear = (sound: SoundId, by: string, viaMeTab = false, soft = false) => {
+  const hear = (sound: SoundId, by: string, viaMeTab = false, soft = false, pitch?: number, as?: SoundId) => {
     const m = view?.members.find((x) => x.uid === by);
     sounds.event({
       sound,
@@ -81,6 +82,8 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
       at: m ? (m.where.at.x + 8) / ROOM_W : undefined,
       viaMeTab,
       soft,
+      pitch,
+      as,
       myFocus: view?.members.find((x) => x.isMe)?.timer.phase === "focus",
       visible: !document.hidden || !!pip,
     });
@@ -378,6 +381,8 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     // Out of sight in another scene: point at the way there.
     return el.getClientRects().length ? el : scene.el.querySelector<HTMLElement>(`[data-thing="${wayOut(scene.shown(), allThings().find((t) => t.id === id)!.scene).thing}"]`)!;
   };
+  /** The Farm's now-and-then calls: on while the Farm is the scene on screen. */
+  const calls = farmCalls({ animals: () => view?.animals ?? [], call: (species, pitch) => !closed && hear("farmCalls", "", false, true, pitch, species) });
   const scene = createScene({
     onSelect: select,
     onDrink: (v) => {
@@ -390,13 +395,13 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     onLantern: (uid) => withGarden((g) => g.lantern(uid, scene.el.querySelector<HTMLElement>(`[data-lantern="${uid}"]`)!)),
     // A bubble points at something in the scene just left. A tap not yet sent was meant for it too.
     // The "Go to" list names the Door on screen; the view can change between the Room's updates.
-    onView: () => (popups.close(), taps.cancel(), queueMicrotask(() => view && panels.timer.update(view))),
+    onView: (s) => ((s === "farm" && !closed ? calls.start : calls.stop)(), popups.close(), taps.cancel(), queueMicrotask(() => view && panels.timer.update(view))),
     onChoose: (cancel) => pickDrink(refillWith(cancel), myDrink(), cancel),
     // The scene's motions run on after the screen closes: they mustn't write or be heard then.
     onPour: (by, vessel) => !closed && hear(vessel === "mug" ? "pour" : "fill", by),
     onSip: (drink) => !closed && (drink === "dish" ? client.bite(roomId) : client.sip(roomId, drink)).catch((e) => console.warn("Sip not saved:", e)),
     onGestureEnd: (by, kind) => !closed && hear(kind === "kiss" ? "kissEnd" : "hugEnd", by),
-    onHear: (sound, by) => !closed && hear(sound, by),
+    onHear: (sound, by, pitch) => !closed && hear(sound, by, false, false, pitch),
     onStep: (surface) => !closed && hear("footsteps", me.uid, false, surface === "grass"),
     onServed: (by, to) => !closed && hear(to === me.uid ? "actionReceived" : "actionSent", by),
     onKick: (path) => client.kickFootball(roomId, path[path.length - 1].x, path[path.length - 1].y, path.slice(0, -1)).catch((e) => console.warn("Kick not sent:", e)),
@@ -476,7 +481,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     const ask = ++gardenAsk;
     void import("./garden/ui").then((m) => {
       if (closed || ask !== gardenAsk) return;
-      garden ??= m.gardenUi({ roomId, popups, view: () => onScreen, walking: (uid) => scene.walking(uid), target: thing, mailbox: () => withLetters((l) => l.mailbox()), decorate: () => useDecor() });
+      garden ??= m.gardenUi({ roomId, popups, view: () => onScreen, walking: (uid) => scene.walking(uid), target: thing, hear: (s, pitch) => !closed && hear(s, me.uid, false, false, pitch), mailbox: () => withLetters((l) => l.mailbox()), decorate: () => useDecor() });
       f(garden);
     }, (e) => console.warn("The Garden didn't load:", e));
   }
@@ -945,6 +950,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
 
   return () => {
     closed = true;
+    calls.stop();
     garden?.dispose();
     cooking?.dispose();
     collection?.dispose();

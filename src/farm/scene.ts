@@ -11,7 +11,9 @@ import type { AnimalView, RoomView } from "../view-model";
 import { animals, fullName, species, type AnimalId } from "../content/animals";
 import { goods } from "../content/goods";
 import { itemOf } from "../content/items";
+import type { SoundId } from "../sound-policy";
 import { animalArt, ball, heart, lookOf, nest, pail } from "./animal-art";
+import { newlyFed, othersSound, playSound } from "./calls";
 import type { FarmPlay } from "./client";
 import { haystack, trough, weathercock } from "./farm-art";
 import { BARN, COOP, FARM_GATE, GIFTS, HAY, TROUGH } from "./layout";
@@ -20,7 +22,7 @@ export interface FarmHandlers {
   /** An animal was pressed. */
   use(id: `animal-${AnimalId}`): void;
   /** Plays `uid`'s working motion toward `x` in `scene` once their Character has walked there, then calls `then`. */
-  chore(uid: string | undefined, scene: "farm", x: number, then: () => void): void;
+  chore(uid: string | undefined, scene: "farm", x: number, then: () => void, sound?: SoundId, pitch?: number): void;
 }
 export interface Farm {
   /** To go into the scene; each is marked as the Farm's. */
@@ -184,18 +186,25 @@ export function farmScene(on: FarmHandlers): Farm {
         ground.replaceChildren(...draw(season));
       }
       view.animals.forEach((a, i) => herd[i].update(a));
+      const me = view.members.find((m) => m.isMe)?.uid;
       for (const [uid, p] of Object.entries(view.farmPlay)) {
         const i = animals.findIndex((a) => a.id === p.animal);
         // An animal from a newer build has nothing to show here.
         if (i < 0 || p.at - (played[uid] ?? 0) < SAME_PLAY) continue;
-        if (last) on.chore(uid, "farm", view.animals[i].at.x, () => herd[i].enjoy(p.kind));
+        const a = view.animals[i];
+        // My own is heard at the press.
+        const [sound, pitch] = uid === me ? [] : playSound(p.kind, a);
+        if (last) on.chore(uid, "farm", a.at.x, () => herd[i].enjoy(p.kind), sound, pitch);
         played[uid] = p.at;
       }
       view.animals.forEach((a, i) => {
         const was = last?.roomId === view.roomId ? last.animals[i] : undefined;
         if (!was) return;
-        if (a.n > was.n) on.chore(view.pantry.find((x) => x.id === a.last)?.by, "farm", a.at.x, () => herd[i].enjoy("give"));
-        else if (a.fedOn !== was.fedOn) on.chore(a.fedBy, "farm", a.at.x, () => herd[i].enjoy("pet"));
+        // Mine is heard from the bubble, once the server has taken it.
+        if (a.n > was.n) {
+          const by = view.pantry.find((x) => x.id === a.last)?.by;
+          on.chore(by, "farm", a.at.x, () => herd[i].enjoy("give"), othersSound("collect", by, me, a.species));
+        } else if (newlyFed(was, a)) on.chore(a.fedBy, "farm", a.at.x, () => herd[i].enjoy("pet"), othersSound("feed", a.fedBy, me, a.species));
       });
       last = view;
     },

@@ -71,6 +71,16 @@ export const recipes: Record<SoundId, Recipe> = {
   drop: { tones: [{ f: [520, 160], at: 0, dur: 0.12, gain: 0.5 }, { f: [300, 600], at: 0.13, dur: 0.06, gain: 0.2 }], noise: [{ at: 0.02, dur: 0.12, f: [900], gain: 0.2 }] },
   stir: { noise: [{ at: 0, dur: 0.3, f: [500, 1100], gain: 0.25 }, { at: 0.32, dur: 0.3, f: [1100, 500], gain: 0.25 }], tones: [{ f: [240, 320], at: 0.1, dur: 0.07, gain: 0.15 }, { f: [280, 380], at: 0.45, dur: 0.07, gain: 0.15 }] },
   ready: { tones: [note(1047, 0, 0.1, "triangle", 0.3), note(1319, 0.12, 0.1, "triangle", 0.3), note(1568, 0.24, 0.35, "sine", 0.35)] },
+  hen: { tones: [{ f: [620, 480], at: 0, dur: 0.05, type: "triangle", gain: 0.22 }, { f: [640, 500], at: 0.09, dur: 0.05, type: "triangle", gain: 0.22 }, { f: [600, 470], at: 0.2, dur: 0.07, type: "triangle", gain: 0.2 }] },
+  cow: { tones: [{ f: [160, 190], at: 0, dur: 0.12, type: "triangle", gain: 0.35 }, { f: [190, 150], at: 0.12, dur: 0.16, type: "triangle", gain: 0.3 }, { f: [320, 380], at: 0, dur: 0.12, gain: 0.1 }, { f: [380, 300], at: 0.12, dur: 0.16, gain: 0.1 }] },
+  sheep: { tones: [{ f: [420, 480], at: 0, dur: 0.08, type: "triangle", gain: 0.2 }, { f: [480, 400], at: 0.08, dur: 0.08, type: "triangle", gain: 0.2 }, { f: [400, 470], at: 0.16, dur: 0.08, type: "triangle", gain: 0.2 }, { f: [470, 380], at: 0.24, dur: 0.1, type: "triangle", gain: 0.18 }], noise: [{ at: 0, dur: 0.34, f: [1000], gain: 0.05 }] },
+  ball: { tones: [{ f: [320, 190], at: 0, dur: 0.07, gain: 0.3 }, { f: [380, 240], at: 0.14, dur: 0.05, gain: 0.2 }] },
+  munch: { noise: [0, 0.1, 0.2].map((at) => ({ at, dur: 0.04, f: [1500, 900] as [number, number], gain: 0.25 })) },
+  egg: { tones: [note(880, 0.02, 0.08, "triangle", 0.25), note(1175, 0.1, 0.14, "sine", 0.25)], noise: [{ at: 0, dur: 0.04, f: [2000], gain: 0.12 }] },
+  milk: { tones: [{ f: [500, 350], at: 0, dur: 0.06, gain: 0.2 }, { f: [520, 360], at: 0.1, dur: 0.06, gain: 0.2 }, note(784, 0.2, 0.15, "triangle", 0.25)], noise: [0, 0.1].map((at) => ({ at, dur: 0.05, f: [1800, 1200] as [number, number], gain: 0.12 })) },
+  wool: { noise: [0, 0.08].map((at) => ({ at, dur: 0.05, f: [3000, 4500] as [number, number], gain: 0.22 })), tones: [note(659, 0.18, 0.14, "triangle", 0.2)] },
+  // Only the preview button: the calls themselves are the species' own.
+  farmCalls: { tones: [{ f: [560, 440], at: 0, dur: 0.06, type: "triangle", gain: 0.2 }, { f: [200, 170], at: 0.12, dur: 0.2, type: "triangle", gain: 0.25 }] },
   find: { tones: [note(784, 0, 0.09, "triangle", 0.3), note(1175, 0.09, 0.09, "triangle", 0.3), note(1568, 0.18, 0.09, "triangle", 0.3), note(2093, 0.27, 0.3, "sine", 0.25)] },
   // Only the preview button: the weather itself is a recorded loop (see bed).
   weather: { noise: [{ at: 0, dur: 0.9, f: [1600, 700], gain: 0.35 }] },
@@ -117,7 +127,7 @@ function unlock() {
 // Sign-in is a gesture, but a reload with a saved session has none: take the first touch or key.
 for (const e of ["pointerdown", "keydown", "touchend"]) addEventListener(e, unlock, { passive: true });
 
-function render(c: AudioContext, r: Recipe, volume: number, pan: number) {
+function render(c: AudioContext, r: Recipe, volume: number, pan: number, pitch = 1) {
   const out = c.createGain();
   out.gain.value = volume;
   let tail: AudioNode = out;
@@ -138,8 +148,8 @@ function render(c: AudioContext, r: Recipe, volume: number, pan: number) {
     const o = c.createOscillator();
     const g = c.createGain();
     o.type = t.type ?? "sine";
-    o.frequency.setValueAtTime(t.f[0], t0 + t.at);
-    if (t.f[1]) o.frequency.exponentialRampToValueAtTime(t.f[1], t0 + t.at + t.dur);
+    o.frequency.setValueAtTime(t.f[0] * pitch, t0 + t.at);
+    if (t.f[1]) o.frequency.exponentialRampToValueAtTime(t.f[1] * pitch, t0 + t.at + t.dur);
     env(g, t.at, t.dur, t.gain ?? 0.5);
     o.connect(g).connect(out);
     o.start(t0 + t.at);
@@ -167,12 +177,12 @@ function render(c: AudioContext, r: Recipe, volume: number, pan: number) {
   }
 }
 
-function playNow(sound: SoundId, volume: number, pan: number) {
+function playNow(sound: SoundId, volume: number, pan: number, pitch?: number) {
   const c = context();
   if (!c) return;
   if (c.state !== "running") void c.resume().catch(() => {});
   try {
-    render(c, recipes[sound], volume, pan);
+    render(c, recipes[sound], volume, pan, pitch);
   } catch {}
 }
 
@@ -372,7 +382,7 @@ export const sounds = {
   /** An event in the Room: the policy decides whether it is heard. */
   event(e: SoundEvent) {
     const p = soundPolicy(e, settings);
-    if (p.play) playNow(e.sound, p.volume, p.pan);
+    if (p.play) playNow(e.as ?? e.sound, p.volume, p.pan, e.pitch);
   },
   /** The preview button: plays at the master volume whatever the toggles say. */
   preview(sound: SoundId) {

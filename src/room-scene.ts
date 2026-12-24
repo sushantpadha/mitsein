@@ -24,6 +24,7 @@ import { applyLighting, memberColor, memberStyle } from "./theme";
 import { paintWeather, weatherSlot } from "./weather-view";
 import { drinkInfo, drinkName, drinkOf, type DrinkKind } from "./drinks";
 import { across, chosen, fillLegs, floorOf, footfall, frames, gestureCut, gestureReturn, gestureWalk, pace, walkUpMs, type From, type Leg, type Surface } from "./physical-walk";
+import { hearable } from "./farm/calls";
 import { FARM_GATE, GARDEN_GATE } from "./farm/layout";
 import { GARDEN_DOOR, ROOM_DOOR } from "./garden/layout";
 import type { SceneId } from "./layout-registry";
@@ -134,7 +135,7 @@ export interface SceneHandlers {
   /** A Kiss or Hug has just ended, not cut short; the giver has yet to walk back. */
   onGestureEnd?(by: string, kind: "kiss" | "hug"): void;
   /** Something in the scene on screen to be heard, as I see it happen. */
-  onHear?(sound: SoundId, by: string): void;
+  onHear?(sound: SoundId, by: string, pitch?: number): void;
   /** My Character's foot comes down, mid walk. */
   onStep?(surface: Surface): void;
   /** Another scene came on screen. */
@@ -613,11 +614,13 @@ export function createScene(handlers: SceneHandlers) {
       then(p);
     });
   }
+  /** When each Farm sound was last heard, by whom. */
+  const heardAt: Record<string, number> = {};
   /**
    * A working motion at a Plot or an animal, `x` across `scene`: once `uid`'s Character has walked there, it turns to it and
-   * stoops; then `then`, and `sound` for whoever is looking at that scene.
+   * stoops; then `then`, and `sound` (at `pitch`) for whoever is looking at that scene. At the Farm the same sound is not repeated at once.
    */
-  function chore(uid: string | undefined, scene: SceneId, x: number, then: () => void, sound?: SoundId) {
+  function chore(uid: string | undefined, scene: SceneId, x: number, then: () => void, sound?: SoundId, pitch?: number) {
     arrived(uid, (p) => {
       // Only while that scene is on screen: a class left on a hidden Character would play when I next came out.
       if (p && p.scene === scene && shown() === scene) {
@@ -627,7 +630,7 @@ export function createScene(handlers: SceneHandlers) {
         replay(p.sprite, "stooping");
       }
       then();
-      if (sound && shown() === scene) handlers.onHear?.(sound, uid ?? "");
+      if (sound && shown() === scene && (scene !== "farm" || hearable(heardAt, uid ?? "", sound, Date.now()))) handlers.onHear?.(sound, uid ?? "", pitch);
     });
   }
   /** My uid, and the scene `?edit` holds on screen instead of my Character's. */

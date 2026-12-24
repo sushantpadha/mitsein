@@ -8,6 +8,7 @@ All notable changes to Mitsein are recorded here. The format follows [Keep a Cha
 
 - A Kiss and a Hug each make a small sound when they end, for everyone who sees them (not when cut short). Each has its own switch in Settings, Sounds.
 - Sounds for planting, watering and harvesting, and for filling the pot, stirring and a finished Dish.
+- Sounds at the Farm: a call from the hen, cow or sheep you pet (higher from the young), a bounce for the ball, a munch for a snack, and one each for an egg, milk and wool. Now and then, while you look at the Farm, an animal calls on its own. Each has its own switch in Settings, Sounds.
 - Quiet footsteps while your Character walks, softer on the grass of the Garden and the Farm (Settings, Sounds: "Footsteps").
 - Seasons and weather: each week is a new season and each day has its own weather, the same for everyone in the Room, shown through the window in every theme. Rain and wind can be heard outside your own Focus (Settings, Sounds, Advanced: "Rain and wind outside").
 - A Room now has a time zone for its dates: its creator's, or for an older Room that of the first Member to open it. Any Member can change it in Settings, which can change today's garden, visitors and festival. If the day moves forward, a watered Plot can be watered again and a fed animal fed again.
