@@ -143,6 +143,8 @@ export interface SceneHandlers {
   onPour?(by: string, drink: Vessel): void;
   /** A Kiss or Hug has just ended, not cut short; the giver has yet to walk back. */
   onGestureEnd?(by: string, kind: "kiss" | "hug"): void;
+  /** The tome's show was cut short: its sound should stop too. */
+  onPartyEnd?(): void;
   /** A visitor on the Rooftop (a pigeon, a plane) comes by: its clip, and returns how to stop it. */
   onAmbience?(name: string): (() => void) | undefined;
   /** Something in the scene on screen to be heard, as I see it happen. */
@@ -533,7 +535,7 @@ export function createScene(handlers: SceneHandlers) {
   place(couch, COUCH.x, COUCH.y, COUCH.feet);
   let theme: RoomTheme = "lofi";
   /** Ends the tome's show, if one is on. */
-  let endParty = () => {};
+  let endParty = () => handlers.onPartyEnd?.();
   /** Who is in the Room now, with what the show draws them from: their element, where it stands, name and Character. */
   const partyCast = () =>
     [...parts.values()]
@@ -1439,7 +1441,7 @@ export function createScene(handlers: SceneHandlers) {
       partyKey = cast.map((c) => c.uid).join();
       void import("./party").then((m) => {
         if (!el.isConnected || shown() !== "room") return;
-        endParty = m.endParty;
+        endParty = () => (m.endParty(), handlers.onPartyEnd?.());
         m.party(el, show, cast);
       }, (e) => console.warn("The party didn't load:", e));
     },

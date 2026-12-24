@@ -34,7 +34,7 @@ const tune = (list: [number, number][], beat: number, type: OscillatorType, gain
 };
 const often = <T>(n: number, f: (i: number) => T): T[] => Array.from({ length: n }, (_, i) => f(i));
 /** When each of the Rooftop's fireworks bursts, seconds into its show: the same times as party.ts draws them. */
-export const SHELL_TIMES = [4, 5.8, 7.4, 9, 10.6, 12.4, 14, 15.4, 17, 18.2, 18.7, 19.2, 19.7, 20.2];
+export const SHELL_TIMES = [4, 5.6, 6.4, 7.8, 9, 9.5, 10.8, 11.4, 12.6, 13.4, 13.8, 15, 15.8, 17.4, 17.7, 18, 18.3, 18.6, 18.9, 19.2, 19.5, 19.8, 21.4];
 export const recipes: Record<SoundId, Recipe> = {
   sip: { tones: [{ f: [420, 260], at: 0, dur: 0.12, gain: 0.5 }, { f: [360, 220], at: 0.14, dur: 0.1, gain: 0.35 }] },
   eat: { noise: [{ at: 0, dur: 0.05, f: [1300, 700], gain: 1 }, { at: 0.13, dur: 0.06, f: [900, 500], gain: 0.7 }, { at: 0.27, dur: 0.06, f: [800, 450], gain: 0.55 }], tones: [{ f: [210, 130], at: 0, dur: 0.05, gain: 0.6 }] },
@@ -166,10 +166,17 @@ export const recipes: Record<SoundId, Recipe> = {
       ...tune([[659, 1], [784, 1], [523, 2], [659, 1], [587, 1], [523, 2], [440, 1], [523, 1], [698, 2], [659, 1], [587, 1], [494, 2]], 0.65, "sine", 0.15, 1),
       ...tune([[659, 1], [784, 1], [1047, 2], [988, 1], [784, 1], [659, 2], [698, 1], [880, 1], [1047, 2], [988, 1], [880, 1], [784, 2]], 0.65, "sine", 0.15, 11.4),
       ...often(SHELL_TIMES.length, (i): Tone => ({ f: [500, 1500], at: SHELL_TIMES[i] - 1, dur: 0.9, gain: 0.06 })),
-      ...often(SHELL_TIMES.length, (i): Tone => ({ f: [120, 40], at: SHELL_TIMES[i], dur: 0.4, gain: 0.45 })),
-      ...[262, 330, 392, 523].map((f) => note(f, 21.8, 1.8, "triangle", 0.1)),
+      // Softer in the finale, where they come on top of one another; the last is the deepest.
+      ...often(SHELL_TIMES.length, (i): Tone => ({ f: [120, 40], at: SHELL_TIMES[i], dur: 0.4, gain: SHELL_TIMES[i] < 17 ? 0.45 : 0.28 })),
+      { f: [90, 28], at: 21.4, dur: 1.6, gain: 0.5 },
+      ...[262, 330, 392, 523].map((f) => note(f, 21.8, 3.6, "triangle", 0.1)),
     ],
-    noise: often(SHELL_TIMES.length, (i): Noise[] => [{ at: SHELL_TIMES[i], dur: 0.5, f: [900, 200], gain: 0.4 }, ...often(4, (j): Noise => ({ at: SHELL_TIMES[i] + 0.45 + j * 0.13, dur: 0.04, f: [5200], gain: 0.1 }))]).flat(),
+    noise: [
+      ...often(SHELL_TIMES.length, (i): Noise[] => [{ at: SHELL_TIMES[i], dur: 0.5, f: [900, 200], gain: 0.4 }, ...often(4, (j): Noise => ({ at: SHELL_TIMES[i] + 0.45 + j * 0.13, dur: 0.04, f: [5200], gain: 0.1 }))]).flat(),
+      // The gold willow crackles as it falls.
+      { at: 21.4, dur: 1.4, f: [700, 120], gain: 0.5 },
+      ...often(22, (i): Noise => ({ at: 22 + i * 0.12, dur: 0.04, f: [i % 2 ? 5200 : 6400], gain: 0.13 - i * 0.004 })),
+    ],
   },
 };
 
@@ -262,14 +269,19 @@ function render(c: AudioContext, r: Recipe, volume: number, pan: number, pitch =
     src.start(t0 + n.at);
     src.stop(t0 + n.at + n.dur + 0.02);
   }
+  return tail;
 }
+
+/** The tome's show under way. All its notes are set at the start, so stopping it is cutting its output off. */
+let showOut: AudioNode | undefined;
+const endShow = () => (showOut?.disconnect(), (showOut = undefined));
 
 function playNow(sound: SoundId, volume: number, pan: number, pitch?: number) {
   const c = context();
   if (!c) return;
   if (c.state !== "running") void c.resume().catch(() => {});
   try {
-    render(c, recipes[sound], volume, pan, pitch);
+    return render(c, recipes[sound], volume, pan, pitch);
   } catch {}
 }
 
@@ -471,6 +483,8 @@ function ambientClip(name: string) {
 export const sounds = {
   ritualAudio,
   ambientClip,
+  /** The tome's show is over early: a Focus began, or its Room is no longer on screen. */
+  endShow,
   ambience(theme?: string) {
     const next = theme === undefined ? undefined : ambienceTracks.get(theme);
     if (next === ambienceTrack) return;
@@ -484,6 +498,7 @@ export const sounds = {
   toggleSound() {
     const on = !sounds.soundOn();
     quiet = !on;
+    if (quiet) endShow();
     if (on && !sounds.soundOn())
       return sounds.set({ ...settings, volume: settings.volume || defaultSettings().volume, groups: { ...settings.groups, ambience: true, effects: settings.groups.effects || !focusing } });
     syncAmbience();
@@ -541,6 +556,7 @@ export const sounds = {
   },
   /** The Room has closed: everything stops, and the next one starts afresh. */
   stop() {
+    endShow();
     sounds.ambience();
     ambienceEl = undefined;
     wanted = radio = null;
@@ -567,7 +583,9 @@ export const sounds = {
   /** An event in the Room: the policy decides whether it is heard. */
   event(e: SoundEvent) {
     const p = soundPolicy(e, settings, quiet);
-    if (p.play) playNow(e.as ?? e.sound, p.volume, p.pan, e.pitch);
+    if (!p.play) return;
+    const out = playNow(e.as ?? e.sound, p.volume, p.pan, e.pitch);
+    if (e.sound.startsWith("party")) (endShow(), (showOut = out));
   },
   /** The preview button: plays at the master volume whatever the toggles say. */
   preview(sound: SoundId) {

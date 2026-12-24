@@ -5,10 +5,12 @@ import { demoRoom } from "./demo-room";
 const FEATURES = [
   "Make a room and invite up to three friends with a link.",
   "Pick a cat, a dog or an octopus, and dress it up a little.",
-  "Work side by side with a shared Focus timer, and see who's around.",
-  "Take your breaks together: play at the Arcade, sit on the Couch or go fishing.",
-  "Grow a garden, look after a small farm and cook over the campfire.",
+  "Work side by side with a shared Focus timer and some lofi music, and see who's around.",
   "Send a friend a heart, bring them a coffee or walk over for a hug.",
+  "Take your breaks together: play Pool, Football and more at the Arcade, sit on the Couch or go fishing.",
+  "Grow a garden, look after a small farm and cook over the campfire.",
+  "Write a letter for a friend to open in the morning, and drop by the festival every weekend.",
+  "Choose where you all meet: a cozy night in, a beach, a rooftop at sunset, even a castle.",
 ];
 
 export function homePage(start: () => void) {

@@ -4,50 +4,45 @@ All notable changes to Mitsein are recorded here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+Two new games in the Arcade, two new Rooms, and a proper welcome for the friends you invite.
+
 ### Added
 
-- **A first-time welcome and walkthroughs.** Someone new to Mitsein sees a short welcome that says what it is for, then "Show me around" (five bubbles pointing at their Desk, Timer, the Break, a friend or the invite link, and the music button) or "I'll look around myself". Every section of the **?** guide has its own walkthrough of one to three bubbles, started by "Show me" there, and, for those who took the tour, shown by itself the first time they get there on a Break or with no timer. Never during a Focus, over another popup or a game, and at most one a visit. What was seen is kept on this device for each person, so a second device shows the welcome again. Others in the Room see nothing of it.
-- **The tome has a secret.** Tap it three times quickly, and everyone in the Room sees a show of 22 to 28 seconds, with music. Your Room's Characters are in it: they dance in Lofi, throw snowballs in Christmas, surf in Beach, light sparklers under fireworks on the Rooftop, and come back dressed as Dwight in the Office.
-- **A new Room, Doom Castle:** stone walls, a throne in place of the Couch, and masks on everyone. Pick it in Room settings. Its tome has a bigger secret that takes two of you, each tapping it three times within 30 seconds of the other, with its own music. It leaves the Room changed until you pick another theme.
-- **A new Room, Rooftop:** the city at sunset, with string lights, a water tank and washing on the line. Pigeons land now and then, sometimes in pairs, and planes pass; you hear both, in a Focus too. Pick it in Room settings.
-- **A menu of things to do**, after the tour: the Arcade (Tower, Desk Hop, Pool and Football), the Garden, the Farm, fishing, cooking, Letters, the Merchant, festivals and the Collection, each with a short looping demo (one still picture with reduced motion).
-- **Accessibility** in Settings, with a new switch, "Highlight things you can use": what you can use right now glows with a slow pulse (steady with reduced motion), Plots too, and it follows a Focus starting or ending. Off by default, saved on this device. Easy catch moved there and keeps its setting.
-- **Arcade:** Football, a flicking game between two teams, from the Arcade's "Choose a minigame" list. Red and Blue each have three round players and share one small ball on a pitch with steep cut corners and a bulge in the middle of each long side, so a bank shot takes some working out. The teams take one flick each in turn: pick one of your players, pull back from it and let go, and it shoots the other way, harder the further you pull (let go close to it to cancel). A ball over a goal line scores, own goals too, and everything goes back to the kick-off with the team that conceded flicking first. First to 3 goals wins; after 120 flicks the team ahead wins, and a level game goes to the next goal. Touch, mouse and keys work, and the pitch stands upright on a phone. Anyone else on a Break can pick it to watch. A Member who starts a Focus or goes Offline is skipped, and a team left empty ends it with no winner.
-- **Arcade:** Pool, eight ball for two teams on one table, from the Arcade's "Choose a minigame" list. Red and Blue have solids and stripes, a foul gives the other team the white ball anywhere, and clearing your group then potting the 8 ball wins. One game is the match. Aim with the mouse or a finger, then hold the strength slider and let go at the right moment: it swings faster the longer you hold. Keys work too (arrows, Space). The table is bigger, and stands upright on a phone. The shooter's screen works out the roll and every screen shows that result. Sounds are in Effects.
-
-- **A bell in the top bar** lists the last 20 things sent to you this session (who, what, when), and any Action still waiting for your Reaction, with a React button. The bell turns gold with a red count when something is new, and clears when you open it. In a Focus there is only the dot.
-- **Tap a friend's Character** to open the send menu on them, with everything the Send tab can send them. The side panel folds away while the menu is open. It starts no walk, works by keyboard and on a phone, and closes with Escape.
+- **Football**, in the Arcade: two teams, Red and Blue, flick three players each at one small ball. Pull back from a player and let go, and it shoots the other way. The corners are cut off, so you can bank the ball round the other team. First to 3 goals wins, and after 120 flicks the team ahead does.
+- **Pool**, in the Arcade: eight ball for two teams, with solids and stripes. Aim, hold the mouse button or the strength slider, and let go at the right moment. A foul gives the other team the white ball anywhere on the table.
+- Football and Pool work with a mouse, a finger or the keyboard, and the table stands upright on a phone. Anyone on a Break can watch. A Member who starts a Focus or goes offline is skipped.
+- **Two new Rooms.** Rooftop is the city at sunset, with string lights, washing on the line, and pigeons and planes that come by. Doom Castle has stone walls, a throne for a Couch, and a mask for everyone. Pick them in Room settings.
+- **The tome is more than a book.** There's a half rubbed out note on its first page. Work out what it says, and everyone in the Room gets a surprise. In one of the Rooms it takes two of you.
+- **A welcome for newcomers**, with a short tour of the Room. Each section of the **?** guide can also show you around with "Show me". What you've seen is kept on your device.
+- **Things to do**, a menu of every activity with a small looping demo of each. "Try it out" walks you there and starts it. Open it again from the **?** guide.
+- **A bell in the top bar** lists the last 20 things your friends sent you since you opened the Room, with a button to react. It turns gold when there's something new.
+- **Tap a friend's Character** to send them something.
+- **Room sounds.** The Office, Beach, Christmas and Doom Castle Rooms now have small sounds of their own that come by now and then, such as a stapler or a gull. You hear them during a Focus too. The new speaker button beside the music button turns them off, and Ambience in Settings does so for good.
+- **Highlight things you can use**, under Accessibility in Settings, puts a soft glow on whatever you can use right now. Easy catch has moved there too.
 
 ### Changed
 
-- **Books open flat on a wide screen:** the Collection and the Merchant show two facing pages with a spine between them (a single page on a phone), turned a spread at a time with a leaf that folds over the spine, and a soft rustle you hear only on your own device ("Book: page turn" in Sounds).
-- **The menu of things to do always follows the welcome**, however you leave it, once nothing else is up. It has a "Later" button, and every activity and each Arcade game has "Try it out", which walks you there and starts it (offering a Break where it needs one). Open the list again with "Things to do" in the "?" guide.
-- The Collection and the Merchant are now books: one page at a time, with chapters on the first page, turned by the arrows, the arrow keys or a swipe. No more scrolling.
-- The guide, the walkthroughs, the home page and many notes are rewritten in a friendlier, plainer voice.
-- **Easier to read:** cream paper with darker text by day and a deeper night, one more pixel between letters, and more room between lines.
-- The side panel is about 10% wider on desktop.
-- The Send tab has the same small icons and tight rows as the menu on a friend's Character.
-- The Press Start 2P font is gone. Anyone who had picked it gets m6x11, and so does the logo.
-- The text bubble that floated over a Character with an unreacted Action is gone; the bell has it. The heart, hug or drink still flies and pops on the Characters.
-- Football and Pool share the lobby, scoreboard, winner screen and the code that keeps a stuck turn moving.
-- Sounds have separate toggles for Effects, Music and Ambience. Office, Beach, Cold Christmas and Doom Castle each play their own background loop, including during Focus. A new sound button beside the music button mutes the loop, and the Rooftop's pigeons and planes, and on a Break the effects too. It turns back on when a Break starts. The Music (before "Lofi") starts by itself when your Focus starts and stops when it ends, whatever you pressed before. The Focus loops (Rain, Café, Fireplace, Wind) and the rain and wind heard outside are gone; the weather you see stays.
-- **Outlines now say what you can use:** a bold dark outline round everything usable (machines, Couch, Radio, Arcade, Door and Gates, Desks, Pond, Campfire, Pantry, Mailbox, Merchant, festival things and every animal, chicks too), and a thinner grey one on scenery you can't use, in all three scenes.
-- Things you can use are also a touch brighter than the scenery.
-- The radio is now a classic boombox.
-- In Cold Christmas, the tree stands in the right corner with the gifts under it, and no longer covers the Arcade.
-- The Collection is now a floating tome over a rune circle, high on the back wall right of the window, in place of the book on a stand. It glows when there is a new find.
-- The Layout Editor button is now named "Copy for Agent".
-- **Quicker taps (#88):** a tap on your Mug or Water Bottle, or a "Drink water" sent to you, starts the sip at once, not after the working motion under way (up to 3 s, 6 s at the plant). The Arcade's list, the pot, the Plot and animal bubbles and the fishing line open the moment your walk ends, not on the next look. The Pond and the Campfire no longer wait for the database before you walk there.
-
-- **Farm:** Pet shows a paw stroking the animal's head. Play throws a ball that the animal fetches and brings back, the same on every screen. Pet and Play wait until it is back.
+- **Easier to read:** cream paper, darker text, a deeper night, and more space between letters and lines. The side panel is about 10% wider on a desktop.
+- **The Collection is now a floating tome** on the back wall. It and the Merchant's shop open as books with pages to turn, two at a time on a wide screen, and a soft rustle as you turn them.
+- **Music** (called Lofi before) starts by itself when your Focus starts and stops when it ends. You can still play or pause it any time.
+- **Farm:** Pet shows your paw stroking the animal, and Play throws a ball that it fetches and brings back.
+- **Outlines show what you can use:** a bold dark one round things you can use, and a thin grey one round scenery. Things you can use are also a little brighter.
+- **Quicker taps:** a sip starts at once, and lists and bubbles open the moment your walk ends.
+- Popups open in the middle of the Room.
+- The Send tab has smaller icons and tighter rows.
+- The guide, the home page and many notes are rewritten in a friendlier voice.
+- The radio is now a classic boombox, and the Christmas tree has moved to the right corner, where it no longer covers the Arcade.
 
 ### Fixed
 
-- A profile saved with an Accessory that doesn't exist can no longer stop the Room from drawing for everyone.
+- A profile saved with an Accessory that doesn't exist no longer stops the Room from drawing for everyone.
 
 ### Removed
 
-- The Focus Plant on the shelf by the window. Crops and animals still grow with the Room's Focus time.
+- The Focus Plant by the window. Crops and animals still grow with the Room's Focus time.
+- The Focus loops (Rain, Cafe, Fireplace and Wind) and the sound of rain and wind outside. You still see the weather.
+- The bubble over a Character with something to react to. The bell has it now.
+- The Press Start 2P font. Anyone who had picked it gets m6x11.
 
 ## [v0.2.0] - 2026-12-24
 

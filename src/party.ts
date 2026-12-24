@@ -519,43 +519,103 @@ const beach: Show = {
 
 const sparkler = pix(["y.w.y", ".yYy.", "wYwYw", ".yYy.", "y.b.y", "..b..", "..b.."], { y: "#ffd34d", Y: "#fff0ae", w: "#fff", b: "#8a6a5a" });
 const flock = [pix(["g...g", ".g.g.", "..g.."], { g: "#584a68" }), pix([".....", "ggggg", "..g.."], { g: "#584a68" })];
-const SPARKS = 18, GRAVITY = 7;
-/** Each firework: when it bursts, where in the Room, how far its sparks go, and its colour. The last five are the finale. */
-const shells = SHELL_TIMES.map((at, i) => {
-  const finale = i >= SHELL_TIMES.length - 5;
-  return { at, x: finale ? 24 + (i - SHELL_TIMES.length + 5) * 32 : 26 + scatter(i + 3) * 124, y: 14 + scatter(i + 40) * 22, r: finale ? 34 : 22 + scatter(i + 80) * 10, c: ["#ff7a9c", "#ffd34d", "#7fd3f5", "#b89bff", "#8fe08a"][i % 5] };
+/** A spark that has been out `s` seconds, of a shell `life` seconds long: how far it has got (0 to 1), and its fall in px. */
+const flung = (s: number) => 1 - Math.exp(-2.6 * s);
+interface Shell {
+  at: number;
+  x: number;
+  y: number;
+  r: number;
+  life: number;
+  /** How fast its sparks fall: a willow's hang and droop. */
+  fall: number;
+  colors: string[];
+  /** Each spark's direction and reach (1 is the full `r`). */
+  sparks: Pt[];
+}
+const circle = (n: number, reach = 1, squash = 1, turn = 0) =>
+  Array.from({ length: n }, (_, i): Pt => ({ x: Math.cos((i / n) * Math.PI * 2 + turn) * reach, y: Math.sin((i / n) * Math.PI * 2 + turn) * reach * squash }));
+/** A round of sparks thrown every way, thicker toward the rim. */
+const ballOf = (n: number, seed: number) => Array.from({ length: n }, (_, i): Pt => {
+  const a = i * 2.4 + seed, far = Math.sqrt((i + 0.5) / n) * (0.85 + 0.15 * scatter(i + seed));
+  return { x: Math.cos(a) * far, y: Math.sin(a) * far };
 });
+const heart = Array.from({ length: 40 }, (_, i): Pt => {
+  const a = (i / 40) * Math.PI * 2;
+  return { x: Math.sin(a) ** 3, y: -(13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a)) / 16 };
+});
+const HUES = [["#ff7a9c", "#ffd1dc"], ["#ffd34d", "#fff0ae"], ["#7fd3f5", "#e2f6ff"], ["#b89bff", "#ffffff"], ["#8fe08a", "#fff0ae"], ["#ff9d4d", "#ff5a4d"]];
+const LAST = SHELL_TIMES.length - 1;
+/** Every firework, one for each of SHELL_TIMES: single ones, then the barrage (from FINALE), then one gold willow over the whole Room. */
+const FINALE = 17;
+const shells = SHELL_TIMES.map((at, i): Shell => {
+  if (i === LAST) return { at, x: 88, y: 34, r: 96, life: 3.6, fall: 5, colors: ["#ffd34d", "#fff0ae", "#ffb347"], sparks: ballOf(170, 1) };
+  const colors = HUES[i % HUES.length];
+  if (at >= FINALE) return { at, x: 16 + ((i * 53) % 144), y: 12 + scatter(i + 40) * 26, r: 34 + scatter(i) * 10, life: 1.7, fall: 6, colors, sparks: [...circle(26), ...ballOf(26, i)] };
+  const shell = { at, x: 28 + scatter(i + 3) * 120, y: 16 + scatter(i + 40) * 16, r: 34 + scatter(i + 80) * 10, life: 2.1, fall: 6, colors };
+  switch (i % 5) {
+    case 1: return { ...shell, sparks: [...circle(34, 1, 0.45, i), ...ballOf(22, i).map((s) => ({ x: s.x * 0.5, y: s.y * 0.5 }))] };
+    case 2: return { ...shell, r: 46, life: 3, fall: 5, colors: HUES[1], sparks: ballOf(60, i) };
+    case 3: return { ...shell, x: 88, y: 30, r: 30, colors: HUES[0], sparks: [...heart, ...heart.map((s) => ({ x: s.x * 0.6, y: s.y * 0.6 }))] };
+    default: return { ...shell, sparks: [...circle(32), ...circle(22, 0.66, 1, 0.2), ...circle(10, 0.3)] };
+  }
+});
+/** Paints the sky's sparks at `t`: rockets on their way up, each burst with its trails, and fountains along the parapet for the finale. */
+function fireworks(c: CanvasRenderingContext2D, t: number) {
+  const dot = (x: number, y: number, color: string, alpha: number, size = 1) => {
+    if (alpha <= 0) return;
+    c.globalAlpha = Math.min(1, alpha);
+    c.fillStyle = color;
+    c.fillRect(Math.round(x), Math.round(y), size, size);
+  };
+  c.clearRect(0, 0, ROOM_W, ROOM_H);
+  for (const [n, f] of shells.entries()) {
+    const s = t - f.at;
+    if (s < -1 || s > f.life) continue;
+    if (s < 0) {
+      for (let i = 0; i < 7; i++) {
+        const up = 1 + s - i * 0.035;
+        if (up > 0) dot(f.x + Math.sin(up * 9 + n) * 1.2, mix(36, f.y, 1 - (1 - up) ** 2), i ? "#ffb347" : "#fff", 1 - i / 7, i ? 1 : 2);
+      }
+      continue;
+    }
+    // The bright heart of the burst, for a moment.
+    if (s < 0.14) for (let i = 0; i < 24; i++) dot(f.x + Math.cos(i) * (i % 5), f.y + Math.sin(i) * (i % 5), "#fff", 1, 2);
+    const dim = 1 - seg(s, f.life * 0.55, f.life);
+    for (const [i, p] of f.sparks.entries()) {
+      // Near the end they twinkle out, one here and one there.
+      const lit = s > f.life * 0.5 && Math.floor(t * 14 + i * 1.7) % 3 === 0 ? 0.25 : 1;
+      for (let k = f.life > 2.5 ? 6 : 3; k >= 0; k--) {
+        const was = s - k * 0.06;
+        if (was < 0) continue;
+        dot(f.x + p.x * f.r * flung(was), f.y + p.y * f.r * flung(was) + f.fall * was * was, k ? f.colors[0] : f.colors[i % f.colors.length], dim * lit * (k ? 0.5 - k * 0.07 : 1), k ? 1 : 2);
+      }
+    }
+  }
+  const jets = fade(t, FINALE - 0.6, FINALE, 21.6, 23);
+  if (jets) for (let j = 0; j < 6; j++) for (let i = 0; i < 16; i++) {
+    const s = (t * 1.3 + scatter(i + j * 16)) % 1, sway = scatter(i * 3 + j) - 0.5;
+    dot(14 + j * 29.6 + sway * 26 * s, 31 - 34 * s + 30 * s * s, i % 3 ? "#ffd34d" : "#fff", jets * (1 - s));
+  }
+}
 const rooftop: Show = {
-  secs: 24,
-  still: 9.5,
+  secs: 27,
+  still: 18.6,
   build(cast) {
     const n = Math.min(cast.length, 4), night = wash("#141a40"), flash = wash("#ffe9c4", 1);
     const mates = cast.map((a) => dub(a, h("span", { class: "party-sparkler" }, svg(sparkler))));
-    const fire = shells.map((s) => ({
-      ...s,
-      rocket: at(h("i", { class: "party-spark", style: { background: "#fff0ae" } }), 5),
-      sparks: Array.from({ length: SPARKS }, (_, i) => at(h("i", { class: "party-spark", style: { background: i % 3 ? s.c : "#fff" } }), 5)),
-    }));
+    const sky = h("canvas", { class: "party-fireworks", width: String(ROOM_W), height: String(ROOM_H) }), pen = sky.getContext("2d")!;
     // The first whistle sends the pigeons up off the parapet.
     const birds = Array.from({ length: 7 }, (_, i) => ({ el: at(h("span", {}, svg(flock[0]), svg(flock[1])), 6), x: 50 + i * 11, from: 3 + scatter(i) * 0.5, dx: (i % 2 ? 1 : -1) * (40 + scatter(i + 9) * 60) }));
     return {
-      els: [night, flash, ...fire.flatMap((f) => [f.rocket, ...f.sparks]), ...birds.map((b) => b.el), ...mates.map((d) => d.el)],
+      els: [night, flash, sky, ...birds.map((b) => b.el), ...mates.map((d) => d.el)],
       draw(t) {
-        night.style.opacity = String(0.5 * fade(t, 0, 2.5, 22, 24));
-        flash.style.opacity = String(0.14 * Math.max(...shells.map((s) => (t < s.at ? 0 : 1 - seg(t, s.at, s.at + 0.4)))));
-        for (const f of fire) {
-          const up = seg(t, f.at - 1, f.at), s = t - f.at;
-          f.rocket.hidden = up <= 0 || up >= 1;
-          move(f.rocket, f.x, mix(36, f.y, 1 - (1 - up) ** 2));
-          const out = f.r * (1 - Math.exp(-3 * Math.max(0, s)));
-          f.sparks.forEach((el, i) => {
-            el.hidden = s < 0 || s > 1.8;
-            if (el.hidden) return;
-            const a = (i / SPARKS) * Math.PI * 2, far = out * (i % 3 ? 1 : 0.55);
-            move(el, f.x + Math.cos(a) * far, f.y + Math.sin(a) * far + GRAVITY * s * s);
-            el.style.opacity = String((1 - seg(s, 0.9, 1.8)) * (s > 0.8 && Math.floor(t * 12 + i) % 3 === 0 ? 0.3 : 1));
-          });
-        }
+        night.style.opacity = String(0.6 * fade(t, 0, 2.5, 25, 27));
+        // Each burst lights the Room in its own colour; the last one, in gold, for longer.
+        const [glow, of] = shells.map((s, i): [number, Shell] => [t < s.at ? 0 : (i === LAST ? 0.4 : 0.22) * (1 - seg(t, s.at, s.at + (i === LAST ? 2.4 : 0.6))), s]).sort((a, b) => b[0] - a[0])[0];
+        flash.style.background = of.colors[0];
+        flash.style.opacity = String(glow);
+        fireworks(pen, t);
         for (const b of birds) {
           const k = seg(t, b.from, b.from + 2.6);
           b.el.hidden = k <= 0 || k >= 1;
@@ -566,10 +626,10 @@ const rooftop: Show = {
         // They come out to the front, light a sparkler each, hop at every burst, wave them about in the finale, and go home.
         mates.forEach((d, i) => {
           const from: Pt = { x: d.a.x, y: d.a.y }, spot = row(n, i % 4, 118 + Math.floor(i / 4) * 8), stick = d.rig.lastElementChild as HTMLElement;
-          const go = seg(t, 0.6 + i * 0.2, 2.6 + i * 0.2), back = seg(t, 21.4 + i * 0.15, 23.4 + i * 0.15);
+          const go = seg(t, 0.6 + i * 0.2, 2.6 + i * 0.2), back = seg(t, 24.4 + i * 0.15, 26.4 + i * 0.15);
           if (go <= 0 || back >= 1) return unput(d);
           const p = back > 0 ? trip(spot, from, back, t) : trip(from, spot, go, t);
-          const there = go >= 1 && back <= 0, party = there && t > 18;
+          const there = go >= 1 && back <= 0, party = there && t > FINALE;
           const last = shells.filter((s) => t >= s.at).at(-1), since = last ? t - last.at - i * 0.06 : 9;
           const hop = there && since > 0 && since < 0.4 ? Math.sin((since / 0.4) * Math.PI) * 5 : 0;
           stick.hidden = !there || t < 3.2 + i * 0.3;

@@ -11,7 +11,7 @@ Then this is all you need. Make yourself comfortable, and leave the rest for whe
 - When you're ready to work, open Timer and start a Focus, or join a friend's. Things stay quiet until the time is up, and then your Break begins.
 - On a Break you're free to wander. Tap the floor to walk there, and tap something, like the Couch or the Arcade, to use it.
 - Tap a friend to send them a Heart, a Hug or a fresh drink.
-- Play or pause the music with the button in the corner of the Room. It only changes what you hear.
+- The two buttons in the corner of the Room are for your ears only. The notes play or pause the music, and the speaker turns the other sounds of the Room on or off.
 - On a phone, tap the open tab or its arrow to tuck the panel away and see more of the Room.
 
 ## Side quests
@@ -114,12 +114,14 @@ Every week brings a new season, and every weekend a festival in the Garden.
 Open the floating tome in the Room to look back at everything you've found together.
 
 - It remembers every crop, fish and Dish, everything the Farm gave you, and who found each one first. It has hints for the ones still out there.
+- They say the tome is more than a book. Someone left a note about it on the first page, but half the words have rubbed out.
 
 ### Making it yours
 
 Open Settings, the gear at the top, and make yourself at home.
 
-- Change your Character, the Room's theme, the sounds, the font and the text size.
+- Pick a look for your Room: Lofi night, the Punder Meowfflin office, Christmas, Beach, Doom Castle or a Rooftop at sunset. Everyone in the Room sees the change.
+- Change your Character, the sounds, the font and the text size to suit you.
 - Add your birthday, and there will be a cake on your Desk when the day comes.
 - Turn on "Highlight things you can use" under Accessibility, and a soft glow shows you what you can use right now.
 - Turn on alerts if you'd like to know when a friend comes online or starts a Break. They arrive as long as Mitsein is open.

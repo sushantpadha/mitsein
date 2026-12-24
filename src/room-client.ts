@@ -80,9 +80,9 @@ export interface RawRoom {
   /** `level` is sips left, 0..FULL; a Room from before v3 has none, which reads as full. */
   mugs?: Record<string, { level?: number; refilledAt: number; drink?: DrinkKind }>;
   bottles?: Record<string, { level?: number; refilledAt: number }>;
-  /** The one Football: where it rests (Room px, its feet), who kicked it last and when. */
   /** The tome's secret (party.ts, party-start.ts): each Member's latest triple tap, and the last show's marker. */
   party?: RawParty;
+  /** The one Football: where it rests (Room px, its feet), who kicked it last and when. */
   football?: { x: number; y: number; by: string; at: number; via?: { x: number; y: number }[] };
   /** The Tower: absent until its first pull, which reads as a fresh Tower. */
   tower?: RawTower;

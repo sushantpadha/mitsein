@@ -17,15 +17,26 @@ To start, open [Mitsein](https://sushantpadha.github.io/mitsein/), sign in with 
 
 ## Features
 
-- **Presence.** Characters show who is online, away or offline, and what each person is working on.
-- **Focus and Breaks.** Run your own timer or join a friend's, and see how long you focused together this week.
-- **Gestures.** Send a Heart, walk over for a Hug, or refill someone's Mug. A bell lists what you were sent.
-- **Chat and Letters.** Every pair has a private chat. A Letter opens the next morning.
-- **Music.** Lofi tracks play during your Focus, or whenever you press the notes button.
-- **Arcade.** Four minigames for a Break: the Tower, Desk Hop, Pool and Football, where two teams flick a ball round a pitch.
-- **Garden and Farm.** Grow crops, fish, cook, and look after hens, cows and sheep. Nothing wilts or goes hungry.
-- **Things to find.** There is a Collection to fill, a Merchant who visits midweek, and a festival each season.
-- **Looks.** Choose the Room's theme, the panels and the font. Light follows your clock, and weather and seasons change.
+**Be together**
+
+- **See who's around.** Characters type, sip and doze at their Desks, so you know at a glance who is online, away or offline, and what they're working on.
+- **Focus side by side.** Run your own timer or join a friend's, then take your Break together. You can see how long you've focused together this week.
+- **Send something small.** Tap a friend to send a Heart, bring them a coffee or walk over for a Hug. The bell keeps whatever they send you.
+- **Talk when you want to.** Each pair has a private chat, and a Letter arrives the next morning.
+
+**Take a Break**
+
+- **Play at the Arcade.** Build the Tower, run Desk Hop, or split into two teams for Pool or Football.
+- **Go outside.** Grow crops in the Garden, fish in the Pond, cook over the Campfire, and look after hens, cows and sheep on the Farm. Nothing wilts or goes hungry.
+- **Find things.** Fill the Collection, trade with the snail who visits midweek, and celebrate a festival every weekend. The tome that holds the Collection has a secret too.
+
+**Make it yours**
+
+- **Pick a Room.** There are six: Lofi night, the Punder Meowfflin office, Christmas, Beach, Doom Castle and Rooftop. Light follows your clock, and the weather and seasons change.
+- **Set the mood.** Lofi music plays during your Focus, and most Rooms have small sounds of their own. You can turn either off.
+- **Dress up.** Choose a cat, a dog or an octopus and give it a hat. Decorate your Desk, the Room and the Garden.
+
+New here? A short tour shows you around the first time you come in.
 
 [How to use Mitsein](docs/guide.md) explains each one. The same guide is behind the **?** button in the Room.
 
@@ -74,4 +85,4 @@ The wordmark is set in [Jacquard 12](https://fonts.google.com/specimen/Jacquard+
 
 Interface fonts: [m6x11](https://managore.itch.io/m6x11) by Daniel Linssen (the default), [Monogram](https://datagoblin.itch.io/monogram) by datagoblin (CC0) and [Departure Mono](https://github.com/rektdeckard/departure-mono) by Helena Zhang (SIL Open Font License 1.1).
 
-Music: five lofi tracks from [OpenGameArt](https://opengameart.org) (CC0), listed in [`public/audio/CREDITS`](public/audio/CREDITS).
+Music: five lofi tracks from [OpenGameArt](https://opengameart.org) (CC0). The other audio files were made for Mitsein. [`public/audio/CREDITS`](public/audio/CREDITS) lists them all.

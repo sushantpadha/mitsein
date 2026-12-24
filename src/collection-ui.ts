@@ -62,6 +62,8 @@ function bookPages(view: RoomView, name: (uid: string) => string, open: (id: str
         h("p", { class: "count" }, `You've found ${count(all)} together.`),
         chapters(...groups.map((g) => chapter(g.title, () => open(`${g.title} 0`), h("span", {}, g.title), h("span", {}, count(g.entries))))),
         unknown ? h("p", {}, `${unknown} more from a newer version. Reload to see ${unknown === 1 ? "it" : "them"}.`) : null,
+        // A hint at the tome's secret (party-start.ts), with the number left out.
+        h("p", { class: "smudged" }, "At the foot of the page, half rubbed out: \u201cThis tome is more than a book. Tap it \u2026 times, quickly, and the magic \u2026\u201d"),
       ],
     },
     ...groups.flatMap((g) => chunk(g.entries, PER_PAGE).map((es, i): Page => ({ id: `${g.title} ${i}`, title: g.title, body: [h("ul", { class: "entries" }, ...es.map((e) => entry(g, e)))] }))),
