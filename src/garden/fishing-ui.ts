@@ -145,7 +145,8 @@ export function fishingUi(o: FishingOptions) {
   };
 
   let frame = 0, last = 0, view_: Window = window;
-  const stopLoop = () => (view_.cancelAnimationFrame(frame), (frame = 0));
+  let landing = 0;
+  const stopLoop = () => (view_.cancelAnimationFrame(frame), (frame = 0), clearTimeout(landing));
   function loop(t: number) {
     frame = 0;
     if (!game) return;
@@ -183,9 +184,11 @@ export function fishingUi(o: FishingOptions) {
     else if (g.phase === "caught") {
       settleUntil = performance.now() + SETTLE;
       o.hear("catch");
+      o.hear("splash");
       land(g.kind, g.size);
     } else if (g.phase === "missed") {
       settleUntil = performance.now() + SETTLE;
+      o.hear("splash");
       pose("idle");
       let hint = "";
       try {
@@ -370,6 +373,8 @@ export function fishingUi(o: FishingOptions) {
     draw();
     pullBtn.focus({ preventScroll: true });
     run();
+    // The float lands once the line has flown. After run(), which clears it.
+    landing = window.setTimeout(() => o.hear("splash"), 250);
   }
 
   // The screen moves to another window on Pop out, and back.

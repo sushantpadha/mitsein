@@ -1,0 +1,35 @@
+import { beforeAll, describe, expect, it, vi } from "vitest";
+import { defaultSettings, soundIds, soundLabels, soundPolicy, type SoundId } from "../src/sound-policy";
+
+let recipes: typeof import("../src/sounds").recipes;
+beforeAll(async () => {
+  // sounds.ts listens for a first touch when it loads; there is no window here.
+  vi.stubGlobal("addEventListener", () => {});
+  recipes = (await import("../src/sounds")).recipes;
+});
+
+/** The most the voices can add up to at once, each at its peak for its whole length. */
+const peak = (id: SoundId) => {
+  const voices = [...(recipes[id].tones ?? []), ...(recipes[id].noise ?? [])];
+  return Math.max(...voices.map((a) => voices.reduce((sum, b) => sum + (b.at <= a.at && a.at < b.at + b.dur ? (b.gain ?? 0.5) : 0), 0)));
+};
+const mine = ["pour", "fill", "cast", "bite", "reel", "slip", "catch", "splash"] as const;
+
+describe("fishing and drink sounds", () => {
+  it("are clearer than before, and no louder than the loudest other effect", () => {
+    const others = Math.max(...soundIds.filter((s) => !(mine as readonly SoundId[]).includes(s)).map(peak));
+    for (const s of mine) expect(peak(s), s).toBeLessThanOrEqual(others);
+    expect(peak("pour")).toBeGreaterThan(0.62);
+    expect(peak("slip")).toBeGreaterThan(0.35);
+  });
+  it("has a named splash that follows the sound rules", () => {
+    expect(recipes.splash.noise?.length).toBeGreaterThan(0);
+    expect(soundLabels.splash).toBe("Fishing: splash");
+    const ev = { sound: "splash", by: "me", me: "me", myFocus: false, visible: true } as const;
+    expect(soundPolicy(ev, defaultSettings()).play).toBe(true);
+    expect(soundPolicy({ ...ev, myFocus: true }, defaultSettings()).play).toBe(false);
+    expect(soundPolicy({ ...ev, visible: false }, defaultSettings()).play).toBe(false);
+    expect(soundPolicy(ev, { ...defaultSettings(), groups: { effects: false, music: true, ambient: true } }).play).toBe(false);
+    expect(soundPolicy(ev, { ...defaultSettings(), off: ["splash"] }).play).toBe(false);
+  });
+});
