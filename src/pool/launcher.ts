@@ -39,7 +39,7 @@ export function createPoolLauncher(o: PoolOpts): PoolLauncher {
         actions: {
           join: (team) => client.choosePoolTeam(o.roomId, team).catch(warn("team")),
           start: () => client.startPool(o.roomId, available).catch(warn("start")),
-          shoot: (state, aim) => client.poolShoot(o.roomId, state, aim, available),
+          shoot: (state, aim, cue) => client.poolShoot(o.roomId, state, aim, available, cue),
           again: () => client.openPoolLobby(o.roomId).catch(warn("again")),
           end: () => client.endPool(o.roomId, true).catch(warn("end")),
           back,
