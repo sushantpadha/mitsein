@@ -132,7 +132,7 @@ export interface RoomView {
   lastRead: Record<string, number>;
   /** Each Member's Focuses (logged and running), for together time. */
   focusSpans: Record<string, Span[]>;
-  /** The Room's total Focus minutes, which the Focus Plant grows with. */
+  /** The Room's total Focus minutes, which crops and animals grow with. */
   focusTotal: number;
   /** The Room's radio pick, if any. */
   radio?: RawRadio;

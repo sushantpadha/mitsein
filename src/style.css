@@ -785,8 +785,6 @@ button.bubble { cursor: pointer; box-shadow: 0 0 0 1px var(--accent); }
 .week-total { margin: 0; }
 .week-each { margin: 4px 0 0; padding: 0; list-style: none; color: var(--ink-soft); }
 
-.focus-plant { position: absolute; }
-
 /* Opt-in Room alerts in the Account group. */
 .alert-choices { border: 0; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; }
 .alert-choices legend { padding: 0; margin-bottom: 4px; color: var(--ink-soft); }

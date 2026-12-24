@@ -52,7 +52,7 @@ describe("editing", () => {
 describe("names", () => {
   const names = manifest();
   it("says where each sprite lives", () => {
-    for (const name of ["bases.cat", "furniture.radio", "furniture.focusPlant.3", "accessories.head.crown", "actionArt.smile", "sideAccessories.head.crown", "motionArt.can.1", "icons.mug", "gifts"])
+    for (const name of ["bases.cat", "furniture.radio", "tufts.spring", "accessories.head.crown", "actionArt.smile", "sideAccessories.head.crown", "motionArt.can.1", "icons.mug", "gifts"])
       expect(names.has(name), name).toBe(true);
   });
   it("leaves out what code draws", () => {
@@ -92,9 +92,9 @@ describe("copy block", () => {
     expect(t.indexOf("crown")).toBeLessThan(t.indexOf("Art notes"));
   });
   it("warns when one pix() call draws several sprites", () => {
-    const [block] = spriteBlocks({ "furniture.focusPlant.3": s, "furniture.radio": s }, names);
-    expect(block).toContain("furniture.focusPlant.3 (one pix() call also draws furniture.focusPlant.0, ");
-    expect(block).toContain("furniture.radio:\n");
+    const [garden, assets] = spriteBlocks({ "tufts.spring": s, "furniture.radio": s }, names);
+    expect(garden).toContain("tufts.spring (also tufts.summer) (one pix() call also draws tufts.autumn, ");
+    expect(assets).toContain("furniture.radio:\n");
   });
   it("keeps edits through a save and load, and reads states from before the painter", () => {
     const saved = { values: {}, notes: [], sprites: { "icons.mug": s } };

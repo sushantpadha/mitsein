@@ -47,7 +47,7 @@ A panel appears in the bottom-right corner and outlines appear over the Room. Th
 Drag things by mouse or finger. On a phone the panel starts collapsed; tap "Layout Editor" to open it.
 
 - **Desk props** on the **left-hand** Desk: the plant, Water Bottle, monitor, keyboard, mouse, notebook and Mug. The right-hand Desk mirrors them live. Positions are Desk-local `(u, v)`: `u` runs along the Desk's long edge from its upper-left end, and `v` runs from the back edge toward the viewer. They snap to 0.5 steps, and a prop with a larger `v` draws on top. The panel lists every prop's current `(u, v)`.
-- **Furniture** (yellow dashed boxes): the Couch, the "Working on" sign, the Focus Plant, radio, Arcade, both machines, the corner plants, and Cold Christmas's tree and gifts. A tap without a drag still uses the thing.
+- **Furniture** (yellow dashed boxes): the Couch, the "Working on" sign, radio, Arcade, both machines, the corner plants, and Cold Christmas's tree and gifts. A tap without a drag still uses the thing.
 - **Standing spots and cups** (off by default): where a Character stands at each machine, where a filling drink stands, the middle Couch seat, the first Stand spot on each side of the Couch and the head of the Arcade queue.
 
 The `SIT_IN` slider sets how far up the Desk's near edge the Character and chair sit. They move at the Room's next refresh, about a second later.

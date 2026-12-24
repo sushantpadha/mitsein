@@ -537,8 +537,6 @@ export const furniture = {
     ".g...gg..gg.", "......g.....", "......g.....", ".....g......", "..oooooooo..", "..otttttto..", "...otttttto.", "...otttttto.",
     "....otttto..", "....oooooo..",
   ].map((r) => r.padEnd(12, ".")), { g: "#5fae5a", G: "#3d7f3f", t: "#c9724a" }),
-  // The Focus Plant's six growth stages, sprout to flowering, on a shelf (see focus-plant.ts).
-  focusPlant: focusPlantStages(),
   // The Collection's book, open on a little stand.
   book: pix([
     ".ooo....ooo.",
@@ -559,19 +557,6 @@ export const furniture = {
   radio: pix([".......o.", "......o..", "ooooooooo", "oRRRRRRRo", "okwkoRwRo", "owkwoRRRo", "okwkoRwRo", "ooooooooo"], { R: "#c9583c" }),
   football: pix(["..ooo..", ".owwwo.", "owkwkwo", "owwkwwo", "owkwkwo", ".owwwo.", "..ooo.."]),
 };
-
-function focusPlantStages(): string[] {
-  const pot = ["..ooooooo..", "..ottttto..", "...ottto...", "...ooooo...", "ossssssssso"];
-  const tops = [
-    ["....g.g....", ".....g....."],
-    ["...gg.gg...", "....ggg....", ".....g....."],
-    ["...gg.gg...", "..gGggg....", "....ggg.gg.", ".gg..g.gGg.", "..ggggg....", ".....g....."],
-    ["....ggg....", "..ggGgGgg..", "...ggggg...", ".gg..g..gg.", "gGgg.g.gGgg", "..ggggggg..", "...g.g.....", ".....g....."],
-    ["...gg.gg...", "..gGgggGg..", ".ggggGgggg.", "gGg.ggg.gGg", ".gg..g..gg.", "gGgg.g.gGgg", "..ggggggg..", "...g.g.g...", ".....g....."],
-    ["...gp.pg...", "..gGgpgGg..", ".pggggGggp.", "gGg.gpg.gGg", ".gp..g..pg.", "gGgg.g.gGgg", "..ggpgggg..", "...g.g.g...", ".....g....."],
-  ];
-  return tops.map((top) => pix([...top, ...pot], { g: "#5fae5a", G: "#3d7f3f", t: "#c9724a", s: "#8a5a3a" }));
-}
 
 /** What sits on every Desk besides the Mug and Water Bottle (those are drawn with a CSS fill). */
 export const deskProps = {
