@@ -28,6 +28,7 @@ export const basics: Topic = {
     "Tap a friend, then Send, to give them a Heart, a Hug or a fresh drink.",
     "The music notes button in the corner of the Room plays or pauses music, any time, just for you.",
     "On a phone, tap the open tab or its arrow to hide the panel and see more of the Room.",
+    "Want a walk through? Take the tour again, or press Show me under any heading here, and a bubble points it out. It only points: nothing is started, sent or spent.",
   ],
 };
 
