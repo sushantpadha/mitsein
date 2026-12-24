@@ -7,10 +7,10 @@ import { current, idOf, original, setEdit, type Sprite } from "../src/sprites";
 
 const s: Sprite = { rows: ["o.", ".o"], colors: {} };
 
-/** Reads a printed `pix()` call back into its rows and colours. */
+/** Reads a printed `pix()` or `scenic()` call back into its rows and colours. */
 function parse(printed: string): Sprite {
-  const [, rows, colors = ""] = printed.match(/pix\(\[\n([\s\S]*?)\n\](?:, \{ (.*) \})?\)/)!;
-  return { rows: JSON.parse(`[${rows.replace(/,$/, "")}]`), colors: Object.fromEntries([...colors.matchAll(/(\w+): "([^"]*)"/g)].map((m) => [m[1], m[2]])) };
+  const [, call, rows, colors = ""] = printed.match(/(pix|scenic)\(\[\n([\s\S]*?)\n\](?:, \{ (.*) \})?\)/)!;
+  return { ...(call === "scenic" && { scenic: true }), rows: JSON.parse(`[${rows.replace(/,$/, "")}]`), colors: Object.fromEntries([...colors.matchAll(/(\w+): "([^"]*)"/g)].map((m) => [m[1], m[2]])) };
 }
 
 describe("editing", () => {

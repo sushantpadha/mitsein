@@ -5,27 +5,39 @@
 // Character's tint, via currentColor), w white, k dark, p pink, plus the
 // per-sprite colours passed in.
 import { DESK_H, DESK_L, DESK_SHORT, DESK_W, iso } from "./desk-layout";
+import { hasBoldEdge, INK, thinRects } from "./outline";
 import { current, drawn, record } from "./sprites";
 
-const ink = "#1d1a2b";
+const ink = INK;
 /** The palette letters every sprite has. */
 export const basePalette: Record<string, string> = { o: ink, b: "currentColor", w: "#fbf5ef", k: ink, p: "#f58fa8" };
+/** A sprite with a bold outline: what can be used (see `scenic` for the rest). */
 export function pix(rows: string[], colors: Record<string, string> = {}): string {
   const markup = render(rows, colors);
   // The dev pixel painter keeps the rows, to draw the sprite again from an edit.
   if (import.meta.env.DEV) return record(markup, rows, colors);
   return markup;
 }
-export function render(rows: string[], colors: Record<string, string>): string {
+/** Scenery: the same rows and size as `pix`, but the outline is a thin grey one (half a scene pixel, `THIN`). */
+export function scenic(rows: string[], colors: Record<string, string> = {}): string {
+  const markup = render(rows, colors, true);
+  if (import.meta.env.DEV) return record(markup, rows, colors, true);
+  return markup;
+}
+/** `data-edge` says what the outline is, for check:sandbox: "bold" (near-black `o` round it) or "thin". */
+export function render(rows: string[], colors: Record<string, string>, thin = false): string {
   const pal: Record<string, string> = { ...basePalette, ...colors };
+  const solid = (c: string) => !!pal[c];
   let rects = "";
   rows.forEach((row, y) =>
     [...row].forEach((c, x) => {
-      if (pal[c]) rects += `<rect x="${x}" y="${y}" width="1" height="1" fill="${pal[c]}"/>`;
+      if (solid(c) && !(thin && c === "o")) rects += `<rect x="${x}" y="${y}" width="1" height="1" fill="${pal[c]}"/>`;
     }),
   );
+  if (thin) rects += thinRects(rows, solid);
   const w = Math.max(...rows.map((r) => r.length));
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${rows.length}" width="${w}" height="${rows.length}" shape-rendering="crispEdges" aria-hidden="true">${rects}</svg>`;
+  const edge = thin ? ' data-edge="thin"' : hasBoldEdge(rows, solid, pal.o) ? ' data-edge="bold"' : "";
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${rows.length}" width="${w}" height="${rows.length}"${edge} shape-rendering="crispEdges" aria-hidden="true">${rects}</svg>`;
 }
 
 export const bases = {
@@ -283,7 +295,10 @@ function deskRows() {
     const edge = [[-1, 0], [1, 0], [0, -1], [0, 1]].some(([dx, dy]) => !top.has(`${x + dx},${y + dy}`));
     g[y][x] = edge ? "o" : "l";
   }
-  return drawn(g.map((r) => r.join("")));
+  // A side that ends the Desk is part of its edge.
+  const empty = (x: number, y: number) => (g[y]?.[x] ?? ".") === ".";
+  const sides = g.map((r, y) => r.map((c, x) => (c === "d" && ([[-1, 0], [1, 0], [0, -1], [0, 1]] as const).some(([dx, dy]) => empty(x + dx, y + dy)) ? "o" : c)));
+  return drawn(sides.map((r) => r.join("")));
 }
 /** A small flat iso rectangle on the Desk, parallel to its long edge: `l` along it, `w` across. `fill` picks each inside pixel. */
 function isoRect(l: number, w: number, fill: (u: number, v: number, x: number, y: number) => string) {
@@ -356,8 +371,8 @@ function xmasTreeRows() {
   for (const r of ["oooooooooo", "orrrrrrrro", ".orrrrrro.", ".oooooooo."]) { const l = line(); [...r].forEach((c, i) => (l[10 + i] = c)); rows.push(l); }
   return drawn(rows.map((r) => r.join("")));
 }
-export const xmasTree = pix(xmasTreeRows(), { G: "#2f7a46", g: "#358a50", y: "#ffd34d", r: "#e5484d", b: "#7fd3f5", t: "#8a5a3b" });
-export const gifts = pix([
+export const xmasTree = scenic(xmasTreeRows(), { G: "#2f7a46", g: "#358a50", y: "#ffd34d", r: "#e5484d", b: "#7fd3f5", t: "#8a5a3b" });
+export const gifts = scenic([
   "....oo.oo.............", ".....oyo..............", "..oooooyoooo..........", "..orrrryrrro..........", "..orrrryrrro...oo.oo..",
   "..oyyyyyyyyo....oyo...", "..orrrryrrro.ooooyoooo", "oooooorrrrro.obbbybbbo", "oggyggo.rrro.oyyyyyyyo", "oggyggoooooo.obbbybbbo",
   "oyyyyyo.......obbbybbbo", "oggyggo.......ooooooooo", "oggyggo...............", "ooooooo...............",
@@ -387,7 +402,7 @@ export const furniture = {
   envelope: pix(["ooooooooo", "ookkkkkoo", "okokkkoko", "okkororko", "okkkkkkko", "ooooooooo"], { k: "#fbf5ef", r: "#e5484d" }),
   /** The Pantry's crate, by the house wall in the Garden. */
   pantryCrate: pix([
-    "..oroo.gg...",
+    "..ooo..oo...",
     ".orrroogGoo.",
     "oooooooooooo",
     "owwwwwwwwwwo",
@@ -409,7 +424,7 @@ export const furniture = {
     "...oWkkykkgkkppWo...........",
     "...oWkyyykgkpppWo...........",
     "...oWkyyykggkppWo...........",
-    "..owwwwwwwwwwwwwwo...oooo...",
+    "..owwwwwwwwwwwwwwo...ooooo..",
     "..oooooooooooooooo..ossssso.",
     "....ohhhhhhhhhhoo...osssssso",
     "..oohhHHHHHHHhhhho..ossssmso",
@@ -422,7 +437,7 @@ export const furniture = {
     "..ohhhHhhhhHhhhhosssssssoo..",
     "..oooohHHHHhhhoosssssssssso.",
     ".osssssooooooosssssssssssSo.",
-    "..oSSSSSSSSSSSSSSSSSSSSSoo..",
+    "..ooooooooooooooooooooooooo..",
   ], { r: "#c0443d", w: "#fbf5ef", W: "#a8754a", k: "#4a3040", y: "#ffd34d", g: "#6fbf4a", p: "#f58fa8", h: "#e8a85c", H: "#a8632c", s: "#c9dc8a", S: "#8fa858", m: "#5a3520" }),
   /** Its eyestalks, over the head; they nod. */
   merchantEyes: pix([
@@ -430,10 +445,10 @@ export const furniture = {
     "owkowko",
     "owwowwo",
     ".oo.oo.",
-    ".os.os.",
-    ".os.os.",
-    ".os.os.",
-    ".os.os.",
+    ".osooso",
+    ".osooso",
+    ".osooso",
+    ".ooooo.",
   ], { w: "#ffffff", k: "#2e1f2e", s: "#c9dc8a" }),
   /** What shows where it stops, while it is away. */
   snailTrail: pix([
@@ -464,7 +479,7 @@ export const furniture = {
     "oooooooooooo",
     ".....oWo....",
     ".....oWo....",
-    ".....oWo....",
+    ".....ooo....",
   ], { w: "#e3bd86", W: "#8a5f42", k: "#4a6d86" }),
   /** The arcade cabinet in the lower-left: where Members off playing a game stand. */
   arcade: pix(
@@ -532,7 +547,7 @@ export const furniture = {
     ".oggggggo.", ".ogoooogo.",
     ".ogobbogo.", ".ogoooogo.", ".oggggggo.", ".oggggggo.", ".oggggggo.", ".oggggggo.", ".oooooooo.",
   ], { s: "#9ad8f2", g: "#e8e2d6", b: "#4d7ce5" }),
-  tallPlant: pix([
+  tallPlant: scenic([
     "...g..g.....", "..ggg.gg..g.", ".gGgggGgggg.", "ggGggggGgg..", ".gggGgggGgg.", "..gggggggg..", ".gGgg.ggGgg.", "gggg..gggggg",
     ".g...gg..gg.", "......g.....", "......g.....", ".....g......", "..oooooooo..", "..otttttto..", "...otttttto.", "...otttttto.",
     "....otttto..", "....oooooo..",
@@ -570,7 +585,7 @@ function focusPlantStages(): string[] {
     ["...gg.gg...", "..gGgggGg..", ".ggggGgggg.", "gGg.ggg.gGg", ".gg..g..gg.", "gGgg.g.gGgg", "..ggggggg..", "...g.g.g...", ".....g....."],
     ["...gp.pg...", "..gGgpgGg..", ".pggggGggp.", "gGg.gpg.gGg", ".gp..g..pg.", "gGgg.g.gGgg", "..ggpgggg..", "...g.g.g...", ".....g....."],
   ];
-  return tops.map((top) => pix([...top, ...pot], { g: "#5fae5a", G: "#3d7f3f", t: "#c9724a", s: "#8a5a3a" }));
+  return tops.map((top) => scenic([...top, ...pot], { g: "#5fae5a", G: "#3d7f3f", t: "#c9724a", s: "#8a5a3a" }));
 }
 
 /** What sits on every Desk besides the Mug and Water Bottle (those are drawn with a CSS fill). */

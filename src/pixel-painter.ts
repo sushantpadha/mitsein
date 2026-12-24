@@ -15,7 +15,7 @@ export const manifest = () =>
     idOf,
   );
 
-const draw = (s: Sprite) => render(s.rows, s.colors);
+const draw = (s: Sprite) => render(s.rows, s.colors, s.scenic);
 
 /** The copy block's lines for every edited sprite, by file. */
 export function spriteBlocks(edits: Record<string, Sprite>, names = manifest()): string[] {
@@ -29,7 +29,7 @@ export function spriteBlocks(edits: Record<string, Sprite>, names = manifest()):
     if (sharing.length) also += ` (one pix() call also draws ${sharing.map((o) => o.name).join(", ")}: give this one its own rows, don't replace the call)`;
     files.set(n.file, [...(files.get(n.file) ?? []), `${name}${also}:\n${printSprite(edit)}`]);
   }
-  return [...files].map(([file, out]) => [`Pixel painter changes for ${file} (each replaces that sprite's pix() call, unless it says the call is shared):`, ...out].join("\n"));
+  return [...files].map(([file, out]) => [`Pixel painter changes for ${file} (each replaces that sprite's pix() or scenic() call, unless it says the call is shared):`, ...out].join("\n"));
 }
 
 /** Brings one drawn copy of a sprite up to date, keeping its feet where they were if its size changed. */
@@ -39,6 +39,8 @@ function sync(el: SVGElement) {
   const [w0, h0] = size(el), [w, hh] = size(fresh);
   if (w === w0 && hh === h0 && fresh.innerHTML === el.innerHTML) return;
   for (const a of ["viewBox", "width", "height"]) el.setAttribute(a, fresh.getAttribute(a)!);
+  if (fresh.hasAttribute("data-edge")) el.setAttribute("data-edge", fresh.getAttribute("data-edge")!);
+  else el.removeAttribute("data-edge");
   el.replaceChildren(...fresh.childNodes);
   // Things placed from their sprite's size: the wrapper (or the Mug or Water Bottle button) holds left and top.
   let at = el.parentElement;
