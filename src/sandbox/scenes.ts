@@ -7,6 +7,8 @@ import { crops, type CropKind } from "../content/crops";
 import { decorations } from "../content/decorations";
 import { decorPlaces, fitting } from "../decor";
 import { gives, merchantOn } from "../merchant";
+import { weekFor } from "../festivals";
+import type { GiftOf } from "../garden/festival-client";
 import { GARDEN_DOOR_SPOT, MAILBOX_SPOT, MERCHANT_SPOT, plotSpot, PLOTS } from "../garden/layout";
 import { memoryServer } from "../memory-store";
 import { roomClient, type Character, type Presence, type RoomTheme } from "../room-client";
@@ -388,6 +390,36 @@ const breaks: Record<BreakActivity, { title: string; build?: Scene["build"]; cli
 };
 
 /**
+ * The Saturday of `season`'s week, with `gifts` given in turn (an "item" gives the next thing in the Pantry), then
+ * everyone out on the lawn, or left in the Room.
+ */
+function festival(name: string, title: string, season: Season, people: Name[], gifts: (Name | [Name, GiftOf | "item"])[], o: { indoors?: true; theme?: RoomTheme; clicks?: string[] } = {}): Scene {
+  return {
+    name,
+    title,
+    people,
+    clicks: o.clicks,
+    async build(s) {
+      const { roomId, clock, keepOnline } = s;
+      clock.set(Date.parse(`${addDays(weekFor(SCENE_START.slice(0, 10), season), 5)}T14:00:00`));
+      await keepOnline();
+      await larder(s);
+      if (o.theme) await s.people.alice.client.setTheme(roomId, o.theme);
+      for (const g of gifts) {
+        if (typeof g === "string") continue;
+        const [who, gift] = g, { client, store } = s.people[who];
+        const id = Object.keys((await store.get(`rooms/${roomId}/pantry`)) ?? {})[0];
+        await client.takePart(roomId, gift === "item" ? { item: id } : gift);
+      }
+      await keepOnline();
+      const stand = [{ x: 24, y: 112 }, { x: 108, y: 120 }, { x: 62, y: 80 }, { x: 108, y: 90 }];
+      if (!o.indoors) for (const [i, who] of people.entries()) await s.people[who].client.walkTo(roomId, { scene: "garden", ...stand[i] });
+    },
+  };
+}
+const four: Name[] = ["alice", "bob", "cara", "dev"];
+
+/**
  * The Room as `main` stored it, before anything on this branch: no time zones, Places, Garden or Letters, timers
  * without `changedAt`, a Mug with no level and no Water Bottle of `bob`'s.
  */
@@ -650,6 +682,15 @@ export const scenes: Scene[] = [
     build: everyPlace,
     clicks: ['.tab[data-tab="timer"]', '[data-go="decorate"]', '[data-choice="desk"]', ".popup-bubble"],
   },
+  festival("festival-picnic", "Blossom Picnic, everyone's things on the blanket", "spring", four, [["bob", "item"], ["cara", "item"], ["dev", "item"], ["alice", "item"]]),
+  festival("festival-lanterns", "Lantern Night, a wish read from its lantern (attached bubble)", "summer", four, [["bob", { wish: "A quiet week for all of us" }], ["cara", { wish: "Pass the exam!" }], ["dev", { wish: "More tomatoes" }]], { clicks: ['[data-lantern="uid-bob"]', ".popup-bubble"] }),
+  festival("festival-feast", "Harvest Feast, the long table", "autumn", ["alice", "bob", "cara"], [["bob", "item"], ["cara", "item"], ["alice", "item"]]),
+  festival("festival-snow", "Snow Day, the Room's snowman", "winter", four, [["bob", { part: "hat" }], ["cara", { part: "scarf" }], ["dev", { part: "nose" }], ["alice", { part: "arms" }]]),
+  festival("festival-nobody", "A festival nobody has joined yet, and what it takes (detached modal)", "winter", ["alice", "bob"], [], { clicks: ['[data-thing="festival"]', ".popup-modal"] }),
+  festival("festival-wishing", "Lantern Night, writing a wish (detached modal)", "summer", ["alice", "bob"], [["bob", { wish: "Sunshine" }]], { clicks: ['[data-thing="festival"]', ".popup-modal"] }),
+  festival("festival-bringing", "Choosing what to bring to the picnic (detached modal)", "spring", ["alice", "bob"], [], { clicks: ['[data-thing="festival"]', ".popup-modal"] }),
+  festival("festival-room", "The Room dressed for Lantern Night", "summer", ["alice", "bob"], [["bob", { wish: "Sunshine" }]], { indoors: true }),
+  festival("festival-room-office", "The office dressed for the Harvest Feast", "autumn", ["alice", "bob"], [], { indoors: true, theme: "office" }),
   plots("garden-empty", "Six empty Plots, and the seeds (attached bubble)", async () => {}, ['[data-thing="plot-2"]', ".popup-bubble"]),
   plots("garden-stages", "A crop at every stage, and a growing one's bubble", everyStage, ['[data-thing="plot-2"]', ".popup-bubble"]),
   plots("garden-ripe", "Ripe crops, and the Harvest bubble", ripe, ['[data-thing="plot-2"]', ".popup-bubble"]),

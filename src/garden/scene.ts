@@ -15,13 +15,16 @@ import { register, type Pt } from "../layout-registry";
 import { bobber, bushes, flames, flowers, houseWindow, lilypad, mailFlag, reeds, pot, splash, treeline, trees, tufts } from "./garden-art";
 import { choresBetween, type Chore } from "./chores";
 import { plotName, STAGES } from "./growth";
+import { festivalSpot } from "./festival-scene";
 import { merchantSpot } from "./merchant-scene";
 import { namer, signText } from "./names";
 import { BUSH, CAMPFIRE, CAMPFIRE_SPOTS, DECOR, FISHING_FACES, FISHING_SPOTS, MAILBOX, PANTRY, plotBox, PLOTS, POND, SIGN, TREE } from "./layout";
 
 export interface GardenHandlers {
-  /** A Plot, the Pantry's crate, the Mailbox, the Merchant, the Pond or its sign, or the Campfire was pressed. */
-  use(id: `plot-${number}` | "pantry" | "mailbox" | "merchant" | "pond" | "sign" | "campfire"): void;
+  /** A Plot, the Pantry's crate, the Mailbox, the Merchant, the festival, the Pond or its sign, or the Campfire was pressed. */
+  use(id: `plot-${number}` | "pantry" | "mailbox" | "merchant" | "festival" | "pond" | "sign" | "campfire"): void;
+  /** A lantern was pressed: whose wish it is. */
+  lantern(uid: string): void;
   /** Plays `uid`'s working motion at a Plot once their Character has walked there, then calls `then`. */
   chore(uid: string | undefined, plot: number, then: () => void): void;
 }
@@ -275,7 +278,8 @@ export function gardenScene(on: GardenHandlers): Garden {
   const fire = named(h("button", { type: "button", class: "prop campfire-thing", "data-name": "campfire", onclick: () => on.use("campfire") }, svg(furniture.campfire), h("i", { class: "fire-snow" })), "campfire", "Campfire");
   // Lit, with the pot on, while anyone cooks.
   const cooking = h("span", { class: "cooking-pot", "aria-hidden": "true", hidden: true }, h("span", { class: "fire-flames" }, svg(flames)), h("span", { class: "fire-pot" }, svg(pot)), ...[0, 1, 2].map((i) => h("i", { class: "steam", style: { left: `${4 + i * 3}px`, animationDelay: `${-i * 0.7}s` } })));
-  things.append(pondBtn, ...plots, chest, sign, post, fire, cooking, merchant.el);
+  const party = festivalSpot(() => on.use("festival"), on.lantern);
+  things.append(...party.els, pondBtn, ...plots, chest, sign, post, fire, cooking, merchant.el);
   const name = namer(() => last, () => last && label(last));
   const label = (view: RoomView) => sign.setAttribute("aria-label", `Pond's sign. ${signText(view, name)}`);
   /** A thing standing with its feet at `p`. */
@@ -295,6 +299,7 @@ export function gardenScene(on: GardenHandlers): Garden {
         ground.replaceChildren(...draw(season));
       }
       merchant.update(view);
+      party.update(view);
       onFeet(chest, furniture.pantryCrate, PANTRY);
       onFeet(fire, furniture.campfire, CAMPFIRE);
       const cooks = view.members.filter((m) => m.where.pose === "cook").map((m) => (m.isMe ? "you" : m.name));

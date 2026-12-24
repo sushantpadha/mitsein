@@ -1,7 +1,7 @@
 // The things in a scene that can be used: tap picking, the "Go to" list, the `?edit` overlay and check:sandbox all read
 // this one table. Pure; boxes come from the live layout values. A new thing is a new row.
 import { furniture, spriteSize } from "./assets";
-import { CAMPFIRE, CAMPFIRE_SPOTS, FISHING_SPOTS, GARDEN_DOOR, GARDEN_DOOR_SPOT, MAILBOX, MAILBOX_SPOT, MERCHANT, MERCHANT_SPOT, PANTRY, PANTRY_SPOT, plotBox, plotSpot, PLOTS, POND, SIGN, SIGN_SPOT, ROOM_DOOR, ROOM_DOOR_SPOT } from "./garden/layout";
+import { CAMPFIRE, CAMPFIRE_SPOTS, FESTIVAL, FESTIVAL_SPOTS, FISHING_SPOTS, GARDEN_DOOR, GARDEN_DOOR_SPOT, MAILBOX, MAILBOX_SPOT, MERCHANT, MERCHANT_SPOT, PANTRY, PANTRY_SPOT, plotBox, plotSpot, PLOTS, POND, SIGN, SIGN_SPOT, ROOM_DOOR, ROOM_DOOR_SPOT } from "./garden/layout";
 import { ARCADE, arcadeSpot, BOOK, BOOK_SPOT, COUCH, couchSpot, DESK_H, deskLayout, DESK_W, footballSpot, RADIO, REFILL_MACHINE, REFILL_SPOT, WATER_SPOT, WATER_STATION, type Box, type DeskSpot } from "./desk-layout";
 import { register, type SceneId } from "./layout-registry";
 import type { Vessel } from "./room-client";
@@ -25,7 +25,7 @@ export interface ThingCtx {
   desk: DeskSpot;
   ball: Pt;
 }
-export type ThingId = "campfire" | "couch" | "football" | "radio" | "arcade" | "refill" | "water" | "desk" | "book" | "door" | "garden-door" | "pantry" | "mailbox" | "merchant" | "pond" | "sign" | `plot-${number}`;
+export type ThingId = "campfire" | "couch" | "football" | "radio" | "arcade" | "refill" | "water" | "desk" | "book" | "door" | "garden-door" | "pantry" | "mailbox" | "merchant" | "festival" | "pond" | "sign" | `plot-${number}`;
 export interface Thing {
   id: ThingId;
   scene: SceneId;
@@ -86,6 +86,8 @@ export const gardenThings: Thing[] = [
   { id: "mailbox", scene: "garden", label: "Mailbox", when: "walk", box: () => onFeet(furniture.mailbox, MAILBOX), spots: () => [MAILBOX_SPOT] },
   // There only on its visit days: away, a floor tap ignores it and "Go to" leaves it out. Never solid.
   { id: "merchant", scene: "garden", label: "Merchant", when: "walk", box: () => onFeet(furniture.merchant, MERCHANT), spots: () => [MERCHANT_SPOT] },
+  // There only on its weekend, as the Merchant is on its days. Never solid.
+  { id: "festival", scene: "garden", label: "Festival", when: "walk", box: () => ({ x0: FESTIVAL.x - 22, y0: FESTIVAL.y - 20, x1: FESTIVAL.x + 22, y1: FESTIVAL.y }), spots: () => FESTIVAL_SPOTS },
   ...PLOTS.map((p, i): Thing => ({ id: `plot-${i + 1}`, scene: "garden", label: `Plot ${i + 1}`, when: "walk", plot: i, box: () => plotBox(p), spots: () => [plotSpot(p)] })),
 ];
 export const sceneThings: Record<SceneId, Thing[]> = { room: roomThings, garden: gardenThings };

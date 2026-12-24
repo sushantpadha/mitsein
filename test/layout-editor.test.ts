@@ -81,7 +81,11 @@ const DEFAULTS = {
   SIGN: { x: 170, y: 98 }, SIGN_SPOT: { x: 160, y: 100 },
   "bite wait min": 3, "bite wait max": 10, "fishing difficulty": 1,
   "carrot minutes": 100, "tomato minutes": 300, "sunflower minutes": 600, "strawberry minutes": 200, "tulip minutes": 150, "corn minutes": 400, "blueberry minutes": 240, "pumpkin minutes": 500, "grape minutes": 360, "snowdrop minutes": 80, "leek minutes": 180, "water my own": 20, "water another's": 30, "rain boost": 20,
-  MERCHANT: { x: 17, y: 100 }, MERCHANT_SPOT: { x: 10, y: 100 }, FESTIVAL: { x: 68, y: 132 }, TREE: { x: 163, y: 46 }, BUSH: { x: 167, y: 140 },
+  MERCHANT: { x: 17, y: 100 }, MERCHANT_SPOT: { x: 10, y: 100 }, FESTIVAL: { x: 68, y: 132 }, ROOM_BUNTING: { x: 37, y: 0 },
+  LANTERNS_1: { x: 52, y: 6 }, LANTERNS_2: { x: 70, y: 13 }, LANTERNS_3: { x: 108, y: 5 }, LANTERNS_4: { x: 124, y: 13 }, LANTERNS_5: { x: 140, y: 4 }, LANTERNS_6: { x: 158, y: 12 }, LANTERNS_7: { x: 82, y: 2 }, LANTERNS_8: { x: 46, y: 14 },
+  BUNTING_1: { x: 46, y: 25 }, BUNTING_2: { x: 101, y: 25 }, FESTIVAL_SIDES_1: { x: 44, y: 142 }, FESTIVAL_SIDES_2: { x: 93, y: 142 },
+  LEDGES_LOFI_1: { x: 61, y: 32 }, LEDGES_LOFI_2: { x: 115, y: 32 }, LEDGES_OFFICE_1: { x: 62, y: 33 }, LEDGES_OFFICE_2: { x: 114, y: 33 },
+  LEDGES_CHRISTMAS_1: { x: 61, y: 32 }, LEDGES_CHRISTMAS_2: { x: 115, y: 32 }, LEDGES_BEACH_1: { x: 60, y: 46 }, LEDGES_BEACH_2: { x: 116, y: 46 }, TREE: { x: 163, y: 46 }, BUSH: { x: 167, y: 140 },
   // The Decoration places and where to stand at them; on a Desk, `propPlaces.decor`.
   decor: [10, 1],
   // Where a served Dish sits.
@@ -97,7 +101,7 @@ const DEFAULTS = {
   STONES_1: { x: 20, y: 42 }, STONES_2: { x: 19, y: 49 }, STONES_3: { x: 30, y: 50 }, STONES_4: { x: 44, y: 49 }, STONES_5: { x: 58, y: 51 }, STONES_6: { x: 73, y: 50 }, STONES_7: { x: 88, y: 49 }, STONES_8: { x: 101, y: 56 }, STONES_9: { x: 100, y: 68 }, STONES_10: { x: 103, y: 80 }, STONES_11: { x: 99, y: 92 }, STONES_12: { x: 101, y: 104 }, STONES_13: { x: 88, y: 114 }, STONES_14: { x: 72, y: 115 }, STONES_15: { x: 55, y: 114 }, STONES_16: { x: 44, y: 115 },
   FLOWERS_1: { x: 4, y: 56 }, FLOWERS_2: { x: 9, y: 62 }, FLOWERS_3: { x: 3, y: 74 }, FLOWERS_4: { x: 110, y: 41 }, FLOWERS_5: { x: 116, y: 44 }, FLOWERS_6: { x: 164, y: 90 }, FLOWERS_7: { x: 157, y: 98 }, FLOWERS_8: { x: 30, y: 130 }, FLOWERS_9: { x: 112, y: 134 }, FLOWERS_10: { x: 106, y: 138 }, FLOWERS_11: { x: 52, y: 140 }, FLOWERS_12: { x: 60, y: 41 }, FLOWERS_13: { x: 4, y: 114 },
   TUFTS_1: { x: 34, y: 60 }, TUFTS_2: { x: 6, y: 88 }, TUFTS_3: { x: 108, y: 96 }, TUFTS_4: { x: 160, y: 74 }, TUFTS_5: { x: 86, y: 122 }, TUFTS_6: { x: 36, y: 108 }, TUFTS_7: { x: 120, y: 140 }, TUFTS_8: { x: 150, y: 134 }, TUFTS_9: { x: 70, y: 136 }, TUFTS_10: { x: 10, y: 68 },
-  FESTIVAL_SPOTS_1: { x: 38, y: 116 }, FESTIVAL_SPOTS_2: { x: 54, y: 126 }, FESTIVAL_SPOTS_3: { x: 72, y: 126 }, FESTIVAL_SPOTS_4: { x: 88, y: 116 },
+  FESTIVAL_SPOTS_1: { x: 25, y: 122 }, FESTIVAL_SPOTS_2: { x: 54, y: 126 }, FESTIVAL_SPOTS_3: { x: 72, y: 126 }, FESTIVAL_SPOTS_4: { x: 97, y: 122 },
 };
 const nothing: Saved = { values: {}, notes: [] };
 const changed = (values: Saved["values"]) => handoff({ values, notes: [] }, nothing);

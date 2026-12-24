@@ -48,7 +48,7 @@ When you want more than presence, it's one click away: send a Heart, walk over f
 - **Letters**: they open the next morning, and only the reader can open them. Tuck in something from the Pantry.
 - **Collection**: an album of every crop, fish and Dish the Room has found, and who found it first.
 - **Merchant and Decorations**: a snail visits on Wednesdays and Thursdays and trades pieces for the Room, the Garden and your Desk.
-- **Festivals**: a weekend festival at the end of each season is still to come.
+- **Festivals**: each season's week ends with one, from Blossom Picnic to Snow Day. Take part any time that weekend, and the Room gets a keepsake.
 
 ## Using it
 

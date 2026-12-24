@@ -7,6 +7,7 @@ import type { LightPhase } from "./lighting";
 import { whereAll } from "./places";
 import { cropOf, crops } from "./content/crops";
 import { merchantOn } from "./merchant";
+import { festivalIn, festivalOn, weekFor } from "./festivals";
 import { growCrop, PANTRY_CAP, STAGES, type PlotView } from "./garden/growth";
 import type { Presence, RoomView } from "./view-model";
 
@@ -29,6 +30,8 @@ export interface Holds {
   pantry?: "empty" | "full";
   /** Brings the Merchant, or sends it away. A held date brings its own visit. */
   merchant?: "visiting" | "away";
+  /** Holds a festival on, by its Season; the lawn takes that Season too. A held date brings its own. */
+  festival?: Season;
   /** One held Letter from me to me: on its way, or arrived. Its words stay unwritten. */
   mail?: "coming" | "arrived";
 }
@@ -65,16 +68,23 @@ function visit(view: RoomView, { day, merchant }: Holds): RoomView {
   return { ...view, merchant: { ...merchantOn(view.roomId, day ?? view.day, view.tz, view.decorations, here), held: true } };
 }
 
+/** The held festival, of a real week so that what is given to it in dev is stored somewhere. */
+function party(view: RoomView, { day, festival }: Holds): RoomView {
+  if (!day && !festival) return view;
+  const on = festival ? festivalIn(weekFor(view.day, festival), view.festivals) : festivalOn(view.day, view.festivals);
+  return { ...view, festival: on && { ...on, held: true } };
+}
+
 /** The held date, season, weather and Lighting. A held day or season brings its own weather. */
-function world(view: RoomView, { day, season, weather, light }: Holds): RoomView {
-  if (!day && !season && !weather && !light) return view;
-  const d = day ?? view.day, s = season ?? (day ? seasonOf(d) : view.season);
-  const w = weather ?? (day || season ? weatherOn(view.roomId, d, s) : view.weather);
+function world(view: RoomView, { day, season, weather, light, festival }: Holds): RoomView {
+  if (!day && !season && !weather && !light && !festival) return view;
+  const d = day ?? view.day, s = season ?? festival ?? (day ? seasonOf(d) : view.season);
+  const w = weather ?? (day || season || festival ? weatherOn(view.roomId, d, s) : view.weather);
   return { ...view, day: d, season: s, weather: w, ...(light && { light }) };
 }
 
 export function applyHolds(real: RoomView, holds: Holds): RoomView {
-  const view = visit(posted(grown(world(real, holds), holds), holds.mail), holds);
+  const view = party(visit(posted(grown(world(real, holds), holds), holds.mail), holds), holds);
   const members = view.members.map((real) => {
     // A held date brings its own birthdays.
     const held = holds.birthday === "all" || holds.birthday === real.uid;

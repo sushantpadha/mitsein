@@ -160,6 +160,10 @@ _Avoid_: Furniture, item (that is the Pantry's), skin
 A snail with a shop on its shell that stops in the Garden on Wednesday and Thursday (the Room's time zone). It has three offers, the same for everyone in the Room, each a Decoration the Room doesn't have for one to three Pantry items or kinds of item (any crop, flower, fish or Dish). One always needs only year-round Crops. A trade is all or nothing. While it is away, its trail says when it comes back.
 _Avoid_: Shop, store, vendor, trader
 
+**Festival**:
+The weekend's gathering in the Garden, Saturday and Sunday in the Room's time zone: the Blossom Picnic (spring), Lantern Night (summer), the Harvest Feast (autumn) or Snow Day (winter). Each Member can take part once that weekend, with a Pantry item, a wish on a lantern, or a piece of the snowman, and what was given stays to be seen until it ends, even after its giver leaves the Room. The first to take part wins the Room its keepsake, a Decoration it keeps for good. It comes round again in four weeks with a clean slate.
+_Avoid_: Event (that is a stored Action), holiday, season (that is the whole week)
+
 ## Focus and breaks
 
 **Focus**:

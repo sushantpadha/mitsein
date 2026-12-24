@@ -54,7 +54,19 @@ export const MERCHANT: Pt = { x: 17, y: 100 };
 export const MERCHANT_SPOT: Pt = { x: 10, y: 100 };
 /** The festival's centre (a blanket, long table, lanterns or snowman), on the open lawn, and places round it. */
 export const FESTIVAL: Pt = { x: 68, y: 132 };
-export const FESTIVAL_SPOTS: Pt[] = [{ x: 38, y: 116 }, { x: 54, y: 126 }, { x: 72, y: 126 }, { x: 88, y: 116 }];
+export const FESTIVAL_SPOTS: Pt[] = [{ x: 25, y: 122 }, { x: 54, y: 126 }, { x: 72, y: 126 }, { x: 97, y: 122 }];
+/** The festival's lanterns in the sky right of the house (top-lefts), its bunting along the fence, and what stands by it. */
+export const LANTERNS: Pt[] = [{ x: 52, y: 6 }, { x: 70, y: 13 }, { x: 108, y: 5 }, { x: 124, y: 13 }, { x: 140, y: 4 }, { x: 158, y: 12 }, { x: 82, y: 2 }, { x: 46, y: 14 }];
+export const BUNTING: Pt[] = [{ x: 46, y: 25 }, { x: 101, y: 25 }];
+export const FESTIVAL_SIDES: Pt[] = [{ x: 44, y: 142 }, { x: 93, y: 142 }];
+/** In the Room: the bunting's left end along the back wall, and what stands on each theme's window ledge (by its feet). */
+export const ROOM_BUNTING: Pt = { x: 37, y: 0 };
+export const LEDGES: Record<"lofi" | "office" | "christmas" | "beach", Pt[]> = {
+  lofi: [{ x: 61, y: 32 }, { x: 115, y: 32 }],
+  office: [{ x: 62, y: 33 }, { x: 114, y: 33 }],
+  christmas: [{ x: 61, y: 32 }, { x: 115, y: 32 }],
+  beach: [{ x: 60, y: 46 }, { x: 116, y: 46 }],
+};
 /** Places kept for Decorations: a path lamp, a bench, and one on the fence. */
 export const DECOR = { lamp: { x: 31, y: 68 }, bench: { x: 17, y: 137 }, fence: { x: 92, y: 37 } };
 /** The tree and bush that frame the lawn. */
@@ -130,7 +142,15 @@ if (import.meta.env.DEV) {
   spot("PANTRY_SPOT", PANTRY_SPOT);
   prop("MERCHANT", MERCHANT, "merchant");
   spot("MERCHANT_SPOT", MERCHANT_SPOT);
-  prop("FESTIVAL", FESTIVAL);
+  prop("FESTIVAL", FESTIVAL, "festival");
+  const list = (name: string, items: Pt[], scene: SceneId, anchor: "topleft" | "feet", el: (i: number) => string) =>
+    items.forEach((p, i) => registerPoint(`${name}_${i + 1}`, p, { anchor, file, scene, el: el(i), group: name, code: (v) => `  { x: ${v.x}, y: ${v.y} }, // ${i + 1}` }));
+  list("LANTERNS", LANTERNS, "garden", "topleft", (i) => `lantern ${i + 1}`);
+  list("BUNTING", BUNTING, "garden", "topleft", (i) => `bunting ${i + 1}`);
+  list("FESTIVAL_SIDES", FESTIVAL_SIDES, "garden", "feet", (i) => `festival side ${i + 1}`);
+  registerPoint("ROOM_BUNTING", ROOM_BUNTING, { anchor: "topleft", file, scene: "room", el: "room bunting", code: decl("ROOM_BUNTING") });
+  // One handle each way: the themes share names, and the one drawn moves.
+  for (const [theme, at] of Object.entries(LEDGES)) list(`LEDGES_${theme.toUpperCase()}`, at, "room", "feet", (i) => `${theme} ledge ${i + 1}`);
   prop("TREE", TREE, "tree");
   prop("BUSH", BUSH, "bush");
   for (const [k, v] of Object.entries(DECOR))

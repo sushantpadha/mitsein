@@ -423,9 +423,24 @@
             }
           }
         },
+        "festivals": {
+          "$week": {
+            "$uid": {
+              ".write": "auth != null && root.child('rooms').child($roomId).child('members').child(auth.uid).exists() && ((!data.exists() && newData.exists() && $uid == auth.uid) || (!newData.exists() && data.child('at').val() < now - 1209600000))",
+              ".validate": "$week.matches(/^20[0-9]{2}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$/) && newData.hasChildren(['at']) && (newData.child('item').exists() ? (!newData.child('wish').exists() && !newData.child('part').exists() && root.child('rooms').child($roomId).child('pantry').child(newData.child('item').val()).exists() && !newData.parent().parent().parent().child('pantry').child(newData.child('item').val()).exists() && newData.child('kind').val() == root.child('rooms').child($roomId).child('pantry').child(newData.child('item').val()).child('kind').val() && newData.child('size').val() == root.child('rooms').child($roomId).child('pantry').child(newData.child('item').val()).child('size').val()) : (!newData.child('kind').exists() && !newData.child('size').exists() && ((newData.child('wish').exists() && !newData.child('part').exists()) || (!newData.child('wish').exists() && newData.child('part').exists()))))",
+              "at": { ".validate": "newData.val() == now" },
+              "item": { ".validate": "newData.isString() && newData.val().matches(/^[A-Za-z0-9_-]{20}$/)" },
+              "kind": { ".validate": "newData.isString() && newData.val().length <= 24" },
+              "size": { ".validate": "newData.isNumber()" },
+              "wish": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 40 && !newData.val().beginsWith(' ') && !newData.val().endsWith(' ')" },
+              "part": { ".validate": "newData.val() == 'hat' || newData.val() == 'scarf' || newData.val() == 'nose' || newData.val() == 'arms' || newData.val() == 'buttons'" },
+              "$other": { ".validate": false }
+            }
+          }
+        },
         "decorations": {
           "$kind": {
-            ".write": "auth != null && root.child('rooms').child($roomId).child('members').child(auth.uid).exists() && !data.exists() && newData.exists() && newData.child('paid1').exists() && root.child('rooms').child($roomId).child('pantry').child(newData.child('paid1').val()).exists() && !newData.parent().parent().child('pantry').child(newData.child('paid1').val()).exists() && (!newData.child('paid2').exists() || (newData.child('paid2').val() != newData.child('paid1').val() && root.child('rooms').child($roomId).child('pantry').child(newData.child('paid2').val()).exists() && !newData.parent().parent().child('pantry').child(newData.child('paid2').val()).exists())) && (!newData.child('paid3').exists() || (newData.child('paid3').val() != newData.child('paid1').val() && newData.child('paid3').val() != newData.child('paid2').val() && root.child('rooms').child($roomId).child('pantry').child(newData.child('paid3').val()).exists() && !newData.parent().parent().child('pantry').child(newData.child('paid3').val()).exists()))",
+            ".write": "auth != null && root.child('rooms').child($roomId).child('members').child(auth.uid).exists() && !data.exists() && newData.exists() && ((newData.child('paid1').exists() && root.child('rooms').child($roomId).child('pantry').child(newData.child('paid1').val()).exists() && !newData.parent().parent().child('pantry').child(newData.child('paid1').val()).exists() && (!newData.child('paid2').exists() || (newData.child('paid2').val() != newData.child('paid1').val() && root.child('rooms').child($roomId).child('pantry').child(newData.child('paid2').val()).exists() && !newData.parent().parent().child('pantry').child(newData.child('paid2').val()).exists())) && (!newData.child('paid3').exists() || (newData.child('paid3').val() != newData.child('paid1').val() && newData.child('paid3').val() != newData.child('paid2').val() && root.child('rooms').child($roomId).child('pantry').child(newData.child('paid3').val()).exists() && !newData.parent().parent().child('pantry').child(newData.child('paid3').val()).exists()))) || (newData.child('week').exists() && !root.child('rooms').child($roomId).child('festivals').child(newData.child('week').val()).child(auth.uid).exists() && ((($kind == 'rug-picnic' || $kind == 'garden-scarecrow') && newData.parent().parent().child('festivals').child(newData.child('week').val()).child(auth.uid).child('item').exists()) || ($kind == 'lamp-floating' && newData.parent().parent().child('festivals').child(newData.child('week').val()).child(auth.uid).child('wish').exists()) || ($kind == 'desk-snowman' && newData.parent().parent().child('festivals').child(newData.child('week').val()).child(auth.uid).child('part').exists()))))",
             ".validate": "$kind.matches(/^(wall|rug|lamp|garden|desk)-[a-z][a-z-]{0,18}$/) && newData.hasChildren(['at', 'by'])",
             "at": { ".validate": "newData.val() == now" },
             "by": { ".validate": "newData.val() == auth.uid" },
@@ -434,6 +449,9 @@
             },
             "paid2": {
               ".validate": "newData.isString() && newData.val().matches(/^[A-Za-z0-9_-]{20}$/)"
+            },
+            "week": {
+              ".validate": "newData.isString() && newData.val().matches(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/)"
             },
             "paid3": {
               ".validate": "newData.isString() && newData.val().matches(/^[A-Za-z0-9_-]{20}$/)"

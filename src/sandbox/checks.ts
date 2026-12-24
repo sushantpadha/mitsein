@@ -76,6 +76,8 @@ function things() {
       if (!el.contains(hit ?? null)) out.push("a press on the Merchant's trail misses it");
       return out;
     }
+    // Out of its weekend there is nothing there.
+    if (t.id === "festival" && el.hidden) return out;
     const b = t.box(c), mid = { x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2 };
     // What a tap there lands on, under any popup. A Character there is selected, which is meant.
     const hit = document.elementsFromPoint(frame.x + mid.x * k, frame.y + mid.y * k).find((e) => scene.contains(e));
