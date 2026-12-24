@@ -16,7 +16,7 @@ All notable changes to Mitsein are recorded here. The format follows [Keep a Cha
 
 ### Changed
 
-- The side panel is about 12% wider on desktop.
+- The side panel is about 10% wider on desktop.
 - The text bubble that floated over a Character with an unreacted Action is gone; the bell has it. The heart, hug or drink still flies and pops on the Characters.
 - The shootout and Pool share the lobby, scoreboard, winner screen and the code that keeps a stuck turn moving. The shootout looks and plays the same.
 - Sounds are now Effects and Music only. The Music (before "Lofi") starts by itself when your Focus starts and stops when it ends, whatever you pressed before. The Focus loops (Rain, Café, Fireplace, Wind) and the rain and wind heard outside are gone; the weather you see stays.
