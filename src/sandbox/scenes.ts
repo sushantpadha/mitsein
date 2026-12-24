@@ -19,6 +19,7 @@ import type { RawTurn } from "../shootout/play";
 import type { BreakActivity } from "../timers";
 import type { ForcedFish } from "../garden/fishing-ui";
 import { playOut, redScores } from "../shootout/sim";
+import { act as poolAct, playOut as poolPlayOut, redPots } from "../pool/sim";
 
 /** Marks sandbox code, so `scripts/doctor.sh` can check it isn't in a production build. */
 export const SANDBOX_MARKER = "mitsein-sandbox";
@@ -50,6 +51,8 @@ export interface Scene {
   build?(stage: Stage): Promise<void>;
   /** CSS selectors the page clicks in turn once the Room shows, to open something. */
   clicks?: string[];
+  /** Keys pressed on whatever has the focus once the clicks are done, as a keyboard player would. */
+  keys?: string[];
   /** The "Highlight things you can use" switch is on. */
   glow?: true;
   /** The first-time welcome and walkthroughs are on, from a clean device (an ordinary scene never shows them). */
@@ -412,7 +415,7 @@ function atCampfire(name: string, title: string, clicks: string[], build?: (s: S
 /** `alice` on a Break doing `activity`, `bob` in Focus. */
 async function onBreak({ roomId, people: { alice, bob } }: Stage, activity: BreakActivity) {
   // The minigames start from the Arcade: the page picks one there, which opens its screen.
-  if (activity === "tower" || activity === "hop") activity = "arcade";
+  if (activity === "tower" || activity === "hop" || activity === "pool") activity = "arcade";
   await bob.client.startFocus(roomId);
   await alice.client.startBreak(roomId);
   await alice.client.setBreakActivity(roomId, activity);
@@ -432,6 +435,17 @@ async function shootoutTeams({ roomId, people }: Stage, red: Name[], blue: Name[
 }
 const allHere = () => true;
 
+const POOL_GO = [...ARCADE_GAME, ".arcade-game:nth-of-type(3)"];
+/** Everyone on a Break, the first (who the page is) at the Arcade ready to pick Pool, the rest already at it, and the teams picked. */
+async function poolTeams({ roomId, people }: Stage, red: Name[], blue: Name[]) {
+  const names = Object.keys(people) as Name[];
+  for (const [i, n] of names.entries()) {
+    await people[n].client.startBreak(roomId);
+    await people[n].client.setBreakActivity(roomId, i === 0 ? "arcade" : "pool");
+  }
+  for (const [team, who] of [["red", red], ["blue", blue]] as const) for (const n of who) await people[n].client.choosePoolTeam(roomId, team);
+}
+
 const HUG = ['[aria-label="Physical"] [data-kind="hug"]'];
 
 /** One scene per Break Activity. A new Activity doesn't type-check until it has a row here. */
@@ -444,6 +458,7 @@ const breaks: Record<BreakActivity, { title: string; build?: Scene["build"]; cli
   cook: { title: "cooking at the Campfire" },
   radio: { title: "at the Radio", build: (s) => s.people.alice.client.setRadio(s.roomId, 1) },
   arcade: { title: "at the Arcade", clicks: ARCADE_GAME },
+  pool: { title: "playing Pool", clicks: POOL_GO },
   tower: { title: "playing the Tower", clicks: [...ARCADE_GAME, ".arcade-game:nth-of-type(1)"] },
   hop: {
     title: "playing Desk Hop",
@@ -910,6 +925,42 @@ export const scenes: Scene[] = [
       await playOut(Object.values(s.people), s.roomId, allHere, redScores);
     },
     clicks: SHOOTOUT_GO,
+  },
+  { name: "pool-lobby", title: "Pool: the lobby, Red and Blue with one watching", people: ["alice", "bob", "cara", "dev"], build: (s) => poolTeams(s, ["alice", "cara"], ["bob"]), clicks: POOL_GO },
+  {
+    name: "pool-aim",
+    title: "Pool: your shot, aimed with the arrow keys, the guide line showing the first ball",
+    people: ["alice", "bob", "cara"],
+    async build(s) {
+      await poolTeams(s, ["alice", "cara"], ["bob"]);
+      await s.people.alice.client.startPool(s.roomId, allHere);
+    },
+    clicks: POOL_GO,
+    keys: ["ArrowRight", "ArrowRight", "ArrowUp", "ArrowUp"],
+  },
+  {
+    name: "pool-potted",
+    title: "Pool: three shots in, balls potted and the table spread, Bob to shoot",
+    people: ["alice", "bob", "cara"],
+    async build(s) {
+      await poolTeams(s, ["alice", "cara"], ["bob"]);
+      await s.people.alice.client.startPool(s.roomId, allHere);
+      const all = Object.values(s.people);
+      // Red pots what it can, blue creeps; two red shots and one blue one.
+      for (let i = 0; i < 3; i++) for (const p of all) if (await poolAct(p, s.roomId, allHere, redPots)) break;
+    },
+    clicks: POOL_GO,
+  },
+  {
+    name: "pool-winner",
+    title: "Pool: the winner screen, Red over Blue",
+    people: ["alice", "bob", "cara"],
+    async build(s) {
+      await poolTeams(s, ["alice", "cara"], ["bob"]);
+      await s.people.alice.client.startPool(s.roomId, allHere);
+      await poolPlayOut(Object.values(s.people), s.roomId, allHere, redPots);
+    },
+    clicks: POOL_GO,
   },
   { name: "guide", title: "The guide (detached modal)", people: ["alice", "bob"], clicks: ['[aria-label="How to use Mitsein"]', ".popup-modal"] },
   { name: "panel-folded", title: "The panel folded away", people: ["alice", "bob"], clicks: [".tab.fold"] },
