@@ -6,8 +6,9 @@ All notable changes to Mitsein are recorded here. The format follows [Keep a Cha
 
 ### Added
 
+- A Kiss and a Hug each make a small sound when they end, for everyone who sees them (not when cut short). Each has its own switch in Settings, Sounds.
 - Seasons and weather: each week is a new season and each day has its own weather, the same for everyone in the Room, shown through the window in every theme. Rain and wind can be heard outside your own Focus (Settings, Sounds, Advanced: "Rain and wind outside").
-- A Room now has a time zone for its dates: its creator's, or for an older Room that of the first Member to open it.
+- A Room now has a time zone for its dates: its creator's, or for an older Room that of the first Member to open it. Any Member can change it in Settings, which can change today's garden, visitors and festival. A watered Plot can be watered again if the day moves forward.
 - **Reset look** button in Settings, Appearance: back to the default font, size and panels.
 - Birthdays: set a day and month in Settings, which only Members of that Room can see. On the day, your Desk gets a cake and a banner. 29 February is celebrated on the 28th in other years.
 - Walking: with no timer or on a Break, tap the floor and your Character walks there, around the furniture. Everyone in the Room sees it. Starting or ending a timer, or going Away, sends it back.
@@ -17,7 +18,7 @@ All notable changes to Mitsein are recorded here. The format follows [Keep a Cha
 - Follow also walks you over to stand beside them when they tap the floor on a Break.
 - The Garden: tap the Door on the Room's back wall (or "Go to: Garden") to walk outside, with no timer or on a Break. Your view follows you, the Room shows who is out, and it has its own season, weather and Lighting. Starting a Focus brings you back. Actions, Kisses, Hugs and Fills work from either side of the Door.
 - Six Plots in the Garden. Plant carrot, tomato or sunflower seeds, free; they grow with the whole Room's Focus time. Water each once a day (it helps more on someone else's), or let the rain do it. A ripe crop waits until someone harvests it into the shared Pantry, a crate by the house, which holds 60 items and shows who grew each.
-- Fishing at the Pond, on a Break: cast, wait for a bite, tap to hook it, then tap (thumb, mouse, Space or Enter) whenever it swims over the net. Three good taps land most fish, a perfect one counts twice, and three misses lose it. Sixteen kinds, which depend on the season, weather and time of day. Keep a catch in the Pantry or let it go; a miss costs nothing, and a catch still in hand when you stop goes to the Pantry if there is room. Others see you waiting, getting a bite and holding up the catch, and the Pond's sign shows the biggest one and who caught it. **Easy catch** (Settings, saved on the device) makes it gentler, for the same fish.
+- Fishing at the Pond, on a Break: cast, wait for a bite, tap to hook it, then tap (thumb, mouse, Space or Enter) whenever it swims over the net. The fish on the line is a random colour each cast. Three good taps land most fish, a perfect one counts twice, and three misses lose it. Sixteen kinds, which depend on the season, weather and time of day. Keep a catch in the Pantry or let it go; a miss costs nothing, and a catch still in hand when you stop goes to the Pantry if there is room. Others see you waiting, getting a bite and holding up the catch, and the Pond's sign shows the biggest one and who caught it. **Easy catch** (Settings, saved on the device) makes it gentler, for the same fish.
 - Letters: write up to 500 characters to another Member at the Garden's Mailbox, and tuck in one thing from the Pantry. It opens at their next 06:00 that is at least four hours away; they see it coming and from whom, and nobody can read it early or in their place. Arrival raises the Mailbox flag, shows by the Door and in the Inbox, and can alert you (Settings). Letters can be kept or deleted.
 - The Collection: a book in the Room (walk to it, or "Go to: Collection") with every crop and fish anyone in the Room has found, who found it first and when, and the biggest fish. The rest are shapes with a hint. A first find is celebrated for those there, and waits in "While you were away" for the others. What was already in the Pantry is counted.
 - Decorations: nine places in the Room and the Garden, and one on each Desk, for pieces the Room owns (wall pieces, rugs, lamps, Garden and Desk pieces). Use "Go to: Decorate", or tap a wall, lamp or Garden piece, to choose or take down; taking down keeps the piece. Pieces come from the Merchant, and four from the festivals.
@@ -39,6 +40,7 @@ All notable changes to Mitsein are recorded here. The format follows [Keep a Cha
 
 ### Changed
 
+- Fishing and drink sounds are louder and clearer, and fishing has a splash when the line lands, a fish is caught or one gets away (Settings, Sounds, Advanced: "Fishing: splash").
 - All walking has one speed, between the old floor walks and the slower trips to the machines.
 - The Break Activity buttons are now a "Go to" list, there with or without a timer, and it works from the keyboard. During a Focus only the Refill Machine, Water Station and Radio can be used.
 - A Refill works from wherever you are, the Couch included: your Character goes to your Desk for the Mug or Water Bottle, then to the machine.

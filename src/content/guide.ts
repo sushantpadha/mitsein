@@ -125,6 +125,7 @@ export const quests: Topic[] = [
       `The weekend is a festival: ${list(Object.values(festivals).map((f) => f.name))}, in turn.`,
       "Each of you can take part once, any time that weekend, in the Garden. The Room gets a keepsake the first time.",
       "Missed one? It comes round again four weeks later.",
+      "The Room's time zone sets when a day starts. Any of you can change it in Settings, which can change today's garden, visitors and festival.",
     ],
   },
   {

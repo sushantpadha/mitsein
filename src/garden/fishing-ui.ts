@@ -145,7 +145,8 @@ export function fishingUi(o: FishingOptions) {
   };
 
   let frame = 0, last = 0, view_: Window = window;
-  const stopLoop = () => (view_.cancelAnimationFrame(frame), (frame = 0));
+  let landing = 0;
+  const stopLoop = () => (view_.cancelAnimationFrame(frame), (frame = 0), clearTimeout(landing));
   function loop(t: number) {
     frame = 0;
     if (!game) return;
@@ -183,9 +184,11 @@ export function fishingUi(o: FishingOptions) {
     else if (g.phase === "caught") {
       settleUntil = performance.now() + SETTLE;
       o.hear("catch");
+      o.hear("splash");
       land(g.kind, g.size);
     } else if (g.phase === "missed") {
       settleUntil = performance.now() + SETTLE;
+      o.hear("splash");
       pose("idle");
       let hint = "";
       try {
@@ -312,6 +315,8 @@ export function fishingUi(o: FishingOptions) {
     place();
   }
 
+  /** Hue turns for the fish on the bar, clear of the water's blue: gold, green, violet, magenta, pink, red. */
+  const SKINS = [0, 60, 225, 260, 295, 325];
   let scored = "";
   /** The pulls made and still to make, the tries left, and the shape of what is on the line. */
   function score(g: Game) {
@@ -364,12 +369,15 @@ export function fishingUi(o: FishingOptions) {
     }
     if (forced) game.left = 1;
     if (forced?.hooked) game = step(step(game, false, 20), true, 20);
+    shadow.style.setProperty("--skin", `${SKINS[Math.floor(Math.random() * SKINS.length)]}deg`);
     pose("wait");
     o.hear("cast");
     say(game.phase === "reel" ? "Hooked! Tap when it swims over the net." : "Waiting for a bite…");
     draw();
     pullBtn.focus({ preventScroll: true });
     run();
+    // The float lands once the line has flown. After run(), which clears it.
+    landing = window.setTimeout(() => o.hear("splash"), 250);
   }
 
   // The screen moves to another window on Pop out, and back.

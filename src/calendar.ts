@@ -27,7 +27,7 @@ function formatter(tz: string) {
 }
 
 /** The shape the rules accept for `meta/tz`. */
-const ZONE = /^[A-Za-z0-9_/+-]{1,64}$/;
+const ZONE = /^(?=.{1,64}$)[A-Za-z0-9_+-]+(\/[A-Za-z0-9_+-]+)*$/;
 export const isZone = (tz: unknown): tz is string => typeof tz === "string" && ZONE.test(tz) && !!formatter(tz);
 /** `tz`, or UTC if it is missing or unknown here. */
 export const zoneOr = (tz: unknown) => (isZone(tz) ? tz : "UTC");

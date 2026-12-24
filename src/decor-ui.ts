@@ -138,7 +138,7 @@ export function decorUi(o: DecorUiOptions) {
     live(
       (content) => o.popups.modal({ title: "Decorate", content, onclose: () => (open = undefined) }),
       (view) => ({
-        key: [view.merchant.here, view.merchant.next, groups.map(([, ids]) => ids.map((id) => at(view, id)))],
+        key: [view.merchant.here, view.merchant.next, view.tz, groups.map(([, ids]) => ids.map((id) => at(view, id)))],
         els: () => [
           ...groups.flatMap(([title, ids]) => [
             h("h3", {}, title),

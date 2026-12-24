@@ -1,6 +1,6 @@
 // The only module that knows about Rooms. It reads and writes them through a Store (Firebase or in memory).
 import { validBirthday } from "./birthdays";
-import { deviceZone } from "./calendar";
+import { deviceZone, isZone } from "./calendar";
 import { EXISTS, increment, serverTimestamp, type Expect, type Store } from "./store";
 import { cleanWorkingOn } from "./working-on";
 import { endingFocus, LOG_KEEP, type FocusLog } from "./together";
@@ -392,6 +392,12 @@ export function roomClient(auth: SignedIn, raw: Store, zone: () => string | unde
       await store.set(`rooms/${roomId}/meta/theme`, theme);
     },
 
+    /** Any Member can change the Room's time zone, to one this device knows. */
+    async setTimeZone(roomId: string, tz: string) {
+      if (!isZone(tz)) throw new Error("not a time zone");
+      await store.set(`rooms/${roomId}/meta/tz`, tz);
+    },
+
     /** Any Member can set the Jam link (`https` only) or clear it with null. */
     async setJamLink(roomId: string, link: string | null) {
       await store.set(`rooms/${roomId}/meta/jamLink`, link);
@@ -618,7 +624,7 @@ export function roomClient(auth: SignedIn, raw: Store, zone: () => string | unde
       const tz = zone(), path = `rooms/${roomId}/meta/tz`;
       // My own zone, for the Letters sent to me.
       if (tz) void store.update({ [`rooms/${roomId}/members/${me}/tz`]: tz }, member).catch(() => {});
-      // A Room from before time zones takes its first opener's. The transaction and the rules keep the first.
+      // A Room from before time zones takes its first opener's. The transaction only writes over null, so it never undoes a chosen zone.
       if (tz)
         void store
           .get(path)

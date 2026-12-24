@@ -8,7 +8,7 @@ How the code is laid out, how to test it, and the traps that have bitten past se
 - **Desk keys are numeric**, so a Room's `desks` can come back as an array. Treat it generically.
 - **A CSS `transform` on `.character` breaks the idle animation.** Mirror the Desk element or the inner `svg`s instead.
 - **A Focus that rolls into its Break is stored as an ended Focus.** `setBreakActivity` and `kickFootball` rewrite it as a Break in the same write, and the Football rule checks the timer after the write.
-- **A `.validate` rule doesn't run on a delete.** A value that must never change needs the guard in a `.write` above it (`meta/tz`).
+- **A `.validate` rule doesn't run on a delete.** A value that must never be deleted needs the guard in a `.write` above it (`meta/tz`, which a Member can change but not remove).
 - **Only one Vite dev server per project.** A second one exits with "Found another Vite dev process". Serve any prototype page from the `dev:emu` server. `check:sandbox` makes its server through Vite's API, which takes no lock.
 - **The emulator keeps old rules** until they are pushed. `scripts/doctor.sh` detects this and prints the fix.
 - **Match Playwright role names exactly.** `getByRole` matches substrings unless you pass `exact: true`.
@@ -53,7 +53,7 @@ Anchor things where they touch the floor: centre a rug on the Couch's feet, not 
 | `src/working-on.ts` | Cleans the "Working on" line (`members/$uid/workingOn`) and shortens it for the Desk sign. Pure. |
 | `src/together.ts` | Together time from the Focus log (`focusLog/$uid/f<start>`, kept 8 days). Every timer write logs the Focus it ends first, in `myTimer`. Pure. |
 | `src/focus-plant.ts` | The Focus Plant's growth stage from the Room's `focusTotal` minutes. Only the write that creates a log entry adds to it. Pure. |
-| `src/calendar.ts`, `src/content/weather.ts` | The Room's day, weekday, week, season and weather from `now` and `meta/tz` (`view.day`, `.season`, `.weather`); nothing is stored. Seasons count from `SEASON_EPOCH`. The tables: weights, names, window colours. |
+| `src/calendar.ts`, `src/content/weather.ts` | The Room's day, weekday, week, season and weather from `now` and `meta/tz` (`view.day`, `.season`, `.weather`); nothing is stored. Any Member can change `meta/tz` (`setTimeZone`); a popup that shows a date needs `view.tz` in its redraw key. Seasons count from `SEASON_EPOCH`. The tables: weights, names, window colours. |
 | `src/weather-view.ts`, `src/world-controls.ts` | Draws season and weather in slots a backdrop places over a window or a whole scene. The dev-only World controls (`?edit`), held through `applyHolds`. |
 | `src/birthdays.ts`, `src/birthday-view.ts` | Whether a day is a birthday ("MM-DD", 29 February on the 28th otherwise); the cake, banner and Settings section. |
 | `src/content/guide.ts`, `src/guide-ui.ts` | The player guide ("?" in the Room). `content/guide.ts` is the only copy to edit; `docs/guide.md` is printed from it by `npx vitest run guide -u`. Update it when a feature changes. |
@@ -74,7 +74,7 @@ Anchor things where they touch the floor: centre a rug on the Couch's feet, not 
 | `src/sprites.ts`, `src/pixel-edit.ts`, `src/pixel-painter.ts` | Dev-only pixel painter: `pix()` records its rows in dev, under an id on the `<svg>`; the pure edits, undo, names and printing; and the painter itself. |
 | `src/client.ts` | The app's one `client`, set by `startFirebase` or by the sandbox. Import it from here, and don't read it at import time. |
 | `src/sandbox/`, `scripts/check-sandbox.mjs` | Dev-only `?sandbox` scenes (`scenes.ts`, also used by tests), their runner and dev bar (`run.ts`), and the page-side checks (`checks.ts`) of `npm run check:sandbox`. |
-| `src/dev.ts` | Emulator config and the `?as=` sign-in. Only reachable behind `import.meta.env.DEV`. |
+| `src/dev.ts` | Emulator config, the `?as=` sign-in and the check that the emulators are up. Only reachable behind `import.meta.env.DEV`. |
 | `src/game-frame.ts` | The game screen frame both minigames open in, over the Room stage. In the Room, their players stand at the Arcade (`room-scene.ts`). |
 | `src/tower.ts`, `src/tower-room.ts` | The Tower: pure pull, risk and stacking rules, and the Tower Room (the big Tower, its players, the selector bar). |
 | `src/hop/` | Desk Hop. `world.ts` is the pure world from (seed, row, t), so every client agrees without talking; `sim.ts` the player; Chains, the rope and Gates (a barrier: every standing Chain member on a plate) are pure in `world.ts`, and `game.ts` checks them each tick from streamed positions; `game.ts` the overlay, input and sync; `launcher.ts` the Timer panel's Play or Join. Its data lives at top-level `hop/$roomId`, not in the Room, so hops don't stream to the whole Room. |

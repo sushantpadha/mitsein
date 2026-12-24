@@ -28,15 +28,17 @@ interface Recipe {
 }
 
 const note = (f: number, at: number, dur = 0.12, type: OscillatorType = "sine", gain = 0.5): Tone => ({ f: [f], at, dur, type, gain });
-const recipes: Record<SoundId, Recipe> = {
+export const recipes: Record<SoundId, Recipe> = {
   sip: { tones: [{ f: [420, 260], at: 0, dur: 0.12, gain: 0.5 }, { f: [360, 220], at: 0.14, dur: 0.1, gain: 0.35 }] },
-  pour: { noise: [{ at: 0, dur: 0.6, f: [1800, 900], gain: 0.5 }], tones: [{ f: [300, 600], at: 0.05, dur: 0.5, gain: 0.12 }] },
-  fill: { noise: [{ at: 0, dur: 0.55, f: [900, 2200], gain: 0.5 }], tones: [{ f: [500, 1100], at: 0.05, dur: 0.5, gain: 0.15 }] },
+  pour: { noise: [{ at: 0, dur: 0.6, f: [1800, 900], gain: 0.8 }], tones: [{ f: [300, 600], at: 0.05, dur: 0.5, gain: 0.2 }] },
+  fill: { noise: [{ at: 0, dur: 0.55, f: [900, 2200], gain: 0.8 }], tones: [{ f: [500, 1100], at: 0.05, dur: 0.5, gain: 0.25 }] },
   actionSent: { tones: [note(660, 0, 0.08), note(880, 0.07, 0.12)] },
   actionReceived: { tones: [note(784, 0, 0.12, "triangle"), note(1047, 0.1, 0.2, "triangle")] },
   reaction: { tones: [note(880, 0, 0.1, "square", 0.2), note(1175, 0.08, 0.1, "square", 0.2), note(1568, 0.16, 0.18, "square", 0.2)] },
   kiss: { tones: [{ f: [1400, 2200], at: 0, dur: 0.08, gain: 0.4 }, note(1800, 0.09, 0.05, "sine", 0.3)] },
   hug: { tones: [note(262, 0, 0.5, "sine", 0.35), note(330, 0.05, 0.5, "sine", 0.3), note(392, 0.1, 0.5, "sine", 0.25)] },
+  kissEnd: { tones: [{ f: [1500, 2400], at: 0, dur: 0.07, gain: 0.35 }, { f: [1900, 2600], at: 0.08, dur: 0.06, gain: 0.3 }, note(2200, 0.15, 0.1, "sine", 0.2)] },
+  hugEnd: { tones: [note(523, 0, 0.14, "triangle", 0.35), note(659, 0.1, 0.14, "triangle", 0.3), note(784, 0.2, 0.14, "triangle", 0.3), note(1047, 0.3, 0.3, "triangle", 0.3)] },
   kick: { tones: [{ f: [180, 60], at: 0, dur: 0.15, gain: 0.8 }], noise: [{ at: 0, dur: 0.05, f: [1200], gain: 0.4 }] },
   block: { tones: [note(520, 0, 0.05, "square", 0.25), note(390, 0.06, 0.06, "square", 0.2)], noise: [{ at: 0, dur: 0.03, f: [2500], gain: 0.3 }] },
   crash: {
@@ -53,11 +55,14 @@ const recipes: Record<SoundId, Recipe> = {
   hop: { tones: [{ f: [320, 560], at: 0, dur: 0.07, type: "square", gain: 0.18 }] },
   bonk: { tones: [{ f: [220, 70], at: 0, dur: 0.18, type: "triangle", gain: 0.6 }], noise: [{ at: 0, dur: 0.06, f: [700], gain: 0.3 }] },
   pickup: { tones: [note(988, 0, 0.06, "square", 0.18), note(1319, 0.06, 0.12, "square", 0.18)] },
-  cast: { noise: [{ at: 0, dur: 0.25, f: [2600, 1200], gain: 0.2 }], tones: [{ f: [900, 500], at: 0.3, dur: 0.08, gain: 0.2 }] },
-  bite: { tones: [{ f: [300, 180], at: 0, dur: 0.09, gain: 0.5 }, note(988, 0.12, 0.1, "triangle", 0.35)], noise: [{ at: 0, dur: 0.12, f: [1400], gain: 0.25 }] },
-  reel: { tones: [note(740, 0, 0.06, "triangle", 0.35), note(988, 0.06, 0.1, "triangle", 0.35)], noise: [{ at: 0, dur: 0.12, f: [1600, 2400], gain: 0.15 }] },
-  slip: { tones: [{ f: [420, 240], at: 0, dur: 0.14, type: "triangle", gain: 0.35 }] },
-  catch: { tones: [note(659, 0, 0.1, "triangle", 0.35), note(880, 0.1, 0.1, "triangle", 0.35), note(1319, 0.2, 0.25, "triangle", 0.3)] },
+  // The splash that lands the line is its own sound, so the cast is only the swish.
+  cast: { noise: [{ at: 0, dur: 0.25, f: [2600, 1200], gain: 0.8 }] },
+  bite: { tones: [{ f: [300, 180], at: 0, dur: 0.09, gain: 0.7 }, note(988, 0.12, 0.1, "triangle", 0.5)], noise: [{ at: 0, dur: 0.12, f: [1400], gain: 0.4 }] },
+  reel: { tones: [note(740, 0, 0.06, "triangle", 0.55), note(988, 0.06, 0.1, "triangle", 0.55)], noise: [{ at: 0, dur: 0.12, f: [1600, 2400], gain: 0.25 }] },
+  slip: { tones: [{ f: [420, 240], at: 0, dur: 0.14, type: "triangle", gain: 0.55 }] },
+  // The notes wait for the splash to pass.
+  catch: { tones: [note(659, 0.12, 0.1, "triangle", 0.55), note(880, 0.22, 0.1, "triangle", 0.55), note(1319, 0.32, 0.25, "triangle", 0.5)] },
+  splash: { noise: [{ at: 0, dur: 0.18, f: [900, 2800], gain: 0.85 }, { at: 0.1, dur: 0.14, f: [2400, 1500], gain: 0.4 }], tones: [{ f: [500, 1100], at: 0, dur: 0.1, gain: 0.3 }] },
   find: { tones: [note(784, 0, 0.09, "triangle", 0.3), note(1175, 0.09, 0.09, "triangle", 0.3), note(1568, 0.18, 0.09, "triangle", 0.3), note(2093, 0.27, 0.3, "sine", 0.25)] },
   // Only the preview button: the weather itself is a recorded loop (see bed).
   weather: { noise: [{ at: 0, dur: 0.9, f: [1600, 700], gain: 0.35 }] },

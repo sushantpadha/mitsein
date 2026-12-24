@@ -38,6 +38,15 @@ describe("sound policy", () => {
   it("is silent at zero volume", () => {
     expect(soundPolicy(ev(), { ...settings(), volume: 0 }).play).toBe(false);
   });
+  it("plays the Kiss and Hug end sounds for others at the lower volume, with their own switch", () => {
+    for (const sound of ["kissEnd", "hugEnd"] as const) {
+      expect(soundPolicy(ev({ sound, by: "bob" }), settings()).volume).toBeCloseTo(0.3 * OTHERS_GAIN);
+      expect(soundPolicy(ev({ sound, by: "bob", myFocus: true }), settings()).play).toBe(false);
+      expect(soundPolicy(ev({ sound, by: "bob", visible: false }), settings()).play).toBe(false);
+      expect(soundPolicy(ev({ sound, by: "bob" }), { ...settings(), off: [sound] }).play).toBe(false);
+      expect(soundPolicy(ev({ sound: "kiss", by: "bob" }), { ...settings(), off: [sound] }).play).toBe(true);
+    }
+  });
 });
 
 const t = (phase: Timer["phase"], endsAt?: number, leftMs = 0): Timer => ({ phase, endsAt, leftMs, focusMin: 25, breakMin: 5 });
