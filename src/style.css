@@ -1156,11 +1156,44 @@ html.page-hidden .wx-cloud { animation: none; }
 .tour-demo { --k: 2; display: grid; justify-items: center; }
 @media (min-width: 600px) { .tour-demo { --k: 3; } }
 .demo-view { width: calc(128px * var(--k) + 4px); height: calc(56px * var(--k) + 4px); overflow: hidden; border: 2px solid var(--frame); }
-.demo-pond { position: relative; width: 128px; height: 56px; transform: scale(var(--k)); transform-origin: 0 0; letter-spacing: 0; background: linear-gradient(90deg, #6fae52 0 30px, #c9a86a 30px 34px, #4f97b8 34px); }
+.demo-scene { position: relative; width: 128px; height: 56px; transform: scale(var(--k)); transform-origin: 0 0; letter-spacing: 0; image-rendering: pixelated; overflow: hidden; }
+.demo-pond { background: linear-gradient(90deg, #6fae52 0 30px, #c9a86a 30px 34px, #4f97b8 34px); }
+.demo-lounge { background: radial-gradient(ellipse 44px 9px at 64px 50px, #7c4f7a 98%, transparent), linear-gradient(#3a2f52 0 26px, #2a2240 26px 28px, #6b4630 28px); }
+.demo-hop { background: #4b3f73; }
+.demo-felt { background: #3f9a58; box-shadow: inset 0 0 0 4px #8a5a34, inset 0 0 0 5px #1f6b3c; }
+.demo-grass { background: linear-gradient(#a8d8ea 0 12px, #6fae52 12px); }
+.demo-field { background: linear-gradient(#7fbb5e 0 6px, #6fae52 6px); }
+.demo-dusk { background: radial-gradient(ellipse 46px 22px at 64px 44px, #6f7a4a, #3f5a44); }
+.demo-night { background: linear-gradient(#1f2547, #3a3560 40px, #35503f 40px); }
+.demo-study { background: linear-gradient(#3a2f52 0 40px, #2a2240 40px 42px, #5c3c29 42px); }
+/* Letters' night is a shade over the same meadow. */
+i.demo-night { position: absolute; inset: 0; background: #141a40; }
+.demo-sun { position: absolute; left: 108px; width: 10px; height: 10px; border-radius: 50%; background: #ffd34d; }
+.demo-stack { transform-origin: 50% 100%; }
+.demo-row, .demo-roomba { position: absolute; left: 0; width: 128px; height: 16px; }
+.demo-roomba { height: 28px; }
+.demo-roomba svg { position: absolute; left: 52px; top: 9px; }
+.demo-ball { position: absolute; width: 6px; height: 6px; border-radius: 50%; background: var(--ball); box-shadow: 0 0 0 0.5px #16120f; }
+.demo-ball.stripe { background: linear-gradient(#f4f1e8 0 25%, var(--ball) 25% 75%, #f4f1e8 75%); }
+.demo-pocket { position: absolute; width: 9px; height: 9px; border-radius: 50%; translate: -50% -50%; background: #16120f; }
+.demo-aim { position: absolute; width: 20px; height: 1px; transform-origin: 0 50%; background: repeating-linear-gradient(90deg, transparent 0 1px, #fff 1px 2px); padding-left: 5px; background-clip: content-box; box-sizing: border-box; }
+.demo-power { height: 20px; border: 2px solid var(--frame); background: #5c4354; }
+.demo-power > i { display: block; height: 100%; background: #c8452f; }
+.demo-hold { min-height: var(--lh); text-align: center; }
+.demo-soil { position: absolute; width: 18px; height: 12px; border-radius: 2px; background: #7a4f33; box-shadow: inset 0 0 0 1px #5a3823; }
+.demo-drop { position: absolute; width: 1px; height: 3px; background: #4fa8e0; }
+.demo-puff { position: absolute; width: 3px; height: 3px; background: #f4f1e8b0; }
+.demo-star { position: absolute; width: 1px; height: 1px; background: #fff3c4; }
+.demo-tag { position: absolute; left: 0; right: 0; top: 1px; text-align: center; font-size: 5.34px; line-height: 7px; font-weight: normal; color: #fff; text-shadow: 0.4px 0.4px 0 #2e222f; }
+.demo-sprite.flip svg { transform: scaleX(-1); }
+.demo-find { position: absolute; line-height: 0; }
+.demo-find.unknown { filter: brightness(0); }
+.demo-find.fresh { filter: drop-shadow(0 0 2px #ffd34d); }
+.demo-scene [hidden] { display: none; }
 .demo-sprite { position: absolute; line-height: 0; }
 .demo-line { position: absolute; inset: 0; width: 128px; height: 56px; }
 .demo-bang { position: absolute; left: 19px; top: 2px; font-size: 16px; line-height: 14px; color: #ffd34d; text-shadow: 1px 0 #2e222f, -1px 0 #2e222f, 0 1px #2e222f, 0 -1px #2e222f; }
-.demo-sprite[hidden], .demo-bang[hidden], .demo-tap[hidden] { display: none; }
+.demo-tap[hidden] { display: none; }
 .demo-gauge { display: grid; gap: 4px; margin-top: 6px; }
 .demo-gauge.off { opacity: 0.35; }
 .demo-tap { position: absolute; left: 67%; top: 1px; translate: -50% 0; color: #fff; text-shadow: 1px 0 #1c2f45, -1px 0 #1c2f45, 0 1px #1c2f45, 0 -1px #1c2f45; }

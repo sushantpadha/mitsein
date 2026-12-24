@@ -2,6 +2,7 @@
 // Build them with real Room client calls, so they can't drift from the product. Adding one: add to `scenes`.
 import { addDays, dayOf, seasonOf, weatherOn, type Season, type Weather } from "../calendar";
 import { createClock, type Clock } from "../clock";
+import { activities } from "../content/activities";
 import { basics } from "../content/guide";
 import { PANTRY_CAP, PLOT_COUNT } from "../garden/growth";
 import { crops, type CropKind } from "../content/crops";
@@ -566,7 +567,8 @@ export const scenes: Scene[] = [
   { name: "tour-basics", title: "The basics, from the first step (with a friend)", people: ["alice", "bob"], tour: true, clicks: [HELP, TOUR(basics.title)] },
   { name: "tour-basics-alone", title: "The basics, from the first step (alone)", people: ["alice"], tour: true, clicks: [HELP, TOUR(basics.title)] },
   { name: "tour-menu", title: "The menu of activities after the basics", people: ["alice", "bob"], tour: true, clicks: [HELP, TOUR(basics.title), ...Array(5).fill(".tour .btn.primary")] },
-  { name: "tour-fishing", title: "The menu's Fishing demo", people: ["alice", "bob"], tour: true, clicks: [HELP, TOUR(basics.title), ...Array(5).fill(".tour .btn.primary"), '[data-activity="fishing"]'] },
+  // One scene for each demo in the menu.
+  ...activities.map((a): Scene => ({ name: `tour-${a.id}`, title: `The menu's ${a.name} demo`, people: ["alice", "bob"], tour: true, clicks: [HELP, TOUR(basics.title), ...Array(5).fill(".tour .btn.primary"), `[data-activity="${a.id}"]`] })),
   { name: "tour-breaks", title: "A feature's walkthrough: Breaks and minigames", people: ["alice", "bob"], tour: true, clicks: [HELP, TOUR("Breaks and minigames")], build: (s) => onBreak(s, "couch") },
   {
     name: "working",
