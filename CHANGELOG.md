@@ -4,6 +4,14 @@ All notable changes to Mitsein are recorded here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+## [v0.3.1] - TBD
+
+The story of the Room so far, in one place.
+
+### Added
+
+- **How Mitsein grew**, a page that tells the story in pictures, one release at a time. The link is at the bottom of the signed-out home page.
+
 ## [v0.3.0] - 2026-12-25
 
 Two new games in the Arcade, two new Rooms, and a proper welcome for the friends you invite.

@@ -1,7 +1,7 @@
 // Minimal service worker: caches the app shell so Mitsein opens offline
 // and can be installed. Pages go network-first, static files cache-first.
 // No push.
-const CACHE = "mitsein-shell-v4";
+const CACHE = "mitsein-shell-v5";
 const SHELL = ["./", "./index.html", "./manifest.webmanifest", "./icons/icon.svg", "./icons/icon-192.png", "./icons/icon-512.png", "./logo.svg"];
 
 // Also precaches the hashed scripts and styles the current index.html uses.
@@ -37,6 +37,8 @@ self.addEventListener("notificationclick", (e) => {
 self.addEventListener("fetch", (e) => {
   const req = e.request;
   if (req.method !== "GET" || new URL(req.url).origin !== location.origin) return;
+  // The changelog is a page of its own, and caching it here would replace the app's shell.
+  if (new URL(req.url).pathname.endsWith("/changelog.html")) return;
   // Music: never cached, always from the network.
   if (new URL(req.url).pathname.includes("/audio/")) return;
   if (req.mode === "navigate") {

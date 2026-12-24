@@ -32,6 +32,7 @@ export function homePage(start: () => void) {
       { class: "home-end" },
       h("button", { class: "btn primary home-cta", onclick: start }, "Sign in with Google"),
       h("p", { class: "muted" }, "Come on in. It's free, and you can install it on your phone too."),
+      h("a", { class: "home-story", href: "changelog.html" }, "See how Mitsein grew"),
     ),
   );
   return { el, stop: demo.stop };
