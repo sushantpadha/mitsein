@@ -9,7 +9,7 @@
 // and "Hold to power up, let go to shoot" on the slider.
 import { h } from "../dom";
 import type { SoundId } from "../sound-policy";
-import { teamName, type Available, type Standing, type Team } from "../team-match";
+import { teamName, type Available, type Team } from "../team-match";
 import { endButton, teamLobby, teamOver } from "../team-match-ui";
 import type { RoomView } from "../view-model";
 import { aimToward, ballsOf, dirOf, FRAME_EVERY, placeCue, POCKETS, roll, sweepPower, TUNING, type Aim, type Ball, type Group, type Rolled } from "./physics";
@@ -427,7 +427,7 @@ export function poolScreen(o: { me: string; actions: PoolActions }): PoolScreen 
     el.dataset.mode = mode;
     drawBoard();
     if (mode === "lobby") lobbyCard.update({ view: view!, teams: state.teams, rosters: pv.teams, mine: pv.mine, phase: pv.phase, available, watching: (m) => m.timer.phase === "break" && m.activity === "pool", nameOf });
-    if (mode === "over") overCard.update({ teams: pv.teams, standing: { rounds: [] } as unknown as Standing, winner: pv.winner, abandoned: pv.abandoned, nameOf });
+    if (mode === "over") overCard.update({ teams: pv.teams, winner: pv.winner, abandoned: pv.abandoned, nameOf });
     if (mode === "play") (fit(), paint(), canvas.setAttribute("aria-label", tableWords(pv.table)));
     drawStatus();
     const mineNow = myTurn();

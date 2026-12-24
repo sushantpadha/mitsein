@@ -31,7 +31,7 @@ import { createScene, fitScale, ROOM_H, ROOM_W } from "./room-scene";
 import { atArcade } from "./timers";
 import { createStrip } from "./status-strip";
 import { createHopLauncher } from "./hop/launcher";
-import { createShootoutLauncher } from "./shootout/launcher";
+import { createFlickLauncher } from "./flick/launcher";
 import { createPoolLauncher } from "./pool/launcher";
 import { roomView, type Bundle, type RoomView } from "./view-model";
 import { follower } from "./follow";
@@ -132,8 +132,8 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
   }
   // Desk Hop plays over the Room stage (declared below), and asks for it as its game screen opens.
   const hopLauncher = createHopLauncher({ roomId, me: me.uid, host: () => (cover(), stage), hear, onLeave: () => leaveGame() });
-  // The penalty shootout and Pool, from the Arcade's list, the same.
-  const shootout = createShootoutLauncher({ roomId, me: me.uid, host: () => (cover(), stage), hear, onBack: () => leaveGame() });
+  // Football (the flicking game) and Pool, from the Arcade's list, the same.
+  const flick = createFlickLauncher({ roomId, me: me.uid, host: () => (cover(), stage), hear, onBack: () => leaveGame() });
   const pool = createPoolLauncher({ roomId, me: me.uid, host: () => (cover(), stage), hear, onBack: () => leaveGame() });
   const ctx = {
     use: (id: GoId) => things.go(id),
@@ -209,7 +209,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     if (them.activity === "tower") openTower();
     else if (them.activity === "hop" && hopLauncher.liveSeed() !== null && !hopLauncher.isOpen()) hopLauncher.play();
     else if (them.activity === "pool") pool.open();
-    else if (them.activity === "shootout") shootout.open();
+    else if (them.activity === "flick") flick.open();
   }
 
   // Who my next Action goes to: the partner in a 2-person Room, else my pick.
@@ -330,16 +330,16 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
   /** Pops every minigame, each with its icon, with the high scores. */
   function popArcade() {
     if (!view) return;
-    type ArcadeGame = "tower" | "hop" | "pool" | "shootout";
+    type ArcadeGame = "tower" | "hop" | "pool" | "flick";
     const play = (game: ArcadeGame) => () => {
       popup.close();
       client
         .setBreakActivity(roomId, game)
-        .then(() => (game === "tower" ? openTower() : game === "pool" ? pool.open() : game === "shootout" ? shootout.open() : hopLauncher.play()))
+        .then(() => (game === "tower" ? openTower() : game === "pool" ? pool.open() : game === "flick" ? flick.open() : hopLauncher.play()))
         .catch((e) => console.warn("Activity not set:", e));
     };
     const hop = hopLauncher.label();
-    const games: [ArcadeGame, string][] = [["tower", "Tower"], ["hop", hop.join ? hop.text : "Desk Hop"], ["pool", pool.label()], ["shootout", shootout.label()]];
+    const games: [ArcadeGame, string][] = [["tower", "Tower"], ["hop", hop.join ? hop.text : "Desk Hop"], ["pool", pool.label()], ["flick", flick.label()]];
     const content = h(
       "div",
       { class: "popup-list" },
@@ -521,7 +521,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
   /** Pops the Drink choice out at the coffee machine; `pick` gets the choice, `same` is what the Mug holds now (a big button refills it). Closing it without a pick runs `cancel`. */
   function pickDrink(pick: (d: DrinkKind) => void, same: DrinkKind, cancel?: () => void) {
     // The Room screen has closed, or something is over it: no choice to offer.
-    if (closed || covered || !sheet.hidden || tower || hopLauncher.isOpen() || shootout.isOpen() || pool.isOpen()) return cancel?.();
+    if (closed || covered || !sheet.hidden || tower || hopLauncher.isOpen() || flick.isOpen() || pool.isOpen()) return cancel?.();
     // Opening closes any popup already there, which cancels its trip so it doesn't stay stuck at the machine.
     let popCancel = cancel;
     const choose = (d: DrinkKind) => () => ((popCancel = undefined), popup.close(), pick(d));
@@ -646,7 +646,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
   /** Celebrates what is found before my eyes, and keeps the rest for the card. */
   function newInCollection(v: RoomView, now: number) {
     const mine = v.members.find((m) => m.isMe);
-    const covered = !sheet.hidden || !!tower || hopLauncher.isOpen() || shootout.isOpen() || pool.isOpen();
+    const covered = !sheet.hidden || !!tower || hopLauncher.isOpen() || flick.isOpen() || pool.isOpen();
     const present = !covered && (!document.hidden || !!pip) && mine?.presence === "online";
     // One still on its way to the server may yet be refused.
     const news = v.newFinds.filter((f) => !client.findPending(roomId, f.kind));
@@ -789,7 +789,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     storage: { get: store.get, set: store.set },
     joinedAt: () => state?.room?.members?.[me.uid]?.joinedAt,
     now: client.now,
-    calm: () => !popups.busy() && sheet.hidden && !tower && !hopLauncher.isOpen() && !shootout.isOpen() && !pool.isOpen() && !stage.querySelector(".game-frame, .fishing-panel") && !screen.querySelector(":scope > .fishing-panel"),
+    calm: () => !popups.busy() && sheet.hidden && !tower && !hopLauncher.isOpen() && !flick.isOpen() && !pool.isOpen() && !stage.querySelector(".game-frame, .fishing-panel") && !screen.querySelector(":scope > .fishing-panel"),
     here: () => {
       const m = view?.members.find((x) => x.isMe);
       return view && m && { scene: scene.shown(), phase: m.timer.phase, activity: m.timer.phase === "break" ? m.activity : undefined, others: view.members.length - 1, merchant: view.merchant.here, festival: !!view.festival, found: Object.keys(view.found).length > 0 };
@@ -874,7 +874,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     scene.update(shown, sel, now);
     strip.update(view, sel, now);
     hopLauncher.update(view);
-    shootout.update(view);
+    flick.update(view);
     pool.update(view);
     if (following) followUp(view);
     for (const p of [...Object.values(panels), settings]) p.update(view);
@@ -910,8 +910,8 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     }
     // A Desk Hop run outlasts the Break it started in; it closes only when I pick another Activity.
     if (playing && playing !== "hop") hopLauncher.close();
-    // The shootout's and Pool's, while I'm playing that one.
-    if (playing !== "shootout") shootout.close();
+    // Football's and Pool's, while I'm playing that one.
+    if (playing !== "flick") flick.close();
     if (playing !== "pool") pool.close();
     // Kept while the "arcade" write is still landing; dropped only when my Break ends.
     // The list pops only while I'm at the Arcade still picking; another pick (mine or Follow's) drops the ask.
@@ -1069,7 +1069,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     pip?.close();
     stop();
     hopLauncher.dispose();
-    shootout.dispose();
+    flick.dispose();
     pool.dispose();
     closeTower();
     chat.dispose();

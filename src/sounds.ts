@@ -42,8 +42,6 @@ export const recipes: Record<SoundId, Recipe> = {
   kick: { tones: [{ f: [180, 60], at: 0, dur: 0.15, gain: 0.8 }], noise: [{ at: 0, dur: 0.05, f: [1200], gain: 0.4 }] },
   whistle: { tones: [{ f: [2700, 2500], at: 0, dur: 0.22, type: "square", gain: 0.12 }, { f: [2800, 2600], at: 0.3, dur: 0.3, type: "square", gain: 0.12 }], noise: [{ at: 0, dur: 0.5, f: [3500], gain: 0.08 }] },
   goal: { tones: [note(523, 0, 0.1, "triangle", 0.4), note(659, 0.09, 0.1, "triangle", 0.4), note(784, 0.18, 0.1, "triangle", 0.4), note(1047, 0.27, 0.35, "triangle", 0.45)], noise: [{ at: 0, dur: 0.6, f: [1800, 900], gain: 0.15 }] },
-  save: { tones: [{ f: [260, 120], at: 0, dur: 0.12, gain: 0.7 }, note(196, 0.14, 0.14, "triangle", 0.3)], noise: [{ at: 0, dur: 0.06, f: [900], gain: 0.4 }] },
-  miss: { tones: [{ f: [700, 220], at: 0, dur: 0.35, type: "triangle", gain: 0.35 }], noise: [{ at: 0, dur: 0.3, f: [2000, 800], gain: 0.2 }] },
   cheer: { tones: [note(523, 0, 0.12, "triangle", 0.35), note(659, 0.12, 0.12, "triangle", 0.35), note(784, 0.24, 0.12, "triangle", 0.35), note(1047, 0.36, 0.12, "triangle", 0.35), note(784, 0.48, 0.1, "triangle", 0.3), note(1047, 0.58, 0.45, "triangle", 0.4)], noise: [{ at: 0, dur: 1, f: [1500, 2200], gain: 0.12 }] },
   // Pool: a tap and a short click; a duller knock off the cushion; a hollow drop and a rattle for a pot.
   cue: { tones: [{ f: [900, 500], at: 0, dur: 0.05, type: "square", gain: 0.18 }], noise: [{ at: 0, dur: 0.04, f: [3000, 1500], gain: 0.5 }] },

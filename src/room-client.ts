@@ -24,7 +24,7 @@ import type { PantryItem, RawCrop } from "./garden/growth";
 import { collectionClient, trackingFinds } from "./collection-client";
 import { decorClient } from "./decor-client";
 import { poolClient } from "./pool/client";
-import { shootoutClient } from "./shootout/client";
+import { flickClient } from "./flick/client";
 
 export type Base = "cat" | "dog" | "octopus";
 export interface Character {
@@ -316,7 +316,7 @@ export function roomClient(auth: SignedIn, raw: Store, zone: () => string | unde
     findPending,
     ...collectionClient(store, uid),
     ...decorClient(store, uid),
-    ...shootoutClient(store, uid),
+    ...flickClient(store, uid),
     ...poolClient(store, uid),
 
     /** Creates the profile on first sign-in. */
@@ -437,7 +437,7 @@ export function roomClient(auth: SignedIn, raw: Store, zone: () => string | unde
           changes[`rooms/${roomId}`] = null;
           changes[`pairChats/${roomId}`] = null;
           changes[`hop/${roomId}`] = null;
-          changes[`shootout/${roomId}`] = null;
+          changes[`flick/${roomId}`] = null;
           changes[`pool/${roomId}`] = null;
           changes[`letters/${roomId}`] = null;
           changes[`joinKeys/${room.meta.joinKey}`] = null;

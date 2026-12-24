@@ -1,4 +1,4 @@
-/* What the team games share: the lobby, the scoreboard, the winner screen and the bar under the table. Each game's
+/* What the team games share: the lobby, the scoreboard's grid, the winner screen and the bar under the table. Each game's
    root has `tm-root`, which holds the team colours. Sizes are CSS px; a game's table is its own. */
 .tm-root { --red: #c4453c; --blue: #3c6fc4; --ink-dark: #1d1a2b; }
 .tm-root [hidden] { display: none !important; }
@@ -11,7 +11,6 @@
 .tm-side.team-blue { justify-content: flex-end; text-align: right; }
 .tm-side.up .tm-tag::before { content: "▶ "; }
 .tm-side.team-blue.up .tm-tag::before { content: "◀ "; }
-.tm-pips { letter-spacing: 1px; white-space: nowrap; }
 .tm-score { font-size: 1.4em; line-height: 1; }
 .tm-round { display: grid; text-align: center; }
 .tm-round small { font-size: 0.7em; }
@@ -33,11 +32,6 @@
 .tm-hint, .tm-watching { color: var(--ink-soft); }
 .tm-result p { margin: 2px 0; }
 .tm-winner { font-weight: bold; }
-.tm-rounds-list { margin: 0; padding-left: 20px; }
 .tm-sprite .character { position: absolute; inset: 0; }
 .tm-bar { display: grid; gap: 6px; padding: 8px; justify-items: center; }
 .tm-status { margin: 0; text-align: center; }
-.tm-controls { display: flex; gap: 8px; align-items: center; justify-content: center; width: 100%; }
-.tm-meter { position: relative; flex: 1; max-width: 320px; height: 18px; background: var(--offline); border: var(--px) solid var(--frame); overflow: hidden; }
-.tm-sweet { position: absolute; top: 0; bottom: 0; background: var(--break); }
-.tm-mark { position: absolute; top: -2px; bottom: -2px; left: 0; width: 3px; margin-left: -1px; background: var(--frame); }
