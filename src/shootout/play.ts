@@ -2,7 +2,7 @@
 import { isAvailable, matchStep, type Available, type Phase, type RawLobbyState, OFFLINE_GRACE_MS, pickTurn, rosters, standing, type Match, type MatchConfig, type Standing, type Team, type Turn } from "../team-match";
 
 export { isAvailable, OFFLINE_GRACE_MS, type Available, type Phase };
-import { TUNING, type Cell, type Outcome } from "./kick";
+import { TUNING, type Outcome } from "./kick";
 
 /** Three kicks a team a round, best of 3 rounds. */
 export const SHOOTOUT: MatchConfig = { perRound: 3, roundsToWin: 2 };
@@ -123,7 +123,3 @@ export function shootoutView(s: RawShootout | null, me: string): ShootoutView {
     winner: raw.abandoned ? null : st.winner,
   };
 }
-
-/** The cell a shot was aimed at, and where the keeper dived. */
-export const aimOf = (x: RawShot): Cell => ({ col: x.col, row: x.row });
-export const diveOf = (x: RawShot): Cell => ({ col: x.dcol, row: x.drow });

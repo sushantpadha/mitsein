@@ -97,8 +97,6 @@ export interface TourOptions {
   closed(): boolean;
 }
 
-export type TourHost = ReturnType<typeof createTour>;
-
 /**
  * The tour of one visit to the Room screen. Call `see()` on every refresh. At most one thing starts by itself per visit; a
  * start from "?" (`start`) is always allowed. Dev servers stay quiet unless `?tour` or a sandbox scene asks (see `tourDev`).
