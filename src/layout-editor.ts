@@ -1,5 +1,5 @@
 // Dev-only Layout Editor (`?edit` on the dev server): drag whatever is in the registry (see
-// layout-registry.ts), tune numbers, see and drag the invisible walls, pin art notes, then "Copy for Claude".
+// layout-registry.ts), tune numbers, see and drag the invisible walls, pin art notes, then "Copy for Agent".
 // Lazy-imported behind `import.meta.env.DEV`, so production builds drop it. State lives in localStorage
 // only; nothing goes to Firebase or files.
 import { deskProps, icons, partyArt, plateArt } from "./assets";
@@ -429,7 +429,7 @@ export function attachEditor(scene: HTMLElement, extra?: HTMLElement, showScene?
       // Collapses the panel on a phone, out of the painter's and the Room's way.
       h("button", { type: "button", "aria-pressed": String(painter.on), onclick: () => (painter.toggle(), (noting = false), narrow && painter.on && (open = false), render()) }, painter.on ? "Paint: on (click a sprite)" : "Paint: off"),
       h("pre", { style: { margin: "4px 0", whiteSpace: "pre-wrap" } }, saved.notes.map((n) => `✎ ${n.name}: ${n.text}`).join("\n")),
-      h("button", { type: "button", onclick: copy }, "Copy for Claude"),
+      h("button", { type: "button", onclick: copy }, "Copy for Agent"),
       " ",
       h("button", { type: "button", onclick: () => (localStorage.removeItem(KEY), location.reload()) }, "Reset"),
       ...[...titles].flatMap((t) => {

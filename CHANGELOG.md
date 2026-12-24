@@ -6,6 +6,8 @@ All notable changes to Mitsein are recorded here. The format follows [Keep a Cha
 
 ### Changed
 
+- The Layout Editor button is now named "Copy for Agent".
+
 - **Farm:** Pet shows a paw stroking the animal's head. Play throws a ball that the animal fetches and brings back, the same on every screen. Pet and Play wait until it is back.
 
 ## [v0.2.0] - 2026-12-24

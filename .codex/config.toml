@@ -1,0 +1,7 @@
+[mcp_servers.pw-desktop]
+command = "npx"
+args = ["@playwright/mcp@latest", "--browser", "chrome", "--viewport-size", "1440x900", "--isolated"]
+
+[mcp_servers.pw-mobile]
+command = "npx"
+args = ["@playwright/mcp@latest", "--browser", "chrome", "--device", "Pixel 7", "--isolated"]

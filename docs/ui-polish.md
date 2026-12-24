@@ -20,6 +20,8 @@ While `dev:emu` is up, run tests with `npx vitest run`. `npm test` starts its ow
 
 ## Check a change
 
+Claude Code reads `.mcp.json`. Codex reads `.codex/config.toml` after you trust the project. Start a new session after approving the project settings. Both files define `pw-desktop` at 1440 by 900 and `pw-mobile` as a Pixel 7. Keep the browser settings in sync.
+
 The human's own play, followed by a new prompt, is the main feedback loop. Layout and art questions go through the Layout Editor below, not agent screenshots. Agents keep to the checks in `CLAUDE.md`: type check, tests, and one page load per UI change that reads the console.
 
 When a change touches what other Members see, open the same Room as two people, for example `?as=alice` on desktop and `?as=bob` on mobile, and confirm each side sees the other's changes.
@@ -94,7 +96,7 @@ The World section holds the date, season, weather and Lighting on your own scree
 
 ### Hand it to an agent
 
-"Copy for Claude" copies one plain-text block to the clipboard. It lists every changed value written as the code it replaces (for example `mug: [31, 11],` or `let SIT_IN = 15;`), grouped by file, then every repainted sprite as the `pix()` call that replaces it, then every note with its item and position. Paste the block into chat and the agent applies it.
+"Copy for Agent" copies one plain-text block to the clipboard. It lists every changed value written as the code it replaces (for example `mug: [31, 11],` or `let SIT_IN = 15;`), grouped by file, then every repainted sprite as the `pix()` call that replaces it, then every note with its item and position. Paste the block into chat and the agent applies it.
 
 Edits and notes live in this browser's `localStorage` only and survive a reload. Nothing is written to Firebase or to files. "Reset" drops them. Once the agent has applied your changes, press Reset so the editor reads the new values from code.
 

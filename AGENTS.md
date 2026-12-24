@@ -34,7 +34,7 @@ For a code change, run these and nothing more unless asked:
 ## Docs
 
 - `docs/agents/codebase.md`: code layout, testing conventions and traps. Read before changing code.
-- `docs/ui-polish.md`: the dev Layout Editor (`?edit`). Read when the human pastes a "Copy for Claude" block, and apply it to `src/desk-layout.ts`.
+- Read `docs/ui-polish.md` to set up browser checks or apply a Layout Editor "Copy for Agent" block to `src/desk-layout.ts`.
 - `docs/agents/domain.md`: how to use `GLOSSARY.md` and `docs/adr/`.
 - `docs/release.md`: read before deploying, since every deploy ships under a new release tag. Add each user-visible change to `[Unreleased]` in `CHANGELOG.md`.
 - `docs/agents/issue-tracker.md` and `docs/agents/triage-labels.md`: GitHub issues (`sushantpadha/mitsein`) via `gh`.
