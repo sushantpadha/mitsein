@@ -3,6 +3,7 @@ import { dayOf, daysBetween } from "../calendar";
 import { client } from "../client";
 import { produce, stages } from "../content/crop-art";
 import { crops, cropOf, seedsIn } from "../content/crops";
+import { goodOf } from "../content/goods";
 import { itemOf } from "../content/items";
 import { isDish } from "../content/recipes";
 import { h, svg } from "../dom";
@@ -39,7 +40,7 @@ export interface BubbleKit extends GardenUiOptions {
 }
 export type GardenUi = ReturnType<typeof gardenUi>;
 
-const pic = (markup: string) => h("span", { class: "item-art", "aria-hidden": "true" }, svg(markup));
+export const pic = (markup: string) => h("span", { class: "item-art", "aria-hidden": "true" }, svg(markup));
 
 /** "today", "yesterday", "3 Mar". */
 function when(at: number, view: RoomView) {
@@ -63,7 +64,7 @@ export function itemList(
     const mine = items.filter((x) => `${x.kind} ${x.size === undefined}` === key);
     list.append(h("h3", {}, `${name} ×${mine.length}`));
     const rows = h("ul", {});
-    const row = (item: PantryItem, count = 1) => [pic(art), h("span", {}, h("b", {}, count > 1 ? `${name} ×${count},` : name), item.size === undefined ? ` ${isDish(item.kind) ? "cooked" : "grown"} by ${o.name(item.by)}, ${when(item.at, o.view)}` : `, ${item.size} cm, caught by ${o.name(item.by)}, ${when(item.at, o.view)}`)];
+    const row = (item: PantryItem, count = 1) => [pic(art), h("span", {}, h("b", {}, count > 1 ? `${name} ×${count},` : name), item.size === undefined ? ` ${isDish(item.kind) ? "cooked" : goodOf(item.kind) ? "collected" : "grown"} by ${o.name(item.by)}, ${when(item.at, o.view)}` : `, ${item.size} cm, caught by ${o.name(item.by)}, ${when(item.at, o.view)}`)];
     const pick = o.pick;
     if (!pick) {
       // Alike items, one grower's on one day, share a row.

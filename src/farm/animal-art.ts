@@ -118,7 +118,9 @@ const kinds: Record<Species, { young: string[]; grown: string[]; full: string[] 
 /** Chicks are yellow whatever they grow into. */
 const down: Coat = { w: "#f7d560", W: "#e0b23c", y: "#e8893a" };
 
+/** "full" is with its wool grown back; any other grown one looks the same ready or not. */
 export type Look = "young" | "grown" | "full";
+export const lookOf = (a: { young: boolean; ready: boolean }): Look => (a.young ? "young" : a.ready ? "full" : "grown");
 export function animalArt(id: AnimalId, species: Species, look: Look) {
   return pix(kinds[species][look], { ...O, ...coats[id], ...(species === "hen" && look === "young" && down) });
 }

@@ -9,6 +9,7 @@ import { decorPlaces, fitting } from "../decor";
 import { gives, merchantOn } from "../merchant";
 import { weekFor } from "../festivals";
 import type { GiftOf } from "../garden/festival-client";
+import type { AnimalId } from "../content/animals";
 import { FARM_GATE_PORCH, STANDS } from "../farm/layout";
 import { GARDEN_DOOR_SPOT, MAILBOX_SPOT, MERCHANT_SPOT, plotSpot, PLOTS } from "../garden/layout";
 import { memoryServer } from "../memory-store";
@@ -240,6 +241,15 @@ function farm(name: string, title: string, o: { season?: Season; weather?: Weath
       await bob.client.walkTo(roomId, { scene: "farm", x: 112, y: 112 });
     },
   };
+}
+
+/** Walks up to an animal, opens its bubble and presses `act` there. */
+const animalOpen = (id: AnimalId, act?: string) => [`[data-thing="animal-${id}"]`, ".popup-bubble", ...(act ? [`.popup [data-act="${act}"]`] : [])];
+
+/** One each of what the animals eat in the Pantry, and what they don't. */
+async function snacks({ roomId, clock, people: { alice, bob } }: Stage) {
+  for (const kind of ["carrot", "corn", "pumpkin", "sunflower", "leek", "tulip"])
+    await alice.store.set(`rooms/${roomId}/pantry/${alice.client.newItemId(roomId)}`, { kind, by: bob.uid, at: clock.now() });
 }
 
 /** A carrot grown by `bob` into the Pantry. */
@@ -660,7 +670,12 @@ export const scenes: Scene[] = [
   farm("farm-spring", "The Farm on a spring day"),
   farm("farm-summer", "The Farm, a cloudy summer day", { season: "summer", weather: "cloudy" }),
   farm("farm-autumn", "The Farm in autumn rain", { season: "autumn", weather: "rain" }),
-  farm("farm-animal", "An animal that came over, and its bubble (attached bubble)", { at: STANDS["cow-1"].spot, clicks: ['[data-thing="animal-cow-1"]', ".popup-bubble", '[data-act="pet"]'] }),
+  farm("farm-young", "A chick, still growing, with nothing in the Pantry for it (attached bubble)", { at: STANDS["hen-1"].spot, clicks: animalOpen("hen-1", "pet") }),
+  farm("farm-animal", "A calf that came over, and what it can be fed (attached bubble)", { at: STANDS["cow-1"].spot, build: snacks, clicks: animalOpen("cow-1", "pet") }),
+  farm("farm-ready", "Every animal grown and with something to give (attached bubble)", { at: STANDS["cow-1"].spot, build: (s) => logFocus(s, 400), clicks: animalOpen("cow-1") }),
+  farm("farm-collected", "A sheep just trimmed, the others still ready (attached bubble)", { at: STANDS["sheep-1"].spot, build: (s) => logFocus(s, 400), clicks: animalOpen("sheep-1", "collect") }),
+  farm("farm-fed", "A cow just fed its favourite (attached bubble)", { at: STANDS["cow-1"].spot, build: (s) => logFocus(s, 200).then(() => s.people.bob.client.collect(s.roomId, "cow-1", 0)).then(() => snacks(s)), clicks: animalOpen("cow-1", "feed-carrot") }),
+  farm("farm-full", "An egg waiting on a full Pantry (attached bubble)", { at: STANDS["hen-1"].spot, build: fullPantry, clicks: animalOpen("hen-1") }),
   farm("farm-winter", "The Farm under snow", { season: "winter", weather: "snow" }),
   market("merchant-visiting", "The Merchant in the Garden", async () => {}),
   market("merchant-offers", "The Merchant's offers, with a stocked Pantry (detached modal)", stocked, ['[data-thing="merchant"]', ".popup-modal"]),

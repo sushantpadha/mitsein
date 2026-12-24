@@ -874,6 +874,10 @@ button.bubble { cursor: pointer; box-shadow: 0 0 0 1px var(--accent); }
 .animal.left .pose svg { scale: -1 1; }
 .animal-fx { position: absolute; left: 50%; top: 0; pointer-events: none; }
 .animal-fx i { position: absolute; left: -3px; bottom: 1px; }
+.fx-give { animation: rise 1.4s ease-out forwards; }
+.fx-give svg { position: absolute; left: -5px; bottom: 0; }
+.animal-gift { position: absolute; line-height: 0; cursor: pointer; }
+.animal-gift[hidden] { display: none; }
 .fx-pet i { opacity: 0; animation: animal-heart 1.3s ease-out; }
 .fx-pet i:nth-child(1) { left: -10px; }
 .fx-pet i:nth-child(3) { left: 4px; }
@@ -887,7 +891,7 @@ button.bubble { cursor: pointer; box-shadow: 0 0 0 1px var(--accent); }
   .animal.playing .pose { animation: animal-hop 0.45s ease-out 4; }
   .fx-play i { animation: animal-ball 0.45s ease-out 4 alternate; }
 }
-@media (prefers-reduced-motion: reduce) { .fx-pet i { animation: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .fx-give { animation: none; } .fx-pet i { animation: none; opacity: 1; } }
 @keyframes amble { 50% { rotate: 2deg; } }
 @keyframes animal-hop { 40% { translate: 0 -5px; } }
 @keyframes animal-ball { 100% { translate: 0 -11px; } }
@@ -898,6 +902,7 @@ button.bubble { cursor: pointer; box-shadow: 0 0 0 1px var(--accent); }
 .item-art { flex: none; display: inline-flex; justify-content: center; align-items: center; width: 28px; height: 36px; line-height: 0; }
 .item-art svg { width: 100%; height: 100%; image-rendering: pixelated; }
 .plot-bubble { width: min(30ch, 100%); }
+.animal-bubble { width: 30ch; max-width: 100%; }
 .plot-bubble p { margin: 2px 0; }
 .plot-head, .plot-bubble .seed { display: flex; align-items: center; gap: 8px; text-align: left; }
 .plot-bubble .row { display: flex; flex-wrap: wrap; gap: 4px; }

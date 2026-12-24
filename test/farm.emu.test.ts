@@ -1,6 +1,6 @@
-import { ref, serverTimestamp, set } from "firebase/database";
+import { ref, remove, serverTimestamp, set, update } from "firebase/database";
 import { describe, expect, it } from "vitest";
-import { roomWith, signInAs } from "./people";
+import { roomWith, signInAs, type Person } from "./people";
 
 const denied = /permission/i;
 
@@ -20,5 +20,108 @@ describe("The Farm's rules", () => {
     // It leaves with them.
     await alice.client.leaveRoom(roomId);
     await bob.see(roomId, (v) => !v.farmPlay[alice.uid]);
+  });
+
+  const id = (c: string) => c.repeat(20);
+  async function farm() {
+    const { roomId, people } = await roomWith("alice", "bob");
+    const [alice, bob] = people;
+    return { roomId, alice, bob, mallory: await signInAs("mallory"), room: ref(alice.db, `rooms/${roomId}`) };
+  }
+  /** `who` logs `minutes` of Focus by writing the total, which the rules let a Member raise by 180 at most. */
+  const grow = async (who: Person, roomId: string, minutes: number) => {
+    const from = (await who.store.get(`rooms/${roomId}/focusTotal`)) ?? 0;
+    for (let t = from; t < from + minutes; ) await set(ref(who.db, `rooms/${roomId}/focusTotal`), (t = Math.min(from + minutes, t + 180)));
+  };
+  /** A carrot from a Plot into the Pantry, under its own id. */
+  async function carrot(who: Person, roomId: string, i = 0) {
+    await who.client.plant(roomId, i, "carrot");
+    const crop = (await who.store.get(`rooms/${roomId}/plots/${i}`)).id;
+    await grow(who, roomId, 100);
+    expect(await who.client.harvest(roomId, i, crop)).toBe("harvested");
+    return crop as string;
+  }
+
+  it("a round trip: feed, collect, and the first find, seen by the other Member", async () => {
+    const { roomId, alice, bob } = await farm();
+    const item = await carrot(alice, roomId);
+    expect(await bob.client.feed(roomId, "cow-1", item)).toBe("fed");
+    await alice.see(roomId, (v) => v.animals.some((a) => a.id === "cow-1" && a.fedBy === bob.uid && a.left === 60) && !v.pantry.length);
+    const again = await carrot(alice, roomId);
+    expect(await alice.client.feed(roomId, "cow-1", again)).toBe("done");
+    expect(await alice.client.collect(roomId, "cow-1", 0)).toBe("collected");
+    await bob.see(roomId, (v) => v.pantry.some((x) => x.kind === "milk" && x.by === alice.uid) && v.found.milk?.by === alice.uid && v.animals.some((a) => a.id === "cow-1" && a.n === 1 && a.left === 200 && a.fed));
+    expect(await bob.client.feed(roomId, "cow-1", again)).toBe("done");
+    expect(await bob.client.collect(roomId, "cow-1", 0)).toBe("gone");
+  });
+
+  it("two who collect or feed at once: one lands, the other is told", async () => {
+    const { roomId, alice, bob } = await farm();
+    const [a, b] = [await carrot(alice, roomId, 0), await carrot(alice, roomId, 1)];
+    expect((await Promise.all([alice.client.collect(roomId, "hen-1", 0), bob.client.collect(roomId, "hen-1", 0)])).sort()).toEqual(["collected", "gone"]);
+    expect((await Promise.all([alice.client.feed(roomId, "sheep-1", a), bob.client.feed(roomId, "sheep-1", b)])).sort()).toEqual(["done", "fed"]);
+    const v = await alice.see(roomId, (v) => v.pantry.length === 2);
+    const left = v.pantry.find((x) => x.kind === "carrot")!.id;
+    expect((await Promise.all([alice.client.feed(roomId, "sheep-2", left), bob.client.feed(roomId, "hen-1", left)])).sort()).toEqual(["fed", "gone"]);
+  });
+
+  it("collect only one more, from the Room's total, together with its item", async () => {
+    const { roomId, alice, bob, mallory, room } = await farm();
+    await grow(alice, roomId, 100);
+    const item = (over: object = {}) => ({ kind: "egg", by: alice.uid, at: serverTimestamp(), from: "hen-1", ...over });
+    const hen = (over: object = {}) => ({ n: 1, focus: 100, last: id("a"), ...over });
+    const at = `pantry/${id("a")}`;
+    for (const [why, changes] of Object.entries({
+      "no item": { "farm/hen-1": hen() },
+      "no animal": { [at]: item() },
+      "two at once": { "farm/hen-1": hen({ n: 2 }), [at]: item() },
+      "none at all": { "farm/hen-1": hen({ n: 0 }), [at]: item() },
+      "an older total": { "farm/hen-1": hen({ focus: 0 }), [at]: item() },
+      "a boost kept": { "farm/hen-1": hen({ boost: 20 }), [at]: item() },
+      "a feeding made up": { "farm/hen-1": hen({ fedOn: "2026-05-04", fedBy: alice.uid }), [at]: item() },
+      "another item": { "farm/hen-1": hen({ last: id("b") }), [at]: item() },
+      "another animal's": { "farm/hen-1": hen(), [at]: item({ from: "hen-2" }) },
+      "wool from a hen": { "farm/hen-1": hen(), [at]: item({ kind: "wool" }) },
+      "as someone else": { "farm/hen-1": hen(), [at]: item({ by: bob.uid }) },
+      "with a size": { "farm/hen-1": hen(), [at]: item({ size: 3 }) },
+      "more in the record": { "farm/hen-1": hen({ gold: 1 }), [at]: item() },
+      "an unknown animal": { "farm/dragon-1": hen(), [at]: item({ from: "dragon-1" }) },
+    }))
+      await expect(update(room, changes), why).rejects.toThrow(denied);
+    await expect(update(ref(mallory.db, `rooms/${roomId}`), { "farm/hen-1": hen(), [at]: item({ by: mallory.uid }) })).rejects.toThrow(denied);
+    await update(room, { "farm/hen-1": hen(), [at]: item() });
+    // The item used up, the record can't make it again; nor be wiped or set back.
+    await remove(ref(alice.db, `rooms/${roomId}/${at}`));
+    await expect(set(ref(alice.db, `rooms/${roomId}/${at}`), item())).rejects.toThrow(denied);
+    await expect(update(room, { "farm/hen-1": hen(), [at]: item() })).rejects.toThrow(denied);
+    await expect(remove(ref(alice.db, `rooms/${roomId}/farm/hen-1`))).rejects.toThrow(denied);
+    await expect(set(ref(alice.db, `rooms/${roomId}/farm/hen-1/focus`), 0)).rejects.toThrow(denied);
+    await update(room, { "farm/hen-1": hen({ n: 2, last: id("c") }), [`pantry/${id("c")}`]: item() });
+  });
+
+  it("feed by using up a Pantry item, no more than 40, once for a day string", async () => {
+    const { roomId, alice, bob, room } = await farm();
+    const food = await carrot(alice, roomId), next = await carrot(alice, roomId, 1);
+    const cow = (over: object = {}) => ({ n: 0, focus: 0, boost: 40, fedOn: "2026-05-04", fedBy: alice.uid, fedWith: food, ...over });
+    const eaten = { [`pantry/${food}`]: null };
+    for (const [why, changes] of Object.entries({
+      "nothing eaten": { "farm/cow-1": cow() },
+      "something that isn't there": { "farm/cow-1": cow({ fedWith: id("z") }) },
+      "no item named": { "farm/cow-1": cow({ fedWith: null }), ...eaten },
+      "too much": { "farm/cow-1": cow({ boost: 41 }), ...eaten },
+      "nothing gained": { "farm/cow-1": cow({ boost: 0 }), ...eaten },
+      "no day": { "farm/cow-1": cow({ fedOn: null }), ...eaten },
+      "not a day": { "farm/cow-1": cow({ fedOn: "today" }), ...eaten },
+      "as someone else": { "farm/cow-1": cow({ fedBy: bob.uid }), ...eaten },
+      "a collecting too": { "farm/cow-1": cow({ n: 1 }), ...eaten },
+      "a total set back": { "farm/cow-1": cow({ focus: -50 }), ...eaten },
+      "an item it never gave": { "farm/cow-1": cow({ last: id("q") }), ...eaten },
+    }))
+      await expect(update(room, changes), why).rejects.toThrow(denied);
+    await update(room, { "farm/cow-1": cow(), ...eaten });
+    const more = { "farm/cow-1": cow({ boost: 60, fedWith: next }), [`pantry/${next}`]: null };
+    await expect(update(room, more)).rejects.toThrow(denied);
+    await expect(update(room, { ...more, "farm/cow-1": cow({ boost: 60, fedWith: next, fedOn: "2026-05-03" }) })).rejects.toThrow(denied);
+    await update(room, { ...more, "farm/cow-1": cow({ boost: 60, fedWith: next, fedOn: "2026-05-05" }) });
   });
 });

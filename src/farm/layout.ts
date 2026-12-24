@@ -37,6 +37,15 @@ export const STANDS: Record<AnimalId, { home: Pt; roam: [number, number]; spot: 
   "sheep-2": { home: { x: 94, y: 112 }, roam: [8, 5], spot: { x: 103, y: 97 } },
 };
 
+/** Where a hen leaves her egg, in a nest by the coop, and a cow's pail stands (feet). A sheep's wool is on the sheep. */
+export const GIFTS: Partial<Record<AnimalId, Pt>> = {
+  "hen-1": { x: 130, y: 66 },
+  "hen-2": { x: 146, y: 67 },
+  "hen-3": { x: 162, y: 66 },
+  "cow-1": { x: 10, y: 86 },
+  "cow-2": { x: 14, y: 121 },
+};
+
 const foot = (p: Pt, w: number, h: number): Box => ({ x0: p.x - w / 2, y0: p.y - h, x1: p.x + w / 2, y1: p.y });
 
 /** The Farm's solid map: its buildings, and the front fence but for the Gate. No animal is solid. */
@@ -74,9 +83,10 @@ if (import.meta.env.DEV) {
   prop("HAY", HAY, "hay");
   prop("TROUGH", TROUGH, "trough");
   for (const { id, name } of animals) {
-    const s = STANDS[id];
+    const s = STANDS[id], gift = GIFTS[id];
     const line = () => `  "${id}": { home: { x: ${s.home.x}, y: ${s.home.y} }, roam: [${s.roam}], spot: { x: ${s.spot.x}, y: ${s.spot.y} } },`;
     registerPoint(`${name}'s home`, s.home, { anchor: "feet", file, scene: "farm", group: "STANDS", code: line });
+    if (gift) registerPoint(`${name}'s gift`, gift, { anchor: "feet", file, scene: "farm", group: "GIFTS", code: () => `  "${id}": { x: ${gift.x}, y: ${gift.y} },` });
     registerPoint(`${name}'s spot`, s.spot, { anchor: "topleft", layer: "spots", size: [16, 16], file, scene: "farm", group: "STANDS", code: line });
   }
 }

@@ -9,10 +9,12 @@ import { box, LINE, looks, named, sprite, stand, weather } from "../garden/scene
 import { register, type Pt } from "../layout-registry";
 import type { AnimalView, RoomView } from "../view-model";
 import { animals, fullName, species, type AnimalId } from "../content/animals";
-import { animalArt, ball, heart } from "./animal-art";
+import { goods } from "../content/goods";
+import { itemOf } from "../content/items";
+import { animalArt, ball, heart, lookOf, nest, pail } from "./animal-art";
 import type { FarmPlay } from "./client";
 import { haystack, trough, weathercock } from "./farm-art";
-import { BARN, COOP, FARM_GATE, HAY, TROUGH } from "./layout";
+import { BARN, COOP, FARM_GATE, GIFTS, HAY, TROUGH } from "./layout";
 
 export interface FarmHandlers {
   /** An animal was pressed. */
@@ -118,16 +120,24 @@ const TROT = 20;
 /** My own press shows here twice, on this client's clock and then the server's; closer than this it is one. */
 const SAME_PLAY = 600;
 
-/** One animal: a button that ambles with the clock, and what happens round it. */
+/** One animal: a button that ambles with the clock, the egg or pail that waits by it, and what happens round it. */
 function creature(id: AnimalId, use: () => void) {
   const row = animals.find((a) => a.id === id)!, [w, tall] = species[row.species].size;
   const pose = h("span", { class: "pose" });
   const el = h("button", { type: "button", class: "animal", "data-name": row.name, "data-thing": `animal-${id}`, "aria-label": fullName(row), style: { width: `${w}px`, height: `${tall}px` }, onclick: use }, pose);
+  // A press on it means the animal, which has the name and the keyboard.
+  const gift = h("span", { class: "animal-gift tappable", "aria-hidden": "true", hidden: true, onclick: use });
+  const { gives } = species[row.species];
+  gift.append(svg(row.species === "hen" ? nest : pail));
   let drawn = "", key = "";
   return {
-    el,
+    els: [gift, el],
     update(a: AnimalView) {
-      if (!drawn) pose.replaceChildren(svg(animalArt(id, a.species, (drawn = "grown"))));
+      const look = lookOf(a), at = GIFTS[id];
+      if (look !== drawn) pose.replaceChildren(svg(animalArt(id, a.species, (drawn = look))));
+      gift.hidden = !a.ready || !at;
+      if (at) Object.assign(gift.style, { left: `${at.x - 5}px`, top: `${at.y - 8}px`, zIndex: String(floorZ(at.y)) });
+      el.setAttribute("aria-label", `${fullName(row)}${a.ready ? `, has ${goods[gives].some}` : a.young ? `, a ${species[row.species].young}` : ""}`);
       const next = JSON.stringify([a.at, a.face, a.moving]);
       // With reduced motion it only ever turns up where it stops.
       if (next === key || (key && a.moving && matchMedia("(prefers-reduced-motion: reduce)").matches)) return;
@@ -137,13 +147,13 @@ function creature(id: AnimalId, use: () => void) {
       el.classList.toggle("left", a.face === "left");
       el.classList.toggle("ambling", a.moving);
     },
-    /** Hearts for a pet, a ball to bounce after for a play. */
-    enjoy(kind: FarmPlay["kind"]) {
-      const cls = kind === "pet" ? "petted" : "playing";
+    /** Hearts for a pet or a snack, a ball to bounce after for a play, and what it gave rising up. */
+    enjoy(kind: FarmPlay["kind"] | "give") {
+      const cls = kind === "play" ? "playing" : "petted";
       el.classList.remove("petted", "playing");
       void el.offsetWidth;
       el.classList.add(cls);
-      const fx = h("span", { class: `animal-fx fx-${kind}`, "aria-hidden": "true" }, ...(kind === "pet" ? [0, 1, 2].map((i) => h("i", { style: { animationDelay: `${i * 0.2}s` } }, svg(heart))) : [h("i", {}, svg(ball))]));
+      const fx = h("span", { class: `animal-fx fx-${kind}`, "aria-hidden": "true" }, ...(kind === "give" ? [svg(itemOf(gives).art)] : kind === "pet" ? [0, 1, 2].map((i) => h("i", { style: { animationDelay: `${i * 0.2}s` } }, svg(heart))) : [h("i", {}, svg(ball))]));
       el.append(fx);
       setTimeout(() => (fx.remove(), el.querySelector(".animal-fx") || el.classList.remove(cls)), 1900);
     },
@@ -159,10 +169,11 @@ export function farmScene(on: FarmHandlers): Farm {
   };
   const ground = layer(), things = layer(), sky = layer();
   const herd = animals.map((a) => creature(a.id, () => on.use(`animal-${a.id}`)));
-  things.append(...herd.map((c) => c.el));
+  things.append(...herd.flatMap((c) => c.els));
   /** When each Member's last play was, as shown; those of the first view are history. */
+  /** The last view, to see from the next what someone fed or collected. */
+  let last: RoomView | undefined;
   const played: Record<string, number> = {};
-  let seen = false;
   sky.append(...weather());
   let season: Season | undefined;
   return {
@@ -177,10 +188,16 @@ export function farmScene(on: FarmHandlers): Farm {
         const i = animals.findIndex((a) => a.id === p.animal);
         // An animal from a newer build has nothing to show here.
         if (i < 0 || p.at - (played[uid] ?? 0) < SAME_PLAY) continue;
-        if (seen) on.chore(uid, "farm", view.animals[i].at.x, () => herd[i].enjoy(p.kind));
+        if (last) on.chore(uid, "farm", view.animals[i].at.x, () => herd[i].enjoy(p.kind));
         played[uid] = p.at;
       }
-      seen = true;
+      view.animals.forEach((a, i) => {
+        const was = last?.roomId === view.roomId ? last.animals[i] : undefined;
+        if (!was) return;
+        if (a.n > was.n) on.chore(view.pantry.find((x) => x.id === a.last)?.by, "farm", a.at.x, () => herd[i].enjoy("give"));
+        else if (a.fedOn !== was.fedOn) on.chore(a.fedBy, "farm", a.at.x, () => herd[i].enjoy("pet"));
+      });
+      last = view;
     },
   };
 }

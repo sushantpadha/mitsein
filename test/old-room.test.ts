@@ -87,6 +87,17 @@ describe("a Room from before the Garden", () => {
     expect(v.pantry.map((x) => x.kind)).toEqual(["carrot"]);
     expect(v.found.carrot.by).toBe(alice.uid);
 
+    // The Farm. Its animals grew up on the Focus the Room already had, and have something waiting.
+    await alice.client.walkTo(roomId, { scene: "farm", x: 60, y: 112 });
+    v = await see(bob);
+    expect(of(v, alice).where).toMatchObject({ scene: "farm", placed: true });
+    expect(v.animals.map((a) => [a.young, a.ready, a.n])).toEqual(Array(7).fill([false, true, 0]));
+    expect(await alice.client.collect(roomId, "hen-1", 0)).toBe("collected");
+    v = await see(bob);
+    expect(v.pantry[0]).toMatchObject({ kind: "egg", by: alice.uid });
+    expect(v.animals[0]).toMatchObject({ young: false, ready: false, n: 1, left: 100 });
+    await alice.store.set(`${raw}/pantry/${v.pantry[0].id}`, null);
+
     // Fishing and cooking, on a Break.
     await alice.client.startBreak(roomId, "fish");
     const fish: string[] = [];

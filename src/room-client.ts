@@ -16,6 +16,7 @@ import type { Envelope } from "./letters";
 import { lettersClient, watchLetters } from "./letters-client";
 import { fishingClient, type Found, type RawFishing } from "./garden/fishing-client";
 import { farmClient, type FarmPlay } from "./farm/client";
+import type { RawAnimal } from "./farm/growth";
 import { cookingClient, type RawCooking } from "./garden/cooking-client";
 import { servingClient, type RawDish } from "./garden/serving-client";
 import type { PantryItem, RawCrop } from "./garden/growth";
@@ -101,6 +102,8 @@ export interface RawRoom {
   /** What each angler shows at the Pond. */
   fishing?: Record<string, RawFishing>;
   cooking?: Record<string, RawCooking>;
+  /** The Farm's animals, by id; absent until first fed or collected from. */
+  farm?: Record<string, RawAnimal>;
   /** The animal each Member last petted or played with. */
   farmPlay?: Record<string, FarmPlay>;
   /** The Dish on each Member's Desk. */

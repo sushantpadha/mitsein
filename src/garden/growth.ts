@@ -28,6 +28,8 @@ export interface PantryItem {
   kind: string;
   by: string;
   at: number;
+  /** The animal that gave it. Only an egg, milk or wool has one. */
+  from?: string;
   /** In cm. Only a fish has one. */
   size?: number;
 }
