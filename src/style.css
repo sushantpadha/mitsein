@@ -73,10 +73,10 @@ h1, h2 { font-size: var(--fs); margin: 0.6em 0; }
 .btn.small { padding: 0 4px; }
 .btn.small:active, .btn.small[aria-pressed="true"], .btn.small.on { padding: var(--px) 4px 0; }
 /* Disabled: greyed and never pressed. After the variants so it wins at equal specificity; quiet stays frameless. */
-.btn:disabled { opacity: 0.45; filter: grayscale(1); cursor: default; padding-top: 2px; padding-bottom: 2px; }
-.btn:disabled:not(.quiet, .primary, .action) { border-image-source: var(--pf-btn); }
+.btn:disabled, .btn[aria-disabled="true"] { opacity: 0.45; filter: grayscale(1); cursor: default; padding-top: 2px; padding-bottom: 2px; }
+.btn:disabled:not(.quiet, .primary, .action), .btn[aria-disabled="true"]:not(.quiet, .primary, .action) { border-image-source: var(--pf-btn); }
 .btn.primary:disabled { border-image-source: var(--pf-btn-ink); }
-.btn.small:disabled { padding: 0 4px; }
+.btn.small:disabled, .btn.small[aria-disabled="true"] { padding: 0 4px; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .input {
   font: inherit;
@@ -886,20 +886,25 @@ button.bubble { cursor: pointer; box-shadow: 0 0 0 1px var(--accent); }
 .fx-pet i { opacity: 0; animation: animal-heart 1.3s ease-out; }
 .fx-pet i:nth-child(1) { left: -10px; }
 .fx-pet i:nth-child(3) { left: 4px; }
-.fx-play i { left: -14px; bottom: -14px; }
-.animal.left .fx-play i { left: 9px; }
+.animal-ball { position: absolute; line-height: 0; opacity: 0; pointer-events: none; }
+/* One paw for every animal, over its head from the Character's side (--side is -1 from the left). */
+.animal-paw { position: absolute; pointer-events: none; opacity: 0; translate: calc(var(--side, -1) * 9px) -5px; }
+.animal-paw.on { opacity: 1; translate: 0 0; }
+.animal-paw i { display: block; line-height: 0; }
+@keyframes paw-stroke { 0%, 100% { translate: -2px 0; } 50% { translate: 2px 0; } }
 @keyframes animal-heart { 0% { opacity: 0; translate: 0 2px; } 25% { opacity: 1; } 100% { opacity: 0; translate: 0 -10px; } }
 @media (prefers-reduced-motion: no-preference) {
   .animal { transition: left 1s linear, top 1s linear; }
   .animal.ambling .pose { animation: amble 0.6s steps(2) infinite; }
   .animal.petted .pose { animation: stooping 0.45s ease-in-out 3; }
-  .animal.playing .pose { animation: animal-hop 0.45s ease-out 4; }
-  .fx-play i { animation: animal-ball 0.45s ease-out 4 alternate; }
+  .animal.fetching { transition: none; }
+  .animal.fetching .pose { animation: gallop 0.24s steps(2) infinite; }
+  .animal-paw { transition: opacity 0.25s, translate 0.3s ease-out; }
+  .animal-paw i { animation: paw-stroke 0.5s ease-in-out infinite; }
 }
 @media (prefers-reduced-motion: reduce) { .fx-give { animation: none; } .fx-pet i { animation: none; opacity: 1; } }
 @keyframes amble { 50% { rotate: 2deg; } }
-@keyframes animal-hop { 40% { translate: 0 -5px; } }
-@keyframes animal-ball { 100% { translate: 0 -11px; } }
+@keyframes gallop { 50% { translate: 0 -1.5px; rotate: -3deg; } }
 @keyframes stooping { 50% { translate: 0 2px; scale: 1 0.88; } }
 .character.stooping > .body { transform-origin: 50% 100%; animation: stooping 0.45s ease-in-out 2; }
 

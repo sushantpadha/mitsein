@@ -12,11 +12,28 @@ import type { FarmPlay } from "./client";
 import { hearable, mineSound, playSound, type Doing } from "./calls";
 import { mealFor } from "./growth";
 
+/** A throw of mine that no fetch has shown yet makes Pet and Play wait this long at most, as offline it never will. */
+const PENDING_MS = 5000;
 /** "carrots, pumpkin or corn". */
 const or = new Intl.ListFormat("en-GB", { type: "disjunction" });
 
 export function animalBubble(id: AnimalId, o: BubbleKit) {
   const animal = (): AnimalView => o.view()!.animals.find((a) => a.id === id)!;
+  // The bubble stays by the animal's place in the herd, not where a fetch has it.
+  const el = o.target(`animal-${id}`);
+  const anchor = new Proxy(el, {
+    get(t, k) {
+      if (k === "getBoundingClientRect")
+        return () => {
+          const r = t.getBoundingClientRect(), a = animal();
+          if (!a.fetch) return r;
+          const k = r.width / (t.offsetWidth || 1), at = getComputedStyle(t);
+          return new DOMRect(r.x + (a.at.x - t.offsetWidth / 2 - parseFloat(at.left)) * k, r.y + (a.at.y - t.offsetHeight - parseFloat(at.top)) * k, r.width, r.height);
+        };
+      const v = Reflect.get(t, k, t);
+      return typeof v === "function" ? v.bind(t) : v;
+    },
+  });
   const { name } = animal(), kind = species[animal().species], title = fullName(animal());
   const body = h("div", { class: "popup-list plot-bubble animal-bubble", tabindex: -1, role: "group", "aria-label": title });
   // Always there, under Pet and Play, so they stay put under the thumb.
@@ -24,20 +41,40 @@ export function animalBubble(id: AnimalId, o: BubbleKit) {
   /** A feeding or collecting is on its way. */
   let busy = false;
   const heard: Record<string, number> = {};
+  /** When each fetch seen will be over, by the clock here; and when my own throw was pressed, until a fetch shows. */
+  const ends: Record<string, number> = {};
+  let pending = 0, back: ReturnType<typeof setTimeout> | undefined;
+  /** Pet and Play wait while it fetches, and are on again the moment it is back: no waiting for the next view. */
+  const waiting = () => {
+    const f = animal().fetch, now = Date.now();
+    if (f) pending = 0;
+    const until = f ? (ends[`${f.uid} ${f.at}`] ??= now - f.elapsed + f.trip) : pending + PENDING_MS;
+    if (now >= until) return false;
+    clearTimeout(back);
+    back = setTimeout(() => ((note = f ? `${name} is back.` : note), draw(true)), until - now + 20);
+    return true;
+  };
   const button = (act: string, label: (string | Node)[], onclick: () => void, cls = "btn small") => {
     const b = h("button", { type: "button", class: cls, "data-act": act, onclick }, ...label);
     return (b.disabled = busy), b;
   };
-  /** Petting and playing are never used up, and the bubble stays: again is another press. */
+  /** Petting and playing are never used up, and the bubble stays: again is another press. While it fetches they wait, dimmed but still there for the keyboard. */
   const together = (play: FarmPlay["kind"], label: string) => {
-    const b = button(play, [label], () => {
-      const [sound, pitch] = playSound(play, animal());
-      if (hearable(heard, "", sound, Date.now())) o.hear(sound, pitch);
-      client.playWith(o.roomId, id, play).catch((e) => console.warn("Farm:", e));
+    const wait = waiting();
+    const b = button(play, [wait && play === "play" ? "Fetching…" : label], () => {
+      if (waiting()) return;
+      // A throw is heard as the ball flies, which is when it is drawn.
+      if (play === "pet") {
+        const [sound, pitch] = playSound(play, animal());
+        if (hearable(heard, "", sound, Date.now())) o.hear(sound, pitch);
+      } else pending = Date.now();
+      client.playWith(o.roomId, id, play).catch((e) => ((pending = 0), console.warn("Farm:", e), draw(true)));
       note = `${name} ${kind[play === "pet" ? "petted" : "played"]}`;
       draw(true);
     });
-    return (b.disabled = false), b;
+    b.disabled = false;
+    if (wait) b.setAttribute("aria-disabled", "true");
+    return b;
   };
   /** Feeds or collects, says how it went, and shows what is there now. */
   const act = (did: Doing, run: () => Promise<string>, said: Record<string, string>) => () => {
@@ -88,14 +125,14 @@ export function animalBubble(id: AnimalId, o: BubbleKit) {
       h("p", {}, state),
       ...(a.ready ? [collect] : []),
       h("div", { class: "row" }, together("pet", "Pet"), together("play", "Play")),
-      h("p", { role: "status" }, a.ready && isFull ? full : note),
+      h("p", { role: "status" }, a.ready && isFull ? full : waiting() ? `${name} is off after the ball. Pet and Play are back in a moment.` : note),
       ...food(a, view),
     ];
   }
   const draw = o.live(body, () => {
     const a = animal(), { pantry } = o.view()!;
-    return JSON.stringify([a.n, a.left, a.fed, a.fedBy && o.name(a.fedBy), pantry.length >= PANTRY_CAP, pantry.filter((x) => mealFor(a, x.kind)).map((x) => x.id)]);
+    return JSON.stringify([waiting(), a.n, a.left, a.fed, a.fedBy && o.name(a.fedBy), pantry.length >= PANTRY_CAP, pantry.filter((x) => mealFor(a, x.kind)).map((x) => x.id)]);
   }, () => content(animal(), o.view()!));
   draw();
-  o.show((onclose) => o.popups.bubble({ target: o.target(`animal-${id}`), label: title, content: body, onclose, focus: body.querySelector<HTMLElement>("button:not(:disabled)") }), () => draw());
+  o.show((onclose) => o.popups.bubble({ target: anchor, label: title, content: body, onclose, focus: body.querySelector<HTMLElement>("button:not(:disabled)") }), () => draw());
 }

@@ -16,6 +16,7 @@ import type { Envelope } from "./letters";
 import { lettersClient, watchLetters } from "./letters-client";
 import { fishingClient, type Found, type RawFishing } from "./garden/fishing-client";
 import { farmClient, type FarmPlay } from "./farm/client";
+import { remember, type Throw } from "./farm/fetch";
 import type { RawAnimal } from "./farm/growth";
 import { cookingClient, type RawCooking } from "./garden/cooking-client";
 import { servingClient, type RawDish } from "./garden/serving-client";
@@ -174,6 +175,8 @@ export interface RoomState {
   /** My Letters' envelopes, and which I have read; they are stored outside the Room. */
   letters?: Record<string, Envelope>;
   lettersRead?: Record<string, true>;
+  /** The Farm's throws still under way, kept here as a Member's `farmPlay` holds only their last play. Mine are in once the server has answered. */
+  throws?: Throw[];
 }
 
 export interface ChatMessage {
@@ -293,6 +296,7 @@ export function roomClient(auth: SignedIn, raw: Store, zone: () => string | unde
 
   const fishing = fishingClient(store, uid);
   const cooking = cookingClient(store, uid);
+  const farm = farmClient(store, uid);
   /** What a Break Activity with a spot of its own writes beside it. */
   const spotEntry = async (roomId: string, activity?: BreakActivity) => (activity === "fish" ? fishing.fishingEntry(roomId) : activity === "cook" ? cooking.cookingEntry(roomId) : undefined);
 
@@ -300,7 +304,7 @@ export function roomClient(auth: SignedIn, raw: Store, zone: () => string | unde
     /** The server's clock, as best this client knows it. */
     now,
     ...gardenClient(store, uid),
-    ...farmClient(store, uid),
+    ...farm,
     ...servingClient(store, uid),
     ...merchantClient(store, uid),
     ...festivalClient(store, uid),
@@ -792,13 +796,16 @@ export function roomClient(auth: SignedIn, raw: Store, zone: () => string | unde
 
     /** Streams the raw Room state plus every Member's profile. Returns unsubscribe. */
     subscribe(roomId: string, onState: (s: RoomState) => void, onError: (e: Error) => void = () => {}) {
-      const state: RoomState = { roomId, room: null, profiles: {} };
+      const state: RoomState = { roomId, room: null, profiles: {}, throws: [] };
       const profileSubs = new Map<string, () => void>();
       let loaded = false;
       const emit = () => {
         const uids = Object.keys(state.room?.members ?? {});
         if (loaded && uids.every((u) => u in state.profiles)) onState({ ...state });
       };
+      const keep = () => (state.throws = remember(state.throws!, state.room?.farmPlay ?? {}, { now: store.now(), me: uid(), unsettled: farm.playUnanswered(roomId) }));
+      // Once the server has answered, my play counts, and with its time.
+      const stopAnswers = farm.onPlayAnswered((r) => r === roomId && (keep(), emit()));
       const watchProfile = (u: string) => {
         if (profileSubs.has(u)) return;
         profileSubs.set(
@@ -814,6 +821,7 @@ export function roomClient(auth: SignedIn, raw: Store, zone: () => string | unde
         (room) => {
           loaded = true;
           state.room = room;
+          keep();
           Object.keys(state.room?.members ?? {}).forEach(watchProfile);
           emit();
         },
@@ -826,6 +834,7 @@ export function roomClient(auth: SignedIn, raw: Store, zone: () => string | unde
         emit();
       });
       return () => {
+        stopAnswers();
         stopRoom();
         stopLetters();
         for (const stop of profileSubs.values()) stop();

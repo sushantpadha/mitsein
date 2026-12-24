@@ -554,7 +554,7 @@ export function createScene(handlers: SceneHandlers) {
     farmAsked = true;
     import("./farm/scene").then(
       (m) => {
-        farm = m.farmScene({ use: (id) => handlers.onUse?.(id), chore });
+        farm = m.farmScene({ use: (id) => handlers.onUse?.(id), chore, hear: hearFarm });
         el.prepend(...farm.els);
         if (last) (farm.update(last), paintWeather(el, last));
       },
@@ -618,20 +618,24 @@ export function createScene(handlers: SceneHandlers) {
   const heardAt: Record<string, number> = {};
   /**
    * A working motion at a Plot or an animal, `x` across `scene`: once `uid`'s Character has walked there, it turns to it and
-   * stoops; then `then`, and `sound` (at `pitch`) for whoever is looking at that scene. At the Farm the same sound is not repeated at once.
+   * stoops (unless `stoop` is off); then `then`, and `sound` (at `pitch`) for whoever is looking at that scene. At the Farm the same sound is not repeated at once.
    */
-  function chore(uid: string | undefined, scene: SceneId, x: number, then: () => void, sound?: SoundId, pitch?: number) {
+  function chore(uid: string | undefined, scene: SceneId, x: number, then: () => void, sound?: SoundId, pitch?: number, stoop = true) {
     arrived(uid, (p) => {
       // Only while that scene is on screen: a class left on a hidden Character would play when I next came out.
       if (p && p.scene === scene && shown() === scene) {
         const dx = x - (p.pos.x + 8);
         p.face = Math.abs(dx) < 4 ? "front" : dx < 0 ? "left" : "right";
         paint(p);
-        replay(p.sprite, "stooping");
+        if (stoop) replay(p.sprite, "stooping");
       }
       then();
       if (sound && shown() === scene && (scene !== "farm" || hearable(heardAt, uid ?? "", sound, Date.now()))) handlers.onHear?.(sound, uid ?? "", pitch);
     });
+  }
+  /** A Farm sound on its own, as the ball flies: heard by whoever has the Farm on screen, not repeated at once. */
+  function hearFarm(uid: string, sound: SoundId, pitch?: number) {
+    if (shown() === "farm" && hearable(heardAt, uid, sound, Date.now())) handlers.onHear?.(sound, uid, pitch);
   }
   /** My uid, and the scene `?edit` holds on screen instead of my Character's. */
   let mine = "";

@@ -5,7 +5,7 @@ import { animals, fullName, species } from "../src/content/animals";
 import { animalArt } from "../src/farm/animal-art";
 import { herd } from "../src/farm/herd";
 import { FARM_GATE_PORCH, farmFloor, farmSpots, GARDEN_GATE_PORCH, STANDS } from "../src/farm/layout";
-import type { RawRoom } from "../src/room-client";
+import type { RawRoom, RoomState } from "../src/room-client";
 import { followStep } from "../src/follow";
 import { GARDEN_DOOR_PORCH, ROOM_DOOR_PORCH } from "../src/garden/layout";
 import type { SceneId } from "../src/layout-registry";
@@ -17,8 +17,11 @@ import { farmThings, gardenThings, leadsTo, pickThing, REACH } from "../src/thin
 import { thingUser } from "../src/use-things";
 import { roomView, type MemberView, type RoomView } from "../src/view-model";
 import { arrival, crossings } from "../src/ways";
-import { advance, now, roomWith, type Person } from "./memory-people";
-import { waitFor } from "./shared-people";
+import { tripOf } from "../src/farm/fetch";
+import type { MemoryStore } from "../src/memory-store";
+import type { Store } from "../src/store";
+import { advance, now, roomWith, signInAs, signInVia, type Person } from "./memory-people";
+import { roomOf, waitFor } from "./shared-people";
 
 const of = (v: RoomView, who: Person) => v.members.find((m) => m.uid === who.uid)!;
 const look = (viewer: Person, roomId: string) => waitFor(viewer.client, roomId, (s) => roomView(s, viewer.uid, now()));
@@ -203,6 +206,115 @@ describe("The animals", () => {
     await alice.client.leaveRoom(roomId);
     expect((await look(bob, roomId)).farmPlay).toEqual({});
     expect(Object.keys(farmPlay!)).toEqual([alice.uid]);
+  });
+});
+
+/** A view that goes on after the first look, as a screen's does: it remembers what it has seen. */
+async function watching(who: Person, roomId: string) {
+  let state: RoomState | undefined;
+  const stop = who.client.subscribe(roomId, (s) => (state = s));
+  const later = () => new Promise((r) => setTimeout(r, 5));
+  await later();
+  return { stop, view: async () => (await later(), roomView(state!, who.uid, now())) };
+}
+
+describe("Throwing a ball for an animal to fetch", () => {
+  it("is seen by everyone as one throw: the same animal, the same spot and the same moment", async () => {
+    const { roomId, alice, bob } = await two();
+    const [a, b] = [await watching(alice, roomId), await watching(bob, roomId)];
+    await alice.client.playWith(roomId, "cow-1", "play");
+    advance(1000);
+    const [mine, theirs] = [(await a.view()).animals.find((x) => x.id === "cow-1")!, (await b.view()).animals.find((x) => x.id === "cow-1")!];
+    expect(mine.fetch).toEqual({ uid: alice.uid, animal: "cow-1", at: expect.closeTo(now() - 1000, -2), trip: 6000, spot: expect.anything(), elapsed: expect.closeTo(1000, -2) });
+    expect({ ...theirs.fetch, elapsed: 0 }).toEqual({ ...mine.fetch, elapsed: 0 });
+    expect((await b.view()).animals.filter((x) => x.fetch).map((x) => x.id)).toEqual(["cow-1"]);
+    a.stop();
+    b.stop();
+  });
+
+  it("counts the first of two at once, on every screen, whichever reaches it first; the other is dropped", async () => {
+    const { roomId, alice, bob } = await two();
+    const [a, b] = [await watching(alice, roomId), await watching(bob, roomId)];
+    await alice.client.playWith(roomId, "hen-1", "play");
+    advance(300);
+    await bob.client.playWith(roomId, "hen-1", "play");
+    for (const w of [a, b]) {
+      const v = await w.view();
+      expect(v.animals.find((x) => x.id === "hen-1")!.fetch?.uid).toBe(alice.uid);
+      expect(v.throws.map((t) => t.uid)).toEqual([alice.uid]);
+    }
+    // The dropped one doesn't extend it: a throw after the first's end counts, and Alice's own is back.
+    advance(tripOf("hen-1") - 300);
+    expect((await b.view()).animals.find((x) => x.id === "hen-1")!.fetch).toBeUndefined();
+    await bob.client.playWith(roomId, "hen-1", "play");
+    expect((await a.view()).animals.find((x) => x.id === "hen-1")!.fetch?.uid).toBe(bob.uid);
+    // Opening it afresh in the middle sees only what is left.
+    expect((await look(alice, roomId)).animals.find((x) => x.id === "hen-1")!.fetch?.uid).toBe(bob.uid);
+    a.stop();
+    b.stop();
+  });
+
+  it("goes on though the thrower pets another animal, or leaves, and ends in its time", async () => {
+    const { roomId, alice, bob } = await two();
+    const w = await watching(bob, roomId);
+    const sheep = async () => (await w.view()).animals.find((x) => x.id === "sheep-1")!;
+    await alice.client.playWith(roomId, "sheep-1", "play");
+    advance(500);
+    await alice.client.playWith(roomId, "cow-1", "pet");
+    expect((await sheep()).fetch?.uid).toBe(alice.uid);
+    // Their entry is gone, not just changed.
+    await alice.client.leaveRoom(roomId);
+    expect((await w.view()).farmPlay).toEqual({});
+    expect((await sheep()).fetch).toMatchObject({ uid: alice.uid, elapsed: expect.closeTo(500, -2) });
+    const v = await w.view();
+    expect(v.throws.map((t) => t.animal)).toEqual(["sheep-1"]);
+    advance(tripOf("sheep-1") - 500);
+    expect((await sheep()).fetch).toBeUndefined();
+    w.stop();
+  });
+
+  it("is not counted for the one who threw until the server has answered, and then with its time", async () => {
+    let answer: () => void = () => {};
+    const slow = (store: MemoryStore): Store => ({ ...store, set: (path, value) => store.set(path, value).then(() => (path.includes("farmPlay") ? new Promise<void>((r) => (answer = r)) : undefined)) });
+    const { roomId, people } = await roomOf((name) => (name === "alice" ? signInVia(name, slow) : signInAs(name)), ["alice", "bob"]);
+    const [alice, bob] = people;
+    const [a, b] = [await watching(alice, roomId), await watching(bob, roomId)];
+    const sent = alice.client.playWith(roomId, "hen-2", "play");
+    advance(10);
+    // The others have the server's time at once; the one who threw has only their own clock's guess.
+    expect((await b.view()).animals.find((x) => x.id === "hen-2")!.fetch?.uid).toBe(alice.uid);
+    expect((await a.view()).farmPlay[alice.uid]).toBeDefined();
+    expect((await a.view()).animals.find((x) => x.id === "hen-2")!.fetch).toBeUndefined();
+    expect(alice.client.playUnanswered(roomId)).toBe(true);
+    answer();
+    await sent;
+    expect(alice.client.playUnanswered(roomId)).toBe(false);
+    expect((await a.view()).animals.find((x) => x.id === "hen-2")!.fetch?.at).toBe((await b.view()).animals.find((x) => x.id === "hen-2")!.fetch?.at);
+    a.stop();
+    b.stop();
+  });
+
+  it("is never replayed once over: a screen opened later sees nothing, and one opened midway sees its present moment", async () => {
+    const { roomId, alice, bob } = await two();
+    await alice.client.playWith(roomId, "hen-1", "play");
+    advance(1200);
+    expect((await look(bob, roomId)).animals.find((x) => x.id === "hen-1")!.fetch).toMatchObject({ elapsed: expect.closeTo(1200, -2) });
+    advance(1000);
+    const v = await look(bob, roomId);
+    expect(v.animals.map((x) => x.fetch)).toEqual(v.animals.map(() => undefined));
+    advance(2000);
+    expect((await look(bob, roomId)).throws).toEqual([]);
+  });
+
+  it("gives nothing: no growth, feeding or reward", async () => {
+    const { roomId, alice } = await two();
+    const before = (await alice.store.get(`rooms/${roomId}`)) as RawRoom;
+    await alice.client.playWith(roomId, "cow-2", "play");
+    advance(7000);
+    await alice.client.playWith(roomId, "cow-2", "pet");
+    const { farmPlay: _, ...after } = (await alice.store.get(`rooms/${roomId}`)) as RawRoom;
+    const { farmPlay: __, ...was } = before;
+    expect(after).toEqual(was);
   });
 });
 
