@@ -1,4 +1,5 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
+import { bitten } from "../src/dish-view";
 import { defaultSettings, soundIds, soundLabels, soundPolicy, type SoundId } from "../src/sound-policy";
 
 let recipes: typeof import("../src/sounds").recipes;
@@ -31,5 +32,16 @@ describe("fishing and drink sounds", () => {
     expect(soundPolicy({ ...ev, visible: false }, defaultSettings()).play).toBe(false);
     expect(soundPolicy(ev, { ...defaultSettings(), groups: { effects: false, music: true, ambient: true } }).play).toBe(false);
     expect(soundPolicy(ev, { ...defaultSettings(), off: ["splash"] }).play).toBe(false);
+  });
+});
+
+describe("a bite of a Dish", () => {
+  it("is each bite less, the last one included, and not a Dish put down or swapped", () => {
+    const dish = (bites: number, id = "a") => ({ id, bites });
+    expect(bitten(dish(3), dish(2))).toBe(true);
+    expect(bitten(dish(1), undefined)).toBe(true);
+    expect(bitten(dish(2), dish(2))).toBe(false);
+    expect(bitten(undefined, dish(3))).toBe(false);
+    expect(bitten(undefined, undefined)).toBe(false);
   });
 });

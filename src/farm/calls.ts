@@ -25,7 +25,7 @@ export const playSound = (kind: "pet" | "play", a: { species: Species; young: bo
 
 export type Doing = "feed" | "collect";
 const gives: Record<Species, SoundId> = { hen: "egg", cow: "milk", sheep: "wool" };
-const soundOf = (did: Doing, species: Species): SoundId => (did === "feed" ? "munch" : gives[species]);
+const soundOf = (did: Doing, species: Species): SoundId => (did === "feed" ? `${species}Eat` : gives[species]);
 
 /** What my own feeding or collecting sounds like once the server has answered: only when it went through. */
 export const mineSound = (did: Doing, result: string, species: Species) => (result === (did === "feed" ? "fed" : "collected") ? soundOf(did, species) : undefined);

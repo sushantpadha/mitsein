@@ -9,6 +9,9 @@ import type { MemberView } from "./view-model";
 export const dishName = (kind: string | undefined) => dishOf(kind ?? "")?.name ?? "a Dish";
 export const foodColor = (kind: string) => dishOf(kind)?.food ?? "#e5a54a";
 
+/** Whether a Dish had a bite taken since the last look; the last bite takes the plate with it. */
+export const bitten = (was?: { id: string; bites: number }, now?: { id: string; bites: number }) => !!was && (now?.id === was.id ? now.bites < was.bites : was.bites === 1);
+
 /** A plate with `bites` portions of `kind` left. */
 export function plate(kind: string, bites: number) {
   const el = h("span", { class: "plate", style: { color: foodColor(kind) } });

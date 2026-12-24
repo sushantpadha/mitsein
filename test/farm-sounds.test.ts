@@ -9,7 +9,7 @@ beforeAll(async () => {
 });
 afterEach(() => vi.useRealTimers());
 
-const farm = ["hen", "cow", "sheep", "ball", "munch", "egg", "milk", "wool", "farmCalls"] as const;
+const farm = ["hen", "cow", "sheep", "ball", "henEat", "cowEat", "sheepEat", "egg", "milk", "wool", "farmCalls"] as const;
 const ev = (sound: SoundId, extra: Partial<SoundEvent> = {}): SoundEvent => ({ sound, by: "me", me: "me", myFocus: false, visible: true, ...extra });
 const off = (...ids: SoundId[]) => ({ ...defaultSettings(), off: ids });
 const peak = (id: SoundId) => {
@@ -75,7 +75,7 @@ describe("Farm sounds, when", () => {
     expect(newlyFed({ fedOn: "2026-05-05" }, { fedOn: "2026-05-05" })).toBe(false);
   });
   it("plays my feeding and collecting only when the client says it went through", () => {
-    expect(mineSound("feed", "fed", "cow")).toBe("munch");
+    expect(mineSound("feed", "fed", "cow")).toBe("cowEat");
     expect(mineSound("feed", "done", "cow")).toBeUndefined();
     expect(mineSound("feed", "ready", "hen")).toBeUndefined();
     expect(mineSound("collect", "collected", "hen")).toBe("egg");
@@ -85,7 +85,7 @@ describe("Farm sounds, when", () => {
     expect(mineSound("collect", "full", "hen")).toBeUndefined();
   });
   it("plays only other Members' feeding and collecting from the view", () => {
-    expect(othersSound("feed", "bob", "me", "hen")).toBe("munch");
+    expect(othersSound("feed", "bob", "me", "hen")).toBe("henEat");
     expect(othersSound("collect", "bob", "me", "sheep")).toBe("wool");
     expect(othersSound("feed", "me", "me", "hen")).toBeUndefined();
     expect(othersSound("collect", "me", "me", "cow")).toBeUndefined();

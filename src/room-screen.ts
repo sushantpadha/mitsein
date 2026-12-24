@@ -6,6 +6,7 @@ import { h, svg } from "./dom";
 import { createPopups, type Popup } from "./popup";
 import { client } from "./client";
 import { inboxCard, physicalSentence, reactionPopover } from "./inbox";
+import { bitten } from "./dish-view";
 import { sortFinds, type NewFind } from "./finds";
 import { farmCalls } from "./farm/calls";
 import { namer } from "./garden/names";
@@ -88,13 +89,13 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
       visible: !document.hidden || !!pip,
     });
   };
-  type Snap = { phase: Timer; mug: number; bottle: number; mugAt?: number; bottleAt?: number };
+  type Snap = { phase: Timer; mug: number; bottle: number; mugAt?: number; bottleAt?: number; dish?: { id: string; bites: number } };
   let snap: Map<string, Snap> | null = null;
   let football: number | undefined;
   let towerSeq: number | undefined;
   /** Sounds for what changed in the Room since the last look. The first look is history. */
   function listen(v: RoomView, now: number) {
-    const next = new Map<string, Snap>(v.members.map((m) => [m.uid, { phase: m.timer, mug: m.mug.sips, bottle: m.bottle.sips, mugAt: m.mug.refilledAt, bottleAt: m.bottle.refilledAt }]));
+    const next = new Map<string, Snap>(v.members.map((m) => [m.uid, { phase: m.timer, mug: m.mug.sips, bottle: m.bottle.sips, mugAt: m.mug.refilledAt, bottleAt: m.bottle.refilledAt, dish: m.dish }]));
     const prev = snap;
     const ball = v.football.at;
     snap = next;
@@ -118,6 +119,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
         if (m.isMe && panel_.drinks > 0) (panel_.drinks--, (silent = true));
         hear("sip", m.uid, silent);
       }
+      if (bitten(a.dish, b.dish)) hear("eat", m.uid);
     }
     for (const uid of prev.keys()) if (!next.has(uid)) hear("leave", uid);
     if (kicked && v.football.by) hear("kick", v.football.by);
