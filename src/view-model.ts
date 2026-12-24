@@ -9,6 +9,7 @@ import { deskLayout, type DeskSpot } from "./desk-layout";
 import { deriveTimer, timerChangedAt, type BreakActivity, type Timer } from "./timers";
 import { AWAY_AFTER, whereAll, type Place, type Where } from "./places";
 import { focusSpans, type Span } from "./together";
+import type { RawParty } from "./party-start";
 import { growCrop, PLOT_COUNT, type PantryItem, type PlotView, type RawCrop } from "./garden/growth";
 import type { RawRadio } from "./radio";
 import { lettersView, type LetterView } from "./letters";
@@ -124,8 +125,8 @@ export interface RoomView {
   physical: PhysicalLine[];
   /** Breaks other Members started themselves that I could join. */
   invitations: { host: string; hostName: string; endsAt: number }[];
-  /** Who last set off the tome's secret, and when. */
-  party: { by: string; at: number } | null;
+  /** The tome's secret: each Member's latest triple tap, and the last show's marker (party-start.ts). */
+  party: RawParty | null;
   football: { x: number; y: number; by?: string; at?: number; via?: { x: number; y: number }[] };
   /** The Tower; a fresh one (seq 0) before its first pull. */
   tower: { layers: string; seq: number; by?: string; at?: number; pulled?: { layer: number; slot: number }; fell: boolean; best: number };

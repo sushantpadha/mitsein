@@ -522,6 +522,16 @@ export function createScene(handlers: SceneHandlers) {
   let theme: RoomTheme = "lofi";
   /** Ends the tome's show, if one is on. */
   let endParty = () => {};
+  /** Who is in the Room now, with what the show draws them from: their element, where it stands, name and Character. */
+  const partyCast = () =>
+    [...parts.values()]
+      .filter((p) => p.scene === "room")
+      .map((p) => {
+        const m = last?.members.find((q) => q.uid === p.uid);
+        return { uid: p.uid, name: m?.name ?? "", character: m?.character, el: p.character, x: p.pos.x, y: p.pos.y };
+      });
+  /** Who the show running now was made for: someone leaving or joining the Room ends it. */
+  let partyKey = "";
   let bgEls = backdrops[theme]();
   el.append(
     ...bgEls,
@@ -1400,10 +1410,15 @@ export function createScene(handlers: SceneHandlers) {
       replay(book, "stirred");
       setTimeout(() => book.classList.remove("stirred"), 300);
     },
+    /** The tome calls for more Members to triple-tap it (party-start.ts): it glows. */
+    tomeCalls(on: boolean) {
+      book.classList.toggle("calls", on);
+    },
     /** The tome's secret: the theme's show over the Room, if that is what's on screen, with whoever is there. */
     party() {
       if (!last || shown() !== "room") return;
-      const cast = [...parts.values()].filter((p) => p.scene === "room").map((p) => ({ el: p.character, x: p.pos.x, y: p.pos.y }));
+      const cast = partyCast();
+      partyKey = cast.map((c) => c.uid).join();
       void import("./party").then((m) => {
         if (!el.isConnected || shown() !== "room") return;
         endParty = m.endParty;
@@ -1421,7 +1436,7 @@ export function createScene(handlers: SceneHandlers) {
       mine = view.members.find((m) => m.isMe)?.uid ?? "";
       el.setAttribute("aria-label", `${view.name} ${sceneNames[shown()]}`);
       // My Focus, another scene or another theme: the show is over.
-      if (view.theme !== theme || shown() !== "room" || view.members.find((m) => m.isMe)?.timer.phase === "focus") endParty();
+      if (view.theme !== theme || shown() !== "room" || view.members.find((m) => m.isMe)?.timer.phase === "focus") (partyKey = ""), endParty();
       if (view.theme !== theme) {
         theme = view.theme;
         bgEls.forEach((b) => b.remove());
@@ -1571,6 +1586,7 @@ export function createScene(handlers: SceneHandlers) {
       dress(view);
       for (const check of gestures) check(view);
       follow();
+      if (partyKey && partyCast().map((c) => c.uid).join() !== partyKey) (partyKey = ""), endParty();
       // Who is outside, by the Door and in its name; and at the Farm, by the Gate.
       const { members } = view;
       post(doorSign, door, "Door to the Garden", "Outside", members.filter((m) => m.where.scene !== "room"), members, view.festival ? `. Festival: ${view.festival.name}` : "");

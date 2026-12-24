@@ -17,6 +17,7 @@ import { loadAlertPrefs, roomAlerts } from "./room-alerts";
 import { radioFor, trackLabel, tracks } from "./radio";
 import { playButton } from "./play-button";
 import { arcadeLines } from "./arcade-scores";
+import { partyAsk, partyCalls, partyFinishes, partyStart, partyWaiting, PARTY_LATE, PARTY_WAIT } from "./party-start";
 import { partySounds, timerSound, type SoundId } from "./sound-policy";
 import type { Timer } from "./timers";
 import { sounds } from "./sounds";
@@ -615,25 +616,26 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
       collection ??= m.collectionUi({ roomId, popups, stage, view: () => onScreen, walking: (uid) => scene.walking(uid) });
       f(collection);
     }, (e) => console.warn("The Collection didn't load:", e));
-  /** How long one show keeps the next away; `database.rules.json` has the same 15000. And how late a screen may still join. */
-  const PARTY_MS = 15_000, PARTY_LATE = 3000;
-  /** The tome's secret, set off for everyone. */
+  /** The tome's secret: my triple tap. It starts the show when it is the one that completes the group (party-start.ts). */
   function startParty() {
-    if (view?.party && client.now() - view.party.at < PARTY_MS) return;
-    client.startParty(roomId).catch((e) => console.warn("No party:", e));
+    if (!view || partyWaiting(view.party, client.now())) return;
+    const finishes = partyFinishes(partyAsk[view.theme], view.party?.taps, me.uid, client.now());
+    client.tapParty(roomId, finishes).catch((e) => console.warn("No party:", e));
   }
   let partyAt = 0;
-  /** Plays a show someone just set off. Its time shifts a little once the server has answered, which isn't another one. */
+  /** Plays a show someone just set off, and lights the tome while others are still needed. A tap's time shifts a little once the server has answered, which isn't another show. */
   function joinParty(v: RoomView, now: number) {
-    const p = v.party;
-    if (!p || Math.abs(p.at - partyAt) < PARTY_MS / 2) return;
-    partyAt = p.at;
-    if (now - p.at > PARTY_LATE || v.members.find((m) => m.isMe)?.timer.phase === "focus" || scene.shown() !== "room") return;
+    const ask = partyAsk[v.theme], focusing = v.members.find((m) => m.isMe)?.timer.phase === "focus";
+    scene.tomeCalls(!focusing && partyCalls(ask, v.party?.taps, me.uid, now));
+    const start = partyStart(ask, v.party?.taps);
+    if (!start || Math.abs(start.at - partyAt) < PARTY_WAIT / 2) return;
+    partyAt = start.at;
+    if (now - start.at > PARTY_LATE || focusing || scene.shown() !== "room") return;
     scene.party();
-    hear(partySounds[v.theme], p.by);
+    hear(partySounds[v.theme], start.by);
   }
-  /** This many taps on the tome, each within `TAP_GAP` ms of the last, set off its secret (party.ts). */
-  const SECRET = 5, TAP_GAP = 400;
+  /** This many taps on the tome, each within `TAP_GAP` ms of the last, are one triple tap (party.ts). */
+  const SECRET = 3, TAP_GAP = 400;
   let bookTaps = 0, tapped = -Infinity;
   function useBook() {
     const ask = ++bookAsk, at = Date.now();

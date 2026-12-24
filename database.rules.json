@@ -236,13 +236,19 @@
           }
         },
         "party": {
-          ".write": "auth != null && newData.exists() && root.child('rooms').child($roomId).child('members').child(auth.uid).exists() && (!data.exists() || data.child('at').val() < now - 15000)",
-          ".validate": "newData.hasChildren(['by', 'at']) && !(newData.parent().child('timers').child(auth.uid).child('phase').val() == 'focus' && newData.parent().child('timers').child(auth.uid).child('endsAt').val() > now)",
+          "taps": {
+            "$uid": {
+              ".write": "auth != null && auth.uid == $uid && newData.exists() && root.child('rooms').child($roomId).child('members').child(auth.uid).exists() && !(newData.parent().parent().parent().child('timers').child(auth.uid).child('phase').val() == 'focus' && newData.parent().parent().parent().child('timers').child(auth.uid).child('endsAt').val() > now) && (!data.parent().parent().child('at').exists() || data.parent().parent().child('at').val() < now - 30000)",
+              ".validate": "newData.val() == now"
+            }
+          },
           "by": {
-            ".validate": "newData.val() == auth.uid"
+            ".write": "auth != null && newData.exists() && root.child('rooms').child($roomId).child('members').child(auth.uid).exists() && !(newData.parent().parent().child('timers').child(auth.uid).child('phase').val() == 'focus' && newData.parent().parent().child('timers').child(auth.uid).child('endsAt').val() > now) && (!data.parent().child('at').exists() || data.parent().child('at').val() < now - 30000)",
+            ".validate": "newData.val() == auth.uid && newData.parent().child('taps').child(auth.uid).val() == now && newData.parent().hasChildren(['at'])"
           },
           "at": {
-            ".validate": "newData.val() == now"
+            ".write": "auth != null && newData.exists() && root.child('rooms').child($roomId).child('members').child(auth.uid).exists() && !(newData.parent().parent().child('timers').child(auth.uid).child('phase').val() == 'focus' && newData.parent().parent().child('timers').child(auth.uid).child('endsAt').val() > now) && (!data.parent().child('at').exists() || data.parent().child('at').val() < now - 30000)",
+            ".validate": "newData.val() == now && newData.parent().hasChildren(['by'])"
           },
           "$other": {
             ".validate": false
