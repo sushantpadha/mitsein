@@ -58,6 +58,14 @@ export const defaultSettings = (): SoundSettings => ({ volume: 0.3, groups: { ef
 export const bedPlays = (group: "music" | "ambient", s: SoundSettings, myFocus: boolean, radio = false, wanted: boolean | null = null) =>
   (group === "music" ? (wanted ?? (myFocus || radio)) : myFocus && wanted !== false) && s.groups[group] && s.volume > 0;
 
+export type MusicState = "off" | "loading" | "playing" | "failed";
+/**
+ * What the music button shows. `on` is bedPlays for music, `sounding` that the track is heard now, `failed` that it
+ * didn't load, and `blocked` that the browser wants a tap before it will play.
+ */
+export const musicState = (on: boolean, music: { sounding: boolean; failed: boolean; blocked: boolean }): MusicState =>
+  !on ? "off" : music.failed ? "failed" : music.sounding ? "playing" : music.blocked ? "off" : "loading";
+
 /** The weather you can hear, by its loop in public/audio; snow and the rest are silent. */
 const weatherLoops: Partial<Record<Weather, "rain" | "wind">> = { rain: "rain", wind: "wind" };
 /** How loud the weather is under the master volume. */

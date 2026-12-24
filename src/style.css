@@ -793,9 +793,14 @@ button.bubble { cursor: pointer; box-shadow: 0 0 0 1px var(--accent); }
 .play-music { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
 .play-music:not(.wide) { position: absolute; right: 6px; bottom: 6px; z-index: 4; width: 40px; height: 40px; }
 .play-music.on { color: var(--accent); }
-.icon-play, .icon-pause { width: 12px; height: 12px; background: currentColor; }
-.icon-play { clip-path: polygon(0 0, 33% 0, 33% 17%, 67% 17%, 67% 33%, 100% 33%, 100% 67%, 67% 67%, 67% 83%, 33% 83%, 33% 100%, 0 100%); }
-.icon-pause { clip-path: polygon(0 0, 33% 0, 33% 100%, 67% 100%, 67% 0, 100% 0, 100% 100%, 0 100%); }
+/* The treble clef, two screen pixels to one of its own, with a mark for off, loading or failed. */
+.clef { position: relative; display: block; flex: none; width: 24px; height: 30px; }
+.clef > svg { position: absolute; left: 0; top: 0; width: 24px; height: 30px; }
+.play-music.wide .clef { margin-block: calc((var(--lh) - 30px) / 2); }
+.play-music.off .clef > svg:first-child { opacity: 0.4; }
+.play-music.loading .clef { animation: clef-pulse 1s ease-in-out infinite; }
+@keyframes clef-pulse { 50% { opacity: 0.35; } }
+@media (prefers-reduced-motion: reduce) { .play-music.loading .clef { animation: none; } }
 
 /* The radio bobs to the beat while anyone listens. */
 [data-name="radio"].playing > svg { animation: radio-bob 0.6s steps(2) infinite; }

@@ -2,7 +2,7 @@
 // Nothing here decides *whether* a sound plays: that is sound-policy.ts.
 import { now } from "./clock";
 import type { Weather } from "./content/weather";
-import { bedPlays, defaultSettings, groups, soundIds, soundPolicy, weatherSound, type SoundEvent, type SoundId, type SoundSettings } from "./sound-policy";
+import { bedPlays, defaultSettings, groups, musicState, soundIds, soundPolicy, weatherSound, type SoundEvent, type SoundId, type SoundSettings } from "./sound-policy";
 
 const KEY = "mitsein:sounds";
 
@@ -187,6 +187,35 @@ let radio: { track: number; at?: number } | null = null;
 /** The play/pause button: null until it is pressed, when the music looks after itself (see bedPlays). */
 let wanted: boolean | null = null;
 let musicEl: HTMLAudioElement | null = null;
+/** How the music's track is getting on (see musicState). */
+const music = { sounding: false, failed: false, blocked: false };
+function heard(next: Partial<typeof music>) {
+  const keys = Object.keys(next) as (keyof typeof music)[];
+  if (keys.every((k) => music[k] === next[k])) return;
+  Object.assign(music, next);
+  listeners.forEach((l) => l());
+}
+/** Drops a track that failed to load, so that the next bed() asks for it again. */
+function forgetFailure() {
+  if (!music.failed) return;
+  music.failed = false;
+  musicEl!.removeAttribute("src");
+  musicEl!.load();
+}
+function newMusic() {
+  const el = new Audio();
+  el.preload = "none";
+  el.addEventListener("ended", () => sounds.nextTrack());
+  // A new source drops the old one's queued events; the checks here catch any that are late anyway.
+  el.addEventListener("play", () => heard({ blocked: false }));
+  el.addEventListener("playing", () => !el.paused && el.readyState >= 3 && heard({ sounding: true, failed: false, blocked: false }));
+  const dry = () => el.readyState < 3 && heard({ sounding: false });
+  el.addEventListener("waiting", dry);
+  el.addEventListener("stalled", dry);
+  el.addEventListener("pause", () => el.paused && heard({ sounding: false }));
+  el.addEventListener("error", () => el.error && heard({ sounding: false, failed: true }));
+  return el;
+}
 let ambientEl: HTMLAudioElement | null = null;
 /** The weather outside, while its Room is on screen. */
 let outside: Weather | null = null;
@@ -213,24 +242,32 @@ function joinRadio() {
 
 function bed() {
   weatherBed();
-  const music = bedPlays("music", settings, focusing, !!radio, wanted);
+  const tune = bedPlays("music", settings, focusing, !!radio, wanted);
   const ambient = bedPlays("ambient", settings, focusing, false, wanted);
-  if (music) {
-    if (!musicEl) {
-      musicEl = new Audio();
-      musicEl.preload = "none";
-      musicEl.addEventListener("ended", () => sounds.nextTrack());
-    }
+  if (tune) {
+    musicEl ??= newMusic();
     const src = new URL(file(tracks[radio ? radio.track : track]), location.href).href;
     // The Radio loops its pick and joins it where the others are; my Focus music moves on.
     musicEl.loop = !!radio;
     if (musicEl.src !== src) {
       musicEl.src = src;
+      music.sounding = music.failed = false;
       musicEl.addEventListener("loadedmetadata", joinRadio, { once: true });
     }
     musicEl.volume = settings.volume;
-    if (musicEl.paused) (joinRadio(), void musicEl.play().catch(() => {})); // refused before a gesture: the next tick retries
-  } else musicEl?.pause();
+    // Refused before a gesture: the next tick retries. A failed load waits for a press.
+    if (musicEl.paused && !music.failed) {
+      joinRadio();
+      void musicEl.play().catch((e) => {
+        if (musicEl!.src !== src) return;
+        if (e?.name === "NotAllowedError") heard({ blocked: true });
+        else if (e?.name === "NotSupportedError") heard({ failed: true });
+      });
+    }
+  } else {
+    music.sounding = false;
+    musicEl?.pause();
+  }
   if (ambient) {
     if (!ambientEl) {
       ambientEl = new Audio();
@@ -270,10 +307,13 @@ export const sounds = {
   /** The Lofi track that plays, or would: the Radio's on a Radio Break, else my own. */
   track: () => radio?.track ?? track,
   playing: () => bedPlays("music", settings, focusing, !!radio, wanted),
+  state: () => musicState(sounds.playing(), music),
   /** The play button. Turns up whatever kept the music silent. Works at any time, for this device only. */
   play(next = track) {
     wanted = true;
     track = next;
+    music.blocked = false;
+    forgetFailure();
     if (!settings.groups.music || settings.volume <= 0)
       return sounds.set({ ...settings, volume: settings.volume || defaultSettings().volume, groups: { ...settings.groups, music: true } });
     bed();
@@ -289,6 +329,8 @@ export const sounds = {
   stop() {
     wanted = radio = outside = null;
     focusing = false;
+    music.blocked = false;
+    forgetFailure();
     bed();
   },
   loop: () => loop,

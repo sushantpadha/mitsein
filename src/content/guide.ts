@@ -25,7 +25,7 @@ export const basics: Topic = {
     "On a Break, press Join when someone invites you, or tap the Couch, the Football or the Arcade.",
     "Tap the floor to walk there. Tap a thing to use it.",
     "Tap a friend, then Send, to give them a Heart, a Hug or a fresh drink.",
-    "The play button in the corner of the Room plays or pauses music, any time, just for you.",
+    "The treble clef button in the corner of the Room plays or pauses music, any time, just for you.",
     "On a phone, tap the open tab or its arrow to hide the panel and see more of the Room.",
   ],
 };

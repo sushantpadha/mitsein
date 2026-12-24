@@ -33,6 +33,7 @@ All notable changes to Mitsein are recorded here. The format follows [Keep a Cha
 
 ### Changed
 
+- The music button is a treble clef: struck through when off, pulsing while a track loads, and it says when one didn't load.
 - All walking has one speed, between the old floor walks and the slower trips to the machines.
 - The Break Activity buttons are now a "Go to" list, there with or without a timer, and it works from the keyboard. During a Focus only the Refill Machine, Water Station and Radio can be used.
 - A Refill works from wherever you are, the Couch included: your Character goes to your Desk for the Mug or Water Bottle, then to the machine.

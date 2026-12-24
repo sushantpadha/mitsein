@@ -618,6 +618,12 @@ export const motionArt = {
 };
 
 export const icons = {
+  // The music button's treble clef, 12x15, and what is drawn over it on the same grid: a strike for off, three
+  // dots for loading, a "!" for a track that didn't load.
+  clef: pix(["......bb....", ".....b..b...", ".....b..b...", ".....b.bb...", ".....bbb....", "....bbb.....", "...bbb......", "..bb.b......", ".bb..bbbb...", ".bb.bbb.bb..", ".bb.b.b.bb..", "..bb..b.b...", "...bbbbb....", "...bb..b....", "....bbb....."]),
+  clefStrike: pix(["..........bb", ".........bb.", ".........bb.", "........bb..", ".......bb...", ".......bb...", "......bb....", ".....bb.....", ".....bb.....", "....bb......", "....bb......", "...bb.......", "..bb........", "..bb........", ".bb........."]),
+  clefDots: pix(["............", "............", "............", "............", "............", "............", "............", "............", "............", "..........b.", "............", "..........b.", "............", "..........b.", "............"]),
+  clefFail: pix(["............", "............", "............", "............", "............", "............", "............", "............", "..........rr", "..........rr", "..........rr", "..........rr", "............", "..........rr", "..........rr"], { r: "#e5484d" }),
   // A small phone, 4x6: screen and a chin.
   phone: pix(["oooo", "osso", "osso", "osso", "oooo", "oooo"], { s: "#8fd3ff" }),
   // A desktop, 11x7: monitor on a stand, and a CPU tower with a power light.
