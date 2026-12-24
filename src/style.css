@@ -641,8 +641,8 @@ html.page-hidden .wx-cloud { animation: none; }
 .home { max-width: 640px; margin: 0 auto; padding: 24px 16px 48px; display: grid; gap: 28px; justify-items: center; }
 .home-logo { width: min(328px, 70vw); height: auto; image-rendering: pixelated; }
 .home-demo { width: 100%; min-width: 0; margin: 0; padding: 8px; display: grid; justify-items: center; }
-.demo-scene { overflow: hidden; pointer-events: none; }
-.demo-scene .character-btn .character { animation: bob 1.2s steps(1) infinite; animation-delay: var(--bob-delay, 0s); }
+.home-room { overflow: hidden; pointer-events: none; }
+.home-room .character-btn .character { animation: bob 1.2s steps(1) infinite; animation-delay: var(--bob-delay, 0s); }
 @keyframes bob { 0%, 100% { translate: 0 0; } 50% { translate: 0 -1px; } }
 .home-list { width: 100%; }
 .home-list h2 { color: var(--on-dark); margin: 0 0 12px; }

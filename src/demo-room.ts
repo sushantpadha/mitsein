@@ -35,7 +35,7 @@ export function demoRoom() {
   const scene = createScene({ onSelect: noop, onDrink: noop });
   // A picture: nothing in it can be used or focused.
   scene.el.inert = true;
-  const box = h("div", { class: "scene-box demo-scene", role: "img", "aria-label": "Ana the cat and Kai the octopus sitting at their Desks" }, scene.el);
+  const box = h("div", { class: "scene-box home-room", role: "img", "aria-label": "Ana the cat and Kai the octopus sitting at their Desks" }, scene.el);
 
   function refresh() {
     const t = now();
