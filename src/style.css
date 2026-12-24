@@ -137,7 +137,7 @@ h1, h2 { font-size: var(--fs); margin: 0.6em 0; }
 @media (min-width: 600px) {
   .room-screen {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(min(50vw, calc(18.75 * var(--fs))), min(50vw, calc(22.5 * var(--fs))));
+    grid-template-columns: minmax(0, 1fr) minmax(min(50vw, calc(20.5 * var(--fs))), min(50vw, calc(24.75 * var(--fs))));
     grid-template-rows: auto 1fr;
     grid-template-areas: "header side" "stage side";
   }
