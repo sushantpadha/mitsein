@@ -570,8 +570,11 @@ export const furniture = {
     "..ooddddoo..",
     "..oooooooo..",
   ], { W: "#e6dccb", r: "#b4303c", d: "#8a5a3b" }),
-  // The Radio Break Activity's radio: antenna, speaker grille and dial.
-  radio: pix([".......o.", "......o..", "ooooooooo", "oRRRRRRRo", "okwkoRwRo", "owkwoRRRo", "okwkoRwRo", "ooooooooo"], { R: "#c9583c" }),
+  // The Radio Break Activity's radio, a boombox: handle, two speakers, and a tuning dial over the tape deck.
+  radio: pix([
+    "...ooooooooooo...", "...o.........o...",
+    "ooooooooooooooooo", "ossssyyyryyysssso", "osskkssssssskksso", "oskggkoooookggkso", "oskggkowkwokggkso", "osskksooooosskkso", "oSSSSSSSSSSSSSSSo", "ooooooooooooooooo",
+  ], { s: "#b9c0cc", S: "#7f8896", k: "#33303f", g: "#6f7787", y: "#ffc65c", r: "#e5484d" }),
   football: pix(["..ooo..", ".owwwo.", "owkwkwo", "owwkwwo", "owkwkwo", ".owwwo.", "..ooo.."]),
 };
 

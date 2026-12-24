@@ -41,7 +41,7 @@ For new art:
 - `check:sandbox` marks each svg `data-edge="bold"` or `"thin"`. Every shown `[data-thing]` must hold a bold one, and no bold one may sit outside the usable things, Characters, Desks, Plots, Decorations and effects (the list is `BOLD_OK` in `src/sandbox/checks.ts`).
 - The painter works on `scenic()` sprites, and "Copy for Claude" prints a `scenic()` call for them.
 
-**Brighter usable things.** `VIVID` in `src/things-look.ts` puts a `vivid` class on `.scene` (saturate 1.2, brightness 1.06 on usable things' art, not Characters or Plots). It is off. On the dev server `?vivid` and `?vivid=0` override it, with `?sandbox=...` too.
+**Brighter usable things.** `VIVID` in `src/things-look.ts` puts a `vivid` class on `.scene` (saturate 1.2, brightness 1.06 on usable things' art, not Characters or Plots). It is on. On the dev server `?vivid` and `?vivid=0` override it, with `?sandbox=...` too.
 
 ## Tune the layout with the Layout Editor
 
