@@ -231,6 +231,8 @@ describe("what the rules refuse that fair play would", () => {
     const sameTeam = { n: turn.n + 1, k: turn.k, kicker: kicker.uid, keeper: bystander.uid, at: serverTimestamp() };
     // A skip, with everyone Offline here so the rules allow it, naming two of red.
     await expect(set(ref(bystander.db, `${base(roomId)}/state/turn`), sameTeam)).rejects.toThrow(denied);
+    // Nor may a skip hand the kick to the other team.
+    await expect(set(ref(keeper.db, `${base(roomId)}/state/turn`), { ...sameTeam, kicker: keeper.uid })).rejects.toThrow(denied);
     await kicker.client.shootoutKick(roomId, turn, { col: 0, row: 0, power: 60 });
     await keeper.client.shootoutDive(roomId, turn, { col: 2, row: 1 });
     const bad = { n: turn.n + 1, k: turn.k + 1, kicker: kicker.uid, keeper: bystander.uid, at: serverTimestamp() };

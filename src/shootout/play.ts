@@ -1,11 +1,11 @@
 // The shootout's stored state, and what each screen works out from it. Pure: the Room client writes, this reads.
-import { emptyTeams, pickTurn, rosters, standing, type Lobby, type Match, type MatchConfig, type Standing, type Team, type Turn } from "../team-match";
+import { isAvailable, matchStep, type Available, type Phase, type RawLobbyState, OFFLINE_GRACE_MS, pickTurn, rosters, standing, type Match, type MatchConfig, type Standing, type Team, type Turn } from "../team-match";
+
+export { isAvailable, OFFLINE_GRACE_MS, type Available, type Phase };
 import { TUNING, type Cell, type Outcome } from "./kick";
 
 /** Three kicks a team a round, best of 3 rounds. */
 export const SHOOTOUT: MatchConfig = { perRound: 3, roundsToWin: 2 };
-
-export type Phase = "lobby" | "play" | "over";
 
 /** The turn under way. `n` goes up with every write (a raced one is refused); `k` is the shot, counted from 0. */
 export interface RawTurn {
@@ -33,13 +33,9 @@ export interface RawShot {
   outcome: Outcome;
 }
 /** Everything public at `shootout/$room/state`. Absent is no shootout. */
-export interface RawShootout {
-  phase?: Phase;
-  teams?: Lobby;
+export interface RawShootout extends RawLobbyState {
   turn?: RawTurn;
   shots?: Record<string, RawShot> | RawShot[];
-  /** Ended with no winner because a team was left empty. */
-  abandoned?: true;
 }
 /** The two picks, each readable only by its author until both are in. */
 export interface RawPicks {
@@ -63,8 +59,6 @@ export function matchOf(s: RawShootout): Match {
   };
 }
 
-/** Who can take a turn right now: not Offline, not on a Focus. */
-export type Available = (uid: string) => boolean;
 
 /** Whether the turn is stuck on someone: a pick still owed by a Member who isn't available, or the wait ran out. */
 export function stalled(t: RawTurn, available: Available, now: number): boolean {
@@ -80,24 +74,10 @@ export function turnAfter(s: RawShootout, available: Available, skip: Record<str
 export type Step = "settle" | "skip" | "end" | "abandon" | null;
 export function nextStep(s: RawShootout, me: string, available: Available, now: number): Step {
   if (s.phase !== "play" || !s.turn) return null;
-  const m = matchOf(s);
-  const player = !!s.teams?.[me];
-  // A Member only watching may end it once the turn has waited too long, so a match nobody plays on can't stick.
-  const mayEnd = player || now > s.turn.at + TUNING.turnMs;
-  if (standing(m).over) return mayEnd ? "end" : null;
-  // A team with nobody left ends it.
-  if (emptyTeams(m, available).length) return mayEnd ? "abandon" : null;
-  if (!player) return null;
+  const go = matchStep(matchOf(s), { player: !!s.teams?.[me], turnAt: s.turn.at, staleMs: TUNING.turnMs, available, now });
+  if (go !== "go") return go;
   if (s.turn.kicked && s.turn.dived) return "settle";
   return stalled(s.turn, available, now) ? "skip" : null;
-}
-
-/** How long a Member who has gone Offline still counts as here, so a dropped connection doesn't cost them their turn. */
-export const OFFLINE_GRACE_MS = 20_000;
-/** Whether a Member can take a turn: not on a Focus (that counts at once), and not Offline for longer than the grace. */
-export function isAvailable(m: { presence: string; lastSeen?: number; timer: { phase: string } } | undefined, now: number): boolean {
-  if (!m || m.timer.phase === "focus") return false;
-  return m.presence !== "offline" || (m.lastSeen !== undefined && now - m.lastSeen <= OFFLINE_GRACE_MS);
 }
 
 export interface ShootoutView {

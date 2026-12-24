@@ -85,6 +85,10 @@ async function show(root: HTMLElement, scene: Scene, as: string | null) {
   }
   await open();
   for (const selector of scene.clicks ?? []) (await found(selector)).click();
+  for (const k of scene.keys ?? []) {
+    await frame();
+    document.activeElement?.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true }));
+  }
   if (scene.fire) dispatchEvent(new CustomEvent("mitsein:fish", { detail: scene.fire }));
   await frame();
 }
