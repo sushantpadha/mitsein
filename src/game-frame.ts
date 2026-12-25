@@ -1,6 +1,7 @@
 // The game screen: one frame for every minigame, laid over the Room stage
 // while a game is open. Header with the game's name, its players and Back
 // to Room; the body is the game's own 176x144 stage.
+import { onBack } from "./back";
 import { h } from "./dom";
 import { characterSprite } from "./room-scene";
 import type { BreakActivity } from "./timers";
@@ -29,6 +30,7 @@ export function openGameFrame(stage: HTMLElement, o: { title: string; game: Brea
     body,
   );
   stage.append(el);
+  const offBack = onBack(() => o.onBack());
   stage.dispatchEvent(new Event(GAME_SCREEN));
   let key = "";
   return {
@@ -43,6 +45,7 @@ export function openGameFrame(stage: HTMLElement, o: { title: string; game: Brea
       );
     },
     close() {
+      offBack();
       el.remove();
       stage.dispatchEvent(new Event(GAME_SCREEN));
     },

@@ -1,11 +1,12 @@
-// Using a thing (a tap on or near it, or the "Go to" list): walk over and use it, or offer to start a Break there first.
+// Using a thing (a tap on or near it, or its button by keyboard): walk over and use it, or offer to start a Break there
+// first. Standing up and the list of Decoration places have no thing of their own, and are buttons in Timer.
 import { client } from "./client";
 import { placeAt } from "./decor";
 import { standSpot } from "./desk-layout";
 import { landing } from "./places";
 import type { Vessel } from "./room-client";
 import type { SceneId } from "./layout-registry";
-import { allThings, canUse, goTo, leadsTo, pickThing, REACH, sceneThings, type GoId, type Thing, type ThingId } from "./things";
+import { allThings, canUse, pickThing, REACH, sceneThings, type Thing, type ThingId } from "./things";
 import type { RoomView } from "./view-model";
 import { arrival } from "./ways";
 
@@ -40,13 +41,13 @@ export function thingUser(o: {
 }) {
   const warn = (e: unknown) => console.warn("Not there:", e);
 
-  function use(id: GoId | ThingId): void {
+  function use(id: ThingId | "stand" | "decorate"): void {
     const view = o.view(), me = view?.members.find((m) => m.isMe);
     if (!me) return;
     const { phase } = me.timer;
     const outside = me.where.scene !== "room";
     const row = allThings().find((t) => t.id === id);
-    const can = canUse((row ?? goTo.find((g) => g.id === id)!).when, phase);
+    const can = canUse(row?.when ?? "walk", phase);
     if (can === "no") return;
     o.onuse();
     if (id === "decorate") return o.decorate?.();
@@ -86,14 +87,7 @@ export function thingUser(o: {
     o.decorate?.(id);
   }
 
-  /** A "Go to" button. Its Door and Gate rows mean what they are named for on the scene on screen, until the view changes. */
-  function go(id: GoId) {
-    if (id !== "door" && id !== "gate") return use(id);
-    const me = o.view()?.members.find((m) => m.isMe);
-    if (me) toScene(leadsTo(id, o.scene?.() ?? me.where.scene));
-  }
-
-  /** Off to a scene, by its Doors and Gates: the "Go to" list and the Room · Garden · Farm row. */
+  /** Off to a scene, by its Doors and Gates: the Room · Garden · Farm row. */
   function toScene(to: SceneId) {
     const me = o.view()?.members.find((m) => m.isMe);
     if (!me || canUse("walk", me.timer.phase) === "no") return;
@@ -127,5 +121,5 @@ export function thingUser(o: {
     return to && { mark: to, run: () => void client.walkTo(o.roomId, to).catch(warn) };
   }
 
-  return { use, go, toScene, tap, place };
+  return { use, toScene, tap, place };
 }

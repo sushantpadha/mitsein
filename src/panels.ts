@@ -1,7 +1,6 @@
 // The Send, Timer and Me panels. Each is built once and updated with the
 // latest view, so inputs keep focus while the Room streams changes.
 import { jamUrl } from "./jam";
-import { plotName } from "./garden/growth";
 import { namer } from "./garden/names";
 import { currentLook, DEFAULT_LOOK, fontSizes, fonts, panelThemes, setLook, type FontId, type PanelTheme } from "./theme";
 import { WORKING_ON_MAX } from "./working-on";
@@ -27,10 +26,8 @@ import { askWords, focusToJoin, timerText } from "./focus-sign";
 import { awakeOn, canWake, setAwake } from "./wake-lock";
 import { noEndOn, setNoEnd } from "./round-cards";
 import { presets } from "./rounds";
-import { atArcade } from "./timers";
-import type { SceneId } from "./layout-registry";
-import { canUse, goTo, leadsTo, type GoId } from "./things";
-import { sceneNames } from "./ways";
+import { canUse } from "./things";
+import { onBack, OVER, toRooms } from "./back";
 import { actionIcon, characterSprite, themePicture } from "./room-scene";
 import type { RoomView } from "./view-model";
 import "./settings.css";
@@ -58,10 +55,8 @@ export interface RoomContext {
   fillMug(to: string, same: DrinkKind): void;
   /** Refills my Mug: walk to the machine, ask which Drink there. */
   refillMug(): void;
-  /** Walks my Character to a thing and uses it (see use-things.ts). */
-  use?(id: GoId): void;
-  /** The scene on screen. */
-  scene?(): SceneId;
+  /** Stands me up, or opens the list of Decoration places: what nothing on screen can be tapped for (use-things.ts). */
+  use?(id: "stand" | "decorate"): void;
   /** Starts my Focus, or shares one that just began. */
   startFocus?(): void;
   /** Who I follow, if anyone: I copy their Break and Break Activity. */
@@ -115,8 +110,21 @@ function characterEditor(): Panel {
     h("div", { class: "row", role: "tablist", "aria-label": "Wardrobe groups" }, ...groupTabs),
     ...rows,
   );
-  const open = h("button", { class: "btn small", onclick: () => ((wardrobe.hidden = false), (wardrobe.querySelector(".sheet-head button") as HTMLElement).focus()) }, "Change look");
+  let offBack = () => {};
+  const open = h(
+    "button",
+    {
+      class: "btn small",
+      onclick: () => {
+        wardrobe.hidden = false;
+        offBack = onBack(closeWardrobe, OVER.sheet);
+        (wardrobe.querySelector(".sheet-head button") as HTMLElement).focus();
+      },
+    },
+    "Change look",
+  );
   function closeWardrobe() {
+    offBack();
     wardrobe.hidden = true;
     open.focus();
   }
@@ -394,7 +402,7 @@ function account(ctx: RoomContext): Panel {
   const rooms = h(
     "a",
     // Set from the app's own window: after Pop out a link here would move the mini window only.
-    { class: "btn small", href: "#/", onclick: (e: Event) => (e.preventDefault(), void (location.hash = "#/")) },
+    { class: "btn small", href: "#/", onclick: (e: Event) => (e.preventDefault(), toRooms()) },
     "My Rooms",
   );
   const leave = h(
@@ -673,9 +681,10 @@ export function timerPanel(ctx: RoomContext): Panel & { ask(): void; lengths(): 
     onchange: () => client.setWorkingOn(ctx.roomId, workingOn.value).catch((e) => console.warn("Not saved:", e)),
     onkeydown: (e: KeyboardEvent) => e.key === "Enter" && workingOn.blur(),
   });
-  const goBtns = goTo.map(({ id, label }) => h("button", { class: "btn small", "data-go": id, onclick: () => ctx.use?.(id) }, label));
-  const goRow = h("div", { class: "row", role: "group", "aria-label": "Go to" }, h("span", { class: "label" }, "Go to"), ...goBtns);
-  const goNote = h("p", { class: "muted" });
+  // Everything is tapped where it stands, but standing up and an empty Decoration place have nothing to tap by keyboard.
+  const decorate = h("button", { class: "btn small decorate", type: "button", onclick: () => ctx.use?.("decorate") }, "Decorate");
+  // Out of sight until the keyboard is on it.
+  const stand = h("button", { class: "btn small stand-up", type: "button", onclick: () => ctx.use?.("stand") }, "Stand");
   const focusLen = h("input", { class: "input num", type: "number", min: 1, max: 180, "aria-label": "Focus minutes" });
   const breakLen = h("input", { class: "input num", type: "number", min: 1, max: 60, "aria-label": "Break minutes" });
   // Typed lengths are mine until a Save lands; the refresh leaves both fields alone till then.
@@ -714,8 +723,7 @@ export function timerPanel(ctx: RoomContext): Panel & { ask(): void; lengths(): 
     h("label", { class: "row working-on" }, h("span", { class: "label" }, "Working on"), workingOn),
     lengthRow,
     h("div", { class: "row timer-row" }, joinFocus, startFocus, takeBreak, startBreak, stop, stopOpen, endBtn),
-    goRow,
-    goNote,
+    h("div", { class: "row" }, decorate, stand),
   );
   /** Shows the question in the usual controls' place, its words as of now. */
   function draw() {
@@ -803,26 +811,9 @@ export function timerPanel(ctx: RoomContext): Panel & { ask(): void; lengths(): 
       // One big button for the likeliest next step; the rest stay small.
       const main = host && t.phase === "none" ? joinFocus : startFocus;
       for (const b of [joinFocus, startFocus, startBreak, stop]) b.className = b === main ? "btn primary big" : "btn small quiet";
-      const here = t.phase !== "break" ? "" : atArcade(me.activity) ? "arcade" : me.activity === "fish" ? "pond" : me.activity === "cook" ? "campfire" : me.activity;
-      goTo.forEach(({ id, label: named, when, only }, i) => {
-        const b = goBtns[i], can = canUse(when, t.phase);
-        // The list names the other scenes, and shows the things outside, by the scene on screen.
-        const seen = ctx.scene?.() ?? me.where.scene;
-        const label = id === "door" || id === "gate" ? sceneNames[leadsTo(id, seen)] : (id === "festival" && view.festival?.name) || named;
-        const plot = id.startsWith("plot-") ? Number(id.slice(5)) - 1 : undefined;
-        b.hidden = (!!only && seen !== only) || (id === "decorate" && !Object.keys(view.decorations).length) || (id === "merchant" && !view.merchant.here) || (id === "festival" && !view.festival);
-        b.textContent = label;
-        const said = plot === undefined ? label : plotName(plot, view.plots[plot]);
-        const why = can === "offer" ? `${label}: start a Break` : can === "no" ? `${label}, not during a Focus` : said;
-        b.disabled = can === "no";
-        b.setAttribute("aria-label", why);
-        b.title = why;
-        // A Refill is something done, not somewhere to be.
-        if (t.phase === "break" && id !== "refill" && id !== "water" && id !== "decorate") b.setAttribute("aria-pressed", String(b.dataset.go === here));
-        else b.removeAttribute("aria-pressed");
-      });
-      goNote.textContent = t.phase === "focus" ? "During a Focus you can refill your drink and play music. The rest opens up on your Break." : "Going to the Couch, Football, Arcade, Pond or Campfire starts your Break.";
-      goNote.hidden = t.phase === "break";
+      decorate.hidden = !Object.keys(view.decorations).length;
+      decorate.disabled = stand.disabled = canUse("walk", t.phase) === "no";
+      decorate.title = decorate.disabled ? "Not during a Focus" : "";
       if (workingOn.ownerDocument.activeElement !== workingOn) workingOn.value = me.workingOn ?? "";
       // Together time: my Focus overlapping the others', since Monday.
       const others = view.members.filter((m) => !m.isMe);

@@ -435,7 +435,7 @@ async function onBreak({ roomId, people: { alice, bob } }: Stage, activity: Brea
   await alice.client.setBreakActivity(roomId, activity);
 }
 
-const ARCADE_GAME = ['.tab[data-tab="timer"]', '[data-go="arcade"]'];
+const ARCADE_GAME = ['.scene [data-thing="arcade"]'];
 
 const allHere = () => true;
 
@@ -965,7 +965,7 @@ export const scenes: Scene[] = [
     ...market("merchant-away-winter", "The Merchant's trail on snow", async () => {}),
     at: "2026-03-20T14:00:00",
   },
-  { name: "decor-empty", title: "Decorations owned, none placed, and the list of places", people: ["alice", "bob"], build: everyPiece, clicks: ['.tab[data-tab="timer"]', '[data-go="decorate"]', ".popup-modal"] },
+  { name: "decor-empty", title: "Decorations owned, none placed, and the list of places", people: ["alice", "bob"], build: everyPiece, clicks: ['.tab[data-tab="timer"]', ".decorate", ".popup-modal"] },
   { name: "decor-full", title: "Every Decoration place filled", people: ["alice", "bob"], build: everyPlace },
   {
     name: "decor-garden",
@@ -982,7 +982,7 @@ export const scenes: Scene[] = [
     title: "Choosing my Desk's Decoration",
     people: ["alice", "bob"],
     build: everyPlace,
-    clicks: ['.tab[data-tab="timer"]', '[data-go="decorate"]', '[data-choice="desk"]', ".popup-bubble"],
+    clicks: ['.tab[data-tab="timer"]', ".decorate", '[data-choice="desk"]', ".popup-bubble"],
   },
   festival("festival-picnic", "Blossom Picnic, everyone's things on the blanket", "spring", four, [["bob", "item"], ["cara", "item"], ["dev", "item"], ["alice", "item"]]),
   festival("festival-lanterns", "Lantern Night, a wish read from its lantern (attached bubble)", "summer", four, [["bob", { wish: "A quiet week for all of us" }], ["cara", { wish: "Pass the exam!" }], ["dev", { wish: "More tomatoes" }]], { clicks: ['[data-lantern="uid-bob"]', ".popup-bubble"] }),

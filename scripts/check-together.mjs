@@ -60,7 +60,9 @@ async function tab(page, name) {
   if ((await t.getAttribute("aria-selected")) !== "true" || !(await page.getByRole("tabpanel").isVisible())) await t.click();
 }
 const sign = (page) => page.getByRole("timer", { name: "Your Focus" });
-const goTo = (page, name) => button(page.getByRole("group", { name: "Go to" }), name).click();
+/** Uses a thing by its button in the scene, or goes to a scene by Room · Garden · Farm. */
+const use = (page, thing) => page.locator(`.scene [data-thing="${thing}"]`).dispatchEvent("click");
+const travel = (page, scene) => page.locator(`[data-scene-to="${scene}"]`).click();
 const dialog = (page, name) => page.getByRole("dialog", { name, exact: true });
 
 /** A newcomer picks a look, in the popup that then becomes the welcome. */
@@ -172,7 +174,7 @@ const signMin = async (page) => Number((await sign(page).innerText()).match(/(\d
 /** On a Break: walks to the Arcade and picks `game` from its list. */
 async function arcade(p, game) {
   await tab(p.page, "Timer");
-  await goTo(p.page, "Arcade");
+  await use(p.page, "arcade");
   await dialog(p.page, "Choose a minigame").getByRole("button", { name: game }).click();
 }
 const pool = (page) => dialog(page, "Pool");
@@ -345,14 +347,14 @@ const CHECKS = {
     await back.goto(`${base}?as=${t.b}#/r/${bob.id}`);
     bob.page = back;
     await tab(back, "Timer");
-    await goTo(back, "Arcade");
+    await use(back, "arcade");
     const list = dialog(back, "Choose a minigame");
     if (!(await list.waitFor({ timeout: 5000 }).then(() => true, () => false))) {
       // An app bug: the check fails for it, and goes round by the Couch to try the rest.
-      t.problems.push("back on the page with his Break at Pool, Go to Arcade opens nothing, so he can't get back to the match from there");
-      await goTo(back, "Couch");
+      t.problems.push("back on the page with his Break at Pool, the Arcade opens nothing, so he can't get back to the match from there");
+      await use(back, "couch");
       await sleep(2000);
-      await goTo(back, "Arcade");
+      await use(back, "arcade");
     }
     await list.getByRole("button", { name: /Back to the match/ }).click();
     await gone(left, "the pause after Bob returned", 15_000);
@@ -413,9 +415,9 @@ const CHECKS = {
     const invite = button(alice.page.getByRole("list", { name: "Members" }), "Invite a friend");
     await seen(invite, "Invite a friend");
     await tab(alice.page, "Timer");
-    await goTo(alice.page, "Garden");
+    await travel(alice.page, "garden");
     await seen(alice.page.getByRole("button", { name: /^Plot 1, sunflower/ }), "the planted sunflower", 15_000);
-    await goTo(alice.page, "Pantry");
+    await use(alice.page, "pantry");
     const items = alice.page.getByRole("group", { name: "Pantry items" });
     await seen(items, "the Pantry", 15_000);
     const text = (await items.innerText()).toLowerCase();
@@ -424,9 +426,9 @@ const CHECKS = {
     const bob = await t.bob(alice);
     await gone(invite, "Invite a friend after Bob joined");
     await tab(bob.page, "Timer");
-    await goTo(bob.page, "Garden");
+    await travel(bob.page, "garden");
     await seen(bob.page.getByRole("button", { name: /^Plot 1, sunflower/ }), "the sunflower on Bob's screen", 15_000);
-    await goTo(bob.page, /^Plot 1, sunflower/);
+    await use(bob.page, "plot-1");
     await button(bob.page, "Water").click();
     await seen(bob.page.getByRole("button", { name: /^Plot 1, sunflower, ripe/ }), "the sunflower ripe after a friend's watering", 10_000);
   },
@@ -482,8 +484,7 @@ const CHECKS = {
     const board = (p) => dialog(p.page, "Games table");
     const mark = (p, says) => p.page.getByRole("button", { name: `Games table, ${says}`, exact: true });
     const open = async (p) => {
-      await tab(p.page, "Timer");
-      await goTo(p.page, "Games table");
+      await use(p.page, "table");
       await seen(board(p), `${p.name}'s board`);
     };
     const close = (p) => button(board(p), "Close").click();
@@ -565,8 +566,8 @@ const CHECKS = {
     await tab(alice.page, "Chat");
     await seen(alice.page.getByText("kept from before"), "the old chat message");
     await tab(alice.page, "Timer");
-    await goTo(alice.page, "Garden");
-    await goTo(alice.page, "Pantry");
+    await travel(alice.page, "garden");
+    await use(alice.page, "pantry");
     await seen(alice.page.getByRole("group", { name: "Pantry items" }).getByText(/carrot/i), "the old carrot", 15_000);
   },
 };

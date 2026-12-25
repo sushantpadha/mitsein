@@ -138,9 +138,9 @@ describe("Going out and back", () => {
     };
     const first = await after(() => things.use("door"));
     expect(first.where.scene).toBe("garden");
-    for (const again of [() => things.use("door"), () => things.go("door")]) expect((await after(again)).place).toEqual(first.place);
+    for (const again of [() => things.use("door"), () => things.toScene("garden")]) expect((await after(again)).place).toEqual(first.place);
     onScreen = "garden";
-    expect((await after(() => things.go("door"))).where.scene).toBe("room");
+    expect((await after(() => things.toScene("room"))).where.scene).toBe("room");
   });
 
   it("Following someone who just stands doesn't send me back to where I stood outside", () => {

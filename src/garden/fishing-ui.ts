@@ -439,7 +439,7 @@ export function fishingUi(o: FishingOptions) {
     draw();
     place();
     const at = o.stage.ownerDocument, active = at.activeElement;
-    if (!active || active === at.body || active.closest(".scene, [data-go='pond']")) castBtn.focus({ preventScroll: true });
+    if (!active || active === at.body || active.closest(".scene")) castBtn.focus({ preventScroll: true });
   }
 
   /** The panel goes, with whatever was on the line. */

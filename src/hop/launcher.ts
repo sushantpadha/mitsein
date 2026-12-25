@@ -36,7 +36,7 @@ export interface LauncherOpts {
   /** The Room stage the game covers; read when it opens, since Pop out moves it. */
   host(): HTMLElement;
   hear(sound: SoundId, by: string): void;
-  /** The Member left the game themselves (Leave, Esc, Back to Room), not by picking another Activity. */
+  /** The Member left the game themselves (Back to Room, Back, Esc), not by picking another Activity. */
   onLeave(): void;
 }
 

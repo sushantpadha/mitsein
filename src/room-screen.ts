@@ -31,6 +31,7 @@ import { actionArt, gameBadges, icons } from "./assets";
 import { chatPanel } from "./chat-panel";
 import { towerRoom, type TowerRoom } from "./tower-room";
 import { barTargets, barTime, gameBar } from "./game-bar";
+import { onBack, OVER } from "./back";
 import { GAME_SCREEN, openGameFrame, type GameFrame } from "./game-frame";
 import { noEndOn, roundCardView } from "./round-cards";
 import { crossedStart, roundCard, startToShare, type RoundCard } from "./rounds";
@@ -50,7 +51,7 @@ import { roomView, type Bundle, type RoomView } from "./view-model";
 import { follower } from "./follow";
 import { floorTaps } from "./floor-tap";
 import { thingUser } from "./use-things";
-import { allThings, type GoId, type Thing, type ThingId } from "./things";
+import { allThings, type Thing, type ThingId } from "./things";
 import { sceneNames, wayOut } from "./ways";
 import { onWalkEnd } from "./walk-end";
 import { createTour, pointAt } from "./tour";
@@ -152,8 +153,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
   const flick = createFlickLauncher({ roomId, me: me.uid, host: () => (cover(), stage), hear, onBack: () => leaveGame() });
   const pool = createPoolLauncher({ roomId, me: me.uid, host: () => (cover(), stage), hear, onBack: () => leaveGame() });
   const ctx = {
-    use: (id: GoId) => things.go(id),
-    scene: () => scene.shown(),
+    use: (id: "stand" | "decorate") => things.use(id),
     following: () => following,
     follow: (uid: string | null) => {
       following = uid;
@@ -334,13 +334,16 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     cancelDecor();
     popups.close();
   }
+  let offSheet = () => {};
   function openSheet() {
     cover();
+    if (sheet.hidden) offSheet = onBack(closeSheet, OVER.sheet);
     sheet.hidden = false;
     (sheet.querySelector(".sheet-head button") as HTMLElement).focus();
   }
   function closeSheet() {
     if (sheet.hidden) return;
+    offSheet();
     sheet.hidden = true;
     gear.focus();
   }
@@ -494,14 +497,12 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     onDecor: (place) => things.place(place),
     onLantern: (uid) => withGarden((g) => g.lantern(uid, scene.el.querySelector<HTMLElement>(`[data-lantern="${uid}"]`)!)),
     // A bubble points at something in the scene just left. A tap not yet sent was meant for it too.
-    // The "Go to" list names the Door on screen; the view can change between the Room's updates.
     onView: (s) => {
       queueMicrotask(() => view && drawDrawer(view));
       if (!closed) sounds.ambience(s === "room" ? view?.theme : undefined);
       (s === "farm" && !closed ? calls.start : calls.stop)();
       popups.close();
       taps.cancel();
-      queueMicrotask(() => view && panels.timer.update(view));
     },
     onChoose: (cancel) => pickDrink(refillWith(cancel), myDrink(), cancel),
     // The scene's motions run on after the screen closes: they mustn't write or be heard then.
@@ -1112,7 +1113,8 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
   stage.append(h("div", { class: "scene-scroll" }, sceneBox));
   /** Everything that asks for an answer: over the Room on a wide screen, else in the drawer under it. */
   const cards = h("div", { class: "cards" }, endCard.el, seatEl, rounds.el, banner);
-  // Where the Room stays put (#132): a band above it for the sound buttons and Room · Garden · Farm, or my Focus sign.
+  // Room · Garden · Farm (#133): in the header on a wide screen, else in a band above the Room that stays put (#132),
+  // with the sound buttons, or my Focus sign in their place.
   const band = h("div", { class: "band" });
   const travelButtons = (["room", "garden", "farm"] as const).map((s) =>
     h("button", { type: "button", class: "btn small", "data-scene-to": s, "aria-label": `Go to the ${sceneNames[s]}`, onclick: () => things.toScene(s) }, sceneNames[s]),
@@ -1121,10 +1123,11 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
   const endEarly = h("button", { type: "button", class: "btn end-early", hidden: true, onclick: () => (setFold(false), selectTab("timer"), timer.ask(), panel.scrollIntoView({ block: "nearest" })) }, "End Focus early");
   const drawer = h("div", { class: "drawer" }, endEarly, panel);
   const side = h("aside", { class: "side" }, stripEl, plus, drawer, tabbar);
+  const header = h("header", { class: "room-header" }, title, jamChip, zoomReset, help, bell, gear);
   const screen = h(
     "div",
     { class: "room-screen" },
-    h("header", { class: "room-header" }, h("a", { class: "btn small", href: "#/", "aria-label": "My Rooms" }, "◂"), title, jamChip, zoomReset, help, bell, gear),
+    header,
     sentSays,
     seatSays,
     endSays,
@@ -1146,7 +1149,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     screen.classList.toggle("sideways", shape === "side");
     screen.classList.toggle("short", short);
     if (!docked) {
-      travel.remove();
+      title.after(travel);
       stage.append(sign.el, cards, sound, music);
       return;
     }
@@ -1574,6 +1577,8 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     flick.dispose();
     pool.dispose();
     closeTower();
+    bar.closeChat();
+    offSheet();
     chat.dispose();
     (clearInterval(tick), offWalk(), sounds.stop());
     wake.want(false);

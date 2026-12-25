@@ -746,6 +746,12 @@ html.page-hidden .wx-cloud { animation: none; }
 .docked:not(.short) .band { order: 1; display: flex; align-items: center; gap: 6px; padding: 4px 6px; min-height: 52px; }
 .travel { display: flex; flex: 1; min-width: 0; gap: 4px; }
 .travel .btn { flex: 1 1 0; min-width: 0; min-height: 44px; padding-inline: 2px; }
+/* On a wide screen it is in the header, right after the Room's name. */
+.room-header:has(> .travel:not([hidden])) .room-name { flex: 0 1 auto; }
+.room-header > .travel { flex: none; margin-right: auto; }
+.room-header > .travel .btn { flex: none; min-height: 0; padding-inline: 8px; }
+/* Standing up is a tap on the floor; this is for the keyboard and screen readers, seen only while it has the focus. */
+.btn.stand-up:not(:focus-visible) { position: absolute; width: 1px; height: 1px; min-height: 0; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .side > .travel { padding: 4px 8px 0; }
 .docked.short .side > .travel + .strip { padding-top: 0; }
 .docked .focus-sign { display: grid; grid-template-columns: auto minmax(0, 1fr); align-content: center; column-gap: 10px; text-align: left; }

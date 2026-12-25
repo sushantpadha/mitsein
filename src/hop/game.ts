@@ -69,10 +69,9 @@ export function openHopGame(o: HopGameOpts): HopGame {
   const toast = h("div", { class: "hop-toast", role: "status", "aria-live": "polite" });
   const count = h("div", { class: "hop-count", "aria-hidden": "true" });
   const hint = h("div", { class: "hop-hint", role: "status", "aria-live": "polite" });
-  const leave = h("button", { class: "btn small hop-leave", "aria-label": "Leave Desk Hop", onclick: () => close() }, "✕ Leave");
   const meter = h("i");
   const leap = h("button", { class: "btn primary hop-leap", "aria-label": "Leap: two rows forward, safe in the air", onclick: () => doLeap() }, "Leap", h("span", { class: "meter" }, meter));
-  const hud = h("div", { class: "hop-hud" }, score, matesEl, toast, hint, count, leave, leap);
+  const hud = h("div", { class: "hop-hud" }, score, matesEl, toast, hint, count, leap);
   const box = h("div", { class: "hop-box", role: "application", "aria-label": "Desk Hop. Arrow keys or WASD to hop, Space to leap.", tabindex: -1 }, picture.el, hud);
   const overlay = h("div", { class: "hop-overlay", role: "dialog", "aria-label": "Desk Hop" }, box);
   o.host.append(overlay);
@@ -205,12 +204,8 @@ export function openHopGame(o: HopGameOpts): HopGame {
   };
 
   // ---- Input
+  // Escape is the game screen's (game-frame.ts), so that what is over the game closes first.
   const onKey = (e: KeyboardEvent) => {
-    if (e.key === "Escape") {
-      e.preventDefault();
-      e.stopPropagation();
-      return close();
-    }
     if (typing(e) || e.ctrlKey || e.metaKey || e.altKey) return;
     const dir = KEYS[e.key];
     if (dir) {
@@ -420,7 +415,6 @@ export function openHopGame(o: HopGameOpts): HopGame {
         "div",
         { class: "row" },
         h("button", { class: "btn primary", disabled: again.disabled, onclick: () => o.onAgain() }, again.text),
-        h("button", { class: "btn", onclick: () => close() }, "Back to Room"),
       ),
     );
   }

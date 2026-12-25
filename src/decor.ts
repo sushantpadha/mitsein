@@ -56,7 +56,7 @@ export const fitting = (owned: Record<string, unknown>, slot: Slot) => Object.ke
 
 /**
  * The place a floor tap at `p` in `scene` opens: one it is inside that shows a piece. An empty place takes no tap, nor
- * does a rug, which people walk on: those are changed from "Go to: Decorate".
+ * does a rug, which people walk on: those are changed from Timer's "Decorate".
  */
 export function placeAt(view: { decor: Record<string, string> }, scene: SceneId, p: Pt) {
   return decorPlaces.find((d) => {

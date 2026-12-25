@@ -13,7 +13,7 @@ import { findPath, nearest, standable } from "../src/paths";
 import { across, fillLegs, frames, gestureReturn, gestureWalk, pace, walkUpMs, type From, type Leg } from "../src/physical-walk";
 import { roomFloor, sceneFloor } from "../src/places";
 import { WALK_STEP } from "../src/motion";
-import { farmThings, gardenThings, leadsTo, pickThing, REACH } from "../src/things";
+import { farmThings, gardenThings, pickThing, REACH } from "../src/things";
 import { thingUser } from "../src/use-things";
 import { roomView, type MemberView, type RoomView } from "../src/view-model";
 import { arrival, crossings } from "../src/ways";
@@ -85,7 +85,7 @@ describe("Walking between the Room, the Garden and the Farm", () => {
     }
   });
 
-  it("each Door, Gate and Go to row leaves me a step in from the way I came, and others see me there", async () => {
+  it("each Door, Gate and scene button leaves me a step in from the way I came, and others see me there", async () => {
     const { roomId, alice, bob } = await two();
     useClient(bob.client);
     let view = await look(bob, roomId);
@@ -102,17 +102,16 @@ describe("Walking between the Room, the Garden and the Farm", () => {
     await to("farm", FARM_GATE_PORCH, () => things.use("farm-gate"));
     await to("garden", GARDEN_GATE_PORCH, () => things.use("garden-gate"));
     await to("room", ROOM_DOOR_PORCH, () => things.use("garden-door"));
-    // The list: Garden and Farm from the Room, Room and Farm from the Garden, Room and Garden from the Farm.
-    await to("farm", FARM_GATE_PORCH, () => things.go("gate"));
-    await to("room", ROOM_DOOR_PORCH, () => things.go("door"));
-    await to("garden", GARDEN_DOOR_PORCH, () => things.go("door"));
-    await to("farm", FARM_GATE_PORCH, () => things.go("gate"));
-    await to("garden", GARDEN_GATE_PORCH, () => things.go("gate"));
-    expect((["room", "garden", "farm"] as const).map((s) => [leadsTo("door", s), leadsTo("gate", s)])).toEqual([["garden", "farm"], ["room", "farm"], ["room", "garden"]]);
+    // Room · Garden · Farm: to the other two from each.
+    await to("farm", FARM_GATE_PORCH, () => things.toScene("farm"));
+    await to("room", ROOM_DOOR_PORCH, () => things.toScene("room"));
+    await to("garden", GARDEN_DOOR_PORCH, () => things.toScene("garden"));
+    await to("farm", FARM_GATE_PORCH, () => things.toScene("farm"));
+    await to("garden", GARDEN_GATE_PORCH, () => things.toScene("garden"));
     // In a Focus none of them does anything.
     await bob.client.startFocus(roomId);
     view = await look(bob, roomId);
-    things.go("gate");
+    things.toScene("farm");
     things.use("farm-gate");
     expect(of(await look(alice, roomId), bob).where).toMatchObject({ scene: "room", pose: "desk" });
   });
@@ -177,7 +176,7 @@ describe("The animals", () => {
     expect(Object.values(herd("room-1", [member("u1", 40, 67, "garden")], T)).some((a) => a.with)).toBe(false);
   });
 
-  it("each has its row in Go to and takes a tap where it stands, whenever I can walk", () => {
+  it("each takes a tap where it stands, whenever I can walk", () => {
     for (const a of animals) {
       const t = farmThings.find((x) => x.id === `animal-${a.id}`)!;
       expect([t.label, t.when]).toEqual([fullName(a), "walk"]);
