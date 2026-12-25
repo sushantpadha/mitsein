@@ -495,7 +495,7 @@ function ambientClip(name: string) {
   if (!c || c.state !== "running" || !ambienceOn() || document.hidden) return;
   // Each visit is a little different: level, pitch and side.
   const { volume, rate, pan } = ambientVariation(Math.random);
-  const level = settings.volume * volume;
+  const level = () => settings.volume * volume;
   const abort = new AbortController();
   const gain = c.createGain();
   gain.gain.value = 0;
@@ -531,7 +531,7 @@ function ambientClip(name: string) {
   // The Ambience switch mutes at once.
   const adjust = () => {
     if (!ambienceOn()) end(0);
-    else gain.gain.setTargetAtTime(level, c.currentTime, 0.05);
+    else gain.gain.setTargetAtTime(level(), c.currentTime, 0.05);
   };
   listeners.add(adjust);
   document.addEventListener("visibilitychange", stop);
@@ -545,7 +545,7 @@ function ambientClip(name: string) {
       source.connect(gain);
       source.onended = release;
       gain.gain.setValueAtTime(0, c.currentTime);
-      gain.gain.linearRampToValueAtTime(level, c.currentTime + CLIP_FADE_IN);
+      gain.gain.linearRampToValueAtTime(level(), c.currentTime + CLIP_FADE_IN);
       source.start();
     }).catch(e => {
       if (!over) console.warn("Ambience unavailable", e);
@@ -630,8 +630,12 @@ export const sounds = {
   /** The Room has closed: everything stops, and the next one starts afresh. */
   stop() {
     endShow();
-    sounds.ambience();
+    // No fade here: a Room opened next would take over the timer and leave this loop playing.
+    clearInterval(loopFade?.timer);
+    loopFade = undefined;
+    ambienceEl?.pause();
     ambienceEl = undefined;
+    sounds.ambience();
     wanted = radio = null;
     focusing = quiet = resting = false;
     music.blocked = false;

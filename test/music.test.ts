@@ -180,6 +180,14 @@ describe("the music's state", () => {
     sounds.stop();
     sounds.set(defaultSettings());
   });
+  it("pauses the loop at once when the Room closes, even mid-fade", () => {
+    vi.useFakeTimers();
+    sounds.ambience("beach");
+    const loop = FakeAudio.made.at(-1)!;
+    sounds.stop();
+    expect(loop.paused).toBe(true);
+    vi.useRealTimers();
+  });
   it("loops the Room ambience through Focus and stops it independently", () => {
     vi.useFakeTimers();
     sounds.ambience("beach");
