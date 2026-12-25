@@ -711,6 +711,12 @@ export const scenes: Scene[] = [
     build: ({ ago, leave }) => ago(2 * HOUR, () => leave("bob")),
   },
   {
+    name: "tell-offline",
+    title: "Send tab with Bob Offline, offering Tell Bob",
+    people: ["alice", "bob"],
+    build: ({ ago, leave }) => ago(2 * HOUR, () => leave("bob")),
+  },
+  {
     name: "serve-carrying",
     title: "Carrying a Dish to someone's Desk",
     people: ["alice", "bob"],

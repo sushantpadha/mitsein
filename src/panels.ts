@@ -9,7 +9,7 @@ import { hoursText, inAllLines, inAllWith, togetherTime, weekStart } from "./tog
 import { birthdayPanel } from "./birthday-view";
 import { accessories, actionArt, baseNames, tints, type AccessoryPlace } from "./assets";
 import { h } from "./dom";
-import { inviteCard } from "./invite";
+import { inviteCard, roomLink, tellCard } from "./invite";
 import { deviceZone } from "./calendar";
 import { client } from "./client";
 import { notifier } from "./notifier";
@@ -462,8 +462,9 @@ export function sendPanel(ctx: RoomContext): Panel {
   const followBtn = h("button", { class: "btn small follow", onclick: () => ctx.follow?.(ctx.following?.() === to ? null : to) });
   // Alone, the invite takes the place of the buttons for a friend. Serving myself stays.
   const invite = inviteCard(ctx.shareLink);
+  const tell = tellCard((id) => roomLink(`${location.origin}${location.pathname}`, id));
   const friends = h("div", {}, h("div", { class: "action-grid" }, ...buttons), h("hr", { class: "divider" }), walkOver, physRow);
-  const el = section("Send", heading, invite.el, friends, ...serve.els, h("div", { class: "row" }, followBtn, serve.self));
+  const el = section("Send", heading, invite.el, friends, tell.el, ...serve.els, h("div", { class: "row" }, followBtn, serve.self));
   el.classList.add("send-panel");
   return {
     el,
@@ -477,6 +478,7 @@ export function sendPanel(ctx: RoomContext): Panel {
       heading.hidden = friends.hidden = alone;
       invite.update(view);
       invite.el.hidden ||= !alone;
+      tell.update(view, ctx.roomId, to);
       for (const b of buttons) {
         b.disabled = !name;
         b.setAttribute("aria-label", name ? `Send ${actionArt[b.dataset.kind!].label} to ${name}` : actionArt[b.dataset.kind!].label);

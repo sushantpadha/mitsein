@@ -509,7 +509,7 @@ html.page-hidden .wx-cloud { animation: none; }
 .invite-buttons { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .invite p { margin: 8px 0 0; }
 .invite p:empty { display: none; }
-.invite-card > p { margin: 0 0 8px; }
+.invite-card > p, .tell-card > p:first-of-type { margin: 0 0 8px; }
 .invite-chip { justify-content: center; flex: 1 0 auto; }
 .invite-plus { display: none; }
 @media (min-width: 600px) {
