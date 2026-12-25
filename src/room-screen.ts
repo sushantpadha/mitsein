@@ -210,7 +210,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     if (followBusy || Date.now() < followRetryAt) return;
     // The view drops joinedBreakOf once the host has gone; the stored timer keeps it.
     const orphan = !!state?.room?.timers?.[them.uid]?.joinedBreakOf && !them.timer.joinedBreakOf;
-    const step = follow.step(mine, them, !orphan);
+    const step = follow.step(mine, them, !orphan, client.now());
     if (step === undefined) return;
     const done = (p: Promise<unknown>) => {
       followBusy = true;

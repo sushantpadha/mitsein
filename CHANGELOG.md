@@ -7,7 +7,6 @@ All notable changes to Mitsein are recorded here. The format follows [Keep a Cha
 ### Added
 
 - A new Room starts with a welcome basket: carrots and tomatoes in the Pantry, and a sunflower one watering from a friend short of ripe.
-- Your first fish is much easier to land.
 - When a friend opens Pool, Football or Desk Hop, you get a card with **Sit down** and **Not now**, and their lobby saves your seat.
 - Desk Hop waits up to 20 seconds for your partner, with **Start alone**.
 - The Timer tab adds **In all** under This week: the hours you've focused together, now kept for good.
@@ -18,6 +17,8 @@ All notable changes to Mitsein are recorded here. The format follows [Keep a Cha
 
 ### Changed
 
+- Everyone's box beside the Room is shorter: a dot and a greyed Character say who's here, a coloured square who's in a Focus or on a Break.
+- The Pool table is bigger.
 - **End Focus early** asks before it ends your Focus. **Focus with** and Follow no longer change a Focus that's running.
 
 ### Fixed

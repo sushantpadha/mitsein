@@ -512,13 +512,12 @@ export function timerPanel(ctx: RoomContext): Panel & { ask(): void } {
   /** A button of the question; a double tap on "End Focus early" answers nothing. */
   const answer = (cls: string, label: string, write: () => Promise<unknown>) =>
     h("button", { class: cls, type: "button", onclick: () => performance.now() - askedAt >= TAP_GUARD_MS && end(write) }, label);
-  const keepGoing = h("button", { class: "btn primary big", type: "button", onclick: () => close() }, "Keep going");
+  const keepGoing = h("button", { class: "btn primary", type: "button", onclick: () => close() }, "Keep going");
   const asked = h(
     "div",
     { class: "end-ask", role: "group", "aria-labelledby": "end-ask", onkeydown: (e: KeyboardEvent) => e.key === "Escape" && (e.preventDefault(), e.stopPropagation(), close()) },
     askText,
-    keepGoing,
-    h("div", { class: "end-ask-row" }, answer("btn small", "Take a Break", () => client.startBreak(ctx.roomId)), answer("btn small", "Just stop", () => client.stopTimer(ctx.roomId))),
+    h("div", { class: "end-ask-row" }, keepGoing, answer("btn small", "Take a Break", () => client.startBreak(ctx.roomId)), answer("btn small", "Just stop", () => client.stopTimer(ctx.roomId))),
     others,
   );
   function ask() {

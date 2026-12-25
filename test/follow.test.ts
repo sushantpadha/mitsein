@@ -85,4 +85,17 @@ describe("following someone on a Break while I focus", () => {
     expect(f.step(who("a", t("focus", 5)), them)).toBeUndefined();
     expect(f.step(who("a", t("break", 7)), them)).toEqual({ join: "b", at: "pool" });
   });
+  it("leaves me out of their Focus once I end mine early, until they start something new", () => {
+    const f = follower(), them = who("b", t("focus", 9));
+    f.see(them, null);
+    expect(f.step(who("a", t("none")), them, true, 1)).toEqual({ joinFocus: "b" });
+    expect(f.step(who("a", t("focus", 9, "b")), them, true, 2)).toBeUndefined();
+    for (const now of [3, 4]) {
+      f.see(them, null);
+      expect(f.step(who("a", t("none")), them, true, now)).toBeUndefined();
+    }
+    const later = who("b", t("focus", 20));
+    f.see(later, null);
+    expect(f.step(who("a", t("none")), later, true, 10)).toEqual({ joinFocus: "b" });
+  });
 });

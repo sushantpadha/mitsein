@@ -3,8 +3,6 @@
 // while it is over the net pulls it in, and a tap that misses costs some of the time there is to land it.
 import { biting, fish, fishOf, type FishKind, type Water } from "../content/fish";
 import { register } from "../layout-registry";
-import type { Found } from "./fishing-client";
-import type { PantryItem } from "./growth";
 
 /** Seconds of waiting for a bite, and how fast every fish swims. */
 export const tuning = { waitMin: 2, waitMax: 6, difficulty: 1 };
@@ -18,31 +16,12 @@ if (import.meta.env.DEV)
     });
 
 export const STEP = 1000 / 60;
-/** What a tap that misses takes off the time there is to land it. */
-export const MISS_COST = 3000;
-export interface Mode {
-  /** The net's width. */
-  net: number;
-  /** Milliseconds to tap in once something bites. */
-  window: number;
-  /** How fast the fish is, and how much each pull adds to that. */
-  speed: number;
-  pull: number;
-  /** Milliseconds to land it in, and what a missed tap takes off them. */
-  time: number;
-  miss: number;
-  /** Pulls needed and what can bite, where the fish and the water don't decide. */
-  pulls?: number;
-  bites?: readonly FishKind[];
-}
-/** `first` is for someone who has never landed a fish, and is gentler than `easy` in every way (#125). */
-export const MODES: Record<"normal" | "easy" | "first", Mode> = {
-  normal: { net: 0.21, window: 4000, speed: 1.15, pull: 0.15, time: 12_000, miss: MISS_COST },
-  easy: { net: 0.34, window: 8000, speed: 0.6, pull: 0.075, time: 28_000, miss: MISS_COST },
-  first: { net: 0.45, window: 12_000, speed: 0.5, pull: 0.04, time: 60_000, miss: 0, pulls: 3, bites: ["minnow", "perch"] },
-};
+/** The net's width, the milliseconds to tap in once something bites, how fast the fish is and how much each pull adds to that, and the milliseconds to land it in. */
+export const MODES = { normal: { net: 0.21, window: 4000, speed: 1.15, pull: 0.15, time: 12_000 }, easy: { net: 0.34, window: 8000, speed: 0.6, pull: 0.075, time: 28_000 } };
 /** How fast the net slides, in bars a second. It turns at the ends. */
 export const NET_SLIDE = 0.04;
+/** What a tap that misses takes off that time. */
+export const MISS_COST = 3000;
 /** The middle of the net, as a share of it: a tap there is perfect and pulls twice. */
 export const PERFECT = 0.36;
 /** How far outside the net still counts, for a thumb a moment late. */
@@ -63,8 +42,6 @@ export interface Game {
   kind: FishKind;
   size: number;
   easy: boolean;
-  /** My first catch: see `MODES.first`. */
-  first?: boolean;
   seed: number;
   /** Milliseconds left to wait, to tap once it bites, or until a wild fish may turn. */
   left: number;
@@ -93,10 +70,7 @@ export interface Game {
   held: boolean;
 }
 
-export const modeOf = (g: Game) => MODES[g.first ? "first" : g.easy ? "easy" : "normal"];
-/** Whether the Room shows a fish that `uid` has landed: one in the Pantry, or a first or biggest in the Collection. */
-export const hasLanded = ({ found, pantry }: { found: Record<string, Found>; pantry: readonly PantryItem[] }, uid: string) =>
-  Object.entries(found).some(([kind, f]) => !!fishOf(kind) && (f.by === uid || f.sizeBy === uid)) || pantry.some((x) => x.size !== undefined && x.by === uid);
+export const modeOf = (g: Game) => (g.easy ? MODES.easy : MODES.normal);
 /** Whether a tap now would pull. */
 export const overNet = (g: Game) => g.fish >= g.net - GRACE && g.fish <= g.net + modeOf(g).net + GRACE;
 
@@ -110,17 +84,17 @@ function roll(g: { seed: number }) {
 }
 
 /** Casts into `water`; `kind` forces what bites (`?edit`). */
-export function cast(seed: number, water: Water, easy: boolean, kind?: FishKind, first?: boolean): Game {
-  const g: Game = { phase: "wait", kind: "minnow", size: 0, easy, first, seed: seed >>> 0, left: 0, fish: EDGE, dir: 1, high: 0, rise: 0, drift: 0, net: 0.5, slide: 1, pulls: 0, need: PULLS, time: 0, taps: 0, settle: 0, spare: 0, held: false };
-  const mode = modeOf(g), can = biting(water).filter((k) => mode.bites?.includes(k) ?? true);
+export function cast(seed: number, water: Water, easy: boolean, kind?: FishKind): Game {
+  const g: Game = { phase: "wait", kind: "minnow", size: 0, easy, seed: seed >>> 0, left: 0, fish: EDGE, dir: 1, high: 0, rise: 0, drift: 0, net: 0.5, slide: 1, pulls: 0, need: PULLS, time: 0, taps: 0, settle: 0, spare: 0, held: false };
+  const can = biting(water);
   let n = roll(g) * can.reduce((sum, k) => sum + fish[k].weight, 0);
   g.kind = fishOf(kind ?? "") ? kind! : (can.find((k) => (n -= fish[k].weight) < 0) ?? "minnow");
   const [small, big] = fish[g.kind].size;
   // Big ones are rarer.
   g.size = Math.round(small + (big - small) * roll(g) ** 2);
   g.left = 1000 * (tuning.waitMin + Math.max(0, tuning.waitMax - tuning.waitMin) * roll(g));
-  g.need = mode.pulls ?? PULLS + (fish[g.kind].difficulty >= STRONG ? 1 : 0);
-  g.time = mode.time;
+  g.need = PULLS + (fish[g.kind].difficulty >= STRONG ? 1 : 0);
+  g.time = modeOf(g).time;
   return g;
 }
 
@@ -171,7 +145,7 @@ function tick(g: Game, held: boolean) {
     g.settle = SETTLE.tap;
     if (!overNet(g)) {
       g.last = "miss";
-      if ((g.time = Math.max(0, g.time - mode.miss)) <= 0) g.phase = "missed";
+      if ((g.time = Math.max(0, g.time - MISS_COST)) <= 0) g.phase = "missed";
       return;
     }
     g.last = Math.abs(g.fish - g.net - mode.net / 2) <= (mode.net * PERFECT) / 2 ? "perfect" : "good";

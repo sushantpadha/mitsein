@@ -149,6 +149,7 @@ h1, h2 { font-size: var(--fs); margin: 0.6em 0; }
   .stage { grid-area: stage; }
   .side { grid-area: side; display: flex; flex-direction: column; gap: 8px; padding: 8px; min-height: 0; border-left: var(--px) solid var(--frame); }
   .strip { order: 0; flex-direction: column; overflow: visible; padding: 0; }
+  .strip > .chip { flex: none; }
   .tabbar { order: 1; border: var(--px) solid var(--frame); }
   .panel { order: 2; flex: 1; max-height: none; margin: 0; }
   /* Folded on a wide screen: only the tabs are left, down the side. */
@@ -462,8 +463,8 @@ html.page-hidden .wx-cloud { animation: none; }
   display: flex;
   gap: 6px;
   align-items: center;
-  flex: 0 0 auto;
-  min-width: 150px;
+  flex: 1 0 150px;
+  min-width: 0;
   font: inherit;
   text-align: left;
   color: var(--ink);
@@ -479,23 +480,26 @@ html.page-hidden .wx-cloud { animation: none; }
 .portrait { width: 32px; height: 32px; flex: none; }
 .portrait .character { transform: scale(2); transform-origin: 0 0; }
 .chip-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; min-width: 0; flex: 1; }
-.chip-top { display: flex; gap: 4px; align-items: center; justify-content: space-between; }
-.chip-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chip-top { display: flex; gap: 4px; align-items: center; }
+.chip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chip-device svg { zoom: 2; }
-.chip-device { color: var(--ink-soft); }
-.chip-presence { color: var(--ink-soft); }
-.chip.presence-online .chip-presence::before { content: "● "; color: var(--ink); }
-.chip.presence-away .chip-presence::before { content: "◐ "; color: var(--ink-soft); }
-.chip.presence-offline .chip-presence::before { content: "○ "; color: var(--offline); }
-.chip.presence-offline .chip-presence { color: var(--offline); }
-.chip-timer:empty { display: none; }
-/* Meaning colours: amber Focus, green Break, soft red Offline. */
-.chip-timer { color: var(--ink); }
+.chip-device { flex: none; margin-left: auto; color: var(--ink-soft); }
+/* Presence: a full, half or empty dot, and a greyer Character. */
+.chip-top::before { flex: none; }
+.chip.presence-online .chip-top::before { content: "●"; }
+.chip.presence-away .chip-top::before { content: "◐"; color: var(--ink-soft); }
+.chip.presence-offline .chip-top::before { content: "○"; color: var(--offline); }
+.chip.presence-away .portrait { filter: grayscale(0.6); opacity: 0.7; }
+.chip.presence-offline .portrait { filter: grayscale(1); opacity: 0.45; }
+.chip-line { display: flex; gap: 6px; white-space: nowrap; }
+.chip-line:not(:has(:not(:empty))) { display: none; }
+.chip-timer { flex: none; }
+.chip-timer:empty, .chip-note:empty { display: none; }
+/* Meaning colours: amber Focus, green Break. */
 .chip.phase-focus .chip-timer::before, .chip.phase-break .chip-timer::before { content: "■ "; }
 .chip.phase-focus .chip-timer::before { color: var(--focus); }
 .chip.phase-break .chip-timer::before { color: var(--break); }
-.chip-work:empty { display: none; }
-.chip-work { color: var(--ink-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chip-note { min-width: 0; color: var(--ink-soft); overflow: hidden; text-overflow: ellipsis; }
 @media (prefers-reduced-motion: reduce) {
   .character-btn .character, .character > .body, .paws > svg, .held > svg, .character-btn.presence-offline::after, .football.rolling svg { animation: none !important; }
 }
@@ -736,7 +740,8 @@ html.page-hidden .wx-cloud { animation: none; }
 .end-ask[hidden] { display: none; }
 .end-ask p { margin: 0; }
 .end-ask .btn { min-height: 44px; }
-.end-ask-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.end-ask-row { display: grid; grid-template-columns: repeat(3, auto); gap: 6px; }
+.end-ask-row .btn { min-width: 0; padding-inline: 4px; }
 @media (max-width: 599.98px) { .timer-row > .btn { min-height: 44px; } }
 .away-toggle { flex: none; align-self: flex-start; padding: 0 2px; font: inherit; color: inherit; background: none; border: calc(3 * var(--px)) solid transparent; border-image: var(--pf-btn) 3 3 4 fill / calc(3 * var(--px)) calc(3 * var(--px)) calc(4 * var(--px)); border-bottom-width: calc(4 * var(--px)); cursor: pointer; opacity: 0.6; }
 .away-toggle[aria-pressed="true"] { opacity: 1; border-image-source: var(--pf-btn-down); }
@@ -764,20 +769,28 @@ html.page-hidden .wx-cloud { animation: none; }
 .stage.short .end-card-items svg { height: 24px; }
 /* The sign over the Room during my Focus. Its place is set here and nowhere else: at the top of the stage, between the
    Door and the tome. Taps go through it, all but to its button. */
-.focus-sign { position: absolute; top: 2px; left: 50%; translate: -50% 0; z-index: 4; box-sizing: border-box; width: min(170px, 100% - 16px); display: grid; justify-items: center; gap: 3px; padding: 2px 6px; text-align: center; color: var(--on-dark); border: calc(3 * var(--px)) solid transparent; border-image: var(--pf-wood) 3 fill / calc(3 * var(--px)) stretch; pointer-events: none; }
+.focus-sign { position: absolute; top: 2px; left: 50%; translate: -50% 0; z-index: 4; box-sizing: border-box; width: max-content; min-width: 140px; max-width: min(260px, 100% - 16px); display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 3px 10px; padding: 2px 6px; text-align: center; color: var(--on-dark); border: calc(3 * var(--px)) solid transparent; border-image: var(--pf-wood) 3 fill / calc(3 * var(--px)) stretch; pointer-events: none; }
 .focus-sign[hidden] { display: none; }
-.focus-sign p { margin: 0; }
+.focus-sign p { margin: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* So a long name clips beside the time and never wraps under it. */
+.focus-sign .focus-sign-other { max-width: 130px; }
 .focus-sign-time { font-size: calc(2 * var(--fs)); line-height: 1; white-space: nowrap; }
-.focus-sign-bar { width: 100%; height: 6px; background: var(--frame); }
+.focus-sign-bar { flex: none; order: 1; width: 100%; height: 6px; background: var(--frame); }
 .focus-sign-bar i { display: block; height: 100%; background: var(--focus); }
 .focus-sign .btn { display: none; min-height: 44px; width: 100%; color: var(--ink); pointer-events: auto; }
 /* Folded by me, not for a moment by a popup: the panel is out of reach, and the scene is clear of the button. */
-@media (max-width: 599.98px) { .folded:not(.steady) .focus-sign .btn { display: block; } }
+@media (max-width: 599.98px) {
+  .folded:not(.steady) .focus-sign:not([hidden]) { display: grid; width: min(230px, 100% - 16px); grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 8px; }
+  .folded:not(.steady) .focus-sign-time { font-size: calc(1.4 * var(--fs)); }
+  .folded:not(.steady) .focus-sign-other { grid-area: 2 / 1; font-size: calc(0.75 * var(--fs)); line-height: 1.1; }
+  .folded:not(.steady) .focus-sign .btn { display: block; grid-area: 1 / 2 / span 2; width: auto; }
+  .folded:not(.steady) .focus-sign-bar { grid-area: 3 / 1 / auto / -1; }
+}
 /* A short stage (the panel open on a phone): small enough to stay above the Characters. */
-.stage.short .focus-sign { width: min(132px, 100% - 16px); gap: 1px; padding: 0 4px; }
+.stage.short .focus-sign { width: min(132px, 100% - 16px); min-width: 0; gap: 1px; padding: 0 4px; }
 .stage.short .focus-sign-time { font-size: calc(1.4 * var(--fs)); }
 .stage.short .focus-sign-bar { height: 4px; }
-.stage.short .focus-sign-other { font-size: calc(0.75 * var(--fs)); line-height: 1.1; }
+.stage.short .focus-sign-other { flex: none; order: 2; width: 100%; font-size: calc(0.75 * var(--fs)); line-height: 1.1; }
 .seat-card { width: min(100%, 360px); display: grid; gap: 6px; color: var(--ink); pointer-events: auto; }
 .seat-card p { margin: 0; }
 .seat-card-row { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -805,7 +818,7 @@ html.page-hidden .wx-cloud { animation: none; }
 .game-head { display: flex; align-items: center; gap: 8px; padding: 6px 8px; color: var(--on-dark); border-bottom: var(--px) solid var(--frame); flex-wrap: wrap; }
 .game-title { margin: 0; color: var(--on-dark); }
 .game-players { display: flex; gap: 6px; margin-left: auto; flex-wrap: wrap; }
-.game-player { display: inline-flex; align-items: center; gap: 3px; }
+.game-player { display: inline-flex; align-items: center; gap: 3px; max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .game-player.me { color: #fbb954; }
 .game-player-art { width: 16px; height: 16px; zoom: 1.5; position: relative; image-rendering: pixelated; }
 .game-player-art .character { position: absolute; inset: 0; }

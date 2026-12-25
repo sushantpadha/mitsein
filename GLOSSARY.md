@@ -122,7 +122,7 @@ One of the Garden's six patches of soil. It is empty or holds one Crop.
 _Avoid_: Field, bed, tile
 
 **Pond**:
-The water in the Garden, where Members fish on a Break. Cast, wait for a bite, tap to hook it, then tap each time the fish swims over the net until it is pulled in; losing one costs nothing. Until a Member has landed their first fish it is far gentler, and only minnows and perch bite. A catch can be kept in the Pantry or let go. The Pond's sign shows the biggest catch and who made it. Easy catch, a setting on each device, makes it gentler for the same fish.
+The water in the Garden, where Members fish on a Break. Cast, wait for a bite, tap to hook it, then tap each time the fish swims over the net until it is pulled in; losing one costs nothing. A catch can be kept in the Pantry or let go. The Pond's sign shows the biggest catch and who made it. Easy catch, a setting on each device, makes it gentler for the same fish.
 _Avoid_: Lake, fishing game (as a name); it is not an Arcade minigame
 
 **Crop**:
@@ -278,7 +278,7 @@ The radio in front of the Couch, and the Break Activity of listening to it. Ever
 _Avoid_: Music Break, stereo, jukebox
 
 **Follow**:
-Copying another Member's Focus and Break: you join their Focus, or join their Break and then do whatever Break Activity they pick, minigame included (the Desk means your own). If they stand at a Place, you stand beside them. With no timer there is nothing to follow. It lasts until you stop it. Nothing they do changes your running Focus: you catch up, with whatever they are still doing, when yours is done. Picking something yourself holds until they change again. "Add 5 minutes" moves only the Break of whoever presses it, on either side of a Follow.
+Copying another Member's Focus and Break: you join their Focus, or join their Break and then do whatever Break Activity they pick, minigame included (the Desk means your own). If they stand at a Place, you stand beside them. With no timer there is nothing to follow. It lasts until you stop it. Nothing they do changes your running Focus: you catch up, with whatever they are still doing, when yours is done. Picking something yourself, or ending your Focus early, holds until they change again. "Add 5 minutes" moves only the Break of whoever presses it, on either side of a Follow.
 _Avoid_: Spectate, mirror
 
 **Break Invitation**:

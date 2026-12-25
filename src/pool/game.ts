@@ -20,7 +20,7 @@ import "./pool.css";
 const RAIL = 8;
 const W = TUNING.table.w + 2 * RAIL, H = TUNING.table.h + 2 * RAIL;
 /** The slider's thickness, CSS px: a big target for a thumb. */
-const SLIDER = 64;
+const SLIDER = 46;
 const GAP = 6;
 /** Ball colours by id (1 to 7, and 9 to 15 as 1 to 7 with a stripe); the 8 is dark. */
 const COLOURS = ["#f4f1e8", "#f2c230", "#3c6fc4", "#e0453c", "#8a4fb8", "#e8812e", "#e86fa8", "#8a5a34"];
@@ -105,15 +105,14 @@ export function poolScreen(o: { me: string; actions: PoolActions }): PoolScreen 
   const slider = h("div", { class: "pl-slider", role: "button", "aria-label": "Strength. Hold, then let go to shoot." }, sliderFill, sliderLabel);
   const rig = h("div", { class: "pl-rig" }, box, slider);
   const stage = h("div", { class: "pl-stage" }, rig);
-  /** The scale: the biggest that fits, in steps of one device pixel, with the table lying down or upright. */
+  /** The scale: the biggest that fits, to a whole pixel across, with the table lying down or upright. */
   const fit = () => {
     const w = stage.clientWidth, hgt = stage.clientHeight;
     if (!w || !hgt) return;
     const flat = Math.min(w / W, (hgt - SLIDER - GAP) / H);
     const tall = Math.min((w - SLIDER - GAP) / H, hgt / W);
     upright = tall > flat;
-    const dpr = window.devicePixelRatio || 1;
-    const k = Math.max(0.5, Math.floor(Math.max(flat, tall) * dpr) / dpr);
+    const k = Math.max(0.5, Math.floor(Math.max(flat, tall) * W) / W);
     const bw = (upright ? H : W) * k, bh = (upright ? W : H) * k;
     rig.classList.toggle("upright", upright);
     box.style.width = `${bw}px`;

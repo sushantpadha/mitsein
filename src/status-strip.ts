@@ -1,10 +1,10 @@
-// One party-frame chip per Member: portrait, name, presence, device,
-// timer, "Working on" line, Mug and Water Bottle level. Tapping a chip selects that Member.
+// One party-frame chip per Member, two lines at most: a presence dot, name and device, then the timer and what they're
+// working on. Its label says the rest. Tapping a chip selects that Member.
 import { icons } from "./assets";
 import { h, svg } from "./dom";
 import { invitePlaces } from "./invite";
 import { drinkInfo } from "./drinks";
-import { characterSprite, presenceLabel } from "./room-scene";
+import { ago, characterSprite, presenceLabel } from "./room-scene";
 import { memberColor } from "./theme";
 import type { MemberView, RoomView } from "./view-model";
 import { whereabouts } from "./ways";
@@ -15,10 +15,9 @@ interface Chip {
   select: HTMLButtonElement;
   portrait: HTMLElement;
   name: HTMLElement;
-  presence: HTMLElement;
   device: HTMLElement;
   timer: HTMLElement;
-  work: HTMLElement;
+  note: HTMLElement;
   key: string;
 }
 
@@ -38,19 +37,18 @@ export function createStrip(el: HTMLElement, onSelect: (uid: string) => void, ti
     if (c) return c;
     const portrait = h("span", { class: "portrait" });
     const name = h("span", { class: "chip-name" });
-    const presence = h("span", { class: "chip-presence" });
     const device = h("span", { class: "chip-device" });
     const timer = h("span", { class: "chip-timer" });
-    const work = h("span", { class: "chip-work" });
+    const note = h("span", { class: "chip-note" });
     const select = h(
       "button",
       { class: "chip-select", onclick: () => onSelect(m.uid) },
       portrait,
-      h("span", { class: "chip-body" }, h("span", { class: "chip-top" }, name, device), presence, timer, work),
+      h("span", { class: "chip-body" }, h("span", { class: "chip-top" }, name, device), h("span", { class: "chip-line" }, timer, note)),
     );
     const el = h("div", { class: "chip", role: "listitem" }, select);
     el.style.setProperty("--member", memberColor(m.desk));
-    c = { el, select, portrait, name, presence, device, timer, work, key: "" };
+    c = { el, select, portrait, name, device, timer, note, key: "" };
     chips.set(m.uid, c);
     return c;
   }
@@ -72,19 +70,22 @@ export function createStrip(el: HTMLElement, onSelect: (uid: string) => void, ti
           c.key = key;
           c.portrait.replaceChildren(characterSprite(m.character));
         }
-        c.name.textContent = m.isMe ? `${m.name} (you)` : m.name;
+        c.name.textContent = m.isMe ? "You" : m.name;
         const presence = presenceLabel(m, now);
         const outside = whereabouts(m.where.scene);
-        c.presence.textContent = presence.replace("Offline, last here", "Offline ·") + outside;
         c.el.className = `chip presence-${m.presence} phase-${m.timer.phase}${selected === m.uid ? " selected" : ""}${m.isMe ? " me" : ""}`;
         c.device.replaceChildren(m.device && m.presence !== "offline" ? svg(icons[m.device]) : "");
         c.device.title = m.device && m.presence !== "offline" ? `On ${m.device}` : "";
         const timer = timerText(m, now);
-        c.timer.textContent = timer;
-        c.work.textContent = m.workingOn ?? "";
+        // The square's colour says which timer it is, and the dot and the greying whether they're here; the label says it all in words.
+        c.timer.textContent = timer.replace(/^(Focus|Break) /, "");
+        const gone = m.presence === "offline" && m.lastSeen ? ago(now - m.lastSeen) : "";
+        c.note.textContent = [gone, outside.replace(/^, (in|at) the /, ""), m.workingOn].filter(Boolean).join(" · ");
         const mug = m.mug.cooled ? "Mug cooled" : `Mug of ${drinkInfo[m.mug.drink].label} ${Math.round(m.mug.level * 100)}% full`;
         const device = m.device && m.presence !== "offline" ? `, on ${m.device}` : "";
-        c.select.setAttribute("aria-label", `${m.name}${m.isMe ? " (you)" : ""}: ${presence}${outside}${device}${timer ? `, ${timer}` : ""}${m.workingOn ? `, working on ${m.workingOn}` : ""}, ${mug}, Water Bottle ${Math.round(m.bottle.level * 100)}% full`);
+        const words = `${m.name}${m.isMe ? " (you)" : ""}: ${presence}${outside}${device}${timer ? `, ${timer}` : ""}${m.workingOn ? `, working on ${m.workingOn}` : ""}, ${mug}, Water Bottle ${Math.round(m.bottle.level * 100)}% full`;
+        c.select.setAttribute("aria-label", words);
+        c.select.title = words;
         if (!m.isMe) c.select.setAttribute("aria-pressed", String(selected === m.uid));
       }
       if (invitePlaces(view).strip) order.push(invite);

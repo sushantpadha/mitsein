@@ -257,6 +257,24 @@ const CHECKS = {
     assert(!(await button(alice.page, `Focus with ${bob.name}`).isVisible()), `"Focus with ${bob.name}" is offered during Alice's Focus`);
   },
 
+  async "follow-leave"(t) {
+    const [alice, bob] = await t.both();
+    await tab(alice.page, "Send");
+    await button(alice.page.getByRole("list", { name: "Members" }), new RegExp(`^${bob.name}:`)).click();
+    await button(alice.page, `Follow ${bob.name}`).click();
+    await startFocus(bob);
+    await seen(sign(alice.page), "Bob's Focus, which Alice follows him into");
+    await tab(alice.page, "Timer");
+    await button(alice.page.getByRole("tabpanel"), "End Focus early").click();
+    // A double tap on "End Focus early" answers nothing.
+    await sleep(700);
+    await button(alice.page, "Just stop").click();
+    await gone(sign(alice.page), "the Focus sign after Just stop");
+    await sleep(3000);
+    assert((await timerOf(alice)).phase === "none", "Alice was pulled back into Bob's Focus");
+    assert((await timerOf(bob)).phase === "focus", "Alice leaving ended Bob's Focus");
+  },
+
   async "focus-end"(t) {
     const [alice, bob] = await t.both();
     await startFocus(alice);
@@ -406,34 +424,6 @@ const CHECKS = {
     await goTo(bob.page, /^Plot 1, sunflower/);
     await button(bob.page, "Water").click();
     await seen(bob.page.getByRole("button", { name: /^Plot 1, sunflower, ripe/ }), "the sunflower ripe after a friend's watering", 10_000);
-  },
-
-  async "first-catch"(t) {
-    const [alice] = await t.both();
-    await startBreak(alice);
-    await tab(alice.page, "Timer");
-    await goTo(alice.page, "Pond");
-    const panel = alice.page.getByRole("group", { name: "Fishing" });
-    const net = () => alice.page.locator(".fish-net").evaluate((e) => e.style.width);
-    const hook = async (cast) => {
-      await button(panel, cast).click({ timeout: 20_000 });
-      await seen(panel.getByText("A bite! Tap now!"), "a bite", 30_000);
-      await alice.page.keyboard.press(" ");
-      await seen(panel.getByText(/^(Hooked!|Tap while)/), "hooked", 3000);
-    };
-    await hook("Cast");
-    assert((await net()) === "45%", `the first catch's net is ${await net()}, not the easier 45%`);
-    // A missed tap costs nothing on a first catch, so tap until it lands.
-    await until(async () => {
-      await alice.page.keyboard.press(" ");
-      await sleep(150);
-      return panel.getByRole("group", { name: "Your catch" }).getByText(/\d+ cm/).isVisible();
-    }, "the first fish didn't land", 45_000);
-    // A tap just after the catch is ignored.
-    await sleep(600);
-    await button(panel, "Keep").click();
-    await hook(/^Cast/);
-    assert((await net()) === "21%", `the second catch's net is ${await net()}, not the normal 21%`);
   },
 
   async "sign-in-fail"(t) {
