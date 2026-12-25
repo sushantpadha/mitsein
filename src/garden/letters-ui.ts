@@ -8,7 +8,7 @@ import { draftKey, edited, emptyDraft, LETTER_MAX, recipientFor, type Draft, typ
 import type { Popup, Popups } from "../popup";
 import type { RoomView } from "../view-model";
 import { ROOM_DOOR } from "./layout";
-import { itemList } from "./ui";
+import { itemPicker } from "./ui";
 
 export interface LettersUiOptions {
   roomId: string;
@@ -154,8 +154,8 @@ export function lettersUi(o: LettersUiOptions) {
         things = nextThings;
         const held = picker.ownerDocument.activeElement as HTMLElement | null;
         const at = picker.contains(held) ? [...picker.querySelectorAll("button")].indexOf(held as HTMLButtonElement) : -1;
-        const pick = { max: 1, chosen, onChange: () => (change({ item: [...chosen][0] }), draw()) };
-        picker.replaceChildren(view.pantry.length ? itemList(view.pantry, { view, name, pick }) : h("p", {}, "The Pantry is empty."));
+        const pick = { max: 1, biggest: true, swap: true, chosen, onChange: () => (change({ item: [...chosen][0] }), draw()) };
+        picker.replaceChildren(view.pantry.length ? itemPicker(view.pantry, pick) : h("p", {}, "The Pantry is empty."));
         if (at >= 0) (picker.querySelectorAll("button")[at] ?? enclosing).focus();
       }
       const item = view.pantry.find((x) => x.id === d.item);

@@ -32,7 +32,7 @@ export interface LobbyShow {
   nameOf(uid: string): string;
 }
 /** The lobby card: Red and Blue with who is on each, Join and Start. It redraws only when what it shows changes. */
-export function teamLobby(o: { game: TableGame; title: string; rules: string; actions: LobbyActions }) {
+export function teamLobby(o: { game: TableGame; title: string; rules: (string | Node)[][]; actions: LobbyActions }) {
   const el = h("div", { class: "tm-card frame tm-lobby" });
   let key = "";
   return {
@@ -65,7 +65,7 @@ export function teamLobby(o: { game: TableGame; title: string; rules: string; ac
       const watching = a.view.members.filter((m) => !inTeam.has(m.uid) && a.watching(m));
       el.replaceChildren(
         h("h3", { class: "tm-title" }, o.title),
-        h("p", {}, o.rules),
+        h("ul", { class: "tm-rules" }, ...o.rules.map((line) => h("li", {}, ...line.map((x) => (typeof x === "string" ? x : x.cloneNode(true)))))),
         h("div", { class: "tm-teams" }, ...TEAMS.map(column)),
         ...saved.notes.map((n) => h("p", { class: "tm-hint tm-saved-note" }, n)),
         watching.length ? h("p", { class: "tm-watching" }, `Watching: ${watching.map((m) => a.nameOf(m.uid)).join(", ")}`) : "",

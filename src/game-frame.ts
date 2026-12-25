@@ -6,6 +6,9 @@ import { characterSprite } from "./room-scene";
 import type { BreakActivity } from "./timers";
 import type { RoomView } from "./view-model";
 
+/** Sent to the stage as a game screen comes or goes, so the Room can put its bar under it at once. */
+export const GAME_SCREEN = "gamescreen";
+
 export interface GameFrame {
   /** Where the game mounts; positioned, fills the frame below the header. */
   body: HTMLElement;
@@ -26,6 +29,7 @@ export function openGameFrame(stage: HTMLElement, o: { title: string; game: Brea
     body,
   );
   stage.append(el);
+  stage.dispatchEvent(new Event(GAME_SCREEN));
   let key = "";
   return {
     body,
@@ -38,6 +42,9 @@ export function openGameFrame(stage: HTMLElement, o: { title: string; game: Brea
         ...ms.map((m) => h("span", { class: `game-player${m.isMe ? " me" : ""}`, role: "listitem" }, h("span", { class: "game-player-art" }, characterSprite(m.character)), m.isMe ? "You" : m.name)),
       );
     },
-    close: () => el.remove(),
+    close() {
+      el.remove();
+      stage.dispatchEvent(new Event(GAME_SCREEN));
+    },
   };
 }

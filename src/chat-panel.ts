@@ -8,7 +8,7 @@ import type { Panel } from "./panels";
 import { CHAT_MAX, type RawChat } from "./room-client";
 import { chatTabs, type RoomView } from "./view-model";
 
-export function chatPanel(roomId: string, me: string, invite: Panel, onUnread: (on: boolean) => void, onMessage: (from: string) => void = () => {}): Panel & { dispose(): void } {
+export function chatPanel(roomId: string, me: string, invite: Panel, onUnread: (on: boolean) => void, onMessage: (from: string, text: string, seen: boolean) => void = () => {}, /** Something lies over the panel, so nothing in it is read. */ covered: () => boolean = () => false): Panel & { dispose(): void } {
   let view: RoomView | null = null;
   let selected: string | null = null;
   const pairs: Record<string, RawChat | null> = {};
@@ -60,16 +60,16 @@ export function chatPanel(roomId: string, me: string, invite: Panel, onUnread: (
       asked.add(uid);
       client.profileName(uid).then((n) => ((names[uid] = n), render()), () => {});
     }
+    // Not in another tab, nor in a folded panel or one under a game.
+    const visible = el.getClientRects().length > 0 && !el.ownerDocument.hidden && !covered();
+    if (!tabs.some((t) => t.id === selected)) selected = tabs[0]?.id ?? null;
     for (const t of tabs) {
       if (t.id !== "group" && pairs[t.id] === undefined) continue;
       const before = heard[t.id];
       heard[t.id] = t.seq;
       const last = t.messages[t.messages.length - 1];
-      if (before !== undefined && t.seq > before && last) onMessage(last.from);
+      if (before !== undefined && t.seq > before && last) onMessage(last.from, last.text, visible && t.id === selected);
     }
-    // Not in another tab, nor in a folded panel.
-    const visible = el.getClientRects().length > 0 && !el.ownerDocument.hidden;
-    if (!tabs.some((t) => t.id === selected)) selected = tabs[0]?.id ?? null;
     const current = tabs.find((t) => t.id === selected);
     // Every live pair gets a lastRead, so the chat is still found once archived.
     for (const t of tabs) {

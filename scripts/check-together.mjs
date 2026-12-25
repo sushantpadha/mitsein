@@ -385,6 +385,8 @@ const CHECKS = {
     const [alice, bob] = await t.both();
     await startBreak(bob);
     await arcade(bob, /Desk Hop/);
+    // The controls come first on a new device.
+    await button(bob.page, "I'm ready").click();
     const waiting = dialog(bob.page, "Desk Hop").getByText(`Waiting for ${alice.name}.`);
     await seen(waiting, "Bob waiting for Alice");
     await sleep(3000);

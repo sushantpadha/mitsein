@@ -4,6 +4,7 @@ import type { User } from "firebase/auth";
 import { useClient } from "../client";
 import { clock } from "../clock";
 import { h } from "../dom";
+import { setHopSeen } from "../hop/brief";
 import { setGlow } from "../things-look";
 import { tourDev } from "../tour";
 import { openRoom } from "../room-screen";
@@ -65,6 +66,7 @@ async function show(root: HTMLElement, scene: Scene, as: string | null) {
   async function open() {
     const person = stage.people[who];
     setGlow(!!scene.glow);
+    setHopSeen(!scene.firstHop);
     // A tour scene starts from a clean device, as a newcomer's; any other never shows the welcome over what it checks.
     tourDev.on = !!scene.tour;
     if (scene.tour) for (const k of Object.keys(localStorage)) if (k.startsWith("mitsein:")) localStorage.removeItem(k);
@@ -95,6 +97,10 @@ async function show(root: HTMLElement, scene: Scene, as: string | null) {
     await found(".tm-root");
     stage.clock.advance(scene.later);
     await stage.keepOnline();
+  }
+  if (scene.late) {
+    await found(".game-frame .tm-root");
+    await scene.late(stage);
   }
   if (scene.fire) dispatchEvent(new CustomEvent("mitsein:fish", { detail: scene.fire }));
   await frame();

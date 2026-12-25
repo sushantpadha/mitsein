@@ -9,18 +9,25 @@ import { matchStrip } from "./team-match-ui";
 import { amberHalf, canPull, greenHalf, myTurn, pull, pullRisk, sweepMs, zoneAt } from "./tower";
 import type { MemberView, RoomView } from "./view-model";
 
-/** The Tower Room's logical size, like the Room's. */
-const W = 176, H = 144;
-/** The Tower's pixel scale inside the Tower Room, and where its feet stand. Tunable. */
-const K = 2;
-const FEET = { x: 88, y: 134 };
-/** Where players stand (Character top-left) and which way they face: near left, near right, far left, far right. Tunable. */
+/** The Tower Room's logical size, like the Room's. On a tall screen it gets taller, up to `MAX_H`. */
+const W = 176, MIN_H = 144, MAX_H = 300;
+/** How far the Tower's feet are from the bottom, and the least room left over it. Tunable. */
+const FOOT = 10, HEADROOM = 6;
+/** The Tower's biggest pixel scale, which leaves its players somewhere to stand. Tunable. */
+const MAX_K = 6;
+/** A fallen block's scale. */
+const RUBBLE = 3;
+/** Where players stand: how far beside the Tower and above its feet (Character top-left), near left, near right, far left, far right. Tunable. */
 const SPOTS = [
-  { x: 54, y: 117, face: "right" },
-  { x: 106, y: 117, face: "left" },
-  { x: 34, y: 103, face: "right" },
-  { x: 126, y: 103, face: "left" },
+  { out: 7, up: 17, face: "right" },
+  { out: 7, up: 17, face: "left" },
+  { out: 27, up: 31, face: "right" },
+  { out: 27, up: 31, face: "left" },
 ] as const;
+const towerW = (k: number) => (TOWER_BLOCK.w * 3 + 2) * k;
+/** The Tower's pixel scale in a room `h` tall: as big as fits, in half steps, with room to grow two layers. */
+export const towerScale = (layers: number, h: number) =>
+  Math.min(MAX_K, Math.max(1, Math.floor(((h - FOOT - HEADROOM) / ((layers + 2) * TOWER_BLOCK.h + 1)) * 2) / 2));
 
 type Pick = { layer: number; slot: number };
 export interface TowerRoom {
@@ -44,6 +51,9 @@ export function towerRoom(opts: {
   let start = 0;
   let towerKey = "";
   let peopleKey = "";
+  /** The room's height, the Tower's scale in it and where its feet stand. */
+  let H = MIN_H, K = towerScale(18, MIN_H);
+  const FEET = { x: W / 2, y: MIN_H - FOOT };
 
   // The room itself, drawn at 176x144 and scaled to fit like the Room.
   const tower = h("div", { class: "tr-tower" });
@@ -66,10 +76,15 @@ export function towerRoom(opts: {
   const el = h("div", { class: "tower-room", role: "group", "aria-label": "Tower", tabindex: -1, onkeydown: key }, strip.el, stageWrap, selector);
 
   const fit = () => {
-    const k = fitScale(stageWrap.clientWidth, stageWrap.clientHeight);
+    const sw = stageWrap.clientWidth, sh = stageWrap.clientHeight;
+    const k = fitScale(sw, sh);
+    H = Math.min(MAX_H, Math.max(MIN_H, Math.floor(sh / k)));
+    FEET.y = H - FOOT;
     roomBox.style.width = `${W * k}px`;
     roomBox.style.height = `${H * k}px`;
     room.style.transform = `scale(${k})`;
+    room.style.setProperty("--tr-h", `${H}px`);
+    if (view) (drawTower(view), drawPeople(view), drawSelector());
   };
   const ro = new ResizeObserver(fit);
   ro.observe(stageWrap);
@@ -83,7 +98,7 @@ export function towerRoom(opts: {
 
   /** The Tower's box in Room px: left, top, width, height. */
   const box = (layers: string) => {
-    const w = (TOWER_BLOCK.w * 3 + 2) * K, hh = (layers.length * TOWER_BLOCK.h + 1) * K;
+    const w = towerW(K), hh = (layers.length * TOWER_BLOCK.h + 1) * K;
     return { x: FEET.x - w / 2, y: FEET.y - hh, w, h: hh };
   };
   /** A block's rectangle in Room px. */
@@ -94,19 +109,20 @@ export function towerRoom(opts: {
 
   function drawTower(v: RoomView) {
     const t = v.tower;
-    const key = `${t.seq} ${t.layers} ${t.fell}`;
+    K = towerScale(t.layers.length, H);
+    const what = `${t.seq} ${t.layers} ${t.fell}`, key = `${what} ${H}`;
     if (key === towerKey) return;
-    const animate = towerKey !== "" && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const animate = towerKey !== "" && !towerKey.startsWith(`${what} `) && !matchMedia("(prefers-reduced-motion: reduce)").matches;
     towerKey = key;
     const b = box(t.layers);
     if (t.fell) {
       tower.replaceChildren();
       rubble.replaceChildren(
-        ...scatter(t.layers, t.seq).map((q, i) => {
+        ...scatter(t.layers, t.seq, FEET).map((q, i) => {
           const s = h("span", { class: "tr-block" });
           const art = svg(towerBlockArt);
-          art.setAttribute("width", String(5 * K));
-          art.setAttribute("height", String(4 * K));
+          art.setAttribute("width", String(5 * RUBBLE));
+          art.setAttribute("height", String(4 * RUBBLE));
           s.append(art);
           Object.assign(s.style, { left: `${q.x}px`, top: `${q.y}px`, transform: `rotate(${q.spin}deg)` });
           if (animate)
@@ -137,15 +153,18 @@ export function towerRoom(opts: {
   function drawPeople(v: RoomView) {
     const ps = players(v).slice(0, SPOTS.length);
     const lastBy = v.tower.by;
-    const key = JSON.stringify([ps.map((m) => [m.uid, m.name, m.character]), lastBy, v.tower.fell, othersPlaying(v)]);
+    const key = JSON.stringify([ps.map((m) => [m.uid, m.name, m.character]), lastBy, v.tower.fell, othersPlaying(v), K, H]);
     if (key === peopleKey) return;
     peopleKey = key;
     const turn = (m: MemberView) => !v.tower.fell && (ps.length < 2 || m.uid !== lastBy);
     people.replaceChildren(
       ...ps.map((m, i) => {
-        const s = SPOTS[i];
+        const at = SPOTS[i], left = at.face === "right";
+        // Never off the room's edge, however wide the Tower is.
+        const reach = Math.min(towerW(K) / 2 + at.out, W / 2 - 18);
+        const s = { face: at.face, x: Math.round(left ? FEET.x - reach - 16 : FEET.x + reach), y: FEET.y - at.up };
         const ch = h("span", { class: `tr-person face-${s.face}${m.isMe ? " me" : ""}${turn(m) ? " turn" : ""}` }, h("span", { class: "tr-sprite" }, characterSprite(m.character)), h("span", { class: "tr-name" }, m.isMe ? "You" : m.name));
-        Object.assign(ch.style, { left: `${s.x}px`, top: `${s.y}px`, zIndex: String(s.y) });
+        Object.assign(ch.style, { left: `${s.x}px`, top: `${s.y}px`, zIndex: String(134 - at.up) });
         return ch;
       }),
     );
@@ -158,7 +177,7 @@ export function towerRoom(opts: {
     status.textContent =
       message ||
       (t.fell
-        ? `${v.members.find((m) => m.uid === t.by)?.name ?? "Someone"} toppled it at ${t.layers.length}.${best}`
+        ? `${v.members.find((m) => m.uid === t.by)?.name ?? "Someone"} toppled it at ${t.layers.length}.${t.layers.length >= t.best ? ` That's your best Tower${v.members.length > 1 ? " together" : ""}!` : best}`
         : !onBreak(v)
           ? `${t.layers.length} layers.${best}`
           : !canPlay(v)
@@ -200,8 +219,8 @@ export function towerRoom(opts: {
     picked = p;
     message = "";
     const t = view!.tower, risk = pullRisk(t.layers, p.layer, p.slot);
-    bar.style.setProperty("--green", `${greenHalf(risk) * 200}%`);
-    bar.style.setProperty("--amber", `${amberHalf(risk) * 200}%`);
+    bar.style.setProperty("--green", `${greenHalf(risk, t.layers.length) * 200}%`);
+    bar.style.setProperty("--amber", `${amberHalf(risk, t.layers.length) * 200}%`);
     start = performance.now();
     cancelAnimationFrame(raf);
     const period = sweepMs(t.layers);
@@ -243,7 +262,7 @@ export function towerRoom(opts: {
     if (!picked || !view || sending) return;
     cancelAnimationFrame(raf);
     const t = view.tower;
-    const zone = zoneAt(pos(performance.now(), sweepMs(t.layers)), pullRisk(t.layers, picked.layer, picked.slot));
+    const zone = zoneAt(pos(performance.now(), sweepMs(t.layers)), pullRisk(t.layers, picked.layer, picked.slot), t.layers.length);
     const r = pull(t.layers, picked.layer, picked.slot, Math.random(), zone);
     const p = picked;
     picked = null;
@@ -285,12 +304,12 @@ export function towerRoom(opts: {
 }
 
 /** Where a fallen Tower's blocks land (top-left, Tower Room px), the same on every screen for the same `seq`. */
-function scatter(layers: string, seq: number) {
+function scatter(layers: string, seq: number, feet: { x: number; y: number }) {
   let x = (seq * 2654435761) >>> 0;
   const rand = () => (x = (x * 1664525 + 1013904223) >>> 0) / 2 ** 32;
   const n = Math.min(30, [...layers].reduce((a, d) => a + (+d & 4 ? 1 : 0) + (+d & 2 ? 1 : 0) + (+d & 1 ? 1 : 0), 0));
   return Array.from({ length: n }, (_, i) => {
     const a = rand() * Math.PI * 2, r = 10 + rand() * 60;
-    return { i, x: Math.round(Math.min(W - 6, Math.max(2, FEET.x - 2 + Math.cos(a) * r))), y: Math.round(Math.min(H - 6, Math.max(70, FEET.y - 4 + Math.sin(a) * r * 0.35))), spin: Math.round(rand() * 3) * 90 };
+    return { i, x: Math.round(Math.min(W - 6, Math.max(2, feet.x - 2 + Math.cos(a) * r))), y: Math.round(Math.min(feet.y + 4, Math.max(feet.y - 64, feet.y - 4 + Math.sin(a) * r * 0.35))), spin: Math.round(rand() * 3) * 90 };
   });
 }

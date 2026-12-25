@@ -24,6 +24,8 @@ import { sounds } from "./sounds";
 import { TAP_GUARD_MS } from "./seat-cards";
 import { askWords, focusToJoin, timerText } from "./focus-sign";
 import { awakeOn, canWake, setAwake } from "./wake-lock";
+import { noEndOn, setNoEnd } from "./round-cards";
+import { presets } from "./rounds";
 import { atArcade } from "./timers";
 import type { SceneId } from "./layout-registry";
 import { canUse, goTo, leadsTo, type GoId } from "./things";
@@ -58,6 +60,8 @@ export interface RoomContext {
   use?(id: GoId): void;
   /** The scene on screen. */
   scene?(): SceneId;
+  /** Starts my Focus, or shares one that just began. */
+  startFocus?(): void;
   /** Who I follow, if anyone: I copy their Break and Break Activity. */
   following?(): string | null;
   follow?(uid: string | null): void;
@@ -435,11 +439,13 @@ export function sendPanel(ctx: RoomContext): Panel {
       else client.sendPhysical(ctx.roomId, to, kind).catch((err) => console.warn("Not sent:", err));
     } }, physLabel[kind]),
   );
+  // The Virtual Actions above have a Kiss and a Hug too.
+  const walkOver = h("p", { class: "muted walk-over" });
   const physRow = h("div", { class: "row", role: "group", "aria-label": "Physical" }, ...physButtons, serve.button);
   const followBtn = h("button", { class: "btn small follow", onclick: () => ctx.follow?.(ctx.following?.() === to ? null : to) });
   // Alone, the invite takes the place of the buttons for a friend. Serving myself stays.
   const invite = inviteCard(ctx.shareLink);
-  const friends = h("div", {}, h("div", { class: "action-grid" }, ...buttons), h("hr", { class: "divider" }), physRow);
+  const friends = h("div", {}, h("div", { class: "action-grid" }, ...buttons), h("hr", { class: "divider" }), walkOver, physRow);
   const el = section("Send", heading, invite.el, friends, ...serve.els, h("div", { class: "row" }, followBtn, serve.self));
   el.classList.add("send-panel");
   return {
@@ -449,6 +455,7 @@ export function sendPanel(ctx: RoomContext): Panel {
       sameDrink = view.members.find((m) => m.uid === to)?.mug.drink ?? "coffee";
       const name = view.members.find((m) => m.uid === to)?.name;
       heading.textContent = name ? `To ${name}` : "Tap a friend to choose who to send something to.";
+      walkOver.textContent = `Or walk over to ${name ?? "them"}:`;
       const alone = view.members.length < 2;
       heading.hidden = friends.hidden = alone;
       invite.update(view);
@@ -495,9 +502,27 @@ export function mePanel(ctx: RoomContext): Panel {
 /** The Timer panel; `ask` is "End Focus early", from its own button or the sign's. */
 export function timerPanel(ctx: RoomContext): Panel & { ask(): void } {
   const status = h("p", { class: "timer-status", "aria-live": "off" });
-  const startFocus = h("button", { class: "btn", onclick: () => client.startFocus(ctx.roomId) }, "Start Focus");
+  const startFocus = h("button", { class: "btn", onclick: () => (ctx.startFocus ? ctx.startFocus() : void client.startFocus(ctx.roomId, noEndOn())) }, "Start Focus");
   const startBreak = h("button", { class: "btn", onclick: () => client.startBreak(ctx.roomId) }, "Start Break");
   const stop = h("button", { class: "btn quiet", onclick: () => client.stopTimer(ctx.roomId) }, "Stop");
+  // How long the next Focus is: the first two fill my own Lengths, which stay for anything else.
+  const lengths = [
+    ...presets.map(({ focus, rest }) => {
+      const pick = () => {
+        setNoEnd(false);
+        edited = false;
+        if (latest) update(latest);
+        client.setTimerLengths(ctx.roomId, focus, rest).catch((e) => console.warn("Lengths not saved:", e));
+      };
+      return { on: (t: { focusMin: number; breakMin: number }) => !noEndOn() && t.focusMin === focus && t.breakMin === rest, el: h("button", { class: "btn small choice", type: "button", "aria-label": `${focus} minutes of Focus, ${rest} of Break`, onclick: pick }, `${focus} / ${rest}`) };
+    }),
+    { on: () => noEndOn(), el: h("button", { class: "btn small choice", type: "button", "aria-label": "No end: a Focus that goes on until you stop it", onclick: () => (setNoEnd(!noEndOn()), latest && update(latest)) }, "No end") },
+  ];
+  const lengthRow = h("div", { class: "row focus-lengths", role: "group", "aria-label": "How long" }, ...lengths.map((l) => l.el));
+  // A Focus with no end is done whenever I say, so nothing asks first.
+  const takeBreak = h("button", { class: "btn primary big", type: "button", onclick: () => finish(() => client.startBreak(ctx.roomId)) }, "Take a Break");
+  const stopOpen = h("button", { class: "btn small quiet", type: "button", onclick: () => finish(() => client.stopTimer(ctx.roomId)) }, "Stop");
+  const finish = (write: () => Promise<unknown>) => void write().catch((e) => console.warn("Focus not ended:", e));
   // Ending a Focus early: a small button, then the question in the Timer section's place.
   let latest: RoomView | undefined;
   let asking = false;
@@ -523,6 +548,7 @@ export function timerPanel(ctx: RoomContext): Panel & { ask(): void } {
   function ask() {
     const me = mine();
     if (me?.timer.phase !== "focus") return;
+    if (me.timer.openMs !== undefined) return takeBreak.focus();
     // With under a minute left it isn't asked.
     if (!askWords(latest!.members)) return end(() => client.startBreak(ctx.roomId));
     asking = true;
@@ -597,7 +623,8 @@ export function timerPanel(ctx: RoomContext): Panel & { ask(): void } {
     status,
     ended,
     h("label", { class: "row working-on" }, h("span", { class: "label" }, "Working on"), workingOn),
-    h("div", { class: "row timer-row" }, joinFocus, startFocus, startBreak, stop, endBtn),
+    lengthRow,
+    h("div", { class: "row timer-row" }, joinFocus, startFocus, takeBreak, startBreak, stop, stopOpen, endBtn),
     goRow,
     goNote,
   );
@@ -656,10 +683,8 @@ export function timerPanel(ctx: RoomContext): Panel & { ask(): void } {
     ),
     week,
   );
-  return {
-    el,
-    ask,
-    update(view) {
+  return { el, ask, update };
+  function update(view: RoomView) {
       const me = view.members.find((m) => m.isMe);
       if (!me) return;
       latest = view;
@@ -675,7 +700,7 @@ export function timerPanel(ctx: RoomContext): Panel & { ask(): void } {
       draw();
       const withUid = t.joinedBreakOf ?? t.joinedFocusOf;
       status.className = `timer-status phase-${t.phase}`;
-      status.textContent = t.phase === "none" ? "No timer running." : `${timerText(t)} left${withUid ? ` (with ${view.members.find((m) => m.uid === withUid)?.name ?? "someone"})` : ""}`;
+      status.textContent = t.phase === "none" ? "No timer running." : `${timerText(t)}${t.openMs === undefined ? " left" : ""}${withUid ? ` (with ${view.members.find((m) => m.uid === withUid)?.name ?? "someone"})` : ""}`;
       const host = focusToJoin(view.members, ctx.target());
       focusHost = host?.uid;
       joinFocus.hidden = !host;
@@ -686,7 +711,11 @@ export function timerPanel(ctx: RoomContext): Panel & { ask(): void } {
       // In a Focus the only way out is "End Focus early", which asks.
       startFocus.hidden = startBreak.hidden = t.phase === "focus";
       stop.hidden = t.phase !== "break";
-      endBtn.hidden = t.phase !== "focus";
+      const open = t.openMs !== undefined;
+      endBtn.hidden = t.phase !== "focus" || open;
+      takeBreak.hidden = stopOpen.hidden = !open;
+      lengthRow.hidden = t.phase === "focus";
+      for (const l of lengths) l.el.setAttribute("aria-pressed", String(l.on(t)));
       // One big button for the likeliest next step; the rest stay small.
       const main = host && t.phase === "none" ? joinFocus : startFocus;
       for (const b of [joinFocus, startFocus, startBreak, stop]) b.className = b === main ? "btn primary big" : "btn small quiet";
@@ -729,6 +758,5 @@ export function timerPanel(ctx: RoomContext): Panel & { ask(): void } {
         focusLen.value = String(t.focusMin);
         breakLen.value = String(t.breakMin);
       }
-    },
-  };
+  }
 }

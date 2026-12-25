@@ -11,9 +11,11 @@ const clock = (ms: number) => {
   const s = Math.max(0, Math.ceil(ms / 1000));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 };
+/** A Focus with no end, by how long it has run. */
+export const countingText = (openMs: number) => `${Math.floor(openMs / MIN)} min and counting`;
 /** "Focus 21 min", or a Break's "Break 4:59". */
-export const timerText = (t: { phase: string; leftMs: number }) =>
-  t.phase === "focus" ? `Focus ${wholeMin(t.leftMs)} min` : t.phase === "break" ? `Break ${clock(t.leftMs)}` : "";
+export const timerText = (t: { phase: string; leftMs: number; openMs?: number }) =>
+  t.openMs !== undefined ? `Focus ${countingText(t.openMs)}` : t.phase === "focus" ? `Focus ${wholeMin(t.leftMs)} min` : t.phase === "break" ? `Break ${clock(t.leftMs)}` : "";
 
 /** As much of a Member as these need. */
 interface Timed {
@@ -21,13 +23,14 @@ interface Timed {
   isMe: boolean;
   /** When their running Focus began. */
   focusSince?: number;
-  timer: Pick<Timer, "phase" | "leftMs" | "endsAt">;
+  timer: Pick<Timer, "phase" | "leftMs" | "endsAt" | "openMs">;
 }
 
 export interface Sign {
-  min: number;
-  /** How much of my Focus is left, 0..1. */
-  left: number;
+  /** "21 min", or "38 min and counting" with no end set. */
+  text: string;
+  /** How much of my Focus is left, 0..1; absent with no end set. */
+  left?: number;
   /** "Bob has 13 min": with two in the Room, while their time differs from mine. */
   other?: string;
 }
@@ -41,7 +44,9 @@ export function signOf(members: Timed[]): Sign | null {
   const them = members.length === 2 ? members.find((m) => !m.isMe) : undefined;
   // Ends within a minute of each other are the same time: a few seconds apart would show and hide the line each minute.
   const differs = them?.timer.phase === "focus" && Math.abs(them.timer.endsAt! - endsAt) >= MIN;
-  return { min: wholeMin(leftMs), left: Math.min(1, leftMs / length), other: differs ? `${them.name} has ${wholeMin(them.timer.leftMs)} min` : undefined };
+  const open = me.timer.openMs, theirs = them?.timer.openMs;
+  const other = !differs ? undefined : theirs !== undefined ? `${them.name}: ${countingText(theirs)}` : `${them.name} has ${wholeMin(them.timer.leftMs)} min`;
+  return open !== undefined ? { text: countingText(open), other } : { text: `${wholeMin(leftMs)} min`, left: Math.min(1, leftMs / length), other };
 }
 
 /** Whose Focus "Focus with" joins: `target`'s own if they have one, else anyone's. None during mine, which it would replace. */
@@ -52,13 +57,13 @@ export function focusToJoin<M extends { uid: string; isMe: boolean; timer: Pick<
 }
 
 /** The tab's title; `done` while the card for a Focus of mine is waiting. The unread count goes in front (notifier.ts). */
-export const tabTitle = (room: string, mine: Pick<Timer, "phase" | "leftMs"> | undefined, done: boolean) =>
-  mine?.phase === "focus" ? `${wholeMin(mine.leftMs)} min · ${room}` : done ? `Focus done · ${room}` : `${room} · Mitsein`;
+export const tabTitle = (room: string, mine: Pick<Timer, "phase" | "leftMs" | "openMs"> | undefined, done: boolean) =>
+  mine?.phase === "focus" ? `${mine.openMs === undefined ? wholeMin(mine.leftMs) : Math.floor(mine.openMs / MIN)} min · ${room}` : done ? `Focus done · ${room}` : `${room} · Mitsein`;
 
-/** The question before ending my Focus early, and who carries on. Null with under a minute left: then it isn't asked. */
+/** The question before ending my Focus early, and who carries on. Null with under a minute left, or with no end to be early for: then it isn't asked. */
 export function askWords(members: Timed[]) {
   const me = members.find((m) => m.isMe);
-  if (me?.timer.phase !== "focus" || me.timer.leftMs < MIN) return null;
+  if (me?.timer.phase !== "focus" || me.timer.leftMs < MIN || me.timer.openMs !== undefined) return null;
   const min = wholeMin(me.timer.leftMs);
   const names = members.filter((m) => !m.isMe && m.timer.phase === "focus").map((m) => m.name);
   return {

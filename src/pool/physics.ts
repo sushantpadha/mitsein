@@ -31,6 +31,8 @@ export const TUNING = {
   maxSteps: 3600,
   /** The aim line: a short fixed length from the cue ball (px), whatever is in the way. It says nothing about contact. */
   aimLen: 22,
+  /** The same with "Longer aim line" on. It still says nothing about contact. */
+  aimLong: 110,
   /** The pointer must be this far (px) from the cue ball to aim at it. */
   aimMin: 5,
   /**

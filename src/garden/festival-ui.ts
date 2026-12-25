@@ -8,7 +8,7 @@ import { h } from "../dom";
 import { cleanWish, partsOn, type Contribution, type FestivalView } from "../festivals";
 import type { RoomView } from "../view-model";
 import type { Gave, GiftOf } from "./festival-client";
-import { itemList } from "./ui";
+import { itemPicker } from "./ui";
 
 /** What `x` is, after "brought", "added" or a name. */
 export function gave(f: FestivalView, x: Contribution) {
@@ -71,10 +71,10 @@ export function festivalPanel(o: { roomId: string; view(): RoomView | null; name
       if (!view.pantry.length) return [h("p", {}, "The Pantry is empty. Harvest, fish or cook something first.")];
       // Not while mine is on its way: it is out of the Pantry early, and back if refused.
       if (!busy) for (const id of picked) if (!view.pantry.some((x) => x.id === id)) picked.delete(id);
-      const go = button("give", f.season === "spring" ? "Put it on the blanket" : "Put it on the table", () => void give({ item: [...picked][0] }, "give"), "btn small primary festival-give");
+      const go = button("give", f.season === "spring" ? "Put it on the blanket" : "Put it on the table", () => void give({ item: [...picked][0] }, "give"), "btn primary cook-go");
       go.disabled = busy || !picked.size;
-      const list = itemList(view.pantry, { view, name: o.name, pick: { max: 1, chosen: picked, swap: true, onChange: () => ((note = ""), draw()) } });
-      return [go, list];
+      const list = itemPicker(view.pantry, { max: 1, chosen: picked, swap: true, biggest: true, onChange: () => ((note = ""), draw()) });
+      return [h("div", { class: "cook-pick" }, list), go];
     }
     if (f.gift === "wish") {
       const go = h("button", { type: "submit", class: "btn small primary", "data-act": "give" }, "Release lantern");
@@ -126,6 +126,7 @@ export function festivalPanel(o: { roomId: string; view(): RoomView | null; name
     if (key === shown) return;
     shown = key;
     const held = el.ownerDocument.activeElement as HTMLElement | null, inside = el.contains(held);
+    const scrolled = el.querySelector(".cook-pick")?.scrollTop ?? 0;
     if (!f) el.replaceChildren(h("p", {}, "The festival is over. It comes round again in four weeks."));
     else {
       const keepsake = decorationOf(f.keepsake)!.name;
@@ -141,6 +142,8 @@ export function festivalPanel(o: { roomId: string; view(): RoomView | null; name
           : [h("p", { class: "muted" }, owned ? `The Room has this festival's keepsake: ${keepsake}.` : `The first to take part wins the Room its keepsake: ${keepsake}.`)]),
       );
     }
+    const list = el.querySelector(".cook-pick");
+    if (list) list.scrollTop = scrolled;
     if (inside) focus(held!.dataset.act);
   }
 

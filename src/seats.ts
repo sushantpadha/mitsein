@@ -44,8 +44,8 @@ export function waitingAt<M extends Seatable>(members: M[], game: TableGame, sea
 
 const words = (game: TableGame, names: string[]) => {
   if (game === "hop") return names.length > 1 ? `${nameList(names)} are waiting at Desk Hop.` : `${names[0]} saved you a spot in Desk Hop.`;
-  const table = game === "pool" ? "Pool" : "Football";
-  return names.length > 1 ? `${nameList(names)} are at the ${table} table.` : `${names[0]} saved you a seat at the ${table} table.`;
+  const at = game === "pool" ? "the Pool table" : "Table Football";
+  return names.length > 1 ? `${nameList(names)} are at ${at}.` : `${names[0]} saved you a seat at ${at}.`;
 };
 
 const mark = (answers: Answers, keys: string[], as: Answers[string]): Answers => {

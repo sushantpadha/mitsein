@@ -6,10 +6,11 @@ import type { HopPlayer, HopRun, RawHop } from "../room-client";
 import { fitScale } from "../room-scene";
 import type { SoundId } from "../sound-policy";
 import type { MemberView, RoomView } from "../view-model";
-import { hopBlocker, leapMeter, leaveRun, newSim, posOf, revive, REVIVE_REACH, scoreNow, step, tryLeap, tryMove, type Dir, type SimEvent } from "./sim";
+import { hopBlocker, leapMeter, leaveRun, newSim, posOf, revive, REVIVE_REACH, scoreNow, step, tryLeap, tryMove, type Cause, type Dir, type SimEvent } from "./sim";
 import { createHopView, type ActorFrame, type RopeFrame } from "./view";
 import { CHAIN_COLORS, COLS, driftOf, gateOpens, gateRowOf, isGateRow, laneAt, roombaFront, ropeLimit, ROPE_MAX, runChains, TILE, VISIBLE_ROWS } from "./world";
 import { LIVE_MS } from "./live";
+import { endedBy, knockedBy } from "./brief";
 import "./hop.css";
 
 const HEARTBEAT_MS = 8000;
@@ -165,6 +166,8 @@ export function openHopGame(o: HopGameOpts): HopGame {
       .hopMove(o.roomId, { seed, ...(late ? { late } : {}), row: sim.row, col: round2(sim.cx - 0.5), state: sim.state, score: scoreNow(sim), gates: sim.gates })
       .catch((e) => console.warn("Hop not sent:", e));
   };
+  /** What last knocked me over. */
+  let knock: Cause | undefined;
   let bestSent = false;
   const sendBest = () => {
     if (bestSent) return;
@@ -178,7 +181,7 @@ export function openHopGame(o: HopGameOpts): HopGame {
       else if (e.type === "land") dirty = true;
       else if (e.type === "pickup") (o.play("pickup"), (dirty = true));
       else if (e.type === "bubble") o.play("bonk");
-      else if (e.type === "knock") (o.play("bonk"), !reduced && picture.shake());
+      else if (e.type === "knock") ((knock = e.cause), o.play("bonk"), !reduced && picture.shake());
       else if (e.type === "down" || e.type === "revive") ((dirty = true), e.type === "revive" && o.play("revive"));
       else if (e.type === "out") {
         dirty = true;
@@ -383,10 +386,10 @@ export function openHopGame(o: HopGameOpts): HopGame {
     }
     const msg =
       sim.state === "down"
-        ? "Down! A teammate can hop onto you"
+        ? `${knockedBy(knock)}! A teammate can hop onto you`
         : sim.state === "out"
           ? others().some(([, p]) => !finished(p))
-            ? `You're out. Score ${scoreNow(sim)}. Watching`
+            ? `${endedBy(sim.cause, knock)} Score ${scoreNow(sim)}. Watching`
             : ""
           : "";
     if (toast.textContent !== msg) toast.textContent = msg;
@@ -410,7 +413,7 @@ export function openHopGame(o: HopGameOpts): HopGame {
     resultsKey = key;
     const name = (uid: string) => member(uid)?.name ?? "Someone";
     results.replaceChildren(
-      h("h2", {}, "Run over"),
+      h("h2", {}, endedBy(sim.cause, knock)),
       h("table", {}, h("thead", {}, h("tr", {}, h("th", {}, "This run"), h("th", { class: "n" }, "Score"))), h("tbody", {}, ...rows.map((r) => h("tr", {}, h("td", {}, name(r.uid)), h("td", { class: "n" }, String(r.score)))))),
       h("table", {}, h("thead", {}, h("tr", {}, h("th", {}, "Best"), h("th", { class: "n" }, "Score"))), h("tbody", {}, ...view.members.map((m) => h("tr", {}, h("td", {}, m.name), h("td", { class: "n" }, String(best(m.uid))))))),
       h(

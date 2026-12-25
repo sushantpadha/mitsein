@@ -36,14 +36,17 @@ export function pullRisk(layers: string, layer: number, slot: number): number {
 
 export const finalRisk = (risk: number, zone: Zone) => Math.min(RISK.max, risk * ZONE_FACTOR[zone]);
 
-/** The green zone's half-width as a fraction of the meter: narrower as the pull gets riskier. */
-export const greenHalf = (risk: number) => Math.max(0.05, 0.16 - risk * 0.2);
+/** How much each layer above 18 takes off the green zone's half-width, and the narrowest it gets. Tunable. */
+export const GREEN = { perLayerAbove18: 0.012, min: 0.03 };
+/** The green zone's half-width as a fraction of the meter: narrower as the pull gets riskier, and as the Tower gets taller. */
+export const greenHalf = (risk: number, layers: number) =>
+  Math.max(GREEN.min, Math.max(0.05, 0.16 - risk * 0.2) - Math.max(0, layers - 18) * GREEN.perLayerAbove18);
 /** The amber zone's half-width; outside it is red. */
-export const amberHalf = (risk: number) => Math.max(greenHalf(risk) + 0.08, 0.36 - risk * 0.2);
+export const amberHalf = (risk: number, layers: number) => Math.max(greenHalf(risk, layers) + 0.08, 0.36 - risk * 0.2);
 /** Where on the meter (0..1, centre 0.5) the marker stopped. */
-export function zoneAt(pos: number, risk: number): Zone {
+export function zoneAt(pos: number, risk: number, layers: number): Zone {
   const d = Math.abs(pos - 0.5);
-  return d <= greenHalf(risk) ? "green" : d <= amberHalf(risk) ? "amber" : "red";
+  return d <= greenHalf(risk, layers) ? "green" : d <= amberHalf(risk, layers) ? "amber" : "red";
 }
 /** One sweep across the meter, in ms: quicker on a taller Tower. */
 export const sweepMs = (layers: string) => Math.max(450, 1100 - Math.max(0, layers.length - 18) * 40);

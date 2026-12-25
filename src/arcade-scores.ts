@@ -7,7 +7,7 @@ export function arcadeLines(members: { uid: string; name: string }[], towerBest:
     .filter((x) => x.score > 0)
     .sort((a, b) => b.score - a.score);
   const lines = [
-    ...(towerBest > 0 ? [`Tower best: ${towerBest} layers`] : []),
+    ...(towerBest > 0 ? [`Your best Tower${members.length > 1 ? " together" : ""}: ${towerBest} layers`] : []),
     ...(hop.length ? [`Desk Hop best: ${hop.map((x) => `${x.name} ${x.score}`).join(" · ")}`] : []),
   ];
   return lines.length ? lines : ["No runs yet"];

@@ -52,47 +52,93 @@ function when(at: number, view: RoomView) {
   return ago <= 0 ? "today" : ago === 1 ? "yesterday" : new Date(`${day}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 }
 
-/**
- * Pantry items grouped by kind, with picture, name, who grew them and when; alike ones are folded into a row with a
- * count. With `pick`, every item is its own toggle button and up to `pick.max` can be chosen: for anything that uses
- * items up (see `client.consume`).
- */
-export function itemList(
-  items: PantryItem[],
-  o: { view: RoomView; name(uid: string): string; pick?: { max: number; chosen: Set<string>; onChange(): void; swap?: boolean } },
-): HTMLElement {
-  const of = (x: PantryItem) => itemOf(x.kind, x.size);
-  const groups = new Map(items.map((x) => [`${x.kind} ${x.size === undefined}`, of(x)]));
+/** What an item picker is made with. Choosing past `max` does nothing, or with `swap` lets the first choice go. */
+export interface Picker {
+  max: number;
+  chosen: Set<string>;
+  onChange(): void;
+  swap?: boolean;
+  /** Takes the biggest fish of a kind first, for a gift. Otherwise the smallest goes first. */
+  biggest?: boolean;
+}
+
+/** Pantry items by kind, in name order. A thing with a size (a fish) is apart from one without. */
+export function byKind(items: PantryItem[]) {
+  const kinds = new Map<string, PantryItem[]>();
+  for (const x of items) {
+    const key = `${x.kind}${x.size === undefined ? "" : "-cm"}`;
+    kinds.set(key, [...(kinds.get(key) ?? []), x]);
+  }
+  return [...kinds].map(([key, same]) => ({ key, same, ...itemOf(same[0].kind, same[0].size) })).sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/** Adds the next item of one kind, or `take`s the last one chosen back. Of a kind there's one of, adding again takes it back. */
+export function pickKind(same: PantryItem[], pick: Pick<Picker, "max" | "chosen" | "swap" | "biggest">, take = false) {
+  const { chosen, max } = pick, order = [...same].sort((a, b) => (pick.biggest ? -1 : 1) * ((a.size ?? 0) - (b.size ?? 0)) || a.at - b.at || a.id.localeCompare(b.id));
+  const mine = order.filter((x) => chosen.has(x.id));
+  if (take || (mine.length && (same.length === 1 || max === 1))) return void (mine.length && chosen.delete(mine[mine.length - 1].id));
+  const next = order.find((x) => !chosen.has(x.id));
+  if (!next) return;
+  if (pick.swap && chosen.size >= max) chosen.delete(chosen.values().next().value!);
+  if (chosen.size < max) chosen.add(next.id);
+}
+
+/** "9 cm", or "9 to 14 cm". */
+const sizes = (same: PantryItem[]) => {
+  const all = same.map((x) => x.size!), lo = Math.min(...all), hi = Math.max(...all);
+  return lo === hi ? `${lo} cm` : `${lo} to ${hi} cm`;
+};
+
+/** The item picker: a row for each kind with its count. A press on the row adds one, and "−" takes one back. */
+export function itemPicker(items: PantryItem[], pick: Picker): HTMLElement {
+  return h(
+    "div",
+    { class: "item-list" },
+    h(
+      "ul",
+      {},
+      ...byKind(items).map(({ key, same, name, art }) => {
+        const n = same.filter((x) => pick.chosen.has(x.id)).length, single = same.length === 1 || pick.max === 1;
+        const count = same.length > 1 ? ` ×${same.length}` : "", size = same[0].size === undefined ? "" : `, ${sizes(same)}`;
+        const press = (take?: boolean) => () => (pickKind(same, pick, take), pick.onChange());
+        return h(
+          "li",
+          {},
+          h(
+            "button",
+            {
+              type: "button",
+              class: `btn small item${n ? " chosen" : ""}`,
+              "data-act": `item-${key}`,
+              onclick: press(),
+              ...(single ? { "aria-pressed": String(n > 0) } : { "aria-label": `Add ${name}${size}: ${same.length} in the Pantry, ${n} chosen` }),
+            },
+            pic(art),
+            h("span", {}, h("b", {}, name + count), size),
+            single ? null : h("span", { class: "item-n" }, n ? String(n) : ""),
+          ),
+          single ? null : h("button", { type: "button", class: "btn small item-less", "data-act": `less-${key}`, "aria-label": `Take one ${name} back`, "aria-disabled": String(!n), onclick: press(true) }, "−"),
+        );
+      }),
+    ),
+  );
+}
+
+/** Pantry items grouped by kind, with picture, name, who grew them and when; alike ones are folded into a row with a count. */
+export function itemList(items: PantryItem[], o: { view: RoomView; name(uid: string): string }): HTMLElement {
   const list = h("div", { class: "item-list" });
-  for (const [key, { name, art }] of [...groups].sort((a, b) => a[1].name.localeCompare(b[1].name))) {
-    const mine = items.filter((x) => `${x.kind} ${x.size === undefined}` === key);
+  for (const { same: mine, name, art } of byKind(items)) {
     list.append(h("h3", {}, `${name} ×${mine.length}`));
     const rows = h("ul", {});
     const origin = (item: PantryItem) => (item.gift ? "from the welcome basket" : `${isDish(item.kind) ? "cooked" : goodOf(item.kind) ? "collected" : "grown"} by ${o.name(item.by)}`);
-    const row = (item: PantryItem, count = 1) => [pic(art), h("span", {}, h("b", {}, count > 1 ? `${name} ×${count},` : name), item.size === undefined ? ` ${origin(item)}, ${when(item.at, o.view)}` : `, ${item.size} cm, caught by ${o.name(item.by)}, ${when(item.at, o.view)}`)];
-    const pick = o.pick;
-    if (!pick) {
-      // Alike items, one grower's on one day, share a row.
-      const alike = new Map<string, PantryItem[]>();
-      for (const item of mine) {
-        const key = `${item.by} ${!!item.gift} ${dayOf(item.at, o.view.tz)}`;
-        alike.set(key, [...(alike.get(key) ?? []), item]);
-      }
-      for (const same of alike.values()) rows.append(h("li", {}, ...row(same[0], same.length)));
-    } else
-      for (const item of mine) {
-        const b = h("button", { type: "button", class: "btn small item", "aria-pressed": String(pick.chosen.has(item.id)), "data-act": item.id }, ...row(item));
-        b.addEventListener("click", () => {
-          if (!pick.chosen.delete(item.id)) {
-            // With `swap`, choosing past the limit lets the first choice go.
-            if (pick.swap && pick.chosen.size >= pick.max) pick.chosen.delete(pick.chosen.values().next().value!);
-            if (pick.chosen.size < pick.max) pick.chosen.add(item.id);
-          }
-          b.setAttribute("aria-pressed", String(pick.chosen.has(item.id)));
-          pick.onChange();
-        });
-        rows.append(h("li", {}, b));
-      }
+    const row = (item: PantryItem, count: number) => [pic(art), h("span", {}, h("b", {}, count > 1 ? `${name} ×${count},` : name), item.size === undefined ? ` ${origin(item)}, ${when(item.at, o.view)}` : `, ${item.size} cm, caught by ${o.name(item.by)}, ${when(item.at, o.view)}`)];
+    // Alike items, one grower's on one day, share a row.
+    const alike = new Map<string, PantryItem[]>();
+    for (const item of mine) {
+      const key = `${item.by} ${!!item.gift} ${dayOf(item.at, o.view.tz)}`;
+      alike.set(key, [...(alike.get(key) ?? []), item]);
+    }
+    for (const same of alike.values()) rows.append(h("li", {}, ...row(same[0], same.length)));
     list.append(rows);
   }
   return list;

@@ -24,9 +24,9 @@ export function createFlickLauncher(o: FlickOpts): FlickLauncher {
     me: o.me,
     host: o.host,
     onBack: o.onBack,
-    title: "Football",
+    title: "Table Football",
     game: "flick",
-    noun: "Football",
+    noun: "Table Football",
     watch: (roomId, on, onError) => client.watchFlick(roomId, on, onError),
     step: nextStep,
     run: async (step, state, available, now, since) => {
@@ -49,6 +49,6 @@ export function createFlickLauncher(o: FlickOpts): FlickLauncher {
           hear: o.hear,
         },
       }),
-    label: (state, mine) => (state.phase === "play" ? (mine ? "Back to the match" : "Watch the match") : state.phase === "lobby" ? "Join the football match" : "Football"),
+    label: (state, mine) => (state.phase === "play" ? (mine ? "Back to the match" : "Watch the match") : state.phase === "lobby" ? "Join Table Football" : "Table Football"),
   });
 }
