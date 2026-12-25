@@ -1,9 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { advance, roomWith, signInAs, type Person } from "./memory-people";
 import { TUNING } from "../src/pool/physics";
 import { nextStep, shotsOf, standingOf, type RawPool } from "../src/pool/play";
 import { stateOf } from "../src/pool/sim";
-import { OFFLINE_GRACE_MS, stripOf, tableWatch, type Seated, type Team } from "../src/team-match";
+import { matchStrip, type StripShow } from "../src/team-match-ui";
+import { OFFLINE_GRACE_MS, SETTLE_MS, stripOf, tableWatch, type Seated, type Team } from "../src/team-match";
 
 const MIN = 60_000;
 const everyone = () => true;
@@ -29,6 +30,9 @@ async function match(teams: Record<string, Team>, watchers: string[] = []) {
   return { roomId, joinKey, by, stand };
 }
 
+/** Looks twice, `SETTLE_MS` apart: a seat given up is gone by the second look. */
+const settled = async (see: () => Promise<(uid: string) => boolean>) => (await see(), advance(SETTLE_MS + 1), see());
+
 /** A screen that watches the table, as the launcher does: who can take a turn now. */
 function screen(p: Person, roomId: string) {
   const watch = tableWatch("pool");
@@ -47,18 +51,29 @@ describe("who counts as at the table", () => {
     expect([...watch([m("a"), m("b", { tables: ["flick"] }), m("c", { timer: { phase: "focus" } }), m("d", { presence: "away" })], 0)]).toEqual(["a", "d"]);
   });
 
-  it("drops someone who walks off at once", () => {
+  it("drops someone who walks off, once the drop of a connection could have shown", () => {
     const watch = tableWatch("pool");
     watch([m("a")], 0);
-    expect([...watch([m("a", { tables: [] })], 1000)]).toEqual([]);
+    expect([...watch([m("a", { tables: [] })], 1000)]).toEqual(["a"]);
+    expect([...watch([m("a", { tables: [] })], 1001 + SETTLE_MS)]).toEqual([]);
   });
 
   it("keeps a dropped connection's seat for the offline grace, and no longer", () => {
     const watch = tableWatch("pool");
     watch([m("a")], 0);
     const gone = m("a", { tables: [], presence: "offline", lastSeen: 1000 });
+    expect([...watch([gone], 1000)]).toEqual(["a"]);
     expect([...watch([gone], 1000 + OFFLINE_GRACE_MS)]).toEqual(["a"]);
     expect([...watch([gone], 1001 + OFFLINE_GRACE_MS)]).toEqual([]);
+  });
+
+  it("keeps the seat when the server clears it before the connection", () => {
+    const watch = tableWatch("pool");
+    watch([m("a")], 0);
+    expect([...watch([m("a", { tables: [] })], 1000)]).toEqual(["a"]);
+    // The connection is gone a moment later, and lastSeen not stamped yet.
+    expect([...watch([m("a", { tables: [], presence: "offline", lastSeen: 0 })], 1100)]).toEqual(["a"]);
+    expect([...watch([m("a", { tables: [], presence: "offline", lastSeen: 1100 })], 1000 + OFFLINE_GRACE_MS)]).toEqual(["a"]);
   });
 
   it("gives no grace to someone it never saw sitting", () => {
@@ -160,6 +175,19 @@ describe("Add 5 minutes", () => {
     expect(t.endsAt - alice.client.now()).toBeLessThanOrEqual(5 * MIN);
   });
 
+  it("works on a joined Break whose host has left the Room, without naming them", async () => {
+    const { roomId, people } = await roomWith("alice", "bob");
+    const [alice, bob] = people;
+    await alice.client.startBreak(roomId, "pool");
+    await bob.client.joinBreak(roomId, alice.uid, "pool");
+    await alice.client.leaveRoom(roomId);
+    const mine = await timerOf(bob, roomId);
+    await bob.client.addBreakTime(roomId, "pool");
+    const after = await timerOf(bob, roomId);
+    expect(after.endsAt).toBe(mine.endsAt + 5 * MIN);
+    expect(after.joinedBreakOf).toBeUndefined();
+  });
+
   it("works on a Break that a Focus rolled into", async () => {
     const { roomId, people } = await roomWith("alice");
     const [alice] = people;
@@ -197,7 +225,7 @@ describe("leaving a match and coming back", () => {
     await table(by.alice, roomId, (u) => u.length === 1);
     const before = await stateOf(by.alice, roomId);
     const late = before.turn!.at + 10 * MIN;
-    expect(nextStep(before, by.alice.uid, await see(), late)).toBeNull();
+    expect(nextStep(before, by.alice.uid, await settled(see), late)).toBeNull();
     by.bob.client.sitAtTable(roomId, "pool");
     await table(by.alice, roomId, (u) => u.length === 2);
     expect(await stateOf(by.bob, roomId)).toEqual(before);
@@ -250,14 +278,14 @@ describe("three and four at the table", () => {
     await table(by.bob, roomId, (u) => u.length === 3);
     let s = await stateOf(by.bob, roomId);
     expect(s.turn!.kicker).toBe(by.alice.uid);
-    let here = await see();
+    let here = await settled(see);
     expect(nextStep(s, by.bob.uid, here, by.bob.client.now())).toBe("skip");
     await by.bob.client.skipPoolTurn(roomId, s, here, by.bob.client.now());
     s = await stateOf(by.bob, roomId);
     expect(s.turn!.kicker).toBe(by.cara.uid);
     await stand.cara();
     await table(by.bob, roomId, (u) => u.length === 2);
-    here = await see();
+    here = await settled(see);
     expect(nextStep(s, by.bob.uid, here, by.bob.client.now() + 10 * MIN)).toBeNull();
     expect((await stateOf(by.bob, roomId)).phase).toBe("play");
   });
@@ -292,5 +320,43 @@ describe("ending it", () => {
     await by.cara.client.endPool(roomId, true);
     await by.cara.client.openPoolLobby(roomId);
     expect((await stateOf(by.cara, roomId)).phase).toBe("lobby");
+  });
+});
+
+/** There is no DOM here, so a stand-in covers what the strip touches. */
+class El {
+  [key: string]: any;
+  children: (El | string)[] = [];
+  private text = "";
+  private on: Record<string, (e: unknown) => void> = {};
+  constructor(public tag: string) {}
+  addEventListener(type: string, fn: (e: unknown) => void) { this.on[type] = fn; }
+  click() { this.on.click({ currentTarget: this }); }
+  setAttribute(name: string, v: string) { this[name] = v; }
+  append(...kids: (El | string)[]) { this.children.push(...kids); }
+  replaceChildren(...kids: (El | string)[]) { this.children = kids; }
+  get textContent(): string { return this.text + this.children.map((c) => (typeof c === "string" ? c : c.textContent)).join(""); }
+  set textContent(t: string) { this.text = t; this.children = []; }
+}
+
+describe("\"Add 5 minutes\" that fails", () => {
+  afterEach(() => void (vi.unstubAllGlobals(), vi.restoreAllMocks()));
+
+  it("tells the player, until the time is added", async () => {
+    vi.stubGlobal("document", { createElement: (tag: string) => new El(tag) });
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const strip = matchStrip({ over: "Your Break is over.", addTime: () => Promise.reject(new Error("refused")) });
+    const el = strip.el as unknown as El;
+    const [say, row] = el.children as El[];
+    const show: StripShow = { timer: { phase: "none", leftMs: 0, focusMin: 25, breakMin: 5 }, running: true, playing: true, gone: [], canEnd: false };
+    strip.update(show);
+    const press = async () => ((row.children[0] as El).click(), await new Promise((r) => setTimeout(r)));
+    await press();
+    expect(say.textContent).toBe("Your 5 minutes weren't added. Try again in a moment.");
+    // It stays through the next look, and goes once the timer moves.
+    strip.update(show);
+    expect(say.textContent).toBe("Your 5 minutes weren't added. Try again in a moment.");
+    strip.update({ ...show, timer: { ...show.timer, phase: "break", leftMs: 30_000, endsAt: 500_000 } });
+    expect(say.textContent).toBe("Your Break ends in 1 minute.");
   });
 });

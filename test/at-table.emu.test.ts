@@ -77,3 +77,17 @@ for (const game of ["pool", "flick"] as const)
       await set(ref(cara.db, `${state}/turn`), next);
     });
   });
+
+describe("Add 5 minutes", () => {
+  it("is taken on a joined Break whose host has left the Room", async () => {
+    const { roomId, people } = await roomWith("alice", "bob");
+    const [alice, bob] = people;
+    await alice.client.startBreak(roomId, "pool");
+    await bob.client.joinBreak(roomId, alice.uid, "pool");
+    await alice.client.leaveRoom(roomId);
+    const path = ref(bob.db, `rooms/${roomId}/timers/${bob.uid}`);
+    const before = (await get(path)).val();
+    await bob.client.addBreakTime(roomId, "pool");
+    expect((await get(path)).val().endsAt).toBe(before.endsAt + 5 * 60_000);
+  });
+});

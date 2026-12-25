@@ -42,7 +42,7 @@ export function createPoolLauncher(o: PoolOpts): PoolLauncher {
           shoot: (state, aim, cue) => client.poolShoot(o.roomId, state, aim, available, cue),
           again: () => client.openPoolLobby(o.roomId).catch(warn("again")),
           end: () => client.endPool(o.roomId, true).catch(warn("end")),
-          addTime: () => client.addBreakTime(o.roomId, "pool").catch(warn("time")),
+          addTime: () => client.addBreakTime(o.roomId, "pool"),
           now: () => client.now(),
           back,
           hear: o.hear,

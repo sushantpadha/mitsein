@@ -183,7 +183,8 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
   if (!(tab in panels)) tab = "actions";
 
   // Follow: I copy the followed Member's Focus, and what they do on a Break. Each new thing they do starts a catch-up
-  // (join their Break, then match their Activity); what I pick myself afterwards stands until they change.
+  // (join their Break, then match their Activity); what I pick myself afterwards stands until they change. Time added
+  // to either Break moves only its own.
   let following: string | null = null;
   let follow = follower();
   let followBusy = false;
@@ -203,7 +204,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
       followBusy = true;
       p.catch((e) => ((followRetryAt = Date.now() + 5000), console.warn("Not followed, trying again:", e))).finally(() => (followBusy = false));
     };
-    if (step && "join" in step) return done(client.joinBreak(roomId, step.join));
+    if (step && "join" in step) return done(client.joinBreak(roomId, step.join, step.at));
     if (step && "joinFocus" in step) return done(client.joinFocus(roomId, step.joinFocus));
     if (step && "walk" in step) return done(client.walkTo(roomId, step.walk));
     if (step) return done(client.setBreakActivity(roomId, step.activity));
@@ -307,7 +308,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     if (tower) return;
     cover();
     const frame = openGameFrame(stage, { title: "Tower", game: "tower", onBack: () => (closeTower(), leaveGame()) });
-    const card = towerRoom({ me: me.uid, write: (t) => client.writeTower(roomId, t), addTime: () => client.addBreakTime(roomId, "tower").catch((e) => console.warn("Time not added:", e)) });
+    const card = towerRoom({ me: me.uid, write: (t) => client.writeTower(roomId, t), addTime: () => client.addBreakTime(roomId, "tower") });
     frame.body.append(card.el);
     tower = { card, frame };
     if (view) (frame.update(view), card.update(view));

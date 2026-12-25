@@ -47,6 +47,9 @@ export function deriveTimer(raw: RawTimer | undefined, now: number): Timer {
   return running("break", raw.endsAt + breakMin * MIN);
 }
 
+/** When the Break in `raw` began, which says which Break it is: time added to it keeps this. */
+export const breakStart = (raw: RawTimer | undefined) => (raw?.phase === "focus" ? raw.endsAt : raw?.phase === "break" ? raw.startedAt : undefined);
+
 /**
  * The last time my timer changed, at or before `now`: a start, a stop, or a Focus or Break running out. A Place sent
  * before it no longer counts. 0 if it never did.

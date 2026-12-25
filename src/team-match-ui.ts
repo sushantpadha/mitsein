@@ -160,6 +160,8 @@ export function matchStrip(o: { over: string; addTime(): Promise<void>; pause?()
   let kind: Strip = null;
   let last: StripShow;
   let playOn: number | undefined;
+  /** The end of the Break that "Add 5 minutes" failed to move. */
+  let failed: { endsAt?: number } | null = null;
   /** Focus goes back to the game, not to nowhere, as the buttons go. */
   const back = () => el.parentElement?.focus({ preventScroll: true });
   const button = (label: string, onclick: (b: HTMLButtonElement) => void, primary = false) =>
@@ -171,7 +173,15 @@ export function matchStrip(o: { over: string; addTime(): Promise<void>; pause?()
         // A second tap while the first is on its way would add ten.
         b.disabled = true;
         back();
-        void o.addTime().finally(() => (b.disabled = false));
+        const endsAt = last.timer.endsAt;
+        void o
+          .addTime()
+          .catch((e) => {
+            console.warn("Time not added:", e);
+            failed = { endsAt };
+            update(last);
+          })
+          .finally(() => (b.disabled = false));
       },
       primary,
     );
@@ -191,7 +201,9 @@ export function matchStrip(o: { over: string; addTime(): Promise<void>; pause?()
   function update(a: StripShow) {
     last = a;
     kind = stripOf({ ...a, paused: a.gone.length > 0, playOn });
-    const text = kind === "warn" ? "Your Break ends in 1 minute." : kind === "left" ? `${names(a.gone)} left the table. The match waits here.` : kind === "over" ? o.over : "";
+    if (failed && failed.endsAt !== a.timer.endsAt) failed = null;
+    const unadded = failed && (kind === "warn" || kind === "over");
+    const text = unadded ? "Your 5 minutes weren't added. Try again in a moment." : kind === "warn" ? "Your Break ends in 1 minute." : kind === "left" ? `${names(a.gone)} left the table. The match waits here.` : kind === "over" ? o.over : "";
     const next = `${kind}|${text}|${a.playing}|${a.canEnd}`;
     if (next === key) return;
     key = next;

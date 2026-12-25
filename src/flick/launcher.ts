@@ -42,7 +42,7 @@ export function createFlickLauncher(o: FlickOpts): FlickLauncher {
           shoot: (state, pid, aim) => client.flickShoot(o.roomId, state, pid, aim, available),
           again: () => client.openFlickLobby(o.roomId).catch(warn("again")),
           end: () => client.endFlick(o.roomId, true).catch(warn("end")),
-          addTime: () => client.addBreakTime(o.roomId, "flick").catch(warn("time")),
+          addTime: () => client.addBreakTime(o.roomId, "flick"),
           now: () => client.now(),
           back,
           hear: o.hear,

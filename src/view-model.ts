@@ -6,7 +6,7 @@ import { isBirthday, validBirthday } from "./birthdays";
 import { dayOf, seasonOf, weatherOn, zoneOr, type Season, type Weather } from "./calendar";
 import type { LightPhase } from "./lighting";
 import { deskLayout, type DeskSpot } from "./desk-layout";
-import { deriveTimer, timerChangedAt, type BreakActivity, type Timer } from "./timers";
+import { breakStart, deriveTimer, timerChangedAt, type BreakActivity, type Timer } from "./timers";
 import { AWAY_AFTER, whereAll, type Place, type Where } from "./places";
 import { focusSpans, type Span } from "./together";
 import type { RawParty } from "./party-start";
@@ -64,6 +64,8 @@ export interface MemberView {
   /** Their Break ran out at a table they're still at, so their Character stays at the Arcade. */
   heldAtTable: boolean;
   timer: Timer;
+  /** Which Break they're on (`breakStart`). */
+  breakSince?: number;
   /** Their Place, while it is newer than their last timer change. */
   place?: Place;
   /** What they show at the Pond, while fishing. */
@@ -283,6 +285,7 @@ export function roomView(state: RoomState, me: string, now: number): RoomView {
         activity: timer.phase === "break" || heldAtTable ? (stored?.activity ?? "couch") : "couch",
         tables,
         heldAtTable,
+        breakSince: timer.phase === "break" ? breakStart(stored) : undefined,
         pending: waiting(uid),
       };
     })

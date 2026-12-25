@@ -39,6 +39,8 @@ export type Available = (uid: string) => boolean;
 
 /** A dropped connection's seat stays theirs this long, so a short drop doesn't pause the match. */
 export const OFFLINE_GRACE_MS = 20_000;
+/** A seat that has just emptied is kept this long: the server may clear it before it shows the connection gone. */
+export const SETTLE_MS = 2_000;
 /** What the table needs to know of a Member (`MemberView`). */
 export interface Seated {
   uid: string;
@@ -48,14 +50,23 @@ export interface Seated {
   timer: { phase: string };
 }
 /**
- * One screen's look at `game`'s table, asked again with every view: who is at it now. Someone who stands up is gone at
- * once. Someone whose connection dropped (they're Offline, and were at it at the last look) keeps the seat for the grace.
+ * One screen's look at `game`'s table, asked again with every view: who is at it now. Someone who stands up is gone
+ * after `SETTLE_MS`. Someone whose connection dropped (they're Offline, and were at it at the last look) keeps the seat
+ * for the grace.
  */
 export function tableWatch(game: TableGame) {
   let sat = new Set<string>();
+  /** When each seat was first seen empty. */
+  const emptied = new Map<string, number>();
   return (members: Seated[], now: number): Set<string> => {
-    const dropped = (m: Seated) => sat.has(m.uid) && m.presence === "offline" && m.lastSeen !== undefined && now - m.lastSeen <= OFFLINE_GRACE_MS;
-    return (sat = new Set(members.filter((m) => m.timer.phase !== "focus" && (m.tables.includes(game) || dropped(m))).map((m) => m.uid)));
+    const keeps = (m: Seated) => {
+      if (m.tables.includes(game)) return emptied.delete(m.uid), true;
+      if (!sat.has(m.uid)) return emptied.delete(m.uid), false;
+      const at = emptied.get(m.uid) ?? now;
+      emptied.set(m.uid, at);
+      return now - at <= SETTLE_MS || (m.presence === "offline" && m.lastSeen !== undefined && now - m.lastSeen <= OFFLINE_GRACE_MS);
+    };
+    return (sat = new Set(members.filter((m) => m.timer.phase !== "focus" && keeps(m)).map((m) => m.uid)));
   };
 }
 
