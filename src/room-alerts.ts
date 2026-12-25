@@ -4,7 +4,7 @@ import type { RoomView } from "./view-model";
 
 export type AlertKind = "online" | "break" | "invite" | "letter";
 export type AlertPrefs = Record<AlertKind, boolean>;
-export const alertLabels: Record<AlertKind, string> = { online: "comes Online", break: "starts a Break", invite: "invites me to a Break", letter: "writes me a Letter that arrives" };
+export const alertLabels: Record<AlertKind, string> = { online: "comes Online", break: "starts a Break", invite: "invites me to a Break or a game", letter: "writes me a Letter that arrives" };
 /** An Offline gap shorter than this (a dropped connection) doesn't alert when they come back. */
 export const ONLINE_GAP = 5 * 60_000;
 const KEY = "mitsein.alerts";

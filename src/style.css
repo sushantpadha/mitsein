@@ -721,6 +721,15 @@ html.page-hidden .wx-cloud { animation: none; }
 .danger > summary { color: var(--offline); }
 [hidden] { display: none !important; }
 .break-banner { position: absolute; left: 8px; right: 8px; bottom: 8px; display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; z-index: 4; }
+/* A seat saved for me at a game: over the top of the scene, clear of the Couch, or under a game screen's header. */
+.seat-cards { position: absolute; left: 8px; right: 8px; top: 8px; display: grid; justify-items: center; gap: 6px; z-index: 5; pointer-events: none; }
+.seat-cards[hidden] { display: none; }
+.game-frame > .seat-cards { position: static; padding: 6px 8px 0; }
+.seat-card { width: min(100%, 360px); display: grid; gap: 6px; color: var(--ink); pointer-events: auto; }
+.seat-card p { margin: 0; }
+.seat-card-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.seat-card-row .btn { flex: 1 1 0; min-height: 44px; white-space: nowrap; }
+.arcade-waiting { margin-left: auto; padding-left: 6px; }
 
 /* The Tower Room's steady-hand meter. */
 .tr-tower.wobble svg { animation: tower-wobble 0.6s steps(6); transform-origin: 50% 100%; }

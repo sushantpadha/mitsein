@@ -24,12 +24,12 @@ export const notifier = {
     baseTitle = title;
     paint();
   },
-  /** Something reached me. Cues only if the tab isn't focused. */
-  notify(text: string) {
+  /** Something reached me. Cues only if the tab isn't focused; `system: false` keeps it to the count. */
+  notify(text: string, system = true) {
     if ([...windows].some((w) => w.document.hasFocus())) return;
     unread++;
     paint();
-    if ("Notification" in window && Notification.permission === "granted") {
+    if (system && "Notification" in window && Notification.permission === "granted") {
       const opts = { body: text, tag: "mitsein", silent: true };
       // Chrome on Android throws on `new Notification`; it only allows them
       // through the service worker, which is registered in production builds.

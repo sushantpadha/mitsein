@@ -26,6 +26,9 @@ import { actionArt, gameBadges, icons } from "./assets";
 import { chatPanel } from "./chat-panel";
 import { towerRoom, type TowerRoom } from "./tower-room";
 import { openGameFrame, type GameFrame } from "./game-frame";
+import { sayNotNow, seatCardsView, takeBreak } from "./seat-cards";
+import { decline, nameList, seatCards, sitAnswer, waitingAt, type Answers, type SeatCard } from "./seats";
+import type { TableGame } from "./team-match";
 import { RITUAL_WINDOW, type ReactionKind, type RoomState, type Vessel } from "./room-client";
 import { drinkGroups, drinkInfo, drinkName, type DrinkKind } from "./drinks";
 import { createScene, fitScale, ROOM_H, ROOM_W } from "./room-scene";
@@ -194,7 +197,8 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     const mine = v.members.find((m) => m.isMe);
     const them = v.members.find((m) => m.uid === following);
     if (!them || !mine) return void (following = null);
-    follow.see(them, hopLauncher.liveSeed());
+    // A run of theirs, or their wait for one, is news.
+    follow.see(them, hopLauncher.liveSeed() ?? them.sittings.hop?.[0] ?? null);
     if (followBusy || Date.now() < followRetryAt) return;
     // The view drops joinedBreakOf once the host has gone; the stored timer keeps it.
     const orphan = !!state?.room?.timers?.[them.uid]?.joinedBreakOf && !them.timer.joinedBreakOf;
@@ -211,7 +215,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     // Same Break and Activity: step into their game too. One held at a table past their Break has nothing to follow.
     if (them.timer.phase !== "break") return;
     if (them.activity === "tower") openTower();
-    else if (them.activity === "hop" && hopLauncher.liveSeed() !== null && !hopLauncher.isOpen()) hopLauncher.play();
+    else if (them.activity === "hop" && (hopLauncher.liveSeed() !== null || them.sittings.hop)) hopLauncher.play();
     else if (them.activity === "pool") pool.open();
     else if (them.activity === "flick") flick.open();
   }
@@ -345,6 +349,12 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
       .setBreakActivity(roomId, game)
       .then(() => (game === "tower" ? openTower() : game === "pool" ? pool.open() : game === "flick" ? flick.open() : hopLauncher.play()))
       .catch((e) => console.warn("Activity not set:", e));
+  /** The seat a game has for me; the Tower has none. */
+  const seatOf = (game: TableGame) => (game === "pool" ? pool.seat() : game === "flick" ? flick.seat() : "lobby");
+  function waitingAtArcade(game: ArcadeGame) {
+    const names = game === "tower" ? [] : waitingAt(view!.members, game, seatOf(game)).map((m) => m.name);
+    return names.length ? h("small", { class: "arcade-waiting" }, `${nameList(names)} ${names.length > 1 ? "are" : "is"} waiting`) : null;
+  }
   /** Pops every minigame, each with its icon, with the high scores. */
   function popArcade() {
     if (!view) return;
@@ -363,7 +373,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     const content = h(
       "div",
       { class: "popup-list" },
-      ...games.map(([g, label]) => h("button", { class: `btn small arcade-game${g === "hop" && hop.join ? " hop-join" : ""}`, onclick: play(g) }, h("span", { class: "arcade-icon", "aria-hidden": "true" }, svg(gameBadges[g])), label)),
+      ...games.map(([g, label]) => h("button", { class: `btn small arcade-game${g === "hop" && hop.join ? " hop-join" : ""}`, onclick: play(g) }, h("span", { class: "arcade-icon", "aria-hidden": "true" }, svg(gameBadges[g])), label, waitingAtArcade(g))),
       arcadeScores(),
     );
     const popup = popups.modal({ title: "Choose a minigame", content });
@@ -828,13 +838,92 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
   // "Join X's Break" offers float over the top of the stage.
   const banner = h("div", { class: "break-banner", role: "group", "aria-label": "Break invitations" });
   let bannerKey = "";
+  // A seat saved for me at a game's table (seats.ts). It takes the Break offers' place.
+  const seatView = seatCardsView({ sit: (card) => void sitDown(card), no: notNow });
+  const seatEl = seatView.el;
+  /** Tells a screen reader of a new card, once. */
+  const seatSays = h("div", { class: "sr-only", role: "status" });
+  /** What I've answered, kept on this device so a reload doesn't ask again; read each time, as another tab may answer. */
+  const SEATS_KEY = `mitsein:seats:${me.uid}:${roomId}`;
+  let answered = "{}";
+  const answers = (): Answers => {
+    try {
+      return JSON.parse((answered = store.get(SEATS_KEY) ?? answered));
+    } catch {
+      return {};
+    }
+  };
+  const remember = (next: Answers) => {
+    const raw = JSON.stringify(next);
+    if (raw !== answered) store.set(SEATS_KEY, (answered = raw));
+  };
+  /** Focus goes on to the tabs as a card with it goes. */
+  const leaveCard = () => seatEl.contains(seatEl.ownerDocument.activeElement) && tabButtons.find((b) => b.dataset.tab === tab)?.focus();
+  function notNow(card: SeatCard) {
+    const { answers: next, tell } = decline(answers(), card);
+    remember(next);
+    for (const uid of tell) sayNotNow(client, roomId, me.uid, uid, card.by[uid]).catch((e) => console.warn("Not now not sent:", e));
+    leaveCard();
+    refresh();
+  }
+  /** Into their Break if I'm not on one (never changing one I am on), to the Arcade, and into the game. */
+  async function sitDown(card: SeatCard) {
+    const mine = view?.members.find((m) => m.isMe);
+    if (!view || !mine || mine.timer.phase === "focus") return;
+    remember(sitAnswer(answers(), card));
+    leaveCard();
+    refresh();
+    try {
+      if (mine.timer.phase === "break") await client.setBreakActivity(roomId, card.game);
+      else await takeBreak(client, roomId, view.members, card);
+      if (closed) return;
+      closeTower();
+      if (card.game === "hop") hopLauncher.play();
+      else (card.game === "pool" ? pool : flick).sit();
+      refresh();
+    } catch (e) {
+      console.warn("Not seated:", e);
+      remember(Object.fromEntries(Object.entries(answers()).filter(([k]) => !card.keys.includes(k))));
+    }
+  }
+  /** The card, and the Break offers where there is none. */
+  function drawOffers(v: RoomView) {
+    const seats = seatCards({
+      members: v.members,
+      seat: seatOf,
+      following,
+      playing: pool.playing() || flick.playing() || (hopLauncher.isOpen() && hopLauncher.liveSeed() !== null),
+      // Unseen, a walk is slow to end and there is nothing to wait for.
+      walking: (!document.hidden || !!pip) && scene.walking(me.uid),
+      answers: answers(),
+    });
+    remember(seats.answers);
+    for (const card of seats.fresh) {
+      hear("join", card.from[0], false, true);
+      notifier.notify(card.text, loadAlertPrefs().invite);
+    }
+    if (seats.fresh.length) seatSays.replaceChildren(h("p", {}, seats.fresh.map((c) => c.text).join(" ")));
+    seatView.update(seats.cards);
+    // Over the scene, or under a game screen's header, where it covers nothing.
+    const game = stage.querySelector(".game-frame");
+    const home = game ?? stage;
+    if (seatEl.parentElement !== home) home.insertBefore(seatEl, game?.querySelector(".game-body") ?? null);
+    const offers = seats.cards.length ? [] : v.invitations.filter((i) => !seats.held.has(i.host));
+    const inv = JSON.stringify(offers.map((i) => i.host));
+    if (inv !== bannerKey) {
+      bannerKey = inv;
+      banner.replaceChildren(...offers.map((i) => h("button", { class: "btn primary", onclick: () => void client.joinBreak(roomId, i.host) }, `Join ${i.hostName}'s Break`)));
+    }
+    banner.hidden = !offers.length;
+  }
   const music = playButton(), sound = soundButton();
-  stage.append(h("div", { class: "scene-scroll" }, sceneBox), banner, sound, music);
+  stage.append(h("div", { class: "scene-scroll" }, sceneBox), seatEl, banner, sound, music);
   const screen = h(
     "div",
     { class: "room-screen" },
     h("header", { class: "room-header" }, h("a", { class: "btn small", href: "#/", "aria-label": "My Rooms" }, "◂"), title, jamChip, zoomReset, help, bell, gear),
     sentSays,
+    seatSays,
     stage,
     h("aside", { class: "side" }, stripEl, panel, tabbar),
     sheet,
@@ -1000,12 +1089,6 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     // A bubble follows a Character that has moved.
     popups.place();
     tour.see();
-    const inv = JSON.stringify(view.invitations.map((i) => i.host));
-    if (inv !== bannerKey) {
-      bannerKey = inv;
-      banner.replaceChildren(...view.invitations.map((i) => h("button", { class: "btn primary", onclick: () => void client.joinBreak(roomId, i.host) }, `Join ${i.hostName}'s Break`)));
-    }
-    banner.hidden = !view.invitations.length;
     jamChip.hidden = !view.jamLink;
     if (view.jamLink) jamChip.href = view.jamLink;
     // A game screen opens for my Break Activity, and closes when I pick another or start a timer.
@@ -1028,6 +1111,8 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
       arcadeReached = true;
       if (!scene.walking(me.uid)) ((arcadeAsked = false), popArcade());
     } else if (arcadeAsked && (arcadeReached || atArcade(playing))) arcadeAsked = false;
+    // Last, once the game screens above are as they'll stay.
+    drawOffers(view);
   }
   const tick = setInterval(refresh, 1000);
   // When my walk ends, what waits for it (the Arcade's list, the fishing line) shows at once, not at the next second.

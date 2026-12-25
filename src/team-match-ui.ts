@@ -3,7 +3,8 @@
 // the database.
 import { h } from "./dom";
 import { characterSprite } from "./room-scene";
-import { canStart, otherTeam, stripOf, teamName, TEAMS, type Available, type Lobby, type Phase, type Rosters, type Strip, type Team } from "./team-match";
+import { nameList, savedFor } from "./seats";
+import { canStart, otherTeam, savedTeam, stripOf, teamName, TEAMS, type Available, type Lobby, type Phase, type Rosters, type Strip, type TableGame, type Team } from "./team-match";
 import type { Timer } from "./timers";
 import type { MemberView, RoomView } from "./view-model";
 import "./team-match.css";
@@ -31,19 +32,22 @@ export interface LobbyShow {
   nameOf(uid: string): string;
 }
 /** The lobby card: Red and Blue with who is on each, Join and Start. It redraws only when what it shows changes. */
-export function teamLobby(o: { title: string; rules: string; actions: LobbyActions }) {
+export function teamLobby(o: { game: TableGame; title: string; rules: string; actions: LobbyActions }) {
   const el = h("div", { class: "tm-card frame tm-lobby" });
   let key = "";
   return {
     el,
     update(a: LobbyShow) {
       const ready = canStart(a.teams ?? {}, a.available) && !!a.mine;
-      const next = JSON.stringify([a.rosters, a.view.members.map((m) => [m.uid, m.name, m.character, a.available(m.uid)]), a.mine, ready, a.phase]);
+      const saved = savedFor(a.view.members.filter((m) => !a.watching(m)), o.game, a.teams ?? {});
+      const next = JSON.stringify([a.rosters, a.view.members.map((m) => [m.uid, m.name, m.character, a.available(m.uid)]), a.mine, ready, a.phase, saved]);
       if (next === key) return;
       key = next;
       const member = (uid: string) => a.view.members.find((m) => m.uid === uid);
       /** Those still in the Room; one who left it has gone from the team too. */
       const here = (t: Team) => a.rosters[t].filter((u) => member(u));
+      /** The seat kept for those not here yet. */
+      const savedOn = saved.names.length ? savedTeam(a.teams ?? {}) : null;
       const column = (t: Team) =>
         h(
           "div",
@@ -52,9 +56,8 @@ export function teamLobby(o: { title: string; rules: string; actions: LobbyActio
           h(
             "ul",
             { class: "tm-roster", "aria-label": `${teamName(t)} team` },
-            ...(here(t).length
-              ? here(t).map((u) => h("li", { class: a.available(u) ? "" : "away" }, personTag(member(u), t, a.nameOf(u)), a.available(u) ? "" : h("small", {}, "not here")))
-              : [h("li", { class: "empty" }, "Nobody yet")]),
+            ...here(t).map((u) => h("li", { class: a.available(u) ? "" : "away" }, personTag(member(u), t, a.nameOf(u)), a.available(u) ? "" : h("small", {}, "not here"))),
+            savedOn === t ? h("li", { class: "empty saved" }, `Saved for ${nameList(saved.names)}`) : here(t).length ? "" : h("li", { class: "empty" }, "Nobody yet"),
           ),
           h("button", { class: "btn small", type: "button", "aria-pressed": String(a.mine === t), onclick: () => o.actions.join(a.mine === t ? null : t) }, a.mine === t ? `Leave ${teamName(t)}` : `Join ${teamName(t)}`),
         );
@@ -64,6 +67,7 @@ export function teamLobby(o: { title: string; rules: string; actions: LobbyActio
         h("h3", { class: "tm-title" }, o.title),
         h("p", {}, o.rules),
         h("div", { class: "tm-teams" }, ...TEAMS.map(column)),
+        ...saved.notes.map((n) => h("p", { class: "tm-hint tm-saved-note" }, n)),
         watching.length ? h("p", { class: "tm-watching" }, `Watching: ${watching.map((m) => a.nameOf(m.uid)).join(", ")}`) : "",
         h("button", { class: "btn primary", type: "button", disabled: !ready, onclick: () => o.actions.start() }, "Start"),
         ready ? "" : h("p", { class: "tm-hint" }, !a.mine ? "Join a team to start." : "Needs someone here on each team."),
@@ -146,8 +150,6 @@ export function stripShow(a: { view: RoomView; me: string; teams: Rosters; runni
   return { timer: mine.timer, running: a.running, playing, gone, canEnd: playing || (away.length === TEAMS.length && a.stale) };
 }
 
-const names = (all: string[]) => (all.length > 1 ? `${all.slice(0, -1).join(", ")} and ${all[all.length - 1]}` : all[0]);
-
 /**
  * The strip above the board: the Break's last minute, a team that left, or the Break being over. Its sentence is a live
  * region that only changes when the news does, so a screen reader hears it once.
@@ -203,7 +205,7 @@ export function matchStrip(o: { over: string; addTime(): Promise<void>; pause?()
     kind = stripOf({ ...a, paused: a.gone.length > 0, playOn });
     if (failed && failed.endsAt !== a.timer.endsAt) failed = null;
     const unadded = failed && (kind === "warn" || kind === "over");
-    const text = unadded ? "Your 5 minutes weren't added. Try again in a moment." : kind === "warn" ? "Your Break ends in 1 minute." : kind === "left" ? `${names(a.gone)} left the table. The match waits here.` : kind === "over" ? o.over : "";
+    const text = unadded ? "Your 5 minutes weren't added. Try again in a moment." : kind === "warn" ? "Your Break ends in 1 minute." : kind === "left" ? `${nameList(a.gone)} left the table. The match waits here.` : kind === "over" ? o.over : "";
     const next = `${kind}|${text}|${a.playing}|${a.canEnd}`;
     if (next === key) return;
     key = next;

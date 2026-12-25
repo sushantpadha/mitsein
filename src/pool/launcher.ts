@@ -33,6 +33,7 @@ export function createPoolLauncher(o: PoolOpts): PoolLauncher {
       if (step === "skip") await client.skipPoolTurn(o.roomId, state, available, now, since);
       else await client.endPool(o.roomId);
     },
+    join: (team) => client.choosePoolTeam(o.roomId, team).catch(warn("team")),
     screen: ({ back, available }) =>
       poolScreen({
         me: o.me,

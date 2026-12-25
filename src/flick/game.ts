@@ -86,6 +86,7 @@ export function flickScreen(o: { me: string; actions: FlickActions }): FlickScre
   // Static parts.
   const board = h("div", { class: "tm-board fl-board" });
   const lobbyCard = teamLobby({
+    game: "flick",
     title: "Football",
     rules:
       "Red and Blue each have three players and share one ball, and the teams take one flick each, in turn. On your flick, pick one of your players, pull back from it and let go: it shoots off the opposite way, harder the further you pull. The walls bounce, so the corners are good for bank shots. The first team to three goals wins, and after 120 flicks the team ahead does.",

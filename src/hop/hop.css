@@ -108,6 +108,11 @@
 .hop-results td.n { text-align: right; }
 .hop-results .row { justify-content: flex-end; }
 
+/* The wait for a partner, before a run. */
+.hop-wait { margin: 16px auto; width: min(94%, 320px); display: grid; gap: 8px; text-align: center; color: var(--ink); }
+.hop-wait p { margin: 0; }
+.hop-wait .btn { min-height: 44px; }
+
 /* The Timer panel's button when a run is on. */
 .btn.hop-join { animation: hop-pulse 1.2s steps(2) infinite; }
 @keyframes hop-pulse { 50% { outline: 2px solid var(--accent); } }

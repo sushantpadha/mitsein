@@ -281,6 +281,10 @@ _Avoid_: Spectate, mirror
 The offer a Member's Character makes to the Room when that Member starts a Break. It ends when that Member goes Offline; anyone who already joined keeps the Break's end time.
 _Avoid_: Break request, break notification
 
+**Saved Seat**:
+What a Member at a Pool or Football table, or waiting at Desk Hop, holds for the others: a card for them that names the game, and "Saved for Bob" in the lobby. It lasts as long as that Member stays there.
+_Avoid_: Game invite, challenge
+
 **Jam link**:
 A link to a shared listening session (Spotify Jam, YouTube and so on) that any Member sets for the Room. Members open it outside Mitsein to listen together.
 _Avoid_: Playlist, stream

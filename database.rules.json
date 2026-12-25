@@ -211,7 +211,7 @@
               ".write": "auth != null && auth.uid == $uid && (root.child('rooms').child($roomId).child('members').child(auth.uid).exists() || newData.parent().parent().parent().child('members').child(auth.uid).exists())",
               ".validate": "newData.hasChildren()",
               "$connId": {
-                ".validate": "($game == 'pool' || $game == 'flick') && $uid == auth.uid && newData.val() == true"
+                ".validate": "($game == 'pool' || $game == 'flick' || $game == 'hop') && $uid == auth.uid && newData.val() == true"
               }
             }
           }

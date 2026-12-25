@@ -61,6 +61,8 @@ export interface MemberView {
   activity: BreakActivity;
   /** The games whose table they're at: that game's screen is open on a device of theirs. */
   tables: TableGame[];
+  /** Their entries' keys at each of those, one per screen: a new key is a new sitting (`seats.ts`). */
+  sittings: Partial<Record<TableGame, string[]>>;
   /** Their Break ran out at a table they're still at, so their Character stays at the Arcade. */
   heldAtTable: boolean;
   timer: Timer;
@@ -284,6 +286,7 @@ export function roomView(state: RoomState, me: string, now: number): RoomView {
         where: undefined as unknown as Where,
         activity: timer.phase === "break" || heldAtTable ? (stored?.activity ?? "couch") : "couch",
         tables,
+        sittings: Object.fromEntries(tables.map((g) => [g, Object.keys(room.atTable![g]![uid])])),
         heldAtTable,
         breakSince: timer.phase === "break" ? breakStart(stored) : undefined,
         pending: waiting(uid),
@@ -312,7 +315,8 @@ export function roomView(state: RoomState, me: string, now: number): RoomView {
   // A Break joined from someone else's can't be joined in turn, even after its host has gone.
   // Nor is there one to a Break that ends when mine does, give or take a second: we share it already.
   const myEnd = myTimer?.phase === "break" ? myTimer.endsAt : undefined;
-  const invitations = members
+  // None during my Focus: nothing asks me away from it.
+  const invitations = (myTimer?.phase === "focus" ? [] : members)
     .filter((m) => !m.isMe && m.timer.phase === "break" && !room.timers?.[m.uid]?.joinedBreakOf && myTimer?.joinedBreakOf !== m.uid)
     .filter((m) => myEnd === undefined || Math.abs(m.timer.endsAt! - myEnd) > 1000)
     .map((m) => ({ host: m.uid, hostName: m.name, endsAt: m.timer.endsAt! }));
