@@ -505,6 +505,8 @@ export function timerPanel(ctx: RoomContext): Panel {
   const sayLen = (text: string) => {
     clearTimeout(saidTimer);
     saidLen.textContent = text;
+    // On a phone it wraps below the button, under the edge of the panel.
+    if (text) saidLen.scrollIntoView?.({ block: "nearest" });
   };
   for (const input of [focusLen, breakLen])
     input.addEventListener("input", () => {
