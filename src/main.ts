@@ -12,6 +12,7 @@ import { startFirebase } from "./firebase";
 import { homePage } from "./home-page";
 import { RoomError } from "./room-client";
 import { openRoom, shareLink, store } from "./room-screen";
+import { oneSignIn, signInButton } from "./sign-in";
 import { sounds } from "./sounds";
 import { lightPhase } from "./lighting";
 import { applyLighting } from "./theme";
@@ -62,15 +63,17 @@ function card(...kids: (Node | string)[]) {
   return h("main", { class: "landing" }, h("h1", { class: "logo" }, "Mitsein"), h("div", { class: "frame" }, ...kids));
 }
 
-async function startSignIn() {
+const pressSignIn = oneSignIn(async () => {
   sounds.unlock(); // still inside the sign-in tap, which is what lets audio start
-  me = await firebase.signIn();
+  const user = await firebase.signIn();
   await client.ensureProfile();
+  // Signed in only once the profile is saved, so that a failed save leaves the button to try again.
+  me = user;
   route();
-}
+});
 
 function showHome() {
-  const home = homePage(me ? { label: "Go to my Rooms", go: () => go("#/") } : { label: "Sign in with Google", go: () => void startSignIn() });
+  const home = homePage(() => (me ? h("button", { class: "btn primary home-cta", onclick: () => go("#/") }, "Go to my Rooms") : signInButton("btn primary home-cta", pressSignIn)));
   show(home.el);
   closeHome = home.stop;
 }
@@ -80,7 +83,7 @@ function signInPage(message?: string) {
   show(
     card(
       h("p", {}, message),
-      h("button", { class: "btn primary", onclick: startSignIn }, "Sign in with Google"),
+      signInButton("btn primary", pressSignIn),
     ),
   );
 }

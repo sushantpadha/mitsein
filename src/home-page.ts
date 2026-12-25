@@ -13,13 +13,13 @@ const FEATURES = [
   "Choose where you all meet: a cozy night in, a beach, a rooftop at sunset, even a castle.",
 ];
 
-export function homePage(cta: { label: string; go: () => void }) {
+export function homePage(cta: () => Node) {
   const demo = demoRoom();
   const el = h(
     "main",
     { class: "home" },
     h("img", { class: "home-logo", src: "logo.svg", alt: "Mitsein", width: 328, height: 80 }),
-    h("button", { class: "btn primary home-cta", onclick: cta.go }, cta.label),
+    cta(),
     h("figure", { class: "home-demo frame" }, demo.el),
     h(
       "section",
@@ -31,7 +31,7 @@ export function homePage(cta: { label: string; go: () => void }) {
     h(
       "div",
       { class: "home-end" },
-      h("button", { class: "btn primary home-cta", onclick: cta.go }, cta.label),
+      cta(),
       h("p", { class: "muted" }, "Come on in. It's free, and you can install it on your phone too."),
       h("a", { class: "home-story", href: "changelog.html" }, "See how Mitsein grew"),
     ),
