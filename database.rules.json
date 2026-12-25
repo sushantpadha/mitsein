@@ -732,6 +732,25 @@
             }
           }
         },
+        "together": {
+          "$a": {
+            "$b": {
+              "$day": {
+                ".write": "auth != null && (auth.uid == $a || auth.uid == $b) && $a != $b && root.child('rooms').child($roomId).child('members').child($a).exists() && root.child('rooms').child($roomId).child('members').child($b).exists() && newData.hasChildren(['d', 'm'])",
+                ".validate": "newData.hasChildren(['d', 'm']) && $day == 'd' + newData.child('d').val()",
+                "d": {
+                  ".validate": "newData.isNumber() && newData.val() % 1 == 0 && newData.val() > 0 && newData.val() * 86400000 <= now + 60000"
+                },
+                "m": {
+                  ".validate": "newData.isNumber() && newData.val() % 1 == 0 && newData.val() >= 1 && newData.val() <= 1440 && (!data.exists() || newData.val() >= data.val())"
+                },
+                "$other": {
+                  ".validate": false
+                }
+              }
+            }
+          }
+        },
         "chat": {
           "group": {
             "seq": {

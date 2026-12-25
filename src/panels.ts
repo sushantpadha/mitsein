@@ -1,9 +1,10 @@
 // The Send, Timer and Me panels. Each is built once and updated with the
 // latest view, so inputs keep focus while the Room streams changes.
 import { plotName } from "./garden/growth";
+import { namer } from "./garden/names";
 import { currentLook, DEFAULT_LOOK, fontSizes, fonts, panelThemes, setLook, type FontId, type PanelTheme } from "./theme";
 import { WORKING_ON_MAX } from "./working-on";
-import { hoursText, togetherTime, weekStart } from "./together";
+import { hoursText, inAllLines, inAllWith, togetherTime, weekStart } from "./together";
 import { birthdayPanel } from "./birthday-view";
 import { accessories, actionArt, baseNames, tints, type AccessoryPlace } from "./assets";
 import { h } from "./dom";
@@ -516,7 +517,15 @@ export function timerPanel(ctx: RoomContext): Panel {
     });
   const weekTotal = h("p", { class: "week-total" });
   const weekEach = h("ul", { class: "week-each" });
-  const week = section("This week", weekTotal, weekEach);
+  const allTotal = h("p", { class: "week-total" });
+  const allEach = h("ul", { class: "week-each" });
+  const week = section("This week", weekTotal, weekEach, allTotal, allEach);
+  // Who a line is for, those who have left too.
+  let shown: RoomView | undefined;
+  const nameOf = namer(() => shown, () => {});
+  const list = (ul: HTMLElement, lines: string[]) => {
+    if (lines.join("|") !== [...ul.children].map((li) => li.textContent).join("|")) ul.replaceChildren(...lines.map((l) => h("li", {}, l)));
+  };
   const el = h(
     "div",
     { class: "panel-stack" },
@@ -610,7 +619,13 @@ export function timerPanel(ctx: RoomContext): Panel {
       const together = togetherTime(view.focusSpans[me.uid] ?? [], Object.fromEntries(others.map((m) => [m.uid, view.focusSpans[m.uid] ?? []])), weekStart(now), now);
       weekTotal.textContent = together.total ? `Focused together: ${hoursText(together.total)}` : "You haven't focused together yet this week.";
       const lines = together.total ? others.map((m) => `with ${m.name}: ${hoursText(together.withEach[m.uid] ?? 0)}`) : [];
-      if (lines.join("|") !== [...weekEach.children].map((li) => li.textContent).join("|")) weekEach.replaceChildren(...lines.map((l) => h("li", {}, l)));
+      list(weekEach, lines);
+      shown = view;
+      const all = inAllLines(inAllWith(view.together, view.focusSpans, me.uid, now), others.map((m) => m.uid), nameOf);
+      allTotal.textContent = all.one;
+      allTotal.hidden = !all.one;
+      list(allEach, all.each);
+      allEach.hidden = !all.each.length;
       if (!edited) {
         focusLen.value = String(t.focusMin);
         breakLen.value = String(t.breakMin);

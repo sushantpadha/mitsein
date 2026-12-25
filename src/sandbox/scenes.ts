@@ -29,6 +29,7 @@ export const SANDBOX_MARKER = "mitsein-sandbox";
 export const SCENE_START = "2026-03-04T14:00:00";
 const MIN = 60_000;
 const HOUR = 60 * MIN;
+const DAY = 24 * HOUR;
 /** Selectors for the tour scenes: "?" in the header, and a "Show me" button in the guide. */
 const HELP = '[aria-label="How to use Mitsein"]';
 const TOUR = (title: string) => `[data-tour="${title}"]`;
@@ -690,6 +691,19 @@ export const scenes: Scene[] = [
     clicks: ['[data-name="radio"]', ".popup-bubble"],
   },
   { name: "popup-arcade", title: "Choosing a minigame (detached modal)", people: ["alice", "bob"], build: (s) => onBreak(s, "couch"), clicks: [...ARCADE_GAME, ".popup-modal"] },
+  {
+    name: "together-hours",
+    title: "This week and In all for each of two others, under the Timer",
+    people: ["alice", "bob", "cara"],
+    async build({ roomId, clock, people: { alice, bob, cara } }) {
+      const s = clock.now() - 2 * HOUR, days = Math.floor(clock.now() / DAY);
+      for (const { store, uid } of [alice, bob, cara]) await store.set(`rooms/${roomId}/focusLog/${uid}/f${s}`, { s, e: s + 50 * MIN });
+      // Kept from before the logs.
+      const [a, b] = [alice.uid, bob.uid].sort();
+      await alice.store.set(`rooms/${roomId}/together/${a}/${b}/d${days - 30}`, { d: days - 30, m: 700 });
+    },
+    clicks: ['.tab[data-tab="timer"]'],
+  },
   { name: "popup-scores", title: "Arcade high scores, with the Break offer (attached bubble)", people: ["alice"], clicks: ['[data-thing="arcade"]', ".popup-bubble"] },
   { name: "popup-start-break", title: "Offering a Break from the Couch (attached bubble)", people: ["alice", "bob"], clicks: ['[data-thing="couch"]', ".popup-bubble"] },
   {

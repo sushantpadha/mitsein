@@ -4,7 +4,7 @@ import { deviceZone, isZone } from "./calendar";
 import { EXISTS, increment, serverTimestamp, type Expect, type Store } from "./store";
 import { cleanWorkingOn } from "./working-on";
 import type { RawParty } from "./party-start";
-import { endingFocus, LOG_KEEP, type FocusLog } from "./together";
+import { endingFocus, focusSpans, grownDays, LOG_KEEP, type DayFigure, type FocusLog, type Together } from "./together";
 import type { RawRadio } from "./radio";
 import { breakStart, deriveTimer, timerChangedAt, type BreakActivity, type RawTimer } from "./timers";
 import { AWAY_AFTER, PLACE_MAX, type Place } from "./places";
@@ -100,6 +100,8 @@ export interface RawRoom {
   places?: Record<string, Place>;
   /** Each Member's finished Focuses, for together time. */
   focusLog?: Record<string, FocusLog>;
+  /** The minutes each pair focused together, per day, kept for good. A leaver's pairs stay. */
+  together?: Together;
   /** The Room's total Focus minutes, which crops and animals grow with. */
   focusTotal?: number;
   /** The Room's radio: the last track picked on a Radio Break. */
@@ -277,6 +279,18 @@ export function roomClient(auth: SignedIn, raw: Store, zone: () => string | unde
   const within = (base: string, changes: Record<string, unknown>) => Object.fromEntries(Object.entries(changes).map(([k, v]) => [`${base}/${k}`, v]));
 
   /**
+   * Keeps what I focused together with each other Member, per day, from the days both Focus logs still hold.
+   * Only a figure that grew is written, so running it again, or on two devices, changes nothing.
+   */
+  const saveTogether = async (roomId: string) => {
+    const at = `rooms/${roomId}`;
+    const [members, logs, timers, kept] = await Promise.all(["members", "focusLog", "timers", "together"].map((part) => store.get(`${at}/${part}`)));
+    const spans = Object.fromEntries(Object.keys(members ?? {}).map((u) => [u, focusSpans(logs?.[u], timers?.[u], now())]));
+    const grown = grownDays(kept ?? undefined, spans, uid(), now());
+    await Promise.allSettled(grown.map(({ a, b, d, m }) => store.transaction(`${at}/together/${a}/${b}/d${d}`, (old: DayFigure | null) => ((old?.m ?? 0) < m ? { d, m } : undefined))));
+  };
+
+  /**
    * Logs the Focus my next timer write ends, if any, and returns my timer's lengths. Call it before every write to my timer.
    * The key is the Focus's start, so logging the same Focus twice is harmless.
    */
@@ -288,6 +302,8 @@ export function roomClient(auth: SignedIn, raw: Store, zone: () => string | unde
       const logged = await store.transaction(`rooms/${roomId}/focusLog/${uid()}/f${span.s}`, (old) => (old === null ? span : undefined));
       const minutes = Math.min(180, Math.round((span.e - span.s) / 60_000));
       if (logged.committed && minutes) await store.set(`rooms/${roomId}/focusTotal`, increment(minutes));
+      // Not awaited: the timer write shouldn't wait for it, and opening the Room saves it again.
+      if (logged.committed) void saveTogether(roomId).catch(() => {});
     }
     return deriveTimer(raw ?? undefined, 0);
   };
@@ -332,6 +348,7 @@ export function roomClient(auth: SignedIn, raw: Store, zone: () => string | unde
     ...fishing,
     ...cooking,
     findPending,
+    saveTogether,
     ...collectionClient(store, uid),
     ...decorClient(store, uid),
     ...flickClient(store, uid),
@@ -458,6 +475,8 @@ export function roomClient(auth: SignedIn, raw: Store, zone: () => string | unde
     /** Leaves the Room, freeing my Desk. The last Member out deletes the Room. */
     async leaveRoom(roomId: string) {
       const me = uid();
+      // My last days with the others, before my Focus log goes.
+      await saveTogether(roomId).catch(() => {});
       await presences.get(roomId)?.disconnect();
       const room: RawRoom | null = await store.get(`rooms/${roomId}`);
       const changes: Record<string, null> = { [`profiles/${me}/rooms/${roomId}`]: null };
@@ -781,8 +800,10 @@ export function roomClient(auth: SignedIn, raw: Store, zone: () => string | unde
       await store.set(`rooms/${roomId}/members/${uid()}/inboxClearedAt`, serverTimestamp());
     },
 
-    /** Housekeeping on opening a Room: deletes events older than 7 days, my Focus log older than 8, and festivals older than 14. */
+    /** Housekeeping on opening a Room: saves the hours focused together, then deletes events older than 7 days, my Focus log older than 8, and festivals older than 14. */
     async trimEvents(roomId: string) {
+      // First, while my old log entries are still there.
+      await saveTogether(roomId).catch(() => {});
       const old = await store.childrenUpTo(`rooms/${roomId}/events`, "at", now() - EVENT_TTL);
       // One by one, so an event the server thinks is still fresh can't block the rest.
       const deletes = Object.keys(old).map((id) => store.set(`rooms/${roomId}/events/${id}`, null));
