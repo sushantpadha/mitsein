@@ -130,7 +130,7 @@
             }
           },
           "jamLink": {
-            ".validate": "newData.isString() && newData.val().matches(/^https:\\/\\/[^ ]+$/) && newData.val().length <= 500"
+            ".validate": "newData.isString() && newData.val().matches(/^https:\\/\\/(open\\.spotify\\.com|spotify\\.link|youtube\\.com|www\\.youtube\\.com|m\\.youtube\\.com|music\\.youtube\\.com|youtu\\.be|music\\.apple\\.com|soundcloud\\.com|on\\.soundcloud\\.com|tidal\\.com|listen\\.tidal\\.com|deezer\\.com|www\\.deezer\\.com|link\\.deezer\\.com|music\\.amazon\\.com|music\\.amazon\\.in|w2g\\.tv|www\\.stationhead\\.com)([\\/?#][^ ]*)?$/) && newData.val().length <= 500"
           },
           "$other": {
             ".validate": false
