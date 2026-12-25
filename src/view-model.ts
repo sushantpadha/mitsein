@@ -297,8 +297,11 @@ export function roomView(state: RoomState, me: string, now: number): RoomView {
   const physical = [...lines.values()];
   const myTimer = members.find((m) => m.isMe)?.timer;
   // A Break joined from someone else's can't be joined in turn, even after its host has gone.
+  // Nor is there one to a Break that ends when mine does, give or take a second: we share it already.
+  const myEnd = myTimer?.phase === "break" ? myTimer.endsAt : undefined;
   const invitations = members
     .filter((m) => !m.isMe && m.timer.phase === "break" && !room.timers?.[m.uid]?.joinedBreakOf && myTimer?.joinedBreakOf !== m.uid)
+    .filter((m) => myEnd === undefined || Math.abs(m.timer.endsAt! - myEnd) > 1000)
     .map((m) => ({ host: m.uid, hostName: m.name, endsAt: m.timer.endsAt! }));
   // A joined Break or Focus is "with" its host only while the host is still on that same one.
   for (const m of members) {
