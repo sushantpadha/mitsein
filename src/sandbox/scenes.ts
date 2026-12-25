@@ -693,11 +693,11 @@ export const scenes: Scene[] = [
   { name: "popup-arcade", title: "Choosing a minigame (detached modal)", people: ["alice", "bob"], build: (s) => onBreak(s, "couch"), clicks: [...ARCADE_GAME, ".popup-modal"] },
   {
     name: "together-hours",
-    title: "This week and In all, under the Timer",
-    people: ["alice", "bob"],
-    async build({ roomId, clock, people: { alice, bob } }) {
+    title: "This week and In all for each of two others, under the Timer",
+    people: ["alice", "bob", "cara"],
+    async build({ roomId, clock, people: { alice, bob, cara } }) {
       const s = clock.now() - 2 * HOUR, days = Math.floor(clock.now() / DAY);
-      for (const { store, uid } of [alice, bob]) await store.set(`rooms/${roomId}/focusLog/${uid}/f${s}`, { s, e: s + 50 * MIN });
+      for (const { store, uid } of [alice, bob, cara]) await store.set(`rooms/${roomId}/focusLog/${uid}/f${s}`, { s, e: s + 50 * MIN });
       // Kept from before the logs.
       const [a, b] = [alice.uid, bob.uid].sort();
       await alice.store.set(`rooms/${roomId}/together/${a}/${b}/d${days - 30}`, { d: days - 30, m: 700 });

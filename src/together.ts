@@ -106,16 +106,31 @@ export function grownDays(kept: Together | undefined, spans: Record<string, Span
   return grown;
 }
 
-/** All my pairs' days added up, in minutes: what is kept, plus what the logs hold beyond it. */
-export function inAll(kept: Together | undefined, spans: Record<string, Span[]>, me: string, now: number): number {
-  let total = 0;
+/** My minutes with each person, ever: our days added up, what is kept plus what the logs hold beyond it. */
+export function inAllWith(kept: Together | undefined, spans: Record<string, Span[]>, me: string, now: number): Record<string, number> {
+  const each: Record<string, number> = {};
+  const add = (a: string, b: string, m: number) => {
+    const other = a === me ? b : a;
+    each[other] = (each[other] ?? 0) + m;
+  };
   for (const [a, byB] of Object.entries(kept ?? {}))
     for (const [b, days] of Object.entries(byB))
       // A pair stored the wrong way round would count twice.
-      if (a < b && (a === me || b === me)) for (const x of Object.values(days)) total += x.m;
-  for (const x of grownDays(kept, spans, me, now)) total += x.m - x.was;
-  return total;
+      if (a < b && (a === me || b === me)) for (const x of Object.values(days)) add(a, b, x.m);
+  for (const x of grownDays(kept, spans, me, now)) add(x.a, x.b, x.m - x.was);
+  return each;
 }
 
 /** "12 h 30 min", or "25 min" under an hour. */
-export const inAllText = (min: number) => (min < 60 ? `${min} min` : `${Math.floor(min / 60)} h ${min % 60} min`);
+export const minutesText = (min: number) => (min < 60 ? `${min} min` : `${Math.floor(min / 60)} h ${min % 60} min`);
+
+/**
+ * What the Timer tab says of `inAllWith`: one figure with one other person. With more, a line for each and no
+ * sum, which would count an hour with two others twice. Those in `order` come first.
+ */
+export function inAllLines(each: Record<string, number>, order: string[], name: (uid: string) => string): { one: string; each: string[] } {
+  const rank = (u: string) => (order.includes(u) ? order.indexOf(u) : order.length);
+  const who = Object.keys(each).sort((a, b) => rank(a) - rank(b));
+  if (who.length < 2) return { one: who.length ? `In all: ${minutesText(each[who[0]])}` : "", each: [] };
+  return { one: "", each: who.map((u) => `In all with ${name(u)}: ${minutesText(each[u])}`) };
+}

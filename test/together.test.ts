@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DAY, dayMinutes, endingFocus, focusSpans, grownDays, hoursText, inAll, inAllText, togetherTime, weekStart, type Together } from "../src/together";
+import { DAY, dayMinutes, endingFocus, focusSpans, grownDays, hoursText, inAllLines, inAllWith, minutesText, togetherTime, weekStart, type Together } from "../src/together";
 
 const MIN = 60_000;
 const sp = (s: number, e: number) => ({ s: s * MIN, e: e * MIN });
@@ -80,19 +80,28 @@ describe("the hours kept", () => {
     expect(grownDays(kept(20), two, "a", later)).toEqual([{ a: "a", b: "b", d: 100, m: 30, was: 20 }]);
     expect(grownDays(kept(30), two, "a", later)).toEqual([]);
     expect(grownDays(kept(90), { a: spans.a, b: [] }, "a", later)).toEqual([]);
-    expect(inAll(kept(90), two, "a", later)).toBe(90);
+    expect(inAllWith(kept(90), two, "a", later)).toEqual({ b: 90 });
   });
-  it("adds up what is kept and what the logs hold beyond it", () => {
+  it("adds up what is kept and what the logs hold beyond it, for each person", () => {
     const stored: Together = { a: { b: { d50: { d: 50, m: 60 }, d100: { d: 100, m: 20 } }, gone: { d60: { d: 60, m: 5 } } } };
-    expect(inAll(stored, { a: spans.a, b: spans.b }, "a", later)).toBe(60 + 30 + 5);
-    expect(inAll(stored, { b: spans.b, a: spans.a }, "b", later)).toBe(60 + 30);
+    expect(inAllWith(stored, { a: spans.a, b: spans.b }, "a", later)).toEqual({ b: 90, gone: 5 });
+    expect(inAllWith(stored, { b: spans.b, a: spans.a }, "b", later)).toEqual({ a: 90 });
   });
   it("ignores a pair stored the wrong way round, which would count twice", () => {
-    expect(inAll({ b: { a: { d100: { d: 100, m: 500 } } } }, {}, "a", later)).toBe(0);
+    expect(inAllWith({ b: { a: { d100: { d: 100, m: 500 } } } }, {}, "a", later)).toEqual({});
   });
   it("reads as hours and minutes", () => {
-    expect(inAllText(25)).toBe("25 min");
-    expect(inAllText(750)).toBe("12 h 30 min");
-    expect(inAllText(720)).toBe("12 h 0 min");
+    expect(minutesText(25)).toBe("25 min");
+    expect(minutesText(750)).toBe("12 h 30 min");
+    expect(minutesText(720)).toBe("12 h 0 min");
+  });
+  const name = (u: string) => ({ b: "Bob", c: "Cara" })[u] ?? "someone";
+  it("shows one figure when there is one other person, here or gone", () => {
+    expect(inAllLines({ b: 750 }, ["b"], name)).toEqual({ one: "In all: 12 h 30 min", each: [] });
+    expect(inAllLines({ gone: 25 }, [], name)).toEqual({ one: "In all: 25 min", each: [] });
+    expect(inAllLines({}, ["b"], name)).toEqual({ one: "", each: [] });
+  });
+  it("shows a line for each with more, never a sum, the Members first and in their order", () => {
+    expect(inAllLines({ gone: 5, c: 60, b: 750 }, ["b", "c"], name)).toEqual({ one: "", each: ["In all with Bob: 12 h 30 min", "In all with Cara: 1 h 0 min", "In all with someone: 5 min"] });
   });
 });

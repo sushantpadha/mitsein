@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { advance, now, roomWith, signInAs, signInVia, type Person } from "./memory-people";
-import { DAY, inAll, LOG_KEEP, type Together } from "../src/together";
+import { DAY, inAllWith, LOG_KEEP, type Together } from "../src/together";
+import type { MemoryStore } from "../src/memory-store";
 
 const MIN = 60_000;
 
@@ -23,6 +24,19 @@ async function pair() {
   const { roomId, joinKey, people } = await roomWith("alice", "bob");
   const [alice, bob] = people;
   return { roomId, joinKey, alice, bob };
+}
+
+/** A device of `name`'s that notes every write it makes, or tries to, under `together`. */
+async function watched(name: string) {
+  const writes: string[] = [];
+  const note = (...paths: string[]) => writes.push(...paths.filter((p) => p.includes("/together")));
+  const who = await signInVia(name, (s: MemoryStore) => ({
+    ...s,
+    set: (p, v) => (note(p), s.set(p, v)),
+    update: (changes, expect) => (note(...Object.keys(changes)), s.update(changes, expect)),
+    transaction: (p, next) => (note(p), s.transaction(p, next)),
+  }));
+  return { client: who.client, writes };
 }
 
 describe("the hours a pair focused together", () => {
@@ -91,7 +105,7 @@ describe("the hours a pair focused together", () => {
     await bob.client.saveTogether(roomId);
     expect((await figures(roomId, alice, bob))[0][1]).toBe(40);
     const v = await bob.see(roomId, (v) => !v.focusSpans[alice.uid].length);
-    expect(inAll(v.together, v.focusSpans, bob.uid, now())).toBe(40);
+    expect(inAllWith(v.together, v.focusSpans, bob.uid, now())).toEqual({ [alice.uid]: 40 });
   });
 
   it("are saved on opening the Room before my old log entries are deleted", async () => {
@@ -106,6 +120,36 @@ describe("the hours a pair focused together", () => {
     expect((await figures(roomId, alice, bob)).reduce((n, [, m]) => n + m, 0)).toBe(25);
   });
 
+  it("are not written on opening a Room with nothing new, and one device's write sets off none on another", async () => {
+    const { roomId, alice, bob } = await pair();
+    const t = midnight();
+    await log(roomId, alice, t, 0, 30);
+    await log(roomId, bob, t, 0, 30);
+    const phone = await watched("alice"), laptop = await watched("bob");
+    // The laptop has the Room open all along.
+    let seen = 0;
+    const stop = laptop.client.subscribe(roomId, (s) => (seen = Object.values(s.room?.together?.[alice.uid]?.[bob.uid] ?? {}).reduce((n, x) => n + x.m, 0)));
+    await phone.client.trimEvents(roomId);
+    await new Promise((r) => setTimeout(r, 20));
+    expect([phone.writes.length, laptop.writes.length, seen]).toEqual([1, 0, 30]);
+    await phone.client.trimEvents(roomId);
+    await laptop.client.trimEvents(roomId);
+    expect([phone.writes.length, laptop.writes.length]).toEqual([1, 0]);
+    stop();
+  });
+
+  it("are counted apart for each of three, and kept for one who left", async () => {
+    const { roomId, people } = await roomWith("alice", "bob", "cara");
+    const [alice, bob, cara] = people;
+    const t = midnight();
+    await log(roomId, alice, t, 0, 60);
+    await log(roomId, bob, t, 0, 60);
+    await log(roomId, cara, t, 0, 20);
+    await cara.client.leaveRoom(roomId);
+    const v = await alice.see(roomId, (v) => v.members.length === 2);
+    expect(inAllWith(v.together, v.focusSpans, alice.uid, now())).toEqual({ [bob.uid]: 60, [cara.uid]: 20 });
+  });
+
   it("are saved by a Member who leaves, and stay with the others", async () => {
     const { roomId, joinKey, alice, bob } = await pair();
     const t = midnight();
@@ -113,10 +157,10 @@ describe("the hours a pair focused together", () => {
     await log(roomId, bob, t, 0, 30);
     await bob.client.leaveRoom(roomId);
     const v = await alice.see(roomId, (v) => v.members.length === 1);
-    expect(inAll(v.together, v.focusSpans, alice.uid, now())).toBe(30);
+    expect(inAllWith(v.together, v.focusSpans, alice.uid, now())).toEqual({ [bob.uid]: 30 });
     // Back again, the same hours are still theirs.
     await bob.client.joinRoom(joinKey);
     const again = await bob.see(roomId, (v) => v.members.length === 2);
-    expect(inAll(again.together, again.focusSpans, bob.uid, now())).toBe(30);
+    expect(inAllWith(again.together, again.focusSpans, bob.uid, now())).toEqual({ [alice.uid]: 30 });
   });
 });
