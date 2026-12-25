@@ -5,9 +5,12 @@ import { goods } from "../content/goods";
 import { itemOf } from "../content/items";
 import { h } from "../dom";
 import { PANTRY_CAP } from "../garden/growth";
+import type { Popup } from "../popup";
 import { pic, type BubbleKit } from "../garden/ui";
+import "../close.css";
 import type { AnimalView, RoomView } from "../view-model";
 import { animalArt, lookOf } from "./animal-art";
+import { BOND_DAYS, NAME_MAX, pettingWith } from "./bond";
 import type { FarmPlay } from "./client";
 import { hearable, mineSound, playSound, type Doing } from "./calls";
 import { mealFor } from "./growth";
@@ -34,10 +37,13 @@ export function animalBubble(id: AnimalId, o: BubbleKit) {
       return typeof v === "function" ? v.bind(t) : v;
     },
   });
-  const { name } = animal(), kind = species[animal().species], title = fullName(animal());
+  const kind = species[animal().species], title = fullName(animal());
+  let popup: Popup | undefined;
   const body = h("div", { class: "popup-list plot-bubble animal-bubble", tabindex: -1, role: "group", "aria-label": title });
   // Always there, under Pet and Play, so they stay put under the thumb.
-  let note = `${name} is glad you came.`;
+  let note = `${animal().name} is glad you came.`;
+  /** The field of a new name, while it is being typed. */
+  let field: HTMLInputElement | undefined;
   /** A feeding or collecting is on its way. */
   let busy = false;
   const heard: Record<string, number> = {};
@@ -46,7 +52,7 @@ export function animalBubble(id: AnimalId, o: BubbleKit) {
   let pending = 0, back: ReturnType<typeof setTimeout> | undefined;
   /** Pet and Play wait while it fetches, and are on again the moment it is back: no waiting for the next view. */
   const waiting = () => {
-    const f = animal().fetch, now = Date.now();
+    const { fetch: f, name } = animal(), now = Date.now();
     if (f) pending = 0;
     const until = f ? (ends[`${f.uid} ${f.at}`] ??= now + f.at + f.trip - client.now()) : pending + PENDING_MS;
     if (now >= until) return false;
@@ -69,7 +75,7 @@ export function animalBubble(id: AnimalId, o: BubbleKit) {
         if (hearable(heard, "", sound, Date.now())) o.hear(sound, pitch);
       } else pending = Date.now();
       client.playWith(o.roomId, id, play).catch((e) => ((pending = 0), console.warn("Farm:", e), draw(true)));
-      note = `${name} ${kind[play === "pet" ? "petted" : "played"]}`;
+      note = `${animal().name} ${kind[play === "pet" ? "petted" : "played"]}`;
       draw(true);
     });
     b.disabled = false;
@@ -95,9 +101,37 @@ export function animalBubble(id: AnimalId, o: BubbleKit) {
       end(said[result] ?? "Someone got there first.");
     }, (e) => (console.warn("Farm:", e), end("That didn't save. Try again.")));
   };
+  /** Who has just petted it along with me, named. */
+  const shared = (view: RoomView) => {
+    const me = view.members.find((m) => m.isMe)?.uid;
+    return me ? pettingWith(view.farmPlay, me, id).map(o.name) : [];
+  };
+  const rename = (on: boolean) => {
+    field = on ? h("input", { type: "text", "data-act": "name-field", "aria-label": `New name for the ${kind.noun}`, maxlength: NAME_MAX, value: animal().name }) : undefined;
+    draw(true);
+    (field ?? body.querySelector<HTMLElement>('[data-act="rename"]'))?.focus();
+  };
+  const naming = () => {
+    const form = h(
+      "form",
+      { class: "animal-name-row" },
+      field!,
+      h("button", { type: "submit", class: "btn small", "data-act": "name-save" }, "Save"),
+    );
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      note = "New name saved.";
+      client.nameAnimal(o.roomId, id, field!.value).catch((err) => ((note = "That didn't save. Try again."), console.warn("Farm:", err), draw(true)));
+      rename(false);
+    });
+    return form;
+  };
+  const bondLine = (a: AnimalView) =>
+    a.bond >= BOND_DAYS ? `${a.name} trusts you and follows you around the Farm.` : `Pet or play on ${BOND_DAYS} different days and ${a.name} will follow you (${a.bond} so far).`;
   const full = `The Pantry is full (${PANTRY_CAP}). This will wait.`;
 
   function food(a: AnimalView, view: RoomView): Node[] {
+    const { name } = a;
     if (a.fed) return [h("p", {}, `Fed today by ${o.name(a.fedBy!)}.`)];
     if (a.ready) return [];
     const eats = foodOf(a);
@@ -116,23 +150,36 @@ export function animalBubble(id: AnimalId, o: BubbleKit) {
     ];
   }
   function content(a: AnimalView, view: RoomView): Node[] {
+    const { name } = a, friends = shared(view);
+    popup?.rename(fullName(a));
+    body.setAttribute("aria-label", fullName(a));
     const good = goods[kind.gives], isFull = view.pantry.length >= PANTRY_CAP;
     const state = a.ready ? `${name} has ${good.some} for you.` : a.young ? `Still a ${kind.young}. About ${a.left} min of Focus to grow up.` : `About ${a.left} min of Focus to ${good.next}.`;
     const collect = button("collect", [kind.collect], act("collect", () => client.collect(o.roomId, id, a.n), { collected: `${good.name}, into the Pantry. Thank you, ${name}!`, unready: "Not just yet.", full }), "btn primary");
     if (isFull) collect.disabled = true;
     return [
-      h("div", { class: "plot-head" }, pic(animalArt(id, a.species, lookOf(a))), h("span", {}, h("b", {}, name), ` · ${a.young ? kind.young : kind.noun}`)),
+      h(
+        "div",
+        { class: "plot-head" },
+        pic(animalArt(id, a.species, lookOf(a))),
+        h("span", {}, h("b", {}, name), ` · ${a.young ? kind.young : kind.noun}`),
+        field ? null : button("rename", ["Rename"], () => rename(true), "btn small animal-rename"),
+      ),
+      ...(field ? [naming()] : []),
       h("p", {}, state),
       ...(a.ready ? [collect] : []),
       h("div", { class: "row" }, together("pet", "Pet"), together("play", "Play")),
-      h("p", { role: "status" }, a.ready && isFull ? full : waiting() ? `${name} is off after the ball. Pet and Play are back in a moment.` : note),
+      h("p", { role: "status" }, a.ready && isFull ? full : waiting() ? `${name} is off after the ball. Pet and Play are back in a moment.` : friends.length ? `You and ${friends.join(" and ")} petted ${name} together.` : note),
+      h("p", { class: "animal-bond" }, bondLine(a)),
       ...food(a, view),
     ];
   }
   const draw = o.live(body, () => {
-    const a = animal(), { pantry } = o.view()!;
-    return JSON.stringify([waiting(), a.n, a.left, a.fed, a.fedBy && o.name(a.fedBy), pantry.length >= PANTRY_CAP, pantry.filter((x) => mealFor(a, x.kind)).map((x) => x.id)]);
+    // Held still while a name is typed, so nothing moves under the fingers.
+    if (field) return "naming";
+    const a = animal(), view = o.view()!, { pantry } = view;
+    return JSON.stringify([a.name, a.bond, shared(view), waiting(), a.n, a.left, a.fed, a.fedBy && o.name(a.fedBy), pantry.length >= PANTRY_CAP, pantry.filter((x) => mealFor(a, x.kind)).map((x) => x.id)]);
   }, () => content(animal(), o.view()!));
   draw();
-  o.show((onclose) => o.popups.bubble({ target: anchor, label: title, content: body, onclose, focus: body.querySelector<HTMLElement>("button:not(:disabled)") }), () => draw());
+  o.show((onclose) => (popup = o.popups.bubble({ target: anchor, label: title, content: body, onclose, focus: body.querySelector<HTMLElement>("button:not(:disabled, .animal-rename)") })), () => draw());
 }

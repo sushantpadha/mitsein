@@ -5,6 +5,8 @@ import type { User } from "firebase/auth";
 import { h, svg } from "./dom";
 import { firstLook, isDefault } from "./look";
 import { createPopups, type Popup } from "./popup";
+import { onCouch } from "./couch";
+import { cuddleMenu } from "./couch-ui";
 import { client } from "./client";
 import { inboxCard, physicalSentence, reactionPopover, sentAnnounce, sentCard } from "./inbox";
 import { sentLog } from "./sent-log";
@@ -476,6 +478,11 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     const popup = popups.bubble({ target: thing("radio"), label: "Music", content, onclose: control.dispose });
     phased = { popup, phase };
   }
+  function popCouch() {
+    if (!view || onCouch(view.members).length < 2) return;
+    const popup: Popup = popups.bubble({ target: thing("couch"), label: "Together", content: cuddleMenu(roomId, view.cuddle, () => popup.close()) });
+    phased = { popup, phase: "break" };
+  }
   /** The last popup that only makes sense in one timer phase: it closes when mine leaves it. */
   let phased: { popup: Popup; phase: Timer["phase"] } | undefined;
   /** A thing in the Room, for a popup to point at. */
@@ -843,6 +850,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     radio: popRadio,
     arcade: openArcade,
     kick: () => scene.kick(),
+    couch: popCouch,
     garden: useGarden,
     book: useBook,
     table: useTable,

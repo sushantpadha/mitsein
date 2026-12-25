@@ -35,6 +35,44 @@ describe("The Farm's rules", () => {
     expect((await bob.see(roomId, (v) => v.throws.length === 1)).throws).toEqual([{ uid: alice.uid, animal: "cow-1", at }]);
   });
 
+  it("let a Member name an animal for the Room, and count a day toward their own bond once, never downward", async () => {
+    const { roomId, people } = await roomWith("alice", "bob");
+    const [alice, bob] = people;
+    const mallory = await signInAs("mallory");
+    const room = `rooms/${roomId}`;
+    await alice.client.nameAnimal(roomId, "cow-1", "Biscuit");
+    await bob.client.nameAnimal(roomId, "cow-1", "");
+    await expect(set(ref(mallory.db, `${room}/petNames/cow-1`), "Mine")).rejects.toThrow(denied);
+    for (const bad of ["", "x".repeat(17), 7, { first: "a" }]) await expect(set(ref(alice.db, `${room}/petNames/cow-1`), bad), JSON.stringify(bad)).rejects.toThrow(denied);
+    await expect(set(ref(alice.db, `${room}/petNames/dragon`), "Smaug")).rejects.toThrow(denied);
+
+    await alice.client.playWith(roomId, "cow-1", "pet");
+    await alice.client.playWith(roomId, "cow-1", "pet");
+    const mine = `${room}/bonds/${alice.uid}/cow-1`;
+    const today = (await alice.store.get(mine)).day as number;
+    expect((await alice.store.get(mine)).days).toBe(1);
+    for (const bad of [{ days: 2, day: today }, { days: 3, day: today + 1 }, { days: 2, day: today + 9 }, { days: 1, day: today + 1 }, { days: 2 }])
+      await expect(set(ref(alice.db, mine), bad), JSON.stringify(bad)).rejects.toThrow(denied);
+    await expect(remove(ref(alice.db, mine))).rejects.toThrow(denied);
+    await expect(set(ref(bob.db, mine), { days: 2, day: today + 1 })).rejects.toThrow(denied);
+    await expect(set(ref(alice.db, `${room}/bonds/${alice.uid}/cow-2`), { days: 1, day: today - 9 })).rejects.toThrow(denied);
+  });
+
+  it("let a Member pick what those on the Couch do, only in their own name", async () => {
+    const { roomId, people } = await roomWith("alice", "bob");
+    const [alice, bob] = people;
+    const mallory = await signInAs("mallory");
+    const path = `rooms/${roomId}/cuddle`;
+    await alice.client.setCuddle(roomId, "blanket");
+    await bob.client.setCuddle(roomId, "hands");
+    const good = { kind: "lean", by: alice.uid, at: serverTimestamp() };
+    await expect(set(ref(mallory.db, path), { ...good, by: mallory.uid })).rejects.toThrow(denied);
+    for (const bad of [{ ...good, kind: "wrestle" }, { ...good, by: bob.uid }, { ...good, at: 5 }, { ...good, extra: 1 }, { kind: "lean" }, "lean"])
+      await expect(set(ref(alice.db, path), bad), JSON.stringify(bad)).rejects.toThrow(denied);
+    await alice.client.setCuddle(roomId, null);
+    expect(await bob.store.get(path)).toBeNull();
+  });
+
   const id = (c: string) => c.repeat(20);
   async function farm() {
     const { roomId, people } = await roomWith("alice", "bob");

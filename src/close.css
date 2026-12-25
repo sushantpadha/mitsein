@@ -1,0 +1,18 @@
+/* Being close: the Couch's paws, blanket and heart (couch-art.ts), the leaning Characters, and an animal's name and bond. */
+.cuddle { position: absolute; display: block; line-height: 0; pointer-events: none; }
+.cuddle svg { display: block; }
+.cuddle-heart { animation: cuddle-heart 2.4s ease-in-out infinite; }
+@keyframes cuddle-heart { 50% { translate: 0 -2px; } }
+/* `rotate` and `translate` of their own, so the idle animation's transform goes on. */
+.character-btn[data-lean] .character > .body { transform-origin: 50% 100%; }
+.character-btn[data-lean="r"] .character > .body { rotate: 11deg; translate: 1px 0; }
+.character-btn[data-lean="l"] .character > .body { rotate: -11deg; translate: -1px 0; }
+.scene .animal-fx.fx-together i { left: -7px; bottom: 6px; scale: 2; }
+.fx-together i { animation: animal-heart 1.6s ease-out forwards; }
+.animal-name-row { display: flex; gap: 4px; align-items: center; }
+.animal-name-row input { flex: 1; min-width: 0; }
+.animal-bubble .animal-rename { margin-left: auto; }
+.animal-bond { font-size: 0.85em; opacity: 0.8; }
+@media (prefers-reduced-motion: reduce) {
+  .cuddle-heart, .fx-together i { animation: none; }
+}

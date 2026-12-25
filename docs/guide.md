@@ -78,6 +78,14 @@ Go through the Gate in the Garden's fence to meet the seven animals who live the
 - Bring each animal a treat from the Pantry once a day, and its next gift comes sooner. Everyone has a favourite food that helps twice as much.
 - Cook with the eggs and milk at the Campfire, and trade the wool with the Merchant.
 
+### Getting close
+
+Some things are nicer side by side, on the Couch or out with the animals.
+
+- When you and a friend are both sitting on the Couch, tap the Couch again to Hold hands, Lean in or Share a blanket.
+- Press Pet on the same animal at about the same time, and you'll pet it together.
+- Give an animal a name of your own with Rename. Pet or play with it on five different days, and it will start following you around the Farm.
+
 ### Fishing
 
 Spend a quiet Break at the Pond in the Garden and see what's swimming around today.

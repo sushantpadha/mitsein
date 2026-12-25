@@ -1,5 +1,7 @@
 // The sandbox's scenes: named Rooms built on the in-memory store, for `?sandbox` and for tests.
 // Build them with real Room client calls, so they can't drift from the product. Adding one: add to `scenes`.
+import { cuddles, type CuddleKind } from "../couch";
+import { BOND_DAYS } from "../farm/bond";
 import { addDays, dayOf, seasonOf, weatherOn, weekKey, zoneOr, type Season, type Weather } from "../calendar";
 import { createClock, type Clock } from "../clock";
 import { activities } from "../content/activities";
@@ -433,6 +435,12 @@ async function onBreak({ roomId, people: { alice, bob } }: Stage, activity: Brea
   await bob.client.startFocus(roomId);
   await alice.client.startBreak(roomId);
   await alice.client.setBreakActivity(roomId, activity);
+}
+
+/** Both sitting on the Couch on one Break. */
+async function couple({ roomId, people: { alice, bob } }: Stage) {
+  await alice.client.startBreak(roomId);
+  await bob.client.startBreak(roomId);
 }
 
 const ARCADE_GAME = ['.scene [data-thing="arcade"]'];
@@ -888,6 +896,13 @@ export const scenes: Scene[] = [
     build: (s) => onBreak(s, "radio"),
     clicks: ['[data-name="radio"]', ".popup-bubble"],
   },
+  ...Object.entries(cuddles).map(([kind, label]): Scene => ({
+    name: `couch-${kind}`,
+    title: `${label}: two on the Couch`,
+    people: ["alice", "bob"],
+    build: (s) => couple(s).then(() => s.people.bob.client.setCuddle(s.roomId, kind as CuddleKind)),
+  })),
+  { name: "couch-pick", title: "Choosing what to do on the Couch (attached bubble)", people: ["alice", "bob"], build: couple, clicks: ['.scene [data-thing="couch"]', ".popup-bubble"] },
   { name: "popup-arcade", title: "Choosing a minigame (detached modal)", people: ["alice", "bob"], build: (s) => onBreak(s, "couch"), clicks: [...ARCADE_GAME, ".popup-modal"] },
   {
     name: "together-hours",
@@ -992,6 +1007,9 @@ export const scenes: Scene[] = [
   farm("farm-full", "An egg waiting on a full Pantry (attached bubble)", { at: STANDS["hen-1"].spot, build: fullPantry, clicks: animalOpen("hen-1") }),
   farm("farm-pet", "A paw stroking a calf's head, as the bubble's Pet is pressed (attached bubble)", { at: STANDS["cow-1"].spot, clicks: animalOpen("cow-1", "pet") }),
   farm("farm-fetch", "A calf running after a thrown ball, as Play is pressed; Pet and Play wait (attached bubble)", { at: STANDS["cow-1"].spot, clicks: animalOpen("cow-1", "play") }),
+  farm("farm-together", "Two petting one calf at once: a paw from each side and a shared heart (attached bubble)", { at: STANDS["cow-1"].spot, build: (s) => s.people.bob.client.playWith(s.roomId, "cow-1", "pet"), clicks: animalOpen("cow-1", "pet") }),
+  farm("farm-follow", "A calf and a hen that remember me, following far from their homes", { at: { x: 56, y: 112 }, build: ({ roomId, people: { alice } }) => Promise.all(["cow-1", "hen-1"].map((a) => alice.store.set(`rooms/${roomId}/bonds/${alice.uid}/${a}`, { days: BOND_DAYS, day: 1 }))).then(() => {}) }),
+  farm("farm-rename", "Naming a calf (attached bubble)", { at: STANDS["cow-1"].spot, clicks: animalOpen("cow-1", "rename") }),
   farm("farm-winter", "The Farm under snow", { season: "winter", weather: "snow" }),
   market("merchant-wool", "What the Merchant makes of wool, last in its shop (detached modal)", farmGoods, ['[data-thing="merchant"]', '[data-act^="trade-desk-yarn"]']),
   market("merchant-visiting", "The Merchant in the Garden", async () => {}),

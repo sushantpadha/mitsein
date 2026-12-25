@@ -703,6 +703,45 @@
             }
           }
         },
+        "cuddle": {
+          ".write": "auth != null && root.child('rooms').child($roomId).child('members').child(auth.uid).exists()",
+          ".validate": "newData.hasChildren(['kind', 'by', 'at'])",
+          "kind": {
+            ".validate": "newData.val() == 'hands' || newData.val() == 'lean' || newData.val() == 'blanket'"
+          },
+          "by": {
+            ".validate": "newData.val() == auth.uid"
+          },
+          "at": {
+            ".validate": "newData.val() == now"
+          },
+          "$other": {
+            ".validate": false
+          }
+        },
+        "petNames": {
+          "$animal": {
+            ".write": "auth != null && root.child('rooms').child($roomId).child('members').child(auth.uid).exists()",
+            ".validate": "$animal.matches(/^(hen|cow|sheep)-[1-9]$/) && newData.isString() && newData.val().length >= 1 && newData.val().length <= 16"
+          }
+        },
+        "bonds": {
+          "$uid": {
+            "$animal": {
+              ".write": "auth != null && auth.uid == $uid && root.child('rooms').child($roomId).child('members').child(auth.uid).exists() && newData.exists()",
+              ".validate": "$animal.matches(/^(hen|cow|sheep)-[1-9]$/) && newData.hasChildren(['days', 'day']) && newData.child('days').val() == (data.child('days').exists() ? data.child('days').val() : 0) + 1",
+              "days": {
+                ".validate": "newData.isNumber()"
+              },
+              "day": {
+                ".validate": "newData.isNumber() && newData.val() % 1 == 0 && newData.val() >= now / 86400000 - 2 && newData.val() <= now / 86400000 + 1 && (!data.exists() || newData.val() > data.val())"
+              },
+              "$other": {
+                ".validate": false
+              }
+            }
+          }
+        },
         "farmPlay": {
           "$uid": {
             ".write": "auth != null && auth.uid == $uid && root.child('rooms').child($roomId).child('members').child(auth.uid).exists()",

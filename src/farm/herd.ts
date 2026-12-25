@@ -5,6 +5,7 @@ import { animals, species, type Animal, type AnimalId } from "../content/animals
 import { standable } from "../paths";
 import { overlaps } from "../places";
 import type { MemberView } from "../view-model";
+import { BOND_DAYS, type Bonds } from "./bond";
 import { farmFloor, STANDS } from "./layout";
 
 type Pt = { x: number; y: number };
@@ -42,16 +43,24 @@ function stroll(roomId: string, a: Animal, now: number): Herded {
 
 const feet = (m: MemberView): Pt => ({ x: m.where.at.x + 8, y: m.where.at.y + 15 });
 
-/** Every animal, in the table's order. One that a Member has walked up to stands beside them, on its home's side if it can. */
-export function herd(roomId: string, members: MemberView[], now: number): Record<AnimalId, Herded> {
+/**
+ * Every animal, in the table's order. One that a Member has walked up to stands beside them, on its home's side if it can;
+ * after those, one that remembers a Member (`bonds`) follows them wherever in the Farm they stand, if there is room.
+ */
+export function herd(roomId: string, members: MemberView[], now: number, bonds: Bonds = {}): Record<AnimalId, Herded> {
   const here = members.filter((m) => m.where.scene === "farm"), floor = farmFloor();
   const near = animals
     .flatMap((a) => here.map((m) => ({ a, m, far: Math.hypot(feet(m).x - STANDS[a.id].home.x, feet(m).y - STANDS[a.id].home.y) })))
     .filter(({ far }) => far <= COME)
     .sort((p, q) => p.far - q.far || (p.m.uid < q.m.uid ? -1 : 1));
+  const days = (a: Animal, m: MemberView) => bonds[m.uid]?.[a.id]?.days ?? 0;
+  const following = animals
+    .flatMap((a) => here.map((m) => ({ a, m })))
+    .filter(({ a, m }) => days(a, m) >= BOND_DAYS)
+    .sort((p, q) => days(q.a, q.m) - days(p.a, p.m) || (p.m.uid < q.m.uid ? -1 : 1));
   const out = {} as Record<AnimalId, Herded>;
   const beside: { at: Pt; w: number }[] = [];
-  for (const { a, m } of near) {
+  for (const { a, m } of [...near, ...following]) {
     if (out[a.id]) continue;
     const w = species[a.species].size[0], p = feet(m);
     const side = STANDS[a.id].home.x < p.x ? -1 : 1;

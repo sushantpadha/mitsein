@@ -158,7 +158,11 @@ To give a Farm Animal one Crop from the Pantry, once a day for each animal, so i
 _Avoid_: Serve (that is a Dish, to a Member)
 
 **Pet** and **Play**:
-What a Member does with a Farm Animal at any time they can walk there, whether it is young, fed or ready. There is no limit and no reward, and others at the Farm see it.
+What a Member does with a Farm Animal at any time they can walk there, whether it is young, fed or ready. There is no limit and no reward, and others at the Farm see it. Two who Pet one animal within a few seconds pet it together.
+
+**Bond**:
+How many days a Member has petted or played with one Farm Animal, one a day at most, which never goes down, even after they leave the Room. From five days it follows that Member about the Farm when it can stand beside them. Any Member can rename an animal for the whole Room; an empty name brings back the old one.
+_Avoid_: Affection, friendship level, XP
 _Avoid_: Action (that is a gesture sent to another Member)
 
 **Welcome basket**:
@@ -228,6 +232,10 @@ _Avoid_: Theme (that is the Room's backdrop), day mode
 **Couch**:
 The sofa at the bottom of the Room where Characters sit during a Break.
 _Avoid_: Sofa, lounge, Break spot
+
+**Cuddle**:
+What those sitting on the Couch do together: Hold hands, Lean in or Share a blanket. It takes two there to pick one, by tapping the Couch again; it is one pick for the whole Couch, which any of them can change, and it shows while two of them stay sitting. The app names each action and never says "cuddle" (`rooms/$room/cuddle`).
+_Avoid_: Emote, pose
 
 **Break Activity**:
 What a Character does during a Break: sit on the Couch (the default), play with the Football, stand (beside the Couch, or at its Place), sit at its own Desk, listen to the Radio, play minigames at the Arcade (picking one, then the Tower, Desk Hop, Pool or a Football match), fish at the Pond, or cook at the Campfire. Tapping the matching thing walks there; a Follower takes it up too.

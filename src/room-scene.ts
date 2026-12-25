@@ -7,6 +7,8 @@
 import { cookSounds } from "./garden/chores";
 import type { SoundId } from "./sound-policy";
 import { deskParty } from "./birthday-view";
+import { onCouch } from "./couch";
+import { cuddleEls } from "./couch-art";
 import { deskDish, foodColor, plate } from "./dish-view";
 import { accessoryArt, actionArt, bases, blushSprite, deskProps, furniture, gifts, icons, motionArt, profileArt, profiles, sideAccessoryArt, spriteSize, gameBadges, xmasTree, type AccessoryPlace } from "./assets";
 import { machinePlan, motions, nextMotion, startsNow, TOP_UP_MS, WALK_STEP, type MachinePlan, type Motion } from "./motion";
@@ -509,6 +511,32 @@ export function createScene(handlers: SceneHandlers) {
   const ball = h("button", { class: "football", "data-name": "football", "data-thing": "football", "aria-label": "Football", onclick: use("football") });
   ball.append(svg(furniture.football));
   let ballKey = "";
+  /** What those on the Couch do together, as drawn; redrawn when it or who is there changes. */
+  let cuddled: HTMLElement[] = [];
+  let cuddleKey = "";
+  function drawCuddle() {
+    const view = last;
+    if (!view) return;
+    const sitters = onCouch(view.members);
+    // Not until everyone has sat down.
+    const walking = sitters.find((m) => parts.get(m.uid)?.walk !== undefined);
+    const kind = walking ? null : view.cuddle;
+    const drawn = sitters.map((m) => ({ at: m.where.at, tint: m.character?.tint ?? "#f2c48d" }));
+    for (const p of parts.values()) {
+      const i = sitters.findIndex((m) => m.uid === p.uid);
+      // Each leans toward the middle of the Couch.
+      if (kind === "lean" && i >= 0) p.character.dataset.lean = i < sitters.length / 2 ? "r" : "l";
+      else delete p.character.dataset.lean;
+    }
+    const key = JSON.stringify([kind, kind && drawn]);
+    if (key !== cuddleKey) {
+      cuddleKey = key;
+      cuddled.forEach((e) => e.remove());
+      cuddled = kind ? cuddleEls(kind, drawn) : [];
+      el.append(...cuddled);
+    }
+    if (walking && view.cuddle) arrived(walking.uid, () => drawCuddle());
+  }
   let ballAt: Pt = { x: 0, y: 0 };
   // The arcade cabinet: where Members off playing a game stand. Tapping it opens my game.
   const radio = named(usable(stand(furniture.radio, RADIO.x, RADIO.y), "radio", "Radio", use("radio")), "radio");
@@ -1639,6 +1667,7 @@ export function createScene(handlers: SceneHandlers) {
       }
       if (Object.keys(view.decor).length || Object.keys(view.deskDecor).length) loadDecor();
       drawDecor(view);
+      drawCuddle();
       dress(view);
       for (const check of gestures) check(view);
       follow();

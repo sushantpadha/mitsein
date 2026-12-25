@@ -3,6 +3,7 @@
 import { dayOf, zoneOr } from "../calendar";
 import { findFromPantry } from "../collection-client";
 import { animalOf, species, type AnimalId } from "../content/animals";
+import { befriend, cleanName } from "./bond";
 import { PANTRY_CAP, type PantryItem } from "../garden/growth";
 import { EXISTS, serverTimestamp, type Store } from "../store";
 import { mealFor, raise, type RawAnimal } from "./growth";
@@ -40,10 +41,23 @@ export function farmClient(store: Store, uid: () => string) {
 
   return {
     /** Shows everyone at the Farm that I petted or played with `animal`. As often as I like: it gives nothing. */
+    /** Also counts today toward that animal remembering me. */
     playWith(roomId: string, animal: AnimalId, kind: FarmPlay["kind"]) {
       unanswered.set(roomId, (unanswered.get(roomId) ?? 0) + 1);
       const done = () => (unanswered.set(roomId, unanswered.get(roomId)! - 1), answered.forEach((f) => f(roomId)));
-      return store.set(`${room(roomId)}/farmPlay/${uid()}`, { animal, kind, at: serverTimestamp() }).finally(done);
+      const played = store.set(`${room(roomId)}/farmPlay/${uid()}`, { animal, kind, at: serverTimestamp() }).finally(done);
+      const bond = `${room(roomId)}/bonds/${uid()}/${animal}`;
+      const counted = store
+        .get(`${room(roomId)}/meta/tz`)
+        .then((tz) => store.transaction(bond, (old) => befriend(old, Date.parse(dayOf(store.now(), zoneOr(tz))) / 86_400_000)))
+        // The pet itself is done, whether or not the day counts.
+        .catch((e) => console.warn("Farm:", e));
+      return Promise.all([played, counted]).then(() => {});
+    },
+
+    /** Names `id` for the whole Room; an empty name gives back the one it came with. */
+    nameAnimal(roomId: string, id: AnimalId, name: string) {
+      return store.set(`${room(roomId)}/petNames/${id}`, cleanName(name) || null);
     },
     /** Whether a play of mine in `roomId` has no server time yet: only my own clock's guess. */
     playUnanswered: (roomId: string) => (unanswered.get(roomId) ?? 0) > 0,

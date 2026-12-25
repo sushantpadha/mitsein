@@ -14,6 +14,7 @@ import { goods } from "../content/goods";
 import { itemOf } from "../content/items";
 import type { SoundId } from "../sound-policy";
 import { animalArt, ball, heart, lookOf, nest, pail } from "./animal-art";
+import { pettingWith } from "./bond";
 import { course, during, type Fetch, type Key } from "./fetch";
 import { newlyFed, othersSound, playSound } from "./calls";
 import { haystack, trough, weathercock } from "./farm-art";
@@ -135,6 +136,13 @@ const PALM = 3;
 const REST = 2;
 const BALL = 5;
 
+/** Whose paw it is, the side it reaches in from and its colour. */
+interface Petter {
+  uid: string;
+  side: -1 | 1;
+  tint?: string;
+}
+
 /** One animal: a button that ambles with the clock, the egg or pail that waits by it, and what happens round it. */
 function creature(id: AnimalId, use: () => void) {
   const row = animals.find((a) => a.id === id)!, [w, tall] = species[row.species].size;
@@ -206,39 +214,52 @@ function creature(id: AnimalId, use: () => void) {
     for (const x of anims) x.currentTime = f.elapsed;
   }
 
-  let pawEl: HTMLElement | undefined, pawTimer: ReturnType<typeof setTimeout> | undefined, gone: ReturnType<typeof setTimeout> | undefined;
+  /** The paws on its head, by the side each reaches in from: two when two pet at once. */
+  interface Paw { el: HTMLElement; uid: string; timer?: ReturnType<typeof setTimeout>; gone?: ReturnType<typeof setTimeout> }
+  const paws = new Map<-1 | 1, Paw>();
   /** The paw on the head, whichever way the animal faces and however tall it is. */
   function pawAt() {
-    if (!pawEl) return;
-    const head = el.classList.contains("left") ? 1 - HEAD : HEAD, right = pawEl.style.getPropertyValue("--side") === "1";
-    Object.assign(pawEl.style, { left: `${Math.round((w - sprite.w) / 2 + sprite.w * head) - (right ? PALM : PAW_W - PALM)}px`, top: `${tall - sprite.h + REST - PAW_H}px` });
+    const head = el.classList.contains("left") ? 1 - HEAD : HEAD;
+    for (const [side, p] of paws) Object.assign(p.el.style, { left: `${Math.round((w - sprite.w) / 2 + sprite.w * head) - (side === 1 ? PALM : PAW_W - PALM)}px`, top: `${tall - sprite.h + REST - PAW_H}px` });
   }
-  /** Draws the paw back; at once, or after it has gone off. */
-  function retire(now = false) {
-    clearTimeout(pawTimer);
-    if (!pawEl) return;
-    pawEl.classList.remove("on");
-    const el_ = pawEl;
-    clearTimeout(gone);
-    const away = () => (el_.remove(), pawEl === el_ && (pawEl = undefined));
+  /** Draws a paw back; at once, or after it has gone off. */
+  function retireOne(side: -1 | 1, now: boolean) {
+    const p = paws.get(side);
+    if (!p) return;
+    clearTimeout(p.timer);
+    clearTimeout(p.gone);
+    p.el.classList.remove("on");
+    const away = () => (p.el.remove(), paws.get(side) === p && paws.delete(side));
     if (now || reduced()) away();
-    else gone = setTimeout(away, 400);
+    else p.gone = setTimeout(away, 400);
   }
-  /** A paw reaches over from `side` (-1 the left) and strokes the head: once, however often it is pressed. */
-  function stroke(side: -1 | 1, tint?: string) {
-    clearTimeout(gone);
-    if (!pawEl) {
-      pawEl = h("span", { class: "animal-paw", "aria-hidden": "true" }, h("i", {}, svg(paw)));
-      pawEl.style.setProperty("--side", String(side));
-      el.append(pawEl);
-      void pawEl.offsetWidth;
+  const retire = (now = false) => ([-1, 1] as const).forEach((side) => retireOne(side, now));
+  /** `uid`'s paw reaches over from `side` (-1 the left), or from the other if someone's is there, and strokes the head: once, however often it is pressed. */
+  function stroke({ uid, side, tint }: Petter) {
+    const held = ([-1, 1] as const).find((s) => paws.get(s)?.uid === uid);
+    const at = held ?? (paws.has(side) && !paws.has(-side as -1 | 1) ? (-side as -1 | 1) : side);
+    let p = paws.get(at);
+    if (p && p.uid !== uid) (retireOne(at, true), (p = undefined));
+    if (!p) {
+      p = { el: h("span", { class: "animal-paw", "aria-hidden": "true" }, h("i", {}, svg(paw))), uid };
+      p.el.style.setProperty("--side", String(at));
+      paws.set(at, p);
+      el.append(p.el);
+      void p.el.offsetWidth;
     }
-    pawEl.style.setProperty("--side", String(side));
+    clearTimeout(p.gone);
     pawAt();
-    if (tint) pawEl.style.color = tint;
-    pawEl.classList.add("on");
-    clearTimeout(pawTimer);
-    pawTimer = setTimeout(() => retire(), STROKE_MS);
+    if (tint) p.el.style.color = tint;
+    p.el.classList.add("on");
+    clearTimeout(p.timer);
+    p.timer = setTimeout(() => retireOne(at, false), STROKE_MS);
+  }
+  /** A big heart for two petting at once. */
+  function share() {
+    if (el.querySelector(".fx-together")) return;
+    const fx = h("span", { class: "animal-fx fx-together", "aria-hidden": "true" }, h("i", {}, svg(heart)));
+    el.append(fx);
+    setTimeout(() => fx.remove(), 1900);
   }
 
   return {
@@ -254,17 +275,18 @@ function creature(id: AnimalId, use: () => void) {
       }
       gift.hidden = !a.ready || !at;
       if (at) Object.assign(gift.style, { left: `${at.x - 5}px`, top: `${at.y - 8}px`, zIndex: String(floorZ(at.y)) });
-      el.setAttribute("aria-label", `${fullName(row)}${a.ready ? `, has ${goods[gives].some}` : a.young ? `, a ${species[row.species].young}` : ""}`);
+      el.setAttribute("aria-label", `${fullName(a)}${a.ready ? `, has ${goods[gives].some}` : a.young ? `, a ${species[row.species].young}` : ""}`);
       const f = a.fetch, id_ = f && `${f.uid} ${f.at}`;
       if (f && id_ !== run?.key && id_ !== over) begin(f, a, thrower);
       else if (!f && run) run.stop();
       if (!f) over = "";
       if (!run) place(a);
     },
-    /** Hearts for a feeding or a pet, what it gave rising up, or for a pet the paw as well, reaching over from `paw.side`. */
-    enjoy(kind: "pet" | "feed" | "give", paw?: { side: -1 | 1; tint?: string }) {
+    /** Hearts for a feeding or a pet, what it gave rising up, or for a pet the paws as well, one for each of `petters`. */
+    enjoy(kind: "pet" | "feed" | "give", ...petters: Petter[]) {
       if (run && kind === "pet") return;
-      if (kind === "pet" && paw) stroke(paw.side, paw.tint);
+      petters.forEach(stroke);
+      if (petters.length > 1) share();
       // The hearts of one pet are over before the next begin, so pressing again doesn't pile them up.
       if (kind === "pet" && el.querySelector(".fx-pet")) return;
       const cls = "petted";
@@ -325,13 +347,13 @@ export function farmScene(on: FarmHandlers): Farm {
         if (p.kind !== "pet" || !last || during(view.throws, p.animal, p.at)) continue;
         // My own is heard at the press.
         const [sound, pitch] = uid === me ? [] : playSound("pet", view.animals[i]);
-        const tint = view.members.find((m) => m.uid === uid)?.character.tint;
         // The paw comes from the Character's side, from behind if they have gone.
-        const side = (): -1 | 1 => {
-          const m = last!.members.find((x) => x.uid === uid), a = last!.animals[i];
-          return m ? (m.where.at.x + 8 < a.at.x ? -1 : 1) : a.face === "left" ? 1 : -1;
+        const petter = (u: string): Petter => {
+          const m = last!.members.find((x) => x.uid === u), a = last!.animals[i];
+          return { uid: u, tint: m?.character.tint, side: m ? (m.where.at.x + 8 < a.at.x ? -1 : 1) : a.face === "left" ? 1 : -1 };
         };
-        on.chore(uid, "farm", view.animals[i].at.x, () => herd[i].enjoy("pet", { side: side(), tint }), sound, pitch, false);
+        const others = pettingWith(view.farmPlay, uid, p.animal);
+        on.chore(uid, "farm", view.animals[i].at.x, () => herd[i].enjoy("pet", ...[uid, ...others.slice(0, 1)].map(petter)), sound, pitch, false);
       }
       view.animals.forEach((a, i) => {
         const was = last?.roomId === view.roomId ? last.animals[i] : undefined;
