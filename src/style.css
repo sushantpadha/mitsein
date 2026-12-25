@@ -685,10 +685,10 @@ html.page-hidden .wx-cloud { animation: none; }
 .sound-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20ch), 1fr)); gap: 4px 8px; }
 .sound-row { display: grid; grid-template-columns: minmax(0, 1fr) 30px; gap: 4px; }
 
-/* Popups (popup.ts): an attached bubble with a wedge, and a detached modal, over the whole Room screen but under the
-   game screens and the ⚙ sheet. */
+/* Popups (popup.ts): an attached bubble with a wedge, and a detached modal, over the whole Room screen and a game on it,
+   but under the ⚙ sheet and a phone's full-screen game. */
 .scene-box { position: relative; }
-.popups { position: absolute; inset: 0; z-index: 20; pointer-events: none; }
+.popups { position: absolute; inset: 0; z-index: 35; pointer-events: none; }
 .popups > * { pointer-events: auto; }
 .popup-backdrop { position: absolute; inset: 0; }
 .popup-backdrop.dim { background: var(--frame); opacity: 0.6; }
@@ -728,6 +728,7 @@ html.page-hidden .wx-cloud { animation: none; }
 .docked .strip { padding-top: 6px; }
 /* Two equal boxes on a phone; three or more scroll, each wide enough for "You" beside Away. */
 .docked .chip { flex-basis: 164px; }
+.docked .chip:first-child:nth-last-child(2), .docked .chip:first-child:nth-last-child(2) ~ .chip { flex-shrink: 1; }
 .docked .drawer { display: flex; flex-direction: column; gap: 6px; flex: 1 1 0; min-height: 0; overflow-y: auto; }
 .docked .drawer > * { flex: none; }
 .docked .drawer .cards { display: flex; flex-direction: column; gap: 6px; padding: 0 8px; }

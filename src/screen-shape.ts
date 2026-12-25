@@ -8,3 +8,5 @@ const SIDE = "(orientation: landscape) and (max-height: 500px) and (max-width: 9
 export const SHORT = 600;
 
 export const shapeOf = (w: Window): Shape => (w.matchMedia(SIDE).matches ? "side" : w.matchMedia(TALL).matches ? "tall" : "wide");
+/** `shapeOf`, but while I type a height change is the keyboard's, which leaves the layout be; a turned screen changes width. */
+export const shapeWhile = (w: Window, typing: boolean, was: { shape: Shape; width: number }): Shape => (typing && w.innerWidth === was.width ? was.shape : shapeOf(w));

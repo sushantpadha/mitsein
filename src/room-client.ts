@@ -699,6 +699,7 @@ export function roomClient(auth: SignedIn, raw: Store, zone: () => string | unde
       let announced = () => {};
       settled.set(roomId, new Promise<void>((resolve) => (announced = resolve)));
       let stopped = false;
+      let gone: Promise<void> | undefined;
       const stop = store.watchConnected(async (connected) => {
         if (!connected) return;
         try {
@@ -714,18 +715,22 @@ export function roomClient(auth: SignedIn, raw: Store, zone: () => string | unde
       const presence: Presence = {
         markActive() {
           const before = settled.get(roomId) ?? Promise.resolve();
-          const done = before.catch(() => {}).then(async () => announce(await wasAway().catch(() => false)));
+          const done = before.catch(() => {}).then(async () => {
+            if (!stopped) await announce(await wasAway().catch(() => false));
+          });
           settled.set(roomId, done);
           return done;
         },
-        async disconnect() {
-          announced();
-          if (presences.get(roomId) === presence) presences.delete(roomId);
-          stopped = true;
-          stop();
-          await Promise.all([store.onDisconnect(conn).cancel(), store.onDisconnect(lastSeen).cancel()]);
-          await store.update({ [conn]: null, [lastSeen]: serverTimestamp() }, member).catch(() => {}); // already gone if we just left
-        },
+        // Once: the screen asks again after I've left the Room, and the rules refuse that write, which Firebase logs.
+        disconnect: () =>
+          (gone ??= (async () => {
+            announced();
+            if (presences.get(roomId) === presence) presences.delete(roomId);
+            stopped = true;
+            stop();
+            await Promise.all([store.onDisconnect(conn).cancel(), store.onDisconnect(lastSeen).cancel()]);
+            await store.update({ [conn]: null, [lastSeen]: serverTimestamp() }, member).catch(() => {});
+          })()),
       };
       presences.set(roomId, presence);
       const tz = zone(), path = `rooms/${roomId}/meta/tz`;

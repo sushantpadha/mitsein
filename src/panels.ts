@@ -524,10 +524,14 @@ export function actionsPanel(ctx: RoomContext): Panel {
 /** Says who a section's settings are for, beside its heading; screen readers hear it with the section too. */
 function tagged(el: HTMLElement, tag: string) {
   const title = el.querySelector("h2")!;
-  const mark = h("span", { class: "set-tag", id: `set-tag-${++tags}` }, tag);
+  title.id = `set-title-${++tags}`;
+  const mark = h("span", { class: "set-tag", id: `set-tag-${tags}` }, tag);
   const head = h("div", { class: "set-head" });
   title.replaceWith(head);
   head.append(title, mark);
+  // Named, or the description often goes unread.
+  el.setAttribute("role", "group");
+  el.setAttribute("aria-labelledby", title.id);
   el.setAttribute("aria-describedby", mark.id);
   return el;
 }
@@ -623,6 +627,14 @@ export function timerPanel(ctx: RoomContext): Panel & { ask(): void; lengths(): 
   // Ending a Focus early: a small button, then the question in the Timer section's place.
   let latest: RoomView | undefined;
   let asking = false;
+  /** The question is on top while it shows: Back answers "Keep going". */
+  let offAsk = () => {};
+  const setAsking = (on: boolean) => {
+    if (on === asking) return;
+    asking = on;
+    offAsk();
+    offAsk = on ? onBack(close, OVER.card) : () => {};
+  };
   let askedAt = 0;
   /** What I did, said after ending early; `saidOf` is the Focus it was about. */
   let saidOf: number | undefined;
@@ -648,14 +660,14 @@ export function timerPanel(ctx: RoomContext): Panel & { ask(): void; lengths(): 
     if (me.timer.openMs !== undefined) return takeBreak.focus();
     // With under a minute left it isn't asked.
     if (!askWords(latest!.members)) return end(() => client.startBreak(ctx.roomId));
-    asking = true;
+    setAsking(true);
     askedAt = performance.now();
     draw();
     keepGoing.focus();
     asked.scrollIntoView?.({ block: "nearest" });
   }
   function close() {
-    asking = false;
+    setAsking(false);
     draw();
     endBtn.focus();
   }
@@ -666,7 +678,7 @@ export function timerPanel(ctx: RoomContext): Panel & { ask(): void; lengths(): 
       ended.textContent = min ? `You focused for ${min} minute${min === 1 ? "" : "s"}.` : "";
       saidOf = me.focusSince;
     }
-    asking = false;
+    setAsking(false);
     draw();
     write().catch((e) => console.warn("Focus not ended:", e));
   }
@@ -784,7 +796,7 @@ export function timerPanel(ctx: RoomContext): Panel & { ask(): void; lengths(): 
       // The Focus ran out, or was ended elsewhere, under the question.
       if (asking && t.phase !== "focus") {
         const held = asked.contains(asked.ownerDocument.activeElement);
-        asking = false;
+        setAsking(false);
         if (held) queueMicrotask(() => startFocus.focus());
       }
       if (t.phase === "focus" && me.focusSince !== saidOf) ended.textContent = "";

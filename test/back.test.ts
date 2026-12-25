@@ -5,11 +5,12 @@ import { createBack, OVER, type BackWindow } from "../src/back";
 const tick = () => new Promise((r) => setTimeout(r));
 
 /** One tab's history. `back` is the phone's Back; past the first entry it leaves Mitsein. */
-function tab(first = "") {
+function tab(first = "", touched = true) {
   let entries: { hash: string; state: unknown }[] = [{ hash: first, state: null }];
   let at = 0;
   let left = false;
-  const pop: (() => void)[] = [], keys: ((e: KeyboardEvent) => void)[] = [];
+  const pop: (() => void)[] = [], keys: ((e: KeyboardEvent) => void)[] = [], gestures: (() => void)[] = [];
+  const userActivation = { hasBeenActive: touched };
   const fire = () => pop.forEach((f) => f());
   const push = (hash: string, state: unknown) => (entries = [...entries.slice(0, ++at), { hash, state }]);
   const win: BackWindow = {
@@ -33,7 +34,8 @@ function tab(first = "") {
       },
       replace: (url) => ((entries[at] = { hash: url, state: null }), fire()),
     },
-    addEventListener: (_, f) => pop.push(f),
+    addEventListener: ((type: string, f: () => void) => (type === "popstate" ? pop.push(f) : type === "pointerup" && gestures.push(f))) as unknown as BackWindow["addEventListener"],
+    navigator: { userActivation },
     document: { addEventListener: (_, f) => keys.push(f) },
   };
   return {
@@ -48,6 +50,7 @@ function tab(first = "") {
       return prevented;
     },
     left: () => left,
+    tap: async () => ((userActivation.hasBeenActive = true), gestures.forEach((f) => f()), await tick()),
     /** The addresses up to where I am. */
     behind: () => entries.slice(0, at + 1).map((e) => e.hash),
   };
@@ -93,7 +96,7 @@ describe("Back", () => {
     t.show("popup", OVER.popup);
     await tick();
     for (let i = 0; i < 4; i++) await t.back();
-    expect(t.closed).toEqual(["Settings", "game", "popup", "card"]);
+    expect(t.closed).toEqual(["Settings", "popup", "game", "card"]);
     expect(t.win.location.hash).toBe("#/r/a");
   });
 
@@ -158,6 +161,20 @@ describe("Back", () => {
     expect(t.left()).toBe(true);
   });
 
+  it("adds nothing before the first tap, since Chrome's Back would skip it", async () => {
+    const t = tab("#/r/a", false);
+    const stack = createBack(t.win);
+    stack.underRooms(false);
+    stack.onBack(() => {}, OVER.card);
+    await tick();
+    expect(t.behind()).toEqual(["#/r/a"]);
+    await t.tap();
+    expect(t.behind()).toEqual(["#/", "#/r/a", "#/r/a"]);
+    await t.back();
+    await t.back();
+    expect([t.win.location.hash, t.left()]).toEqual(["#/", false]);
+  });
+
   it("leaves for My Rooms by going back, from under whatever is open", async () => {
     const t = await room();
     const sheet = t.show("Settings", OVER.sheet);
@@ -185,6 +202,22 @@ describe("Back", () => {
 });
 
 describe("Escape", () => {
+  it("from a nearer handler closes the Wardrobe before Settings under it, leaving no entry behind", async () => {
+    const t = await room();
+    t.show("Settings", OVER.sheet);
+    t.show("wardrobe", OVER.sheet);
+    await tick();
+    t.stack.closeTop();
+    await tick();
+    await tick();
+    t.stack.closeTop();
+    await tick();
+    await tick();
+    expect(t.closed).toEqual(["wardrobe", "Settings"]);
+    await t.back();
+    expect(t.win.location.hash).toBe("#/");
+  });
+
   it("closes what is on top where nothing nearer has, and is left alone with nothing open", async () => {
     const t = await room();
     expect(t.escape()).toBe(false);
@@ -192,11 +225,11 @@ describe("Escape", () => {
     t.show("game", OVER.game);
     await tick();
     expect(t.escape()).toBe(true);
-    expect(t.closed).toEqual(["game"]);
+    expect(t.closed).toEqual(["popup"]);
     await tick();
     await tick();
     await t.back();
     await t.back();
-    expect([t.closed, t.win.location.hash]).toEqual([["game", "popup"], "#/"]);
+    expect([t.closed, t.win.location.hash]).toEqual([["popup", "game"], "#/"]);
   });
 });
