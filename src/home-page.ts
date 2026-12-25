@@ -19,6 +19,7 @@ export function homePage(cta: { label: string; go: () => void }) {
     "main",
     { class: "home" },
     h("img", { class: "home-logo", src: "logo.svg", alt: "Mitsein", width: 328, height: 80 }),
+    h("button", { class: "btn primary home-cta", onclick: cta.go }, cta.label),
     h("figure", { class: "home-demo frame" }, demo.el),
     h(
       "section",
