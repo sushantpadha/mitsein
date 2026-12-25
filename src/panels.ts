@@ -497,6 +497,21 @@ export function timerPanel(ctx: RoomContext): Panel {
   const goNote = h("p", { class: "muted" });
   const focusLen = h("input", { class: "input num", type: "number", min: 1, max: 180, "aria-label": "Focus minutes" });
   const breakLen = h("input", { class: "input num", type: "number", min: 1, max: 60, "aria-label": "Break minutes" });
+  // Typed lengths are mine until a Save lands; the refresh leaves both fields alone till then.
+  let edits = 0;
+  let edited = false;
+  const saidLen = h("span", { class: "muted len-said", role: "status" });
+  let saidTimer: ReturnType<typeof setTimeout> | undefined;
+  const sayLen = (text: string) => {
+    clearTimeout(saidTimer);
+    saidLen.textContent = text;
+  };
+  for (const input of [focusLen, breakLen])
+    input.addEventListener("input", () => {
+      edits++;
+      edited = true;
+      sayLen("");
+    });
   const weekTotal = h("p", { class: "week-total" });
   const weekEach = h("ul", { class: "week-each" });
   const week = section("This week", weekTotal, weekEach);
@@ -516,12 +531,29 @@ export function timerPanel(ctx: RoomContext): Panel {
             e.preventDefault();
             const f = Math.min(180, Math.max(1, Math.round(Number(focusLen.value))));
             const b = Math.min(60, Math.max(1, Math.round(Number(breakLen.value))));
-            client.setTimerLengths(ctx.roomId, f, b);
+            const sent = edits;
+            sayLen("");
+            client.setTimerLengths(ctx.roomId, f, b).then(
+              () => {
+                if (edits !== sent) return;
+                edited = false;
+                // Show what was stored, in case it was clamped.
+                focusLen.value = String(f);
+                breakLen.value = String(b);
+                sayLen("Saved");
+                saidTimer = setTimeout(() => sayLen(""), 2000);
+              },
+              (err) => {
+                console.warn("Lengths not saved:", err);
+                if (edits === sent) sayLen("Not saved");
+              },
+            );
           },
         },
         h("label", {}, "Focus ", focusLen),
         h("label", {}, "Break ", breakLen),
         h("button", { class: "btn small", type: "submit" }, "Save"),
+        saidLen,
       ),
     ),
     week,
@@ -577,7 +609,10 @@ export function timerPanel(ctx: RoomContext): Panel {
       weekTotal.textContent = together.total ? `Focused together: ${hoursText(together.total)}` : "You haven't focused together yet this week.";
       const lines = together.total ? others.map((m) => `with ${m.name}: ${hoursText(together.withEach[m.uid] ?? 0)}`) : [];
       if (lines.join("|") !== [...weekEach.children].map((li) => li.textContent).join("|")) weekEach.replaceChildren(...lines.map((l) => h("li", {}, l)));
-      for (const [input, v] of [[focusLen, t.focusMin], [breakLen, t.breakMin]] as const) if (input.ownerDocument.activeElement !== input) input.value = String(v);
+      if (!edited) {
+        focusLen.value = String(t.focusMin);
+        breakLen.value = String(t.breakMin);
+      }
     },
   };
 }

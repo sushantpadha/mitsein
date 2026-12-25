@@ -4,6 +4,10 @@ All notable changes to Mitsein are recorded here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Fixed
+
+- A new Focus or Break length now stays as you typed it until you press **Save**, which tells you when it's saved.
+
 ## [v0.3.1] - 2026-12-25
 
 The story of the Room so far, in one place.
