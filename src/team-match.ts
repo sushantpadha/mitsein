@@ -30,9 +30,18 @@ export const canStart = (lobby: Lobby, available: (uid: string) => boolean = () 
   return TEAMS.every((t) => r[t].some(available));
 };
 
-/** The games a Member sits down to. Who is at which is stored at `rooms/$room/atTable/$game/$uid`. */
-export const TABLE_GAMES = ["pool", "flick"] as const;
+/**
+ * The games a Member sits down to. Who is at which is stored at `rooms/$room/atTable/$game/$uid`. Desk Hop's seat is
+ * only held while its screen waits for a partner, before a run.
+ */
+export const TABLE_GAMES = ["pool", "flick", "hop"] as const;
 export type TableGame = (typeof TABLE_GAMES)[number];
+
+/** The team a saved seat is on: the empty one, else the smaller; Blue on a tie. */
+export function savedTeam(lobby: Lobby): Team {
+  const r = rosters(lobby);
+  return r.red.length < r.blue.length ? "red" : "blue";
+}
 
 /** Who can take a turn right now: at the table and not on a Focus. */
 export type Available = (uid: string) => boolean;

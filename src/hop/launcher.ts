@@ -1,6 +1,8 @@
-// Starting and joining Desk Hop runs from the Timer panel. One launcher per open Room: it watches
-// the Room's `hop` data, tells the panel what its button should say, and opens the game overlay.
+// Starting and joining Desk Hop runs. One launcher per open Room: it watches the Room's `hop` data, tells the Arcade's
+// list what its button should say, waits a little for a partner before a new run, and opens the game overlay.
 import { client } from "../client";
+import { h } from "../dom";
+import { hopWait, nameList } from "../seats";
 import type { HopRun, RawHop } from "../room-client";
 import type { SoundId } from "../sound-policy";
 import type { RoomView } from "../view-model";
@@ -11,12 +13,12 @@ import { liveRun } from "./live";
 export interface HopLauncher {
   /** What the Timer panel's button says. `join` when it would join someone else's run. */
   label(): { text: string; join: boolean; disabled: boolean };
-  /** Joins the live run, or starts a new one. */
+  /** Joins the live run, or starts a new one, after a wait if a partner could come. */
   play(): void;
   update(view: RoomView): void;
   /** Closes the game screen if it's open. */
   close(): void;
-  /** True while the game screen is open. */
+  /** True while the game screen is open, waiting or playing. */
   isOpen(): boolean;
   /** The live run's seed, if one is on. */
   liveSeed(): number | null;
@@ -41,6 +43,8 @@ export function createHopLauncher(o: LauncherOpts): HopLauncher {
   let game: HopGame | null = null;
   let frame: GameFrame | null = null;
   let starting = false;
+  /** The wait for a partner, on screen before a run. */
+  let waiting: { frame: GameFrame; since: number; stand(): Promise<void>; text: HTMLElement; onBreak: boolean } | null = null;
   let disposed = false;
   /** Set while the Room closes the game itself, so that close isn't counted as the Member leaving. */
   let quiet = false;
@@ -92,17 +96,60 @@ export function createHopLauncher(o: LauncherOpts): HopLauncher {
     });
   }
 
-  function play() {
-    if (game || starting || !view) return;
-    const live = liveRun(hop, client.now());
-    if (live) return open(live.run);
+  function stopWaiting() {
+    if (!waiting) return;
+    void waiting.stand();
+    waiting.frame.close();
+    waiting = null;
+  }
+
+  /** Starts a new run, unless the screen I waited on has been left meanwhile. */
+  function start() {
     starting = true;
+    const from = waiting;
     const seed = Math.floor(Math.random() * 4294967296);
     client
       .startHop(o.roomId, seed, 3000)
-      .then((run) => !disposed && open(run))
+      .then((run) => {
+        if (disposed || waiting !== from) return;
+        stopWaiting();
+        open(run);
+      })
       .catch((e) => console.warn("Desk Hop not started:", e))
       .finally(() => (starting = false));
+  }
+
+  /** While I wait: join a run that has started, start one when it's time, or give up with my Break. */
+  function check() {
+    if (!waiting || !view || starting) return;
+    const live = liveRun(hop, client.now());
+    if (live) return (stopWaiting(), open(live.run));
+    const phase = view.members.find((m) => m.isMe)?.timer.phase;
+    if (phase === "break") waiting.onBreak = true;
+    else if (waiting.onBreak || phase === "focus") return stopWaiting();
+    if (hopWait(view.members, client.now() - waiting.since) === "start") return start();
+    const others = view.members.filter((m) => !m.isMe && m.presence !== "offline" && m.timer.phase !== "focus").map((m) => m.name);
+    const text = `Waiting for ${nameList(others)}.`;
+    if (waiting.text.textContent !== text) waiting.text.textContent = text;
+  }
+
+  function wait() {
+    const frame = openGameFrame(o.host(), { title: "Desk Hop", game: "hop", onBack: () => (stopWaiting(), o.onLeave()) });
+    const text = h("p", { role: "status" });
+    const alone = h("button", { class: "btn primary", type: "button", onclick: () => !starting && start() }, "Start alone");
+    frame.body.append(h("div", { class: "hop-wait frame" }, text, alone));
+    frame.update(view!);
+    waiting = { frame, since: client.now(), stand: client.sitAtTable(o.roomId, "hop"), text, onBreak: false };
+    alone.focus({ preventScroll: true });
+    check();
+  }
+
+  function play() {
+    if (game || waiting || starting || !view) return;
+    const live = liveRun(hop, client.now());
+    if (live) return open(live.run);
+    if (hopWait(view.members, 0) === "start") return start();
+    wait();
   }
 
   function againLabel() {
@@ -116,13 +163,14 @@ export function createHopLauncher(o: LauncherOpts): HopLauncher {
       hop = next;
       announce();
       if (view) game?.update(hop, view);
+      check();
     },
     (e) => console.warn("Desk Hop data:", e),
   );
 
   return {
     label() {
-      if (game) return { text: "Playing Desk Hop", join: false, disabled: true };
+      if (game || waiting) return { text: "Playing Desk Hop", join: false, disabled: true };
       const live = liveRun(hop, client.now());
       return live && live.by !== o.me ? { text: `Join ${nameOf(live.by)}'s run`, join: true, disabled: false } : { text: "Play Desk Hop", join: false, disabled: false };
     },
@@ -132,18 +180,22 @@ export function createHopLauncher(o: LauncherOpts): HopLauncher {
       announce();
       game?.update(hop, next);
       frame?.update(next);
+      waiting?.frame.update(next);
+      check();
     },
     close: () => {
+      stopWaiting();
       quiet = true;
       game?.close();
       quiet = false;
     },
-    isOpen: () => !!game,
+    isOpen: () => !!game || !!waiting,
     liveSeed: () => liveRun(hop, client.now())?.run.seed ?? null,
     best: () => hop.best ?? {},
     dispose() {
       disposed = true;
       stop();
+      stopWaiting();
       quiet = true;
       game?.close();
     },

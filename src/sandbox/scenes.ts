@@ -993,6 +993,44 @@ export const scenes: Scene[] = [
   },
   { name: "pool-lobby", title: "Pool: the lobby, Red and Blue with one watching", people: ["alice", "bob", "cara", "dev"], build: (s) => poolTeams(s, ["alice", "cara"], ["bob"]), clicks: POOL_GO },
   {
+    name: "saved-seat",
+    title: "Alice has opened Pool: Bob gets a card for the seat",
+    people: ["bob", "alice"],
+    async build({ roomId, people: { alice } }) {
+      await alice.client.startBreak(roomId, "pool");
+      alice.client.sitAtTable(roomId, "pool");
+    },
+  },
+  {
+    name: "saved-for-bob",
+    title: "Pool: the lobby saves Bob a seat while Bob is in a Focus",
+    people: ["alice", "bob"],
+    async build({ roomId, people: { alice, bob } }) {
+      await alice.client.startBreak(roomId, "arcade");
+      await alice.client.choosePoolTeam(roomId, "red");
+      await bob.client.startFocus(roomId);
+    },
+    clicks: POOL_GO,
+  },
+  {
+    name: "saved-seat-in-a-lobby",
+    title: "Alice and Bob each opened a different game: the card shows under Alice's game screen header",
+    people: ["alice", "bob"],
+    async build({ roomId, people: { alice, bob } }) {
+      await alice.client.startBreak(roomId, "arcade");
+      await bob.client.startBreak(roomId, "flick");
+      bob.client.sitAtTable(roomId, "flick");
+    },
+    clicks: POOL_GO,
+  },
+  {
+    name: "hop-wait",
+    title: "Desk Hop waits a little for Bob, with Start alone",
+    people: ["alice", "bob"],
+    build: ({ roomId, people: { alice } }) => alice.client.startBreak(roomId, "arcade"),
+    clicks: [...ARCADE_GAME, ".arcade-game:nth-of-type(2)"],
+  },
+  {
     name: "pool-aim",
     title: "Pool: the table is open and it is your shot, aimed with the arrow keys; no line shows where it hits",
     people: ["alice", "bob", "cara"],

@@ -27,7 +27,7 @@ import { decorClient } from "./decor-client";
 import { poolClient } from "./pool/client";
 import { flickClient } from "./flick/client";
 import { tableClient } from "./team-match-client";
-import { TABLE_GAMES } from "./team-match";
+import { TABLE_GAMES, type TableGame } from "./team-match";
 
 export type Base = "cat" | "dog" | "octopus";
 export interface Character {
@@ -80,7 +80,7 @@ export interface RawRoom {
   members: Record<string, RawMember>;
   connections?: Record<string, Record<string, RawConnection>>;
   /** By game, then Member: an entry for each of their tabs that has that game's screen open. */
-  atTable?: Partial<Record<"pool" | "flick", Record<string, Record<string, true>>>>;
+  atTable?: Partial<Record<TableGame, Record<string, Record<string, true>>>>;
   /** `level` is sips left, 0..FULL; a Room from before v3 has none, which reads as full. */
   mugs?: Record<string, { level?: number; refilledAt: number; drink?: DrinkKind }>;
   bottles?: Record<string, { level?: number; refilledAt: number }>;

@@ -89,6 +89,7 @@ export function poolScreen(o: { me: string; actions: PoolActions }): PoolScreen 
   // Static parts.
   const board = h("div", { class: "pl-board" });
   const lobbyCard = teamLobby({
+    game: "pool",
     title: "Pool",
     rules: "It's a game of eight ball. The first ball anyone pots after the break decides who has the solids and who has the stripes. Pot one of your own and you shoot again. Clear them all, then pot the 8 ball to win. If you hit the wrong ball first or pot the white, the other team can put the white ball wherever they like. To shoot, point to aim, hold the strength slider, and let go at just the right moment.",
     actions: { join: (team) => void actions.join(team), start: () => void actions.start() },

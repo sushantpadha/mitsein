@@ -21,7 +21,7 @@ export type FollowStep = { join: string; at?: BreakActivity } | { joinFocus: str
 const spotOf = (them: Doing) => (them.activity === "stand" && them.where?.placed ? them.place : undefined);
 
 /** What changes when the followed Member does something new; the next step comes once that one lands. Time added to their Break isn't new. */
-export const followKey = (them: Doing, hopSeed: number | null) =>
+export const followKey = (them: Doing, hopSeed: number | string | null) =>
   them.timer.phase === "none" ? "none" : them.timer.phase === "focus" ? `focus|${them.timer.endsAt}` : `break|${them.breakSince}|${them.activity}|${them.activity === "hop" ? hopSeed : ""}`;
 
 /**
@@ -67,7 +67,7 @@ export function follower() {
   /** The Break of theirs I was last in step with. */
   let had: number | undefined;
   return {
-    see(them: Doing, hopSeed: number | null) {
+    see(them: Doing, hopSeed: number | string | null) {
       // A new spot is news too. It going (they're Away) and the same one coming back are not.
       const key = followKey(them, hopSeed), at = spotOf(them)?.at;
       // No timer isn't news, so their Break started again with more time isn't either.

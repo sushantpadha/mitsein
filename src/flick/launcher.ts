@@ -33,6 +33,7 @@ export function createFlickLauncher(o: FlickOpts): FlickLauncher {
       if (step === "skip") await client.skipFlickTurn(o.roomId, state, available, now, since);
       else await client.endFlick(o.roomId);
     },
+    join: (team) => client.chooseFlickTeam(o.roomId, team).catch(warn("team")),
     screen: ({ back, available }) =>
       flickScreen({
         me: o.me,

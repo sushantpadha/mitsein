@@ -32,6 +32,17 @@ describe("the record of who is at the table", () => {
     await expect(set(ref(alice.db, entry(roomId, alice, "chess")), true)).rejects.toThrow(denied);
   });
 
+  // Desk Hop's seat, held while its screen waits for a partner (#117).
+  it("takes my own seat at Desk Hop, and nobody else's or anything else there", async () => {
+    const { roomId, people } = await roomWith("alice", "bob");
+    const [alice, bob] = people;
+    await set(ref(alice.db, entry(roomId, alice, "hop")), true);
+    for (const by of [null, true, false]) await expect(set(ref(bob.db, entry(roomId, alice, "hop")), by)).rejects.toThrow(denied);
+    await expect(set(ref(bob.db, `rooms/${roomId}/atTable/hop`), null)).rejects.toThrow(denied);
+    for (const junk of [false, 1, "hop", { deep: true }]) await expect(set(ref(bob.db, entry(roomId, bob, "hop")), junk)).rejects.toThrow(denied);
+    await set(ref(alice.db, entry(roomId, alice, "hop")), null);
+  });
+
   it("is written by the client, and the server clears it when the connection drops", async () => {
     const { roomId, people } = await roomWith("alice", "bob");
     const [alice, bob] = people;

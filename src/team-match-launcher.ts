@@ -3,7 +3,8 @@
 // A game gives it how to watch and what to do about a step, and draws its own screen.
 import { client } from "./client";
 import { openGameFrame, type GameFrame } from "./game-frame";
-import { paused, tableWatch, type Available, type RawLobbyState, type TableGame } from "./team-match";
+import type { Seat } from "./seats";
+import { paused, savedTeam, tableWatch, type Available, type RawLobbyState, type TableGame, type Team } from "./team-match";
 import type { RoomView } from "./view-model";
 
 export interface MatchLauncher {
@@ -13,6 +14,12 @@ export interface MatchLauncher {
   isOpen(): boolean;
   /** The screen has a match of mine on it, running or just over, so the end of my Break doesn't close it. */
   holds(): boolean;
+  /** The seat the game has for me now (`seats.ts`); null until the match's state has arrived. */
+  seat(): Seat;
+  /** A match of mine is on screen and going, which no card may cover. */
+  playing(): boolean;
+  /** Opens the screen and takes the saved seat: joins the empty team before a match. My Break must show the game. */
+  sit(): void;
   update(view: RoomView): void;
   /** What the game's popup offers. */
   label(): string;
@@ -42,6 +49,8 @@ export interface MatchOpts<S extends RawLobbyState & { turn?: { n: number; k: nu
   step(state: S, me: string, available: Available, now: number, since: number): Step | null;
   /** Does it. The rules let one write of each kind land, so a refused one is dropped. */
   run(step: Step, state: S, available: Available, now: number, since: number): Promise<void>;
+  /** Puts me on a team, opening the lobby if need be. */
+  join(team: Team): void;
   /** Draws the game; `back` leaves the screen, and `available` is who can take a turn now. */
   screen(ctx: { back(): void; available: Available }): MatchScreen<S>;
   label(state: S, onTeam: boolean): string;
@@ -49,6 +58,7 @@ export interface MatchOpts<S extends RawLobbyState & { turn?: { n: number; k: nu
 
 export function createMatchLauncher<S extends RawLobbyState & { turn?: { n: number; k: number; kicker: string } }, Step extends string>(o: MatchOpts<S, Step>): MatchLauncher {
   let state = {} as S;
+  let loaded = false;
   let view: RoomView | null = null;
   let screen: MatchScreen<S> | null = null;
   let frame: GameFrame | null = null;
@@ -118,6 +128,7 @@ export function createMatchLauncher<S extends RawLobbyState & { turn?: { n: numb
     o.roomId,
     (next) => {
       state = next;
+      loaded = true;
       draw();
       void drive();
     },
@@ -129,6 +140,14 @@ export function createMatchLauncher<S extends RawLobbyState & { turn?: { n: numb
     close,
     isOpen: () => !!screen,
     holds: () => held,
+    seat: () => (!loaded ? null : state.phase !== "play" ? "lobby" : state.teams?.[o.me] ? "mine" : null),
+    playing: () => !!screen && state.phase === "play" && !!state.teams?.[o.me] && !paused(state.teams, available),
+    sit() {
+      open();
+      if (state.phase === "play") return;
+      const mine = state.teams?.[o.me];
+      if (state.phase !== "lobby" || !mine) o.join(mine ?? savedTeam(state.teams ?? {}));
+    },
     update(next) {
       view = next;
       here = watchTable(next.members, client.now());

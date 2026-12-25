@@ -49,3 +49,16 @@ describe("followKey", () => {
     expect(followKey(who("b", t("focus", 5)), null)).not.toBe(followKey(who("b", t("focus", 6)), null));
   });
 });
+
+// Desk Hop's wait (#117): their sitting is news before the run is, and the run is news again.
+describe("following someone who waits for a Desk Hop partner", () => {
+  it("catches up as they sit down to wait, once, and again as the run starts", () => {
+    const them = who("b", t("break", 9), "hop");
+    expect(followKey(them, "k1")).not.toBe(followKey(them, null));
+    expect(followKey(them, 7)).not.toBe(followKey(them, "k1"));
+    // Two who Follow each other: on the same Break and Activity, neither writes anything more.
+    const me = who("a", t("break", 9, "b"), "hop");
+    expect(followStep(me, them, true, true)).toBeNull();
+    expect(followStep(them, me, true, true)).toBeNull();
+  });
+});
