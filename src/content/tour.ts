@@ -37,7 +37,7 @@ export const basicsSteps: Step[] = [
   {
     target: "strip",
     text: "Tap a friend's Character to send them a Heart, a Hug or a fresh drink.",
-    alone: { target: "gear", text: "It's just you for now. You'll find your invite link in Settings, under Room. Send it to a friend and they can come and join you." },
+    alone: { target: "strip", text: "It's just you for now. Tap Invite a friend next to your name, send them your link, and they can come and join you." },
   },
   { target: "music", text: "Play or pause the music here. It only changes what you hear. And if you ever wonder how something works, the ? at the top has the answer." },
 ];

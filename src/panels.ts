@@ -8,6 +8,7 @@ import { hoursText, inAllLines, inAllWith, togetherTime, weekStart } from "./tog
 import { birthdayPanel } from "./birthday-view";
 import { accessories, actionArt, baseNames, tints, type AccessoryPlace } from "./assets";
 import { h } from "./dom";
+import { inviteCard } from "./invite";
 import { deviceZone } from "./calendar";
 import { client } from "./client";
 import { notifier } from "./notifier";
@@ -124,7 +125,6 @@ function characterEditor(): Panel {
 
 function roomSettings(ctx: RoomContext): Panel {
   const name = h("input", { class: "input", maxLength: 60, "aria-label": "Room name" });
-  const link = h("input", { class: "input", readOnly: true, "aria-label": "Share link", onfocus: () => link.select() });
   const status = h("p", { class: "muted", role: "status" });
   const jam = h("input", { class: "input", type: "url", placeholder: "https:// link for a shared jam", maxLength: 500, "aria-label": "Jam link" });
   const jamHost = h("span", { class: "muted" });
@@ -159,7 +159,6 @@ function roomSettings(ctx: RoomContext): Panel {
       name,
       h("button", { class: "btn small", type: "submit" }, "Rename"),
     ),
-    h("div", { class: "row" }, link),
     h(
       "form",
       {
@@ -191,11 +190,6 @@ function roomSettings(ctx: RoomContext): Panel {
     ),
     h("p", { class: "muted" }, "Changing the time zone can change today's garden, farm, visitors and festival."),
     h("div", { class: "row", role: "group", "aria-label": "Room theme" }, h("span", { class: "label" }, "Theme"), ...themes.map(([, b]) => b)),
-    h(
-      "div",
-      { class: "row" },
-      h("button", { class: "btn small", onclick: async (e: Event) => (await winOf(e).navigator.clipboard?.writeText(link.value), say("Link copied.")) }, "Copy link"),
-    ),
     status,
   );
   return {
@@ -203,7 +197,6 @@ function roomSettings(ctx: RoomContext): Panel {
     update(v) {
       if (name.ownerDocument.activeElement !== name) name.value = v.name;
       for (const [t, b] of themes) b.setAttribute("aria-pressed", String(v.theme === t));
-      link.value = ctx.shareLink(v.joinKey);
       // An unsaved pick stays until the Room's own zone changes.
       if (v.tz !== seenZone) {
         seenZone = v.tz;
@@ -218,6 +211,13 @@ function roomSettings(ctx: RoomContext): Panel {
       }
     },
   };
+}
+
+/** At the top of Settings while there is room for someone. */
+function inviteSection(ctx: RoomContext): Panel {
+  const card = inviteCard(ctx.shareLink, "room");
+  const el = section("Invite someone", card.el);
+  return { el, update: (v) => (card.update(v), void (el.hidden = card.el.hidden)) };
 }
 
 /** Accessibility: Easy catch and the glow on what can be used. Both saved on this device. */
@@ -422,7 +422,10 @@ export function sendPanel(ctx: RoomContext): Panel {
   );
   const physRow = h("div", { class: "row", role: "group", "aria-label": "Physical" }, ...physButtons, serve.button);
   const followBtn = h("button", { class: "btn small follow", onclick: () => ctx.follow?.(ctx.following?.() === to ? null : to) });
-  const el = section("Send", heading, h("div", { class: "action-grid" }, ...buttons), h("hr", { class: "divider" }), physRow, ...serve.els, h("div", { class: "row" }, followBtn, serve.self));
+  // Alone, the invite takes the place of the buttons for a friend. Serving myself stays.
+  const invite = inviteCard(ctx.shareLink);
+  const friends = h("div", {}, h("div", { class: "action-grid" }, ...buttons), h("hr", { class: "divider" }), physRow);
+  const el = section("Send", heading, invite.el, friends, ...serve.els, h("div", { class: "row" }, followBtn, serve.self));
   el.classList.add("send-panel");
   return {
     el,
@@ -430,7 +433,11 @@ export function sendPanel(ctx: RoomContext): Panel {
       to = ctx.target();
       sameDrink = view.members.find((m) => m.uid === to)?.mug.drink ?? "coffee";
       const name = view.members.find((m) => m.uid === to)?.name;
-      heading.textContent = name ? `To ${name}` : view.members.length < 2 ? "Invite a friend, and you can send them things from here." : "Tap a friend to choose who to send something to.";
+      heading.textContent = name ? `To ${name}` : "Tap a friend to choose who to send something to.";
+      const alone = view.members.length < 2;
+      heading.hidden = friends.hidden = alone;
+      invite.update(view);
+      invite.el.hidden ||= !alone;
       for (const b of buttons) {
         b.disabled = !name;
         b.setAttribute("aria-label", name ? `Send ${actionArt[b.dataset.kind!].label} to ${name}` : actionArt[b.dataset.kind!].label);
@@ -466,7 +473,7 @@ export function actionsPanel(ctx: RoomContext): Panel {
 }
 
 export function mePanel(ctx: RoomContext): Panel {
-  return stack(characterEditor(), soundsSection(), accessibilitySection(), appearanceSection(), roomSettings(ctx), birthdayPanel(ctx), account(ctx));
+  return stack(inviteSection(ctx), characterEditor(), soundsSection(), accessibilitySection(), appearanceSection(), roomSettings(ctx), birthdayPanel(ctx), account(ctx));
 }
 
 

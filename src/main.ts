@@ -9,7 +9,8 @@ import { client } from "./client";
 import { now } from "./clock";
 import { h } from "./dom";
 import { startFirebase } from "./firebase";
-import { homePage } from "./home-page";
+import { homePage, invitePage } from "./home-page";
+import { inviteButtons, readHash } from "./invite";
 import { RoomError } from "./room-client";
 import { openRoom, shareLink, store } from "./room-screen";
 import { oneSignIn, signInButton } from "./sign-in";
@@ -78,14 +79,11 @@ function showHome() {
   closeHome = home.stop;
 }
 
-function signInPage(message?: string) {
-  if (!message) return showHome();
-  show(
-    card(
-      h("p", {}, message),
-      signInButton("btn primary", pressSignIn),
-    ),
-  );
+/** An invite link, signed out. Signing in leaves the address alone, so the link is still there to join by. */
+function showInvite(from: string | null) {
+  const page = invitePage(from, signInButton("btn primary home-cta", pressSignIn));
+  show(page.el);
+  closeHome = page.stop;
 }
 
 async function landing() {
@@ -104,13 +102,13 @@ async function landing() {
           class: "row",
           onsubmit: async (e: Event) => {
             e.preventDefault();
-            const { roomId, joinKey } = await client.createRoom(name.value.trim() || "Our Room");
+            const roomName = name.value.trim() || "Our Room";
+            const { roomId, joinKey } = await client.createRoom(roomName);
             void showRooms();
-            const link = shareLink(joinKey);
+            const link = shareLink(joinKey, me!.displayName);
             shareOut.replaceChildren(
-              h("p", {}, "Share this link to invite someone:"),
-              h("input", { class: "input", readOnly: true, value: link, "aria-label": "Share link", onfocus: (ev: Event) => (ev.target as HTMLInputElement).select() }),
-              h("div", { class: "row" }, h("button", { class: "btn", onclick: () => navigator.clipboard?.writeText(link) }, "Copy link"), h("a", { class: "btn primary", href: `#/r/${roomId}` }, "Enter Room")),
+              h("p", {}, `${roomName} is ready. Send this link to your friend, and only to them, since anyone with it can join.`),
+              inviteButtons(() => link, { shown: true, after: [h("a", { class: "btn small", href: `#/r/${roomId}` }, "Enter Room")] }).el,
             );
           },
         },
@@ -131,13 +129,15 @@ async function landing() {
   }
 }
 
+/** Into the Room, leaving no trace of the invite link (or its name) in the address bar or behind the back button. */
+const enter = (roomId: string) => location.replace(`#/r/${roomId}`);
+
 async function join(key: string) {
   show(card(h("p", {}, "Joining…")));
   try {
-    const roomId = await client.joinRoom(key);
-    go(`#/r/${roomId}`);
+    enter(await client.joinRoom(key));
   } catch (e) {
-    if (e instanceof RoomError && e.code === "already-member") return go(`#/r/${e.roomId}`);
+    if (e instanceof RoomError && e.code === "already-member") return enter(e.roomId!);
     const msg = e instanceof RoomError && e.code === "full" ? "This Room is full." : e instanceof RoomError && e.code === "invalid-link" ? "This link is no longer valid. Ask for a new one." : `Couldn't join: ${e}`;
     show(card(h("p", { role: "alert" }, msg), h("a", { class: "btn", href: "#/" }, "Go to my Rooms")));
   }
@@ -156,11 +156,11 @@ function room(roomId: string) {
 }
 
 async function route() {
-  const [, kind, arg] = location.hash.match(/^#\/(j|r)\/([^/?]+)/) ?? [];
+  const { kind, id, from } = readHash(location.hash);
   if (location.hash === "#/home") return showHome();
-  if (!me) return signInPage(kind === "j" ? "Sign in to join this Room." : undefined);
-  if (kind === "j") return join(arg);
-  if (kind === "r") return room(arg);
+  if (!me) return kind === "j" ? showInvite(from) : showHome();
+  if (kind === "j") return join(id);
+  if (kind === "r") return room(id);
   const last = store.get(LAST_ROOM);
   if (!location.hash && last) return go(`#/r/${last}`);
   return landing();
