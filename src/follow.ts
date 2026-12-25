@@ -67,6 +67,8 @@ export function follower() {
   let spotAt: number | undefined;
   /** The Break of theirs I was last in step with. */
   let had: number | undefined;
+  /** When my Focus ends, while I'm in one. */
+  let focusEnds: number | undefined;
   return {
     see(them: Doing, hopSeed: number | string | null) {
       // A new spot is news too. It going (they're Away) and the same one coming back are not.
@@ -76,9 +78,13 @@ export function follower() {
       if (key !== seen || (at !== undefined && at !== spotAt)) ((fresh = seen === null), (seen = key), (catching = true));
       spotAt = at ?? spotAt;
     },
-    step(me: Doing, them: Doing, joinable = true): FollowStep | undefined {
-      // What they do waits for my Focus to end, and is still news then.
-      if (!catching || me.timer.phase === "focus") return undefined;
+    step(me: Doing, them: Doing, joinable = true, now = Date.now()): FollowStep | undefined {
+      // What they do waits for my Focus to run out, and is still news then.
+      if (me.timer.phase === "focus") return void (focusEnds = me.timer.endsAt);
+      // Ending it early is my own pick, so what they're at now doesn't pull me back in.
+      if (focusEnds !== undefined && now < focusEnds) catching = false;
+      focusEnds = undefined;
+      if (!catching) return undefined;
       const step = followStep(me, them, joinable, fresh, them.breakSince !== had);
       if (them.timer.phase === "break" && !(step && "join" in step)) had = them.breakSince;
       catching = !!step;

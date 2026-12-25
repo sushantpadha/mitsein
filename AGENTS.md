@@ -29,6 +29,8 @@ For a code change, run these and nothing more unless asked:
 3. For a UI change, `npm run check:sandbox` (no emulators needed), and the one-load console check in the hard rules. Sign in with `?as=<name>`. Open a second person (e.g. `pw-mobile` as `?as=bob`) only when the change touches what other Members see.
 4. Before a deploy, `npm run build` and the dev sign-in grep above.
 
+Before a release, `npm run check:together` (two-player checks against a running `dev:emu`; `-- <check>` for one).
+
 `scripts/doctor.sh` checks the dev setup (emulators, stale emulator rules, dev sign-in in `dist`, unpushed commits, attached phone). Run it first when something looks off.
 
 ## Docs

@@ -8,8 +8,8 @@ import type { SceneId } from "../layout-registry";
 import { lightPhase } from "../lighting";
 import type { SoundId } from "../sound-policy";
 import type { RoomView } from "../view-model";
-import { EASY_HINT, easyCatch, landedHere, setLandedHere } from "./easy";
-import { cast, hasLanded, modeOf, overNet, PERFECT, step, type Game } from "./fishing";
+import { EASY_HINT, easyCatch } from "./easy";
+import { cast, MISS_COST, modeOf, overNet, PERFECT, step, type Game } from "./fishing";
 import type { FishingPose } from "./fishing-client";
 import { PANTRY_CAP } from "./growth";
 
@@ -171,7 +171,7 @@ export function fishingUi(o: FishingOptions) {
     bar.dataset.pull = time.dataset.pull = g.last;
     o.hear(good ? "reel" : "slip");
     if (g.phase !== "reel") return;
-    say(good ? (g.last === "perfect" ? "Perfect: worth two pulls! Again." : "Got a pull in. Again!") : `Tap while it's over the net.${modeOf(g).miss ? ` That cost ${modeOf(g).miss / 1000} seconds.` : ""}`);
+    say(good ? (g.last === "perfect" ? "Perfect: worth two pulls! Again." : "Got a pull in. Again!") : `Tap while it's over the net. That cost ${MISS_COST / 1000} seconds.`);
   }
 
   function turn(g: Game, was: Game["phase"]) {
@@ -192,11 +192,8 @@ export function fishingUi(o: FishingOptions) {
       pose("idle");
       let hint = "";
       try {
-        // Not on a first catch, which is gentler than Easy catch: the hint waits for the normal pace.
-        if (!g.first) {
-          if (!g.easy && !localStorage.getItem(HINT_KEY)) hint = EASY_HINT;
-          localStorage.setItem(HINT_KEY, "1");
-        }
+        if (!g.easy && !localStorage.getItem(HINT_KEY)) hint = EASY_HINT;
+        localStorage.setItem(HINT_KEY, "1");
       } catch {}
       say(`${was === "bite" ? "It swam off." : "It got away."} Nothing lost.${hint}`);
     }
@@ -207,8 +204,6 @@ export function fishingUi(o: FishingOptions) {
     held = mine;
     say(`Caught: ${fish[kind as FishKind].name}, ${size} cm.`);
     if (rehearsal) return pose("catch", kind);
-    const uid = me()?.uid;
-    if (uid) setLandedHere(uid);
     sent = "catch";
     write(async () => {
       mine.record = await client.landed(o.roomId, kind, size);
@@ -372,9 +367,7 @@ export function fishingUi(o: FishingOptions) {
     held = undefined;
     rehearsal = forced ? { pose: "wait" } : undefined;
     const water = { season: view.season, weather: view.weather, phase: view.light ?? lightPhase(new Date(client.now())) };
-    const uid = me()?.uid;
-    const first = !forced && !!uid && !landedHere(uid) && !hasLanded(view, uid);
-    game = cast(crypto.getRandomValues(new Uint32Array(1))[0], water, easyCatch(), forced?.kind, first);
+    game = cast(crypto.getRandomValues(new Uint32Array(1))[0], water, easyCatch(), forced?.kind);
     if (forced?.size) {
       game.phase = "caught";
       land(forced.kind, forced.size);

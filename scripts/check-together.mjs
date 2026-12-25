@@ -1,0 +1,561 @@
+#!/usr/bin/env node
+// Two people, Alice on a desktop and Bob on a phone, drive the real UI against a running `npm run dev:emu`.
+// `npm run check:together -- <check>...` runs only those. `--url=http://localhost:5173` picks the server.
+// Each check makes its own Room with its own fake people. Time is moved by writing timers in the database emulator.
+import { mkdirSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { launch } from "./browser.mjs";
+
+const flags = process.argv.slice(2).filter((a) => a.startsWith("--"));
+const wanted = process.argv.slice(2).filter((a) => !a.startsWith("--"));
+const url = new URL(flags.find((f) => f.startsWith("--url="))?.slice(6) ?? "http://localhost:5173");
+if (!["localhost", "127.0.0.1"].includes(url.hostname)) {
+  console.error(`FAIL  ${url.hostname} is not this machine. This script only runs against the emulators.`);
+  process.exit(1);
+}
+const base = `${url.origin}/`;
+const DB = `http://${url.hostname}:9000`, NS = "demo-mitsein-default-rtdb";
+const SHOTS = join(tmpdir(), "mitsein-check-together");
+const MIN = 60_000;
+const SIZES = {
+  desktop: { viewport: { width: 1440, height: 900 } },
+  phone: { viewport: { width: 360, height: 740 }, hasTouch: true, isMobile: true },
+};
+
+// The emulator's database, as its owner (no rules). For setup, moving time, and reading what was stored.
+async function rest(method, path, body) {
+  const r = await fetch(`${DB}/${path}.json?ns=${NS}`, { method, headers: { Authorization: "Bearer owner" }, body: body === undefined ? undefined : JSON.stringify(body) });
+  if (!r.ok) throw new Error(`database ${method} ${path}: ${r.status} ${await r.text()}`);
+  return r.json();
+}
+const db = { get: (p) => rest("GET", p), put: (p, v) => rest("PUT", p, v), patch: (p, v) => rest("PATCH", p, v) };
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+function assert(ok, what) {
+  if (!ok) throw new Error(what);
+}
+/** Waits for `f` to return something truthy. */
+async function until(f, what, ms = 8000) {
+  const end = Date.now() + ms;
+  let last;
+  for (;;) {
+    try {
+      const v = await f();
+      if (v) return v;
+    } catch (e) {
+      last = e;
+    }
+    if (Date.now() > end) throw new Error(`${what}${last ? ` (${last.message.split("\n")[0]})` : ""}`);
+    await sleep(100);
+  }
+}
+const seen = (locator, what, ms) => until(() => locator.first().isVisible(), `not shown: ${what}`, ms);
+const gone = (locator, what, ms) => until(async () => !(await locator.first().isVisible()), `still shown: ${what}`, ms);
+
+const button = (scope, name) => scope.getByRole("button", { name, exact: typeof name === "string" });
+/** Opens a tab of the side panel. Pressing the open one folds it away, so that is left alone. */
+async function tab(page, name) {
+  const t = page.getByRole("tab", { name, exact: true });
+  if ((await t.getAttribute("aria-selected")) !== "true" || !(await page.getByRole("tabpanel").isVisible())) await t.click();
+}
+const sign = (page) => page.getByRole("timer", { name: "Your Focus" });
+const goTo = (page, name) => button(page.getByRole("group", { name: "Go to" }), name).click();
+const dialog = (page, name) => page.getByRole("dialog", { name, exact: true });
+
+/** The first-time welcome, and the menu of activities after it. */
+async function settle(page) {
+  await button(page, "I'll look around myself").click();
+  await button(page, "Later").click();
+}
+const inRoom = (page) => page.waitForURL(/#\/r\//);
+const roomIdOf = (page) => page.url().match(/#\/r\/([^/?]+)/)[1];
+
+/** One check's browser side: its people, their pages and what went wrong on them. */
+function stage(browser, check) {
+  const tag = Array.from({ length: 3 }, () => "abcdefghijklmnopqrstuvwxyz"[Math.floor(Math.random() * 26)]).join("");
+  const contexts = [], pages = [], problems = [];
+  const t = {
+    a: `alice${tag}`,
+    b: `bob${tag}`,
+    A: `Alice${tag}`,
+    B: `Bob${tag}`,
+    async context(size, init) {
+      const context = await browser.newContext(SIZES[size]);
+      context.setDefaultTimeout(8000);
+      if (init) await context.addInitScript(init);
+      contexts.push(context);
+      return context;
+    },
+    async page(context, who) {
+      const page = await context.newPage();
+      pages.push({ page, who });
+      page.on("console", (m) => m.type() === "error" && !t.expected.some((e) => m.text().includes(e)) && problems.push(`${who} console error: ${m.text().slice(0, 200)}`));
+      page.on("pageerror", (e) => problems.push(`${who} uncaught: ${e.message.slice(0, 200)}`));
+      return page;
+    },
+    /** Alice, signed in, in a Room she has just made. */
+    async alice({ init, welcome = true } = {}) {
+      const context = await t.context("desktop", init);
+      const page = await t.page(context, "alice");
+      await page.goto(`${base}?as=${t.a}`);
+      await page.getByRole("textbox", { name: "Room name" }).fill(`Check ${check} ${tag}`);
+      await button(page, "Create").click();
+      const link = await page.getByRole("textbox", { name: "Invite link" }).inputValue();
+      await page.getByRole("link", { name: "Enter Room" }).click();
+      await inRoom(page);
+      if (welcome) await settle(page);
+      const id = roomIdOf(page);
+      const uid = Object.values((await db.get(`rooms/${id}/desks`)) ?? {})[0];
+      return { page, context, link, id, uid, name: t.A };
+    },
+    /** Bob, on a phone, joining by the link Alice was given. */
+    async bob(alice, { init } = {}) {
+      const context = await t.context("phone", init);
+      const page = await t.page(context, "bob");
+      const hash = new URL(alice.link).hash;
+      await page.goto(`${base}?as=${t.b}${hash}`);
+      await inRoom(page);
+      await settle(page);
+      const uid = await until(async () => Object.values(await db.get(`rooms/${alice.id}/desks`)).find((u) => u !== alice.uid), "Bob has no Desk");
+      return { page, context, uid, id: alice.id, name: t.B };
+    },
+    async both(o = {}) {
+      const alice = await t.alice(o.alice);
+      return [alice, await t.bob(alice, o.bob)];
+    },
+    problems,
+    /** Console errors this check causes on purpose. */
+    expected: [],
+    async shots() {
+      mkdirSync(SHOTS, { recursive: true });
+      const taken = [];
+      for (const { page, who } of pages) {
+        if (page.isClosed()) continue;
+        const path = join(SHOTS, `${check}-${who}-${taken.length}.png`);
+        await page.screenshot({ path }).then(() => taken.push(path), () => {});
+      }
+      return taken;
+    },
+    close: () => Promise.all(contexts.map((c) => c.close().catch(() => {}))),
+  };
+  return t;
+}
+
+const timerOf = (p) => db.get(`rooms/${p.id}/timers/${p.uid}`);
+/** Moves time for these people's timers: they all started together and have `leftMs` of `lengthMin` left. */
+async function setTimers(people, lengthMin, leftMs) {
+  const endsAt = Date.now() + leftMs;
+  for (const p of people) await db.patch(`rooms/${p.id}/timers/${p.uid}`, { startedAt: endsAt - lengthMin * MIN, endsAt });
+}
+const running = (p, phase) => until(async () => (await timerOf(p))?.phase === phase, `${p.name} has no running ${phase}`);
+
+async function startFocus(p) {
+  await tab(p.page, "Timer");
+  await button(p.page, "Start Focus").click();
+  await running(p, "focus");
+}
+async function startBreak(p) {
+  await tab(p.page, "Timer");
+  await button(p.page, "Start Break").click();
+  await running(p, "break");
+}
+async function joinFocus(p, host) {
+  await tab(p.page, "Timer");
+  await button(p.page, `Focus with ${host.name}`).click();
+  await running(p, "focus");
+}
+const titleMin = async (page) => Number((await page.title()).match(/^(\d+) min · Check /)?.[1]);
+const signMin = async (page) => Number((await sign(page).innerText()).match(/(\d+) min/)?.[1]);
+
+/** On a Break: walks to the Arcade and picks `game` from its list. */
+async function arcade(p, game) {
+  await tab(p.page, "Timer");
+  await goTo(p.page, "Arcade");
+  await dialog(p.page, "Choose a minigame").getByRole("button", { name: game }).click();
+}
+const pool = (page) => dialog(page, "Pool");
+const invitations = (page) => page.getByRole("group", { name: "Game invitations" });
+const match = async (p) => db.get(`pool/${p.id}/state`);
+/** "Sit down" on a card, which ignores a tap for its first half second. */
+async function sit(page) {
+  await seen(button(invitations(page), "Sit down"), "a card", 15_000);
+  await sleep(600);
+  await button(invitations(page), "Sit down").click();
+}
+/** A running match of Pool, Bob on Red and Alice on Blue. */
+async function poolMatch(alice, bob) {
+  await startBreak(bob);
+  await arcade(bob, /^Pool/);
+  await button(pool(bob.page), "Join Red").click();
+  await sit(alice.page);
+  await seen(button(pool(alice.page), "Leave Blue"), "Alice in the Blue team");
+  await button(pool(bob.page), "Start").click();
+  await until(async () => (await match(bob))?.phase === "play", "the match didn't start");
+}
+
+const CHECKS = {
+  async "focus-sign"(t) {
+    const [alice, bob] = await t.both();
+    await startFocus(alice);
+    await joinFocus(bob, alice);
+    for (const p of [alice, bob]) {
+      await seen(sign(p.page), `the Focus sign on ${p.name}'s screen`);
+      await until(async () => (await signMin(p.page)) === 25 && (await titleMin(p.page)) === 25, `${p.name}'s sign and tab title don't say 25 min`);
+    }
+    await setTimers([alice, bob], 25, 22 * MIN - 2000);
+    for (const p of [alice, bob]) await until(async () => (await titleMin(p.page)) === 22 && (await signMin(p.page)) === 22, `${p.name}'s tab title didn't count down to 22 min`);
+  },
+
+  async "wake-lock"(t) {
+    const stub = () => {
+      const w = (window.__wake = { asked: 0, released: 0 });
+      Object.defineProperty(navigator, "wakeLock", { configurable: true, value: { request: async () => (w.asked++, { release: async () => void w.released++, addEventListener() {} }) } });
+    };
+    const [, bob] = await t.both({ bob: { init: stub } });
+    const wake = () => bob.page.evaluate(() => window.__wake);
+    assert((await wake()).asked === 0, "a wake lock was asked for before any Focus");
+    await startFocus(bob);
+    await until(async () => (await wake()).asked === 1, "no wake lock asked for during the Focus");
+    assert((await wake()).released === 0, "the wake lock was released during the Focus");
+    await setTimers([bob], 25, 1500);
+    await until(async () => (await wake()).released === 1, "the wake lock wasn't released after the Focus");
+  },
+
+  async "end-early"(t) {
+    const [alice] = await t.both();
+    await startFocus(alice);
+    const before = await timerOf(alice);
+    await button(alice.page.getByRole("tabpanel"), "End Focus early").click();
+    await seen(alice.page.getByText("End your Focus with 25 minutes left?"), "the question");
+    await button(alice.page, "Keep going").click();
+    await gone(alice.page.getByText("End your Focus with"), "the question after Keep going");
+    await sleep(1500);
+    await seen(sign(alice.page), "the Focus sign after Keep going");
+    const after = await timerOf(alice);
+    assert(after.phase === "focus" && after.endsAt === before.endsAt, "backing out changed the Focus");
+  },
+
+  async "follow-focus"(t) {
+    const [alice, bob] = await t.both();
+    // A different Length, so that taking Bob's end would show.
+    await db.patch(`rooms/${bob.id}/timers/${bob.uid}`, { phase: "none", focusMin: 50, breakMin: 5 });
+    await startFocus(alice);
+    const before = await timerOf(alice);
+    await tab(alice.page, "Send");
+    await button(alice.page.getByRole("list", { name: "Members" }), new RegExp(`^${bob.name}:`)).click();
+    await button(alice.page, `Follow ${bob.name}`).click();
+    await seen(button(alice.page, `Following ${bob.name} · Stop`), "Following Bob");
+    await startFocus(bob);
+    await tab(alice.page, "Timer");
+    // Alice has heard of Bob's Focus once his chip says so.
+    await seen(alice.page.getByRole("button", { name: new RegExp(`^${bob.name}:.*Focus 50 min`) }), "Bob's Focus on Alice's screen");
+    await sleep(1500);
+    const after = await timerOf(alice);
+    assert(after.endsAt === before.endsAt && !after.joinedFocusOf, `Alice's Focus changed: ended ${before.endsAt}, now ${after.endsAt}`);
+    assert((await signMin(alice.page)) === 25, "Alice's sign no longer says 25 min");
+    assert(!(await button(alice.page, `Focus with ${bob.name}`).isVisible()), `"Focus with ${bob.name}" is offered during Alice's Focus`);
+  },
+
+  async "follow-leave"(t) {
+    const [alice, bob] = await t.both();
+    await tab(alice.page, "Send");
+    await button(alice.page.getByRole("list", { name: "Members" }), new RegExp(`^${bob.name}:`)).click();
+    await button(alice.page, `Follow ${bob.name}`).click();
+    await startFocus(bob);
+    await seen(sign(alice.page), "Bob's Focus, which Alice follows him into");
+    await tab(alice.page, "Timer");
+    await button(alice.page.getByRole("tabpanel"), "End Focus early").click();
+    // A double tap on "End Focus early" answers nothing.
+    await sleep(700);
+    await button(alice.page, "Just stop").click();
+    await gone(sign(alice.page), "the Focus sign after Just stop");
+    await sleep(3000);
+    assert((await timerOf(alice)).phase === "none", "Alice was pulled back into Bob's Focus");
+    assert((await timerOf(bob)).phase === "focus", "Alice leaving ended Bob's Focus");
+  },
+
+  async "focus-end"(t) {
+    const [alice, bob] = await t.both();
+    await startFocus(alice);
+    await joinFocus(bob, alice);
+    await setTimers([alice, bob], 25, 2000);
+    const card = alice.page.getByRole("group", { name: "Your Focus is done" });
+    await seen(card, "the end card", 15_000);
+    await seen(card.getByText(`You and ${bob.name} focused together for 25 minutes.`), `the card's sentence; it says: ${await card.innerText()}`, 1000);
+    await sleep(600);
+    await button(card, "Close").click();
+    await gone(card, "the card after Close");
+    await alice.page.reload();
+    await seen(alice.page.getByRole("tab", { name: "Timer" }), "the Room after a reload");
+    // Longer than the card waits for the Focus logs.
+    await sleep(7000);
+    assert(!(await card.isVisible()), "the closed card came back after a reload");
+  },
+
+  async lengths(t) {
+    const [alice] = await t.both();
+    await tab(alice.page, "Timer");
+    await alice.page.getByText("Lengths", { exact: true }).click();
+    const focus = alice.page.getByRole("spinbutton", { name: "Focus minutes" });
+    await focus.fill("40");
+    // The panel redraws every second.
+    await sleep(2500);
+    assert((await focus.inputValue()) === "40", `the typed length became ${await focus.inputValue()} before Save`);
+    assert(((await timerOf(alice))?.focusMin ?? 25) === 25, "the length was stored before Save");
+    await button(alice.page, "Save").click();
+    await seen(alice.page.getByText("Saved", { exact: true }), "Saved");
+    await until(async () => (await timerOf(alice))?.focusMin === 40, "40 wasn't stored");
+    assert((await focus.inputValue()) === "40", "the field changed after Save");
+  },
+
+  async "pool-invite"(t) {
+    const [alice, bob] = await t.both();
+    await startBreak(bob);
+    await arcade(bob, /^Pool/);
+    const card = invitations(alice.page).getByText(`${bob.name} saved you a seat at the Pool table.`);
+    await seen(card, "Alice's card", 15_000);
+    await sleep(600);
+    await button(alice.page, "Not now").click();
+    await gone(card, "the card after Not now");
+    await sleep(2000);
+    assert(!(await card.isVisible()), "the card came back after Not now");
+    // A new sitting asks again.
+    await button(pool(bob.page), "◂ Back to Room").click();
+    await sleep(2500);
+    await arcade(bob, /^Pool/);
+    await seen(card, "a card for Bob's next sitting", 15_000);
+    await sit(alice.page);
+    await seen(button(pool(alice.page), /^Leave (Red|Blue)$/), "Alice seated in the lobby", 15_000);
+    await seen(pool(bob.page).getByRole("list", { name: /team$/ }).getByText(alice.name), "Alice in Bob's lobby");
+  },
+
+  async "pool-drop"(t) {
+    const [alice, bob] = await t.both();
+    await poolMatch(alice, bob);
+    await bob.page.close();
+    const left = pool(alice.page).getByText(`${bob.name} left the table. The match waits here.`);
+    // A dropped connection keeps its seat for 20 s.
+    await seen(left, "the match pausing", 30_000);
+    assert((await match(alice)).phase === "play", "closing the page ended the match");
+    const back = await t.page(bob.context, "bob");
+    await back.goto(`${base}?as=${t.b}#/r/${bob.id}`);
+    bob.page = back;
+    await tab(back, "Timer");
+    await goTo(back, "Arcade");
+    const list = dialog(back, "Choose a minigame");
+    if (!(await list.waitFor({ timeout: 5000 }).then(() => true, () => false))) {
+      // An app bug: the check fails for it, and goes round by the Couch to try the rest.
+      t.problems.push("back on the page with his Break at Pool, Go to Arcade opens nothing, so he can't get back to the match from there");
+      await goTo(back, "Couch");
+      await sleep(2000);
+      await goTo(back, "Arcade");
+    }
+    await list.getByRole("button", { name: /Back to the match/ }).click();
+    await gone(left, "the pause after Bob returned", 15_000);
+    await seen(button(pool(bob.page), "End the match"), "Bob back in the match");
+    await button(pool(alice.page), "◂ Back to Room").click();
+    await sleep(1500);
+    assert((await match(alice)).phase === "play", "leaving the table ended the match");
+    await button(pool(bob.page), "End the match").click();
+    await button(pool(bob.page), "Really end it?").click();
+    await until(async () => (await match(bob)).phase === "over", "End the match didn't end it");
+    await seen(pool(bob.page).getByText("Called off"), "the match called off");
+  },
+
+  async "pool-break-over"(t) {
+    const [alice, bob] = await t.both();
+    await poolMatch(alice, bob);
+    await setTimers([alice, bob], 5, 2000);
+    const more = button(pool(bob.page), "Add 5 minutes");
+    // The last-minute warning has the same button, so wait for the Break to be over.
+    await sleep(3500);
+    await seen(pool(bob.page), "the match after the Break");
+    await seen(button(pool(bob.page), "End the match"), "the match after the Break");
+    await seen(more, "Add 5 minutes");
+    assert((await match(bob)).phase === "play", "the Break running out ended the match");
+    const before = Date.now();
+    await more.click();
+    await until(async () => (await timerOf(bob)).endsAt > before + 4 * MIN, "Add 5 minutes didn't move Bob's Break");
+    await gone(more, "Add 5 minutes after using it");
+    await seen(button(pool(bob.page), "End the match"), "the match after adding time");
+  },
+
+  async "hop-wait"(t) {
+    const [alice, bob] = await t.both();
+    await startBreak(bob);
+    await arcade(bob, /Desk Hop/);
+    const waiting = dialog(bob.page, "Desk Hop").getByText(`Waiting for ${alice.name}.`);
+    await seen(waiting, "Bob waiting for Alice");
+    await sleep(3000);
+    assert(await waiting.isVisible(), "Desk Hop didn't keep waiting");
+    assert(!(await db.get(`hop/${bob.id}/run`)), "a run started while waiting");
+    await button(bob.page, "Start alone").click();
+    await seen(bob.page.getByRole("application", { name: /^Desk Hop/ }), "the run");
+    await until(async () => db.get(`hop/${bob.id}/run`), "no run was stored");
+  },
+
+  async "invite-page"(t) {
+    const alice = await t.alice();
+    const page = await t.page(await t.context("phone"), "guest");
+    await page.goto(alice.link);
+    await seen(page.getByRole("heading", { name: `${alice.name} saved you a Desk` }), "the inviter's name");
+    await seen(button(page, "Sign in with Google"), "the Sign in button");
+  },
+
+  async "new-room"(t) {
+    const alice = await t.alice();
+    const invite = button(alice.page.getByRole("list", { name: "Members" }), "Invite a friend");
+    await seen(invite, "Invite a friend");
+    await tab(alice.page, "Timer");
+    await goTo(alice.page, "Garden");
+    await seen(alice.page.getByRole("button", { name: /^Plot 1, sunflower/ }), "the planted sunflower", 15_000);
+    await goTo(alice.page, "Pantry");
+    const items = alice.page.getByRole("group", { name: "Pantry items" });
+    await seen(items, "the Pantry", 15_000);
+    const text = (await items.innerText()).toLowerCase();
+    assert(text.includes("carrot") && text.includes("tomato"), `the Pantry says: ${text}`);
+    // Near ripe: one watering from a friend finishes it.
+    const bob = await t.bob(alice);
+    await gone(invite, "Invite a friend after Bob joined");
+    await tab(bob.page, "Timer");
+    await goTo(bob.page, "Garden");
+    await seen(bob.page.getByRole("button", { name: /^Plot 1, sunflower/ }), "the sunflower on Bob's screen", 15_000);
+    await goTo(bob.page, /^Plot 1, sunflower/);
+    await button(bob.page, "Water").click();
+    await seen(bob.page.getByRole("button", { name: /^Plot 1, sunflower, ripe/ }), "the sunflower ripe after a friend's watering", 10_000);
+  },
+
+  async "sign-in-fail"(t) {
+    // The sign-in window needs a script from Google, which this browser can't reach: that is the failure.
+    t.expected.push("net::ERR_NAME_NOT_RESOLVED");
+    const page = await t.page(await t.context("desktop"), "guest");
+    await page.goto(base);
+    // The home page has two Sign in buttons.
+    const signIn = button(page, "Sign in with Google").first();
+    const note = page.locator(".sign-in-note").first();
+    await signIn.click();
+    await seen(note.getByText("Signing in didn't work this time. Please try again in a moment."), "the message", 20_000);
+    await until(async () => (await signIn.getAttribute("aria-disabled")) === null, "the button stayed disabled");
+    await note.evaluate((e) => (e.dataset.old = "1"));
+    await signIn.click();
+    await seen(page.locator(".sign-in-note:not([data-old])"), "a second try", 20_000);
+  },
+
+  async "in-all"(t) {
+    const [alice, bob] = await t.both();
+    // An hour together on an earlier day.
+    const [x, y] = [alice.uid, bob.uid].sort();
+    const d = Math.floor(Date.now() / 86_400_000) - 30;
+    await db.put(`rooms/${alice.id}/together/${x}/${y}/d${d}`, { d, m: 60 });
+    await tab(alice.page, "Timer");
+    await seen(alice.page.getByText("In all: 1 h 0 min", { exact: true }), "In all before the Focus");
+    await startFocus(alice);
+    await joinFocus(bob, alice);
+    await setTimers([alice, bob], 25, 2000);
+    await seen(alice.page.getByText("In all: 1 h 25 min", { exact: true }), "In all grown by the 25 minutes", 15_000);
+  },
+
+  async "join-break"(t) {
+    const [alice, bob] = await t.both();
+    const offer = button(bob.page, `Join ${alice.name}'s Break`);
+    await startBreak(alice);
+    await setTimers([alice], 10, 10 * MIN);
+    await seen(offer, "the offer with no timer");
+    await startFocus(bob);
+    await gone(offer, "the offer during Bob's Focus");
+    await db.put(`rooms/${bob.id}/timers/${bob.uid}`, { phase: "none", focusMin: 25, breakMin: 5 });
+    await seen(offer, "the offer again");
+    await startBreak(bob);
+    await seen(offer, "the offer while Bob's Break ends sooner");
+    await setTimers([alice, bob], 10, 8 * MIN);
+    await gone(offer, "the offer when both Breaks end together");
+  },
+
+  async "old-room"(t) {
+    // Sign both in first, for their uids.
+    const people = {};
+    for (const [who, size, name] of [["alice", "desktop", t.a], ["bob", "phone", t.b]]) {
+      const context = await t.context(size);
+      const page = await t.page(context, who);
+      await page.goto(`${base}?as=${name}`);
+      await seen(page.getByRole("heading", { name: "Your Rooms" }), "signed in");
+      const display = name[0].toUpperCase() + name.slice(1);
+      const uid = await until(async () => Object.entries(await db.get("profiles")).find(([, p]) => p.name === display)?.[0], "no profile");
+      people[who] = { page, uid, name: display };
+    }
+    const { alice, bob } = people;
+    const now = Date.now(), tag = t.a.slice(5), id = `old-${tag}`, joinKey = `old${tag}${now}`, pair = [alice.uid, bob.uid].sort().join("_");
+    // As v0.3.1 stored a Room: no welcome basket and no Together totals.
+    await db.put(`rooms/${id}`, {
+      meta: { name: `Check old ${tag}`, createdAt: now - 3 * 86_400_000, joinKey, theme: "office", tz: "UTC" },
+      desks: { 0: alice.uid, 1: bob.uid },
+      members: { [alice.uid]: { desk: "0", joinedAt: now - 3 * 86_400_000, joinKey }, [bob.uid]: { desk: "1", joinedAt: now - 2 * 86_400_000, joinKey } },
+      mugs: { [alice.uid]: { level: 3, refilledAt: now, drink: "tea" }, [bob.uid]: { level: 8, refilledAt: now, drink: "coffee" } },
+      bottles: { [alice.uid]: { level: 2, refilledAt: now } },
+      timers: { [alice.uid]: { phase: "none", focusMin: 50, breakMin: 10 } },
+      focusTotal: 1234,
+      pantry: { [`${id}-item`]: { kind: "carrot", by: bob.uid, at: now - 3_600_000 } },
+    });
+    await db.put(`pairChats/${id}/${pair}`, { seq: 1, messages: { 0: { from: bob.uid, text: "kept from before", at: now - 3_600_000 } } });
+    await db.put(`joinKeys/${joinKey}`, id);
+    for (const p of [alice, bob]) await db.put(`profiles/${p.uid}/rooms/${id}`, true);
+    for (const p of [alice, bob]) {
+      p.id = id;
+      await p.page.goto(`${base}?as=${p === alice ? t.a : t.b}#/r/${id}`);
+      // A week-old Member is no newcomer, so no welcome.
+      await seen(p.page.getByRole("heading", { name: `Check old ${tag}` }), "the Room's name");
+      await tab(p.page, "Timer");
+    }
+    await until(async () => (await alice.page.getByRole("spinbutton", { name: "Focus minutes", includeHidden: true }).inputValue()) === "50", "Alice's 50 minute Focus Length is gone");
+    await tab(alice.page, "Chat");
+    await seen(alice.page.getByText("kept from before"), "the old chat message");
+    await tab(alice.page, "Timer");
+    await goTo(alice.page, "Garden");
+    await goTo(alice.page, "Pantry");
+    await seen(alice.page.getByRole("group", { name: "Pantry items" }).getByText(/carrot/i), "the old carrot", 15_000);
+  },
+};
+
+async function up() {
+  const ok = (u) => fetch(u, { signal: AbortSignal.timeout(5000) }).then(() => true, () => false);
+  return (await Promise.all([ok(base), ok(`${DB}/.json?ns=${NS}&shallow=true`), ok(`http://${url.hostname}:9099/`)])).every(Boolean);
+}
+
+const unknown = wanted.filter((n) => !CHECKS[n]);
+if (unknown.length) {
+  console.error(`FAIL  no check ${unknown.join(", ")}. Checks: ${Object.keys(CHECKS).join(", ")}`);
+  process.exit(1);
+}
+if (!(await up())) {
+  console.error(`FAIL  no dev server with emulators at ${base}. Start one with: npm run dev:emu`);
+  process.exit(1);
+}
+
+const started = Date.now();
+const names = wanted.length ? wanted : Object.keys(CHECKS);
+const browser = await launch();
+let failed = 0;
+try {
+  for (const name of names) {
+    const t = stage(browser, name);
+    const from = Date.now();
+    let why;
+    try {
+      await CHECKS[name](t);
+    } catch (e) {
+      why = e.message.split("\n").slice(0, 3).join(" ").slice(0, 400);
+    }
+    if (t.problems.length) why = [why, ...new Set(t.problems)].filter(Boolean).join("; ");
+    const took = `${((Date.now() - from) / 1000).toFixed(1)}s`;
+    if (why) {
+      failed++;
+      console.log(`FAIL  ${name} (${took}): ${why}  [${(await t.shots()).join(" ")}]`);
+    } else console.log(`PASS  ${name} (${took})`);
+    await t.close();
+  }
+} finally {
+  await browser.close();
+}
+console.log(`${failed ? "FAIL" : "OK"}  ${names.length - failed} of ${names.length} checks passed, ${((Date.now() - started) / 1000).toFixed(1)}s`);
+process.exitCode = failed ? 1 : 0;
