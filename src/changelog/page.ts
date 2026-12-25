@@ -25,6 +25,7 @@ const CHAPTERS: Record<string, { title: string; story?: string; shots: [file: st
       ["v0.2.0-farm", "The Farm, while the hens were still chicks"],
     ],
   },
+  "v0.4.0": { title: "Better together", shots: [] },
   "v0.3.1": { title: "The story so far", shots: [] },
   "v0.3.0": {
     title: "Game night, and two new Rooms",

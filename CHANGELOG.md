@@ -4,6 +4,10 @@ All notable changes to Mitsein are recorded here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+## [v0.4.0] - TBD
+
+It's easier to invite a friend, stay in a game together and see a Focus through to the end.
+
 ### Added
 
 - A new Room starts with a welcome basket: carrots and tomatoes in the Pantry, and a sunflower one watering from a friend short of ripe.
