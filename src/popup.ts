@@ -84,7 +84,19 @@ export type Popups = ReturnType<typeof createPopups>;
  * scene-px targets refer to; `home` takes the focus when what opened a popup is gone. `onopen` hears whether one is up (a quiet
  * card doesn't count), before the focus goes back.
  */
-export function createPopups(root: HTMLElement, o: { scene: HTMLElement; area: HTMLElement; home(): HTMLElement | null; onopen?(open: boolean): void }) {
+export function createPopups(
+  root: HTMLElement,
+  o: {
+    scene: HTMLElement;
+    area: HTMLElement;
+    home(): HTMLElement | null;
+    onopen?(open: boolean): void;
+    /** Where a quiet card sits, if not inside `area`. */
+    quiet?: HTMLElement;
+    /** Set where popups keep off the Room: the part of the screen they open in, else null. */
+    dock?(): DOMRect | null;
+  },
+) {
   const layer = h("div", { class: "popups" });
   root.append(layer);
   type Open = { popup: Popup; box: HTMLElement; from: HTMLElement | null; dispose(restore: boolean): void; place(): void };
@@ -150,6 +162,34 @@ export function createPopups(root: HTMLElement, o: { scene: HTMLElement; area: H
       const k = r.width / o.scene.offsetWidth;
       return target && { x: r.x - base.x + target.x * k, y: r.y - base.y + target.y * k, w: target.w * k, h: target.h * k };
     };
+    /** Docked, a popup is a sheet at the top of the dock; a tour's bubble still points, but from inside it. */
+    const dock = (d: DOMRect) => {
+      const base = layer.getBoundingClientRect();
+      const area = { x: d.x - base.x, y: d.y - base.y, w: d.width, h: d.height };
+      box.style.right = "auto";
+      box.style.maxHeight = `${area.h - 2 * MARGIN}px`;
+      if (!loose) {
+        const w = Math.min(area.w - 2 * MARGIN, 520);
+        box.style.width = `${w}px`;
+        box.style.left = `${Math.round(area.x + (area.w - w) / 2)}px`;
+        box.style.top = `${Math.round(area.y + MARGIN)}px`;
+        if (wedge) wedge.style.display = "none";
+        return;
+      }
+      const at = locate();
+      if (!at || !wedge) return;
+      const size = { w: box.offsetWidth, h: box.offsetHeight };
+      point(placeBubble({ ...at, x: at.x - area.x, y: at.y - area.y }, size, area, side), size, area.x, area.y);
+    };
+    const point = (p: ReturnType<typeof placeBubble>, size: Size, dx = 0, dy = 0) => {
+      box.style.left = `${Math.round(p.x + dx)}px`;
+      box.style.top = `${Math.round(p.y + dy)}px`;
+      box.dataset.side = p.side;
+      const [cx, cy] = POINT[p.side].at(p.tip, size.w, size.h);
+      wedge!.style.left = `${Math.round(cx - 10 - box.clientLeft)}px`;
+      wedge!.style.top = `${Math.round(cy - 5 - box.clientTop)}px`;
+      wedge!.style.rotate = `${POINT[p.side].turn}deg`;
+    };
     // A modal sits in the middle of the `area` (the Room, beside the side panel), or of the whole screen where it is too wide for that.
     const centre = () => {
       box.style.left = box.style.right = "";
@@ -159,19 +199,19 @@ export function createPopups(root: HTMLElement, o: { scene: HTMLElement; area: H
       box.style.right = `${base.right - r.right}px`;
     };
     const position = () => {
-      if (kind === "modal" && !quiet) return centre();
+      if (quiet) return;
+      // Cleared for a screen that has changed shape under it.
+      box.style.width = box.style.maxHeight = box.style.top = box.style.right = "";
+      if (wedge) wedge.style.display = "";
+      const d = o.dock?.();
+      box.classList.toggle("popup-docked", !!d && !loose);
+      if (d) return dock(d);
+      if (kind === "modal") return centre();
       if (!wedge) return;
       const at = locate();
       if (!at) return;
       const size = { w: box.offsetWidth, h: box.offsetHeight };
-      const p = placeBubble(at, size, { w: layer.clientWidth, h: layer.clientHeight }, side);
-      box.style.left = `${Math.round(p.x)}px`;
-      box.style.top = `${Math.round(p.y)}px`;
-      box.dataset.side = p.side;
-      const [cx, cy] = POINT[p.side].at(p.tip, size.w, size.h);
-      wedge.style.left = `${Math.round(cx - 10 - box.clientLeft)}px`;
-      wedge.style.top = `${Math.round(cy - 5 - box.clientTop)}px`;
-      wedge.style.rotate = `${POINT[p.side].turn}deg`;
+      point(placeBubble(at, size, { w: layer.clientWidth, h: layer.clientHeight }, side), size);
     };
     const resized = quiet ? null : new ResizeObserver(position);
 
@@ -199,7 +239,7 @@ export function createPopups(root: HTMLElement, o: { scene: HTMLElement; area: H
     if (quiet) {
       card = entry;
       box.hidden = !!open;
-      o.area.append(box);
+      (o.quiet ?? o.area).append(box);
     } else {
       open = entry;
       if (card) card.box.hidden = true;

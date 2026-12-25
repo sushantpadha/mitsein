@@ -121,7 +121,6 @@ h1, h2 { font-size: var(--fs); margin: 0.6em 0; }
 .scene-box { width: var(--scene-w); height: var(--scene-h); margin: auto; }
 .panel { order: 3; max-height: 42dvh; overflow-y: auto; margin: 0 8px 6px; }
 .folded .panel { display: none; }
-@media (max-width: 599.98px) { .folded.steady .scene-box { margin-top: 0; } }
 .tabs { flex: 1; display: flex; }
 .tab.fold { flex: none; min-width: 44px; display: grid; place-items: center; }
 /* A pixel chevron: down to fold, up to open. */
@@ -138,7 +137,8 @@ h1, h2 { font-size: var(--fs); margin: 0.6em 0; }
   cursor: pointer;
 }
 .tab[aria-selected="true"] { color: var(--ink); background: var(--paper); box-shadow: inset 0 calc(-1 * var(--px)) var(--accent); }
-@media (min-width: 600px) {
+/* Wide: screen-shape.ts has the other two shapes. */
+@media (orientation: landscape) and (min-width: 600px) and (min-height: 500.02px), (orientation: landscape) and (min-width: 1000px) {
   .room-screen {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(min(50vw, calc(20.5 * var(--fs))), min(50vw, calc(24.75 * var(--fs))));
@@ -717,6 +717,72 @@ html.page-hidden .wx-cloud { animation: none; }
 .arcade-icon { line-height: 0; }
 .arcade-icon svg { width: 14px; height: 14px; image-rendering: pixelated; }
 
+/* The Room stays put (#132): as wide as a tall screen, as tall as a phone on its side. Under or beside it, a drawer
+   with the Member boxes, the cards, the panel and the popups. `arrange` in room-screen.ts moves the parts. */
+.cards { display: contents; }
+.drawer { display: contents; }
+.band, .end-early { display: none; }
+.docked .stage { flex: 0 1 var(--room-h); min-height: 0; }
+.docked .side { order: 4; flex: 1 0 44px; min-height: 0; display: flex; flex-direction: column; gap: 6px; }
+.docked .side > * { order: 0; flex: none; }
+.docked .strip { padding-top: 6px; }
+/* Two equal boxes on a phone; three or more scroll, each wide enough for "You" beside Away. */
+.docked .chip { flex-basis: 164px; }
+.docked .drawer { display: flex; flex-direction: column; gap: 6px; flex: 1 1 0; min-height: 0; overflow-y: auto; }
+.docked .drawer > * { flex: none; }
+.docked .drawer .cards { display: flex; flex-direction: column; gap: 6px; padding: 0 8px; }
+.docked .drawer .cards:not(:has(> :not([hidden]))) { display: none; }
+.docked .drawer :is(.seat-cards, .break-banner) { position: static; }
+.docked .drawer .seat-card { width: 100%; }
+.docked .drawer .popup-quiet.popup-modal { position: static; width: auto; min-width: 0; max-width: none; max-height: none; height: auto; margin: 0; }
+.room-screen:has(.reeling) .popup-quiet { visibility: hidden; }
+.docked .panel { max-height: none; overflow: visible; }
+.docked .chat-panel { height: auto; }
+.docked .chat-list { max-height: 22dvh; }
+.docked.folded:not(.steady) .end-early:not([hidden]) { display: block; margin: 0 8px; min-height: 44px; }
+.docked .away-toggle { align-self: center; box-sizing: border-box; width: 44px; height: 44px; }
+.docked :is(.band, .tabbar) :is(.play-sound, .play-music) { position: static; flex: none; width: 44px; height: 44px; }
+.docked .tabbar :is(.play-sound, .play-music) { align-self: center; margin: 0 2px; }
+.docked:not(.short) .band { order: 1; display: flex; align-items: center; gap: 6px; padding: 4px 6px; min-height: 52px; }
+.travel { display: flex; flex: 1; min-width: 0; gap: 4px; }
+.travel .btn { flex: 1 1 0; min-width: 0; min-height: 44px; padding-inline: 2px; }
+.side > .travel { padding: 4px 8px 0; }
+.docked.short .side > .travel + .strip { padding-top: 0; }
+.docked .focus-sign { display: grid; grid-template-columns: auto minmax(0, 1fr); align-content: center; column-gap: 10px; text-align: left; }
+.docked .focus-sign-time { grid-area: 1 / 1 / span 2; }
+.docked .focus-sign-bar { grid-area: 1 / 2; }
+.docked .focus-sign-other { grid-area: 2 / 2; }
+.docked .focus-sign .focus-sign-other { max-width: none; }
+.docked .focus-sign:has(.focus-sign-other[hidden]) .focus-sign-bar { grid-row: 1 / span 2; }
+.docked .focus-sign.counting { display: flex; justify-content: center; }
+.docked .band .focus-sign { position: static; translate: none; flex: 1; width: auto; min-width: 0; max-width: none; min-height: 44px; }
+/* Short: the sign lies on the top of the wall. */
+.docked.short .stage .focus-sign { top: 0; width: calc(100% - 12px); max-width: none; }
+/* While typing: the Room keeps its size and gives up its foot to Chat. */
+.docked.typing :is(.band, .strip, .invite-plus, .travel, .cards) { display: none !important; }
+.docked.typing:not(.sideways) .side { flex-basis: min(190px, 50%); }
+/* Popups open in the drawer, never on the Room. */
+.popup.popup-docked { inset: auto; margin: 0; min-width: 0; max-width: none; height: fit-content; }
+.popup-docked .popup-scroll { padding: 4px 12px; }
+.popup-docked .popup-scroll > * { width: 100%; }
+.popup-docked :is(.popup-title, h3) { text-decoration: underline; text-underline-offset: 3px; }
+.docked .popup-backdrop.dim { background: transparent; }
+.room-screen.sideways { display: grid; grid-template-columns: var(--room-w) minmax(0, 1fr); grid-template-rows: auto auto auto minmax(0, 1fr); grid-template-areas: "stage header" "stage band" "stage fish" "stage side"; }
+.sideways .room-header { grid-area: header; }
+.sideways .band { grid-area: band; }
+.sideways .stage { grid-area: stage; }
+.sideways > .fishing-panel { grid-area: fish; }
+.sideways .side { grid-area: side; border-left: var(--px) solid var(--frame); }
+/* The column is narrow: small portraits, no device marks. */
+.sideways .strip { gap: 4px; padding-inline: 4px; }
+.sideways .chip { flex-basis: 140px; gap: 4px; }
+.sideways .chip-select { gap: 4px; }
+.sideways .portrait { width: 16px; height: 16px; }
+.sideways .portrait .character { transform: none; }
+.sideways :is(.chip-device, .invite-plus) { display: none; }
+.sideways .focus-sign-time { font-size: calc(1.4 * var(--fs)); }
+.sideways .focus-sign .focus-sign-other { white-space: normal; line-height: 1.1; }
+
 .divider { border: 0; border-top: var(--px) solid var(--paper-lo); margin: 10px 0; }
 .advanced > summary { cursor: pointer; color: var(--ink-soft); margin: 4px 0 8px; }
 .timer-row { flex-wrap: wrap; }
@@ -747,18 +813,8 @@ html.page-hidden .wx-cloud { animation: none; }
 .end-card-items svg { height: 32px; width: auto; image-rendering: pixelated; }
 .end-card .seat-card-row { justify-content: center; }
 .end-card .seat-card-row .btn { flex: 0 1 auto; min-width: 96px; }
-/* A short stage: the icons sit beside Close, so the card stays off the Couch. */
-.stage.short .end-card { grid-template-columns: auto auto; justify-content: center; align-items: center; gap: 2px 8px; padding-block: 0; line-height: 1.15; }
-.stage.short .end-card > * { grid-column: 1 / -1; }
-.stage.short .end-card > .end-card-items { grid-area: 3 / 1; }
-.stage.short .end-card > .seat-card-row { grid-area: 3 / 2; }
-.stage.short .end-card-items svg { height: 24px; }
-/* With a longer Break to offer, its line comes before the button. */
-.stage.short .end-card.longer > .end-card-items { grid-area: auto; }
-.stage.short .end-card.longer > .seat-card-row { grid-area: auto / 1 / auto / -1; }
-.stage.short .end-card.longer > .end-card-items { grid-column: 1 / -1; }
-/* The sign over the Room during my Focus. Its place is set here and nowhere else: at the top of the stage, between the
-   Door and the tome. Taps go through it, all but to its button. */
+/* The sign over the Room during my Focus: at the top of the stage, between the Door and the tome, unless the Room stays
+   put (`.docked`, below). Taps go through it. */
 .focus-sign { position: absolute; top: 2px; left: 50%; translate: -50% 0; z-index: 4; box-sizing: border-box; width: max-content; min-width: 140px; max-width: min(260px, 100% - 16px); display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 3px 10px; padding: 2px 6px; text-align: center; color: var(--on-dark); border: calc(3 * var(--px)) solid transparent; border-image: var(--pf-wood) 3 fill / calc(3 * var(--px)) stretch; pointer-events: none; }
 .focus-sign.counting .focus-sign-bar { display: none; }
 .focus-sign.counting .focus-sign-time { font-size: var(--fs); }
@@ -771,22 +827,6 @@ html.page-hidden .wx-cloud { animation: none; }
 .focus-sign-time { font-size: calc(2 * var(--fs)); line-height: 1; white-space: nowrap; }
 .focus-sign-bar { flex: none; order: 1; width: 100%; height: 6px; background: var(--frame); }
 .focus-sign-bar i { display: block; height: 100%; background: var(--focus); }
-.focus-sign .btn { display: none; min-height: 44px; width: 100%; color: var(--ink); pointer-events: auto; }
-/* Folded by me, not for a moment by a popup: the panel is out of reach, and the scene is clear of the button. */
-@media (max-width: 599.98px) {
-  .folded:not(.steady) .focus-sign:not([hidden]) { display: grid; width: min(230px, 100% - 16px); grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 8px; }
-  .folded:not(.steady) .focus-sign-time { font-size: calc(1.4 * var(--fs)); }
-  .folded:not(.steady) .focus-sign-other { grid-area: 2 / 1; font-size: calc(0.75 * var(--fs)); line-height: 1.1; }
-  .folded:not(.steady) .focus-sign .btn { display: block; grid-area: 1 / 2 / span 2; width: auto; }
-  .folded:not(.steady) .focus-sign-bar { grid-area: 3 / 1 / auto / -1; }
-}
-/* A short stage (the panel open on a phone): small enough to stay above the Characters. */
-.stage.short .focus-sign { width: min(132px, 100% - 16px); min-width: 0; gap: 1px; padding: 0 4px; }
-.stage.short .focus-sign-time { font-size: calc(1.4 * var(--fs)); }
-.stage.short .focus-sign.counting { width: max-content; }
-.stage.short .focus-sign.counting .focus-sign-time { font-size: calc(0.75 * var(--fs)); line-height: 1.4; }
-.stage.short .focus-sign-bar { height: 4px; }
-.stage.short .focus-sign-other { flex: none; order: 2; width: 100%; font-size: calc(0.75 * var(--fs)); line-height: 1.1; }
 .seat-card { width: min(100%, 360px); display: grid; gap: 6px; color: var(--ink); pointer-events: auto; }
 .seat-card p { margin: 0; }
 .seat-card-row { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -1159,8 +1199,8 @@ html.page-hidden .wx-cloud { animation: none; }
 /* The line's panel: on a phone a strip of its own under the scene, at one height so nothing jumps under a thumb; on a
    wide screen it is in the scene, beside the angler. */
 .fishing-panel { display: flex; flex-direction: column; justify-content: flex-end; gap: 6px; padding: 4px 6px; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
-@media (max-width: 599.98px) { .fishing-panel { order: 3; flex: none; height: max(196px, calc(5 * var(--fs) + 136px)); margin: 0 8px 4px; overflow: hidden; } }
-@media (min-width: 600px) { .fishing-panel { position: absolute; z-index: 5; top: 4px; left: 4px; width: min(max(30ch, 340px), calc(100% - 8px)); } }
+.room-screen > .fishing-panel { order: 3; flex: none; height: max(196px, calc(5 * var(--fs) + 136px)); margin: 0 8px 4px; overflow: hidden; }
+.stage > .fishing-panel { position: absolute; z-index: 5; top: 4px; left: 4px; width: min(max(30ch, 340px), calc(100% - 8px)); }
 .fish-side { min-width: 0; min-height: 0; display: flex; flex-direction: column; justify-content: flex-end; gap: 6px; }
 .fish-status { margin: 0; }
 /* The card says the same and more; the status line is still read out. */

@@ -44,13 +44,14 @@ import { atArcade } from "./timers";
 import { createStrip } from "./status-strip";
 import { createHopLauncher } from "./hop/launcher";
 import { createFlickLauncher } from "./flick/launcher";
+import { SHORT, shapeOf, type Shape } from "./screen-shape";
 import { createPoolLauncher } from "./pool/launcher";
 import { roomView, type Bundle, type RoomView } from "./view-model";
 import { follower } from "./follow";
 import { floorTaps } from "./floor-tap";
 import { thingUser } from "./use-things";
 import { allThings, type GoId, type Thing, type ThingId } from "./things";
-import { wayOut } from "./ways";
+import { sceneNames, wayOut } from "./ways";
 import { onWalkEnd } from "./walk-end";
 import { createTour, pointAt } from "./tour";
 import { noFestival } from "./content/tour";
@@ -495,6 +496,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     // A bubble points at something in the scene just left. A tap not yet sent was meant for it too.
     // The "Go to" list names the Door on screen; the view can change between the Room's updates.
     onView: (s) => {
+      queueMicrotask(() => view && drawDrawer(view));
       if (!closed) sounds.ambience(s === "room" ? view?.theme : undefined);
       (s === "farm" && !closed ? calls.start : calls.stop)();
       popups.close();
@@ -1026,7 +1028,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
       seatSays.replaceChildren(h("p", {}, card!.text));
       if (!card!.host) notifier.system(card!.text);
     }
-    if (rounds.el.parentElement !== home) home.insertBefore(rounds.el, home.querySelector(":scope > .game-body"));
+    if (rounds.el.parentElement !== home) home.insertBefore(rounds.el, home === cards ? banner : home.querySelector(":scope > .game-body"));
   }
   /** My Character is on its way somewhere I can see. */
   const walkingHome = () => (!document.hidden || !!pip) && scene.walking(me.uid);
@@ -1051,8 +1053,8 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     seatView.update(cardFirst() ? [] : seats.cards);
     // Over the scene, or under a game screen's header, where it covers nothing.
     const game = stage.querySelector(".game-frame");
-    const home = game ?? stage;
-    if (seatEl.parentElement !== home) home.insertBefore(seatEl, game?.querySelector(".game-body") ?? null);
+    const home = game ?? cards;
+    if (seatEl.parentElement !== home) home.insertBefore(seatEl, game ? game.querySelector(".game-body") : rounds.el.parentElement === cards ? rounds.el : banner);
     drawRound(v, home, cardFirst() || seats.cards.length > 0);
     const offers = seats.cards.length ? [] : v.invitations.filter((i) => !seats.held.has(i.host));
     const inv = JSON.stringify(offers.map((i) => i.host));
@@ -1063,13 +1065,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     banner.hidden = !offers.length || cardFirst();
   }
   // My Focus: the sign over the Room while it runs, and the card at its end, ahead of everything else in that place.
-  const sign = focusSignView({
-    end: () => {
-      setFold(false);
-      selectTab("timer");
-      timer.ask();
-    },
-  });
+  const sign = focusSignView();
   const endings = focusEnd(me.uid, store, `mitsein:focus:${me.uid}:${roomId}`);
   let ending: EndState = { pending: false };
   /** The card holds its place unless a game screen is over the Room, where it can't be seen. */
@@ -1101,7 +1097,18 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     });
   }
   const music = playButton(), sound = soundButton();
-  stage.append(h("div", { class: "scene-scroll" }, sceneBox), sign.el, endCard.el, seatEl, rounds.el, banner, sound, music);
+  stage.append(h("div", { class: "scene-scroll" }, sceneBox));
+  /** Everything that asks for an answer: over the Room on a wide screen, else in the drawer under it. */
+  const cards = h("div", { class: "cards" }, endCard.el, seatEl, rounds.el, banner);
+  // Where the Room stays put (#132): a band above it for the sound buttons and Room · Garden · Farm, or my Focus sign.
+  const band = h("div", { class: "band" });
+  const travelButtons = (["room", "garden", "farm"] as const).map((s) =>
+    h("button", { type: "button", class: "btn small", "data-scene-to": s, "aria-label": `Go to the ${sceneNames[s]}`, onclick: () => things.toScene(s) }, sceneNames[s]),
+  );
+  const travel = h("div", { class: "travel", role: "group", "aria-label": "Scenes" }, ...travelButtons);
+  const endEarly = h("button", { type: "button", class: "btn end-early", hidden: true, onclick: () => (setFold(false), selectTab("timer"), timer.ask(), panel.scrollIntoView({ block: "nearest" })) }, "End Focus early");
+  const drawer = h("div", { class: "drawer" }, endEarly, panel);
+  const side = h("aside", { class: "side" }, stripEl, plus, drawer, tabbar);
   const screen = h(
     "div",
     { class: "room-screen" },
@@ -1109,11 +1116,60 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     sentSays,
     seatSays,
     endSays,
+    band,
     stage,
-    h("aside", { class: "side" }, stripEl, plus, panel, tabbar),
+    side,
     sheet,
   );
   root.append(screen);
+  let shape: Shape = "wide";
+  let arranged = "";
+  /** Puts the sign, the sound buttons, the scenes row and the cards where this shape of screen has them. */
+  function arrange(short: boolean) {
+    const key = `${shape} ${short}`;
+    if (key === arranged) return;
+    arranged = key;
+    const docked = shape !== "wide";
+    screen.classList.toggle("docked", docked);
+    screen.classList.toggle("sideways", shape === "side");
+    screen.classList.toggle("short", short);
+    if (!docked) {
+      travel.remove();
+      stage.append(sign.el, cards, sound, music);
+      return;
+    }
+    drawer.prepend(cards);
+    if (!short) return void band.append(sound, travel, sign.el, music);
+    stage.append(sign.el);
+    side.prepend(travel);
+    tabbar.insertBefore(sound, foldButton);
+    tabbar.insertBefore(music, foldButton);
+  }
+  /** The scenes row, and "End Focus early" for a closed panel. */
+  function drawDrawer(v: RoomView) {
+    const focus = v.members.find((m) => m.isMe)?.timer.phase === "focus";
+    travel.hidden = focus;
+    endEarly.hidden = !focus;
+    for (const b of travelButtons) b.setAttribute("aria-pressed", String(b.dataset.sceneTo === scene.shown()));
+  }
+  // While typing, the band, the boxes and the cards make way for Chat.
+  const typingIn = 'textarea, input:not([type="checkbox"], [type="radio"], [type="range"], [type="button"], [type="color"])';
+  function checkTyping() {
+    const on = shape !== "wide" && matchMedia("(pointer: coarse)").matches && !!screen.ownerDocument.activeElement?.matches(typingIn) && screen.contains(screen.ownerDocument.activeElement);
+    screen.classList.toggle("typing", on);
+    onViewport();
+  }
+  // iPhone leaves the page its full height under the keyboard, so the screen is shortened by hand.
+  const viewport = window.visualViewport;
+  function onViewport() {
+    const up = screen.classList.contains("typing") && screen.ownerDocument === document && viewport;
+    screen.style.height = up ? `${viewport.height}px` : "";
+    if (up) window.scrollTo(0, 0);
+  }
+  viewport?.addEventListener("resize", onViewport);
+  screen.addEventListener("focusin", checkTyping);
+  // A moment later, so a tap on Send lands before anything moves.
+  screen.addEventListener("focusout", () => setTimeout(() => !closed && checkTyping(), 150));
   // The panel folds away: when I say so (kept on this device), and by itself while the send menu on a Character is up, or on
   // a phone any popup or the fishing line. Then it comes back, unless I opened it meanwhile.
   const FOLD_KEY = "mitsein:panel-folded";
@@ -1138,18 +1194,24 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
   const toggleFold = () => setFold(!isFolded());
   /** Something on the Room wants the space: a popup, or the line at the Pond. */
   function crowd() {
-    const next = !!sendPop || (phone() && (popped || !!screen.querySelector(":scope > .fishing-panel")));
+    const next = shape === "wide" ? !!sendPop : !!screen.querySelector(":scope > .fishing-panel");
     if (next !== crowded) (crowded = next), (overruled = false);
     drawFold();
   }
   /** A tab opens its panel; on a phone, the open one's tab closes it. */
   function pressTab(t: Tab) {
     if (isFolded()) setFold(false);
-    else if (t === tab && phone()) return setFold(true);
+    else if (t === tab && shape !== "wide") return setFold(true);
     selectTab(t);
   }
   drawFold();
-  const popups = createPopups(screen, { scene: scene.el, area: stage, onopen: (open) => ((popped = open), crowd()), home: () => tabButtons.find((b) => b.dataset.tab === tab) ?? gear });
+  /** Where popups open when the Room stays put: under it, or in the column beside it. */
+  function dock() {
+    if (shape === "wide") return null;
+    const s = screen.getBoundingClientRect(), r = stage.getBoundingClientRect();
+    return shape === "side" ? new DOMRect(r.right, s.top, s.right - r.right, s.height) : new DOMRect(s.left, r.bottom, s.width, s.bottom - r.bottom);
+  }
+  const popups = createPopups(screen, { scene: scene.el, area: stage, quiet: cards, dock, onopen: (open) => ((popped = open), crowd()), home: () => tabButtons.find((b) => b.dataset.tab === tab) ?? gear });
 
   // The first-time welcome and the walkthroughs: only they know when one is due (src/tour.ts).
   const tour = createTour({
@@ -1215,10 +1277,26 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
   );
   stage.addEventListener("touchend", () => (pinch = 0), { passive: true });
 
+  /** The Room's scale where it stays put: from the screen's width, or its height on a phone on its side. */
+  let roomK = 1;
+  function shapeScreen() {
+    const win = screen.ownerDocument.defaultView ?? window;
+    const next = shapeOf(win), changed = next !== shape;
+    shape = next;
+    // The keyboard shortens the screen; the Room and the layout stay as they were.
+    if (screen.classList.contains("typing") && !changed) return;
+    const w = screen.clientWidth, height = screen.clientHeight;
+    arrange(shape === "tall" && height < SHORT);
+    // On an unusually square screen the drawer keeps 200px.
+    roomK = shape === "side" ? Math.min(height / ROOM_H, (w - 260) / ROOM_W) : fitScale(w, height - 200);
+    screen.style.setProperty("--room-w", `${ROOM_W * roomK}px`);
+    screen.style.setProperty("--room-h", `${ROOM_H * roomK}px`);
+    if (changed) crowd();
+  }
   const fit = () => {
-    const base = fitScale(stage.clientWidth, stage.clientHeight);
-    // Too short for the big sign to stay clear of the Characters.
-    stage.classList.toggle("short", stage.clientHeight < 360);
+    shapeScreen();
+    // Put, the Room keeps its scale however little of it shows.
+    const base = shape === "wide" ? fitScale(stage.clientWidth, stage.clientHeight) : roomK;
     // Never below 1x, even when a saved zoom out came from a bigger screen.
     const k = Math.max(1, base + zoom);
     zoomReset.hidden = zoom === 0;
@@ -1228,7 +1306,9 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     popups.place();
   };
   const ro = new ResizeObserver(fit);
+  ro.observe(screen);
   ro.observe(stage);
+  fit();
 
   /** The view the opt-in Room alerts last compared against. */
   let alertView: RoomView | null = null;
@@ -1282,6 +1362,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     pool.update(view);
     if (following) followUp(view);
     for (const p of [...Object.values(panels), settings]) p.update(view);
+    drawDrawer(view);
     if (sendPop) (sendPop.panel.update(view), popups.place());
     drawBell();
     garden?.update();
@@ -1484,6 +1565,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     wake.want(false);
     sound.dispose(), music.dispose();
     ro.disconnect();
+    viewport?.removeEventListener("resize", onViewport);
     taps.dispose();
     for (const e of activity) removeEventListener(e, active);
     document.removeEventListener("visibilitychange", onVisible);
