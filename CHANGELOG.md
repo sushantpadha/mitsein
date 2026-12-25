@@ -6,6 +6,7 @@ All notable changes to Mitsein are recorded here. The format follows [Keep a Cha
 
 ### Added
 
+- **More ways to be close.** Two on the Couch can hold hands, lean in or share a blanket, and petting an animal at the same time is shared. Name the Farm's animals, and one you've petted or played with on five days follows you
 - The Collection's tome now holds a **Scrapbook** of your Room: hours together, your longest day, first and biggest catch, first finds, and when the Room opened and each friend joined.
 - **Season goals** in the same tome: grow, cook, fish and focus together during the week's Season. Each goal reached leaves a mark in the scrapbook.
 - **A new Room, the Eclipse Observatory.** A domed window on a black sun, a star chart on the floor, and an orrery and telescope in the corners. Pick it in Room settings.

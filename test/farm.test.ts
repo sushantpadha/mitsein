@@ -199,8 +199,10 @@ describe("The animals", () => {
       await alice.client.playWith(roomId, "sheep-1", kind);
       expect((await look(bob, roomId)).farmPlay[alice.uid]).toEqual({ animal: "sheep-1", kind, at: expect.closeTo(now(), -2) });
     }
-    const { farmPlay, ...after } = (await alice.store.get(`rooms/${roomId}`)) as RawRoom;
+    // Only the day counts, toward that sheep remembering me.
+    const { farmPlay, bonds, ...after } = (await alice.store.get(`rooms/${roomId}`)) as RawRoom;
     expect(after).toEqual(before);
+    expect(bonds![alice.uid]["sheep-1"]!.days).toBe(1);
     // It goes when I leave.
     await alice.client.leaveRoom(roomId);
     expect((await look(bob, roomId)).farmPlay).toEqual({});
@@ -311,7 +313,7 @@ describe("Throwing a ball for an animal to fetch", () => {
     await alice.client.playWith(roomId, "cow-2", "play");
     advance(7000);
     await alice.client.playWith(roomId, "cow-2", "pet");
-    const { farmPlay: _, ...after } = (await alice.store.get(`rooms/${roomId}`)) as RawRoom;
+    const { farmPlay: _, bonds: _b, ...after } = (await alice.store.get(`rooms/${roomId}`)) as RawRoom;
     const { farmPlay: __, ...was } = before;
     expect(after).toEqual(was);
   });

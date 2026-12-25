@@ -79,6 +79,10 @@ export const walkthroughs: Record<string, Step[]> = {
     { target: `animal-${hen}`, text: "Walk close and the animals will come over to see you. Tap one to Pet it, or throw it a ball." },
     { target: "garden-gate", text: "The animals grow up as your Room focuses, and then they give you eggs, milk and wool. When you're done visiting, this Gate takes you back to the Garden." },
   ],
+  "Getting close": [
+    { target: "couch", text: "When a friend is sitting here with you, tap the Couch again to hold hands, lean in or share a blanket." },
+    { target: `animal-${hen}`, text: "Pet an animal along with a friend, or give it a name with Rename. After five days of your company, it will follow you around." },
+  ],
   Fishing: [{ target: "pond", text: "Press Cast and wait for a bite. Then tap whenever the fish swims over the light patch to pull it in. If it gets away, you can always cast again." }],
   Cooking: [
     { target: "campfire", text: "Put two or three things from the Pantry into the pot and see what you get. Try different mixes to discover new recipes." },

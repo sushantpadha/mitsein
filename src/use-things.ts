@@ -24,6 +24,8 @@ export function thingUser(o: {
   radio(): void;
   arcade(): void;
   kick(): void;
+  /** Already on the Couch: what those sitting there can do together. */
+  couch?(): void;
   /** An animal, a Plot, the Pantry, the Mailbox, the Merchant or the festival: walk there and open it. The Pond's sign: read it. */
   garden?(thing: Thing): void;
   /** The Collection's book: walk there and open it. */
@@ -76,6 +78,7 @@ export function thingUser(o: {
     }
     if (row.activity !== me.activity) void client.setBreakActivity(o.roomId, row.activity!).catch(warn);
     else if (row.activity === "football") o.kick();
+    else if (row.id === "couch") o.couch?.();
     else if (row.activity === "fish") o.fish?.();
   }
 

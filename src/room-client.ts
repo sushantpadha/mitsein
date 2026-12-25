@@ -19,6 +19,8 @@ import type { Envelope } from "./letters";
 import { lettersClient, watchLetters } from "./letters-client";
 import { fishingClient, type Found, type RawFishing } from "./garden/fishing-client";
 import { farmClient, type FarmPlay } from "./farm/client";
+import type { Bonds } from "./farm/bond";
+import type { CuddleKind, RawCuddle } from "./couch";
 import { remember, type Throw } from "./farm/fetch";
 import type { RawAnimal } from "./farm/growth";
 import { cookingClient, type RawCooking } from "./garden/cooking-client";
@@ -128,6 +130,11 @@ export interface RawRoom {
   farm?: Record<string, RawAnimal>;
   /** The animal each Member last petted or played with. */
   farmPlay?: Record<string, FarmPlay>;
+  /** What those on the Couch are doing together (couch.ts). */
+  cuddle?: RawCuddle;
+  /** The animals' names where the Room has given one, and who each animal remembers (farm/bond.ts). */
+  petNames?: Partial<Record<string, string>>;
+  bonds?: Bonds;
   /** The Dish on each Member's Desk. */
   dishes?: Record<string, RawDish>;
   /** Everything ever found in the Room, by kind. */
@@ -351,6 +358,10 @@ export function roomClient(auth: SignedIn, raw: Store, zone: () => string | unde
     now,
     ...gardenClient(store, uid),
     ...farm,
+    /** Picks what those on the Couch do together, for all of them; null is just sitting. */
+    setCuddle(roomId: string, kind: CuddleKind | null) {
+      return store.set(`rooms/${roomId}/cuddle`, kind && { kind, by: uid(), at: serverTimestamp() });
+    },
     ...goalsClient(store),
     ...servingClient(store, uid),
     ...merchantClient(store, uid),

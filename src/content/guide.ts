@@ -101,6 +101,15 @@ export const quests: Topic[] = [
     ],
   },
   {
+    title: "Getting close",
+    about: "Some things are nicer side by side, on the Couch or out with the animals.",
+    points: [
+      "When you and a friend are both sitting on the Couch, tap the Couch again to Hold hands, Lean in or Share a blanket.",
+      "Press Pet on the same animal at about the same time, and you'll pet it together.",
+      "Give an animal a name of your own with Rename. Pet or play with it on five different days, and it will start following you around the Farm.",
+    ],
+  },
+  {
     title: "Fishing",
     about: "Spend a quiet Break at the Pond in the Garden and see what's swimming around today.",
     points: [
