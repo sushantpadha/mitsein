@@ -7,6 +7,7 @@ All notable changes to Mitsein are recorded here. The format follows [Keep a Cha
 ### Fixed
 
 - A new Focus or Break length now stays as you typed it until you press **Save**, which tells you when it's saved.
+- **Join Alice's Break** no longer shows when your Break already ends at the same time as theirs.
 
 ## [v0.3.1] - 2026-12-25
 

@@ -62,6 +62,21 @@ describe("Breaks together", () => {
     await bob.see(roomId, (v) => v.invitations.some((i) => i.host === alice.uid), () => end + 1000);
   });
 
+  it("a Break that ends when mine does isn't offered to me, but a longer or shorter one is", async () => {
+    const { roomId, people } = await roomWith("alice", "bob", "carol");
+    const [alice, bob, carol] = people;
+    await carol.client.setTimerLengths(roomId, 25, 10);
+    await alice.client.startFocus(roomId);
+    await bob.client.joinFocus(roomId, alice.uid);
+    await carol.client.joinFocus(roomId, alice.uid);
+    const v = await alice.see(roomId, (v) => [bob, carol].every((p) => timerOf(v, p.uid).phase === "focus"));
+    const later = () => timerOf(v, alice.uid).endsAt! + 1000;
+    const hosts = async (p: typeof alice) => (await p.see(roomId, (v) => timerOf(v, p.uid).phase === "break", later)).invitations.map((i) => i.host).sort();
+    expect(await hosts(alice)).toEqual([carol.uid]);
+    expect(await hosts(bob)).toEqual([carol.uid]);
+    expect(await hosts(carol)).toEqual([alice.uid, bob.uid].sort());
+  });
+
   it("an Invitation closes when the host's Break stops or ends", async () => {
     const { roomId, people } = await roomWith("alice", "bob");
     const [alice, bob] = people;
