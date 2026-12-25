@@ -1,0 +1,61 @@
+// What a running Focus says: whole minutes, rounded up, on the sign, the cards, the panel and the tab title, and the
+// question before ending one early. Pure.
+import type { Timer } from "./timers";
+
+const MIN = 60_000;
+
+/** The minutes a Focus has left, as everything says them: never 0 while it runs. */
+export const wholeMin = (ms: number) => Math.max(1, Math.ceil(ms / MIN));
+
+const clock = (ms: number) => {
+  const s = Math.max(0, Math.ceil(ms / 1000));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+};
+/** "Focus 21 min", or a Break's "Break 4:59". */
+export const timerText = (t: { phase: string; leftMs: number }) =>
+  t.phase === "focus" ? `Focus ${wholeMin(t.leftMs)} min` : t.phase === "break" ? `Break ${clock(t.leftMs)}` : "";
+
+/** As much of a Member as these need. */
+interface Timed {
+  name: string;
+  isMe: boolean;
+  /** When their running Focus began. */
+  focusSince?: number;
+  timer: Pick<Timer, "phase" | "leftMs" | "endsAt">;
+}
+
+export interface Sign {
+  min: number;
+  /** How much of my Focus is left, 0..1. */
+  left: number;
+  /** "Bob has 13 min": with two in the Room, while their time differs from mine. */
+  other?: string;
+}
+
+/** The sign over the Room, or null outside a Focus of mine. */
+export function signOf(members: Timed[]): Sign | null {
+  const me = members.find((m) => m.isMe);
+  if (me?.timer.phase !== "focus") return null;
+  const { leftMs, endsAt = 0 } = me.timer;
+  const length = endsAt - (me.focusSince ?? endsAt - leftMs);
+  const them = members.length === 2 ? members.find((m) => !m.isMe) : undefined;
+  // Ends within a minute of each other are the same time: a few seconds apart would show and hide the line each minute.
+  const differs = them?.timer.phase === "focus" && Math.abs(them.timer.endsAt! - endsAt) >= MIN;
+  return { min: wholeMin(leftMs), left: Math.min(1, leftMs / length), other: differs ? `${them.name} has ${wholeMin(them.timer.leftMs)} min` : undefined };
+}
+
+/** The tab's title; `done` while the card for a Focus of mine is waiting. The unread count goes in front (notifier.ts). */
+export const tabTitle = (room: string, mine: Pick<Timer, "phase" | "leftMs"> | undefined, done: boolean) =>
+  mine?.phase === "focus" ? `${wholeMin(mine.leftMs)} min · ${room}` : done ? `Focus done · ${room}` : `${room} · Mitsein`;
+
+/** The question before ending my Focus early, and who carries on. Null with under a minute left: then it isn't asked. */
+export function askWords(members: Timed[]) {
+  const me = members.find((m) => m.isMe);
+  if (me?.timer.phase !== "focus" || me.timer.leftMs < MIN) return null;
+  const min = wholeMin(me.timer.leftMs);
+  const names = members.filter((m) => !m.isMe && m.timer.phase === "focus").map((m) => m.name);
+  return {
+    ask: `End your Focus with ${min} minute${min === 1 ? "" : "s"} left?`,
+    others: names.length ? `${new Intl.ListFormat("en-GB").format(names)} ${names.length > 1 ? "carry" : "carries"} on with their Focus either way.` : "",
+  };
+}

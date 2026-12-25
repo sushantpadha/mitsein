@@ -732,6 +732,12 @@ html.page-hidden .wx-cloud { animation: none; }
 /* Sized while empty, so "Saved" and "Not saved" move nothing. */
 .len-said { width: 9ch; min-height: 1lh; white-space: nowrap; }
 .timer-row .big { flex: 1 1 100%; order: -1; min-height: 44px; }
+.end-ask { display: grid; gap: 8px; text-align: center; }
+.end-ask[hidden] { display: none; }
+.end-ask p { margin: 0; }
+.end-ask .btn { min-height: 44px; }
+.end-ask-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+@media (max-width: 599.98px) { .timer-row > .btn { min-height: 44px; } }
 .away-toggle { flex: none; align-self: flex-start; padding: 0 2px; font: inherit; color: inherit; background: none; border: calc(3 * var(--px)) solid transparent; border-image: var(--pf-btn) 3 3 4 fill / calc(3 * var(--px)) calc(3 * var(--px)) calc(4 * var(--px)); border-bottom-width: calc(4 * var(--px)); cursor: pointer; opacity: 0.6; }
 .away-toggle[aria-pressed="true"] { opacity: 1; border-image-source: var(--pf-btn-down); }
 .jam-chip { white-space: nowrap; }
@@ -745,6 +751,32 @@ html.page-hidden .wx-cloud { animation: none; }
 .seat-cards { position: absolute; left: 8px; right: 8px; top: 8px; display: grid; justify-items: center; gap: 6px; z-index: 5; pointer-events: none; }
 .seat-cards[hidden] { display: none; }
 .game-frame > .seat-cards { position: static; padding: 6px 8px 0; }
+.end-card { text-align: center; }
+.end-card-items { display: flex; justify-content: center; gap: 8px; }
+.end-card-items svg { height: 32px; width: auto; image-rendering: pixelated; }
+.end-card .seat-card-row { justify-content: center; }
+.end-card .seat-card-row .btn { flex: 0 1 auto; min-width: 96px; }
+/* A short stage: the icons sit beside Close, so the card stays off the Couch. */
+.stage.short .end-card { grid-template-columns: auto auto; justify-content: center; align-items: center; gap: 2px 8px; padding-block: 0; line-height: 1.15; }
+.stage.short .end-card > * { grid-column: 1 / -1; }
+.stage.short .end-card > .end-card-items { grid-area: 3 / 1; }
+.stage.short .end-card > .seat-card-row { grid-area: 3 / 2; }
+.stage.short .end-card-items svg { height: 24px; }
+/* The sign over the Room during my Focus. Its place is set here and nowhere else: at the top of the stage, between the
+   Door and the tome. Taps go through it, all but to its button. */
+.focus-sign { position: absolute; top: 2px; left: 50%; translate: -50% 0; z-index: 4; box-sizing: border-box; width: min(170px, 100% - 16px); display: grid; justify-items: center; gap: 3px; padding: 2px 6px; text-align: center; color: var(--on-dark); border: calc(3 * var(--px)) solid transparent; border-image: var(--pf-wood) 3 fill / calc(3 * var(--px)) stretch; pointer-events: none; }
+.focus-sign[hidden] { display: none; }
+.focus-sign p { margin: 0; }
+.focus-sign-time { font-size: calc(2 * var(--fs)); line-height: 1; white-space: nowrap; }
+.focus-sign-bar { width: 100%; height: 6px; background: var(--frame); }
+.focus-sign-bar i { display: block; height: 100%; background: var(--focus); }
+.focus-sign .btn { display: none; min-height: 44px; width: 100%; color: var(--ink); pointer-events: auto; }
+@media (max-width: 599.98px) { .folded .focus-sign .btn { display: block; } }
+/* A short stage (the panel open on a phone): small enough to stay above the Characters. */
+.stage.short .focus-sign { width: min(132px, 100% - 16px); gap: 1px; padding: 0 4px; }
+.stage.short .focus-sign-time { font-size: calc(1.4 * var(--fs)); }
+.stage.short .focus-sign-bar { height: 4px; }
+.stage.short .focus-sign-other { font-size: calc(0.75 * var(--fs)); line-height: 1.1; }
 .seat-card { width: min(100%, 360px); display: grid; gap: 6px; color: var(--ink); pointer-events: auto; }
 .seat-card p { margin: 0; }
 .seat-card-row { display: flex; flex-wrap: wrap; gap: 6px; }

@@ -48,7 +48,7 @@ const hen = animals.find((a) => a.species === "hen")!.id;
 export const walkthroughs: Record<string, Step[]> = {
   "Focus together": [
     { target: "tab-timer", text: "Choose how long your Focus and Break last. If you join a friend, you'll both finish at the same time." },
-    { target: "strip", text: "Want to do whatever a friend is doing? Tap their Character and choose Follow. You'll join their Focus and Breaks, and go where they go." },
+    { target: "strip", text: "Want to do whatever a friend is doing? Tap their Character and choose Follow. You'll join their Focus and Breaks, and go where they go. Their Break never cuts your own Focus short." },
   ],
   "Small gestures": [
     { target: "tab-send", text: "Pick a friend and send them a Smile, a Heart or a Marshmallow. For a Kiss, a Hug or a fresh drink, your Character walks over to them." },

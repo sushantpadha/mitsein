@@ -37,7 +37,8 @@ export function followStep(me: Doing, them: Doing, joinable = true, fresh = fals
     const sameFocus = me.timer.phase === "focus" && me.timer.endsAt === them.timer.endsAt;
     return sameFocus || focusHost === me.uid ? null : { joinFocus: focusHost };
   }
-  if (them.timer.phase !== "break") return null;
+  // Their Break never ends my Focus.
+  if (them.timer.phase !== "break" || me.timer.phase === "focus") return null;
   const host = them.timer.joinedBreakOf ?? them.uid;
   const onBreak = me.timer.phase === "break";
   const sameBreak = onBreak && me.timer.endsAt === them.timer.endsAt;
@@ -76,7 +77,8 @@ export function follower() {
       spotAt = at ?? spotAt;
     },
     step(me: Doing, them: Doing, joinable = true): FollowStep | undefined {
-      if (!catching) return undefined;
+      // Their Break waits for my Focus to end, and is still news then.
+      if (!catching || (me.timer.phase === "focus" && them.timer.phase === "break")) return undefined;
       const step = followStep(me, them, joinable, fresh, them.breakSince !== had);
       if (them.timer.phase === "break" && !(step && "join" in step)) had = them.breakSince;
       catching = !!step;

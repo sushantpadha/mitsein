@@ -13,6 +13,12 @@ All notable changes to Mitsein are recorded here. The format follows [Keep a Cha
 - The Timer tab adds **In all** under This week: the hours you've focused together, now kept for good.
 - An invite link now tells your friend who saved them a Desk and what Mitsein is.
 - Alone in a Room, **Invite a friend** sits next to your name, and Send and Chat offer the link too.
+- A sign over the Room and the tab title count down your Focus in minutes, and a phone's screen stays awake for it.
+- When a Focus runs out, a card says how long you focused, with whom, and what grew.
+
+### Changed
+
+- **End Focus early** asks before it ends your Focus, and following a friend no longer ends it when they take a Break.
 
 ### Fixed
 

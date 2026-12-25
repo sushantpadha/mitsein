@@ -21,6 +21,10 @@ import { groups, soundIds, soundLabels, type SoundGroup } from "./sound-policy";
 import { easyCatch, setEasyCatch } from "./garden/easy";
 import { glowOn, setGlow } from "./things-look";
 import { sounds } from "./sounds";
+import { TAP_GUARD_MS } from "./seat-cards";
+import { askWords, timerText } from "./focus-sign";
+import { runFrom } from "./focus-end";
+import { awakeOn, canWake, setAwake } from "./wake-lock";
 import { atArcade } from "./timers";
 import type { SceneId } from "./layout-registry";
 import { canUse, goTo, leadsTo, type GoId } from "./things";
@@ -234,6 +238,18 @@ function accessibilitySection(): Panel {
     ),
     update: () => void ((easy.checked = easyCatch()), (glow.checked = glowOn())),
   };
+}
+
+/** The switch for keeping a phone's screen on through a Focus, where the device can. */
+function screenSection(): Panel {
+  const awake = h("input", { type: "checkbox", checked: awakeOn(), onchange: () => setAwake(awake.checked) });
+  const el = section(
+    "Screen",
+    h("label", { class: "check" }, awake, " Keep my screen awake during a Focus"),
+    h("p", { class: "muted" }, "Your screen stays lit while you focus with Mitsein in front. This setting stays on this device."),
+  );
+  el.hidden = !canWake();
+  return { el, update: () => void (awake.checked = awakeOn()) };
 }
 
 /** Master volume, group toggles, and a toggle plus play button per effect. Saved on this device. */
@@ -473,22 +489,66 @@ export function actionsPanel(ctx: RoomContext): Panel {
 }
 
 export function mePanel(ctx: RoomContext): Panel {
-  return stack(inviteSection(ctx), characterEditor(), soundsSection(), accessibilitySection(), appearanceSection(), roomSettings(ctx), birthdayPanel(ctx), account(ctx));
+  return stack(inviteSection(ctx), characterEditor(), soundsSection(), accessibilitySection(), screenSection(), appearanceSection(), roomSettings(ctx), birthdayPanel(ctx), account(ctx));
 }
 
 
-export const clock = (ms: number) => {
-  const s = Math.max(0, Math.ceil(ms / 1000));
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
-};
-export const timerText = (t: { phase: string; leftMs: number }) =>
-  t.phase === "focus" ? `Focus ${clock(t.leftMs)}` : t.phase === "break" ? `Break ${clock(t.leftMs)}` : "";
-
-export function timerPanel(ctx: RoomContext): Panel {
+/** The Timer panel; `ask` is "End Focus early", from its own button or the sign's. */
+export function timerPanel(ctx: RoomContext): Panel & { ask(): void } {
   const status = h("p", { class: "timer-status", "aria-live": "off" });
   const startFocus = h("button", { class: "btn", onclick: () => client.startFocus(ctx.roomId) }, "Start Focus");
   const startBreak = h("button", { class: "btn", onclick: () => client.startBreak(ctx.roomId) }, "Start Break");
   const stop = h("button", { class: "btn quiet", onclick: () => client.stopTimer(ctx.roomId) }, "Stop");
+  // Ending a Focus early: a small button, then the question in the Timer section's place.
+  let latest: RoomView | undefined;
+  let asking = false;
+  let askedAt = 0;
+  /** What I did, said after ending early; `saidOf` is the Focus it was about. */
+  let saidOf: number | undefined;
+  const ended = h("p", { class: "muted", role: "status" });
+  const mine = () => latest?.members.find((m) => m.isMe);
+  const endBtn = h("button", { class: "btn small quiet end-focus", type: "button", onclick: () => ask() }, "End Focus early");
+  const askText = h("p", { id: "end-ask" });
+  const others = h("p", { class: "muted" });
+  /** A button of the question; a double tap on "End Focus early" answers nothing. */
+  const answer = (cls: string, label: string, write: () => Promise<unknown>) =>
+    h("button", { class: cls, type: "button", onclick: () => performance.now() - askedAt >= TAP_GUARD_MS && end(write) }, label);
+  const keepGoing = h("button", { class: "btn primary big", type: "button", onclick: () => close() }, "Keep going");
+  const asked = h(
+    "div",
+    { class: "end-ask", role: "group", "aria-labelledby": "end-ask", onkeydown: (e: KeyboardEvent) => e.key === "Escape" && (e.preventDefault(), e.stopPropagation(), close()) },
+    askText,
+    keepGoing,
+    h("div", { class: "end-ask-row" }, answer("btn small", "Take a Break", () => client.startBreak(ctx.roomId)), answer("btn small", "Just stop", () => client.stopTimer(ctx.roomId))),
+    others,
+  );
+  function ask() {
+    const me = mine();
+    if (me?.timer.phase !== "focus") return;
+    // With under a minute left it isn't asked.
+    if (!askWords(latest!.members)) return end(() => client.startBreak(ctx.roomId));
+    asking = true;
+    askedAt = performance.now();
+    draw();
+    keepGoing.focus();
+    asked.scrollIntoView?.({ block: "nearest" });
+  }
+  function close() {
+    asking = false;
+    draw();
+    endBtn.focus();
+  }
+  function end(write: () => Promise<unknown>) {
+    const me = mine();
+    if (me?.focusSince !== undefined) {
+      const min = Math.round((client.now() - runFrom(latest!.focusSpans[me.uid] ?? [], me.focusSince)) / 60_000);
+      ended.textContent = min ? `You focused for ${min} minute${min === 1 ? "" : "s"}.` : "";
+      saidOf = me.focusSince;
+    }
+    asking = false;
+    draw();
+    write().catch((e) => console.warn("Focus not ended:", e));
+  }
   let focusHost: string | undefined;
   const joinFocus = h("button", { class: "btn", onclick: () => focusHost && client.joinFocus(ctx.roomId, focusHost).catch((e) => console.warn("Focus not joined:", e)) });
   const workingOn = h("input", {
@@ -533,10 +593,32 @@ export function timerPanel(ctx: RoomContext): Panel {
   const list = (ul: HTMLElement, lines: string[]) => {
     if (lines.join("|") !== [...ul.children].map((li) => li.textContent).join("|")) ul.replaceChildren(...lines.map((l) => h("li", {}, l)));
   };
+  const usual = h(
+    "div",
+    {},
+    status,
+    ended,
+    h("label", { class: "row working-on" }, h("span", { class: "label" }, "Working on"), workingOn),
+    h("div", { class: "row timer-row" }, joinFocus, startFocus, startBreak, stop, endBtn),
+    goRow,
+    goNote,
+  );
+  /** Shows the question in the usual controls' place, its words as of now. */
+  function draw() {
+    const words = latest && askWords(latest.members);
+    if (words) {
+      askText.textContent = words.ask;
+      others.textContent = words.others;
+      others.hidden = !words.others;
+    }
+    usual.hidden = asking;
+    asked.hidden = !asking;
+  }
+  draw();
   const el = h(
     "div",
     { class: "panel-stack" },
-    section("Timer", status, h("label", { class: "row working-on" }, h("span", { class: "label" }, "Working on"), workingOn), h("div", { class: "row timer-row" }, joinFocus, startFocus, startBreak, stop), goRow, goNote),
+    section("Timer", usual, asked),
     h(
       "details",
       { class: "advanced" },
@@ -578,10 +660,21 @@ export function timerPanel(ctx: RoomContext): Panel {
   );
   return {
     el,
+    ask,
     update(view) {
       const me = view.members.find((m) => m.isMe);
       if (!me) return;
+      latest = view;
       const t = me.timer;
+      // The Focus ran out, or was ended elsewhere, under the question.
+      if (asking && t.phase !== "focus") {
+        const held = asked.contains(asked.ownerDocument.activeElement);
+        asking = false;
+        if (held) queueMicrotask(() => startFocus.focus());
+      }
+      if (t.phase === "focus" && me.focusSince !== saidOf) ended.textContent = "";
+      ended.hidden = t.phase === "focus" || !ended.textContent;
+      draw();
       const withUid = t.joinedBreakOf ?? t.joinedFocusOf;
       status.className = `timer-status phase-${t.phase}`;
       status.textContent = t.phase === "none" ? "No timer running." : `${timerText(t)} left${withUid ? ` (with ${view.members.find((m) => m.uid === withUid)?.name ?? "someone"})` : ""}`;
@@ -591,12 +684,15 @@ export function timerPanel(ctx: RoomContext): Panel {
       focusHost = host?.uid;
       joinFocus.hidden = !host;
       joinFocus.textContent = host ? `Focus with ${host.name}` : "";
-      startFocus.textContent = t.phase === "focus" ? "Restart Focus" : "Start Focus";
-      startBreak.textContent = t.phase === "focus" ? "Take a Break" : t.phase === "break" ? "Restart Break" : "Start Break";
+      startFocus.textContent = "Start Focus";
+      startBreak.textContent = t.phase === "break" ? "Restart Break" : "Start Break";
       stop.textContent = t.phase === "break" ? "End Break" : "Stop";
-      stop.hidden = t.phase === "none";
+      // In a Focus the only way out is "End Focus early", which asks.
+      startFocus.hidden = startBreak.hidden = t.phase === "focus";
+      stop.hidden = t.phase !== "break";
+      endBtn.hidden = t.phase !== "focus";
       // One big button for the likeliest next step; the rest stay small.
-      const main = t.phase === "focus" ? startBreak : host && t.phase === "none" ? joinFocus : startFocus;
+      const main = host && t.phase === "none" ? joinFocus : startFocus;
       for (const b of [joinFocus, startFocus, startBreak, stop]) b.className = b === main ? "btn primary big" : "btn small quiet";
       const here = t.phase !== "break" ? "" : atArcade(me.activity) ? "arcade" : me.activity === "fish" ? "pond" : me.activity === "cook" ? "campfire" : me.activity;
       goTo.forEach(({ id, label: named, when, only }, i) => {

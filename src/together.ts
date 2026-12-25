@@ -7,6 +7,8 @@ export interface Span {
   s: number;
   e: number;
 }
+/** The minutes a logged Focus adds to the Room's total: at most the three hours the rules take at once. */
+export const focusMinutes = (x: Span) => Math.min(180, Math.round((x.e - x.s) / 60_000));
 /** A Member's logged Focuses, keyed `f<startedAt>`. */
 export type FocusLog = Record<string, Span>;
 /** Log entries older than this are deleted by their owner. */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { followKey, followStep } from "../src/follow";
+import { follower, followKey, followStep } from "../src/follow";
 import type { BreakActivity, Timer } from "../src/timers";
 
 const t = (phase: Timer["phase"], endsAt?: number, joinedOf?: string): Timer => ({ phase, endsAt, leftMs: 1, focusMin: 25, breakMin: 5, ...(phase === "focus" ? { joinedFocusOf: joinedOf } : { joinedBreakOf: joinedOf }) });
@@ -18,8 +18,12 @@ describe("followStep", () => {
     expect(followStep(who("a", t("none")), who("b", t("focus", 5, "a")))).toBeNull();
   });
   it("joins their Break, or its host's when theirs was joined", () => {
-    expect(followStep(who("a", t("focus", 5)), who("b", t("break", 9)))).toEqual({ join: "b" });
+    expect(followStep(who("a", t("none")), who("b", t("break", 9)))).toEqual({ join: "b" });
     expect(followStep(who("a", t("none")), who("b", t("break", 9, "c")))).toEqual({ join: "c" });
+  });
+  it("never ends my Focus for their Break", () => {
+    expect(followStep(who("a", t("focus", 5)), who("b", t("break", 9)))).toBeNull();
+    expect(followStep(who("a", t("focus", 5)), who("b", t("break", 9), "pool"))).toBeNull();
   });
   it("doesn't join a Break whose host has left", () => {
     expect(followStep(who("a", t("none")), who("b", t("break", 9)), false)).toBeNull();
@@ -60,5 +64,16 @@ describe("following someone who waits for a Desk Hop partner", () => {
     const me = who("a", t("break", 9, "b"), "hop");
     expect(followStep(me, them, true, true)).toBeNull();
     expect(followStep(them, me, true, true)).toBeNull();
+  });
+});
+
+describe("following someone on a Break while I focus", () => {
+  it("waits for my Focus to end, then catches up with them", () => {
+    const f = follower();
+    const them = { ...who("b", t("break", 9), "pool"), breakSince: 1 };
+    f.see(them, null);
+    expect(f.step(who("a", t("focus", 5)), them)).toBeUndefined();
+    expect(f.step(who("a", t("focus", 5)), them)).toBeUndefined();
+    expect(f.step(who("a", t("break", 7)), them)).toEqual({ join: "b", at: "pool" });
   });
 });

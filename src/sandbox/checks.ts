@@ -164,4 +164,16 @@ function characterTaps() {
   return out;
 }
 
-export const pageChecks: (() => string[])[] = [unlabelled, popupsOffScreen, things, decorations, outlines, characterTaps];
+/** The sign of a Focus is for reading: it covers no Character and nothing to press in the scene. */
+function signClear() {
+  const sign = document.querySelector<HTMLElement>(".room-screen .focus-sign:not([hidden])");
+  if (!sign) return [];
+  const s = sign.getBoundingClientRect();
+  return [...document.querySelectorAll<HTMLElement>(".room-screen .scene :is(.character-btn, button, [data-thing], [data-decor])")].flatMap((el) => {
+    const r = el.getBoundingClientRect();
+    const over = el.getClientRects().length && r.x < s.right && r.right > s.x && r.y < s.bottom && r.bottom > s.y;
+    return over ? [`the sign covers ${el.getAttribute("aria-label") ?? el.dataset.name}`] : [];
+  });
+}
+
+export const pageChecks: (() => string[])[] = [unlabelled, popupsOffScreen, things, decorations, outlines, characterTaps, signClear];

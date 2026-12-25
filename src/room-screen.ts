@@ -21,7 +21,11 @@ import { partyAsk, partyCalls, partyFinishes, partyStart, partyWaiting, PARTY_LA
 import { partySounds, timerSound, type SoundId } from "./sound-policy";
 import type { Timer } from "./timers";
 import { sounds } from "./sounds";
-import { actionsPanel, mePanel, sendPanel, timerPanel, timerText, type Panel } from "./panels";
+import { actionsPanel, mePanel, sendPanel, timerPanel, type Panel } from "./panels";
+import { signOf, tabTitle, timerText } from "./focus-sign";
+import { focusEnd, type EndState } from "./focus-end";
+import { endCardView, focusSignView } from "./focus-ui";
+import { awakeOn, canWake, wakeKeeper } from "./wake-lock";
 import { actionArt, gameBadges, icons } from "./assets";
 import { chatPanel } from "./chat-panel";
 import { towerRoom, type TowerRoom } from "./tower-room";
@@ -179,9 +183,10 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     },
   };
   const chat = chatPanel(roomId, me.uid, inviteCard(ctx.shareLink), (on) => tabButtons.find((b) => b.dataset.tab === "chat")?.classList.toggle("unread", on), (from) => hear("chat", from));
+  const timer = timerPanel(ctx);
   const panels: Record<Tab, Panel> = {
     actions: actionsPanel(ctx),
-    timer: timerPanel(ctx),
+    timer,
     chat,
   };
   const settings = mePanel(ctx);
@@ -772,6 +777,8 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
   });
   /** Celebrates what is found before my eyes, and keeps the rest for the card. */
   function newInCollection(v: RoomView, now: number) {
+    // Finds wait behind the end card, and are sorted once it goes.
+    if (cardFirst()) return;
     const mine = v.members.find((m) => m.isMe);
     const covered = !sheet.hidden || !!tower || hopLauncher.isOpen() || flick.isOpen() || pool.isOpen();
     const present = !covered && (!document.hidden || !!pip) && mine?.presence === "online";
@@ -908,6 +915,8 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
       remember(Object.fromEntries(Object.entries(answers()).filter(([k]) => !card.keys.includes(k))));
     }
   }
+  /** My Character is on its way somewhere I can see. */
+  const walkingHome = () => (!document.hidden || !!pip) && scene.walking(me.uid);
   /** The card, and the Break offers where there is none. */
   function drawOffers(v: RoomView) {
     const seats = seatCards({
@@ -915,8 +924,8 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
       seat: seatOf,
       following,
       playing: pool.playing() || flick.playing() || (hopLauncher.isOpen() && hopLauncher.liveSeed() !== null),
-      // Unseen, a walk is slow to end and there is nothing to wait for.
-      walking: (!document.hidden || !!pip) && scene.walking(me.uid),
+      // Unseen, a walk is slow to end and there is nothing to wait for. Behind the end card, a new one waits unheard.
+      walking: cardFirst() || walkingHome(),
       answers: answers(),
     });
     remember(seats.answers);
@@ -925,7 +934,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
       notifier.notify(card.text, loadAlertPrefs().invite);
     }
     if (seats.fresh.length) seatSays.replaceChildren(h("p", {}, seats.fresh.map((c) => c.text).join(" ")));
-    seatView.update(seats.cards);
+    seatView.update(cardFirst() ? [] : seats.cards);
     // Over the scene, or under a game screen's header, where it covers nothing.
     const game = stage.querySelector(".game-frame");
     const home = game ?? stage;
@@ -936,16 +945,54 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
       bannerKey = inv;
       banner.replaceChildren(...offers.map((i) => h("button", { class: "btn primary", onclick: () => void client.joinBreak(roomId, i.host) }, `Join ${i.hostName}'s Break`)));
     }
-    banner.hidden = !offers.length;
+    banner.hidden = !offers.length || cardFirst();
+  }
+  // My Focus: the sign over the Room while it runs, and the card at its end, ahead of everything else in that place.
+  const sign = focusSignView({
+    end: () => {
+      setFold(false);
+      selectTab("timer");
+      timer.ask();
+    },
+  });
+  const endings = focusEnd(me.uid, store, `mitsein:focus:${me.uid}:${roomId}`);
+  let ending: EndState = { pending: false };
+  /** The card holds its place unless a game screen is over the Room, where it can't be seen. */
+  const cardFirst = () => ending.pending && !stage.querySelector(".game-frame");
+  /** An Inbox card was due while the end card held its place. */
+  let inboxHeld = false;
+  const endCard = endCardView({
+    close: () => {
+      if (endCard.el.contains(endCard.el.ownerDocument.activeElement)) tabButtons.find((b) => b.dataset.tab === tab)?.focus();
+      endings.close();
+      ending = { pending: false };
+      refresh();
+    },
+  });
+  const endSays = h("div", { class: "sr-only", role: "status" });
+  const wake = wakeKeeper();
+  /** The Focus of mine whose log was asked for as it ran out; after a failure the next try waits. */
+  let logged: number | undefined;
+  let logRetryAt = 0;
+  function logEnded(now: number) {
+    const t = state?.room?.timers?.[me.uid];
+    if (t?.phase !== "focus" || t.endsAt! > now || logged === t.startedAt || Date.now() < logRetryAt) return;
+    logged = t.startedAt;
+    client.logFocus(roomId).catch((e) => {
+      console.warn("Focus not logged:", e);
+      logged = undefined;
+      logRetryAt = Date.now() + 30_000;
+    });
   }
   const music = playButton(), sound = soundButton();
-  stage.append(h("div", { class: "scene-scroll" }, sceneBox), seatEl, banner, sound, music);
+  stage.append(h("div", { class: "scene-scroll" }, sceneBox), sign.el, endCard.el, seatEl, banner, sound, music);
   const screen = h(
     "div",
     { class: "room-screen" },
     h("header", { class: "room-header" }, h("a", { class: "btn small", href: "#/", "aria-label": "My Rooms" }, "◂"), title, jamChip, zoomReset, help, bell, gear),
     sentSays,
     seatSays,
+    endSays,
     stage,
     h("aside", { class: "side" }, stripEl, plus, panel, tabbar),
     sheet,
@@ -995,7 +1042,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     storage: { get: store.get, set: store.set },
     joinedAt: () => state?.room?.members?.[me.uid]?.joinedAt,
     now: client.now,
-    calm: () => !popups.busy() && sheet.hidden && !tower && !hopLauncher.isOpen() && !flick.isOpen() && !pool.isOpen() && !stage.querySelector(".game-frame, .fishing-panel") && !screen.querySelector(":scope > .fishing-panel"),
+    calm: () => !cardFirst() && !popups.busy() && sheet.hidden && !tower && !hopLauncher.isOpen() && !flick.isOpen() && !pool.isOpen() && !stage.querySelector(".game-frame, .fishing-panel") && !screen.querySelector(":scope > .fishing-panel"),
     here: () => {
       const m = view?.members.find((x) => x.isMe);
       return view && m && { scene: scene.shown(), phase: m.timer.phase, activity: m.timer.phase === "break" ? m.activity : undefined, others: view.members.length - 1, merchant: view.merchant.here, festival: !!view.festival, found: Object.keys(view.found).length > 0 };
@@ -1045,6 +1092,8 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
 
   const fit = () => {
     const base = fitScale(stage.clientWidth, stage.clientHeight);
+    // Too short for the big sign to stay clear of the Characters.
+    stage.classList.toggle("short", stage.clientHeight < 360);
     // Never below 1x, even when a saved zoom out came from a bigger screen.
     const k = Math.max(1, base + zoom);
     zoomReset.hidden = zoom === 0;
@@ -1066,7 +1115,6 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     alertView = view;
     const sel = target(view);
     title.textContent = view.name;
-    notifier.setTitle(`${view.name} · Mitsein`);
     listen(view, now);
     const mine = view.members.find((m) => m.isMe);
     // `where` says so as soon as the walk begins: the Garden has to be on screen.
@@ -1087,6 +1135,19 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     // So "Go to" and taps near it know a Merchant or festival `?edit` holds.
     if (import.meta.env.DEV) (view.merchant = shown.merchant), (view.festival = shown.festival);
     scene.update(shown, sel, now);
+    logEnded(now);
+    const mineNow = view.members.find((m) => m.isMe);
+    ending = state.room ? endings.see({ view, room: state.room, now, walking: walkingHome() }) : { pending: false };
+    sign.update(signOf(view.members));
+    // Not over an Inbox card already being read.
+    endCard.update(inboxPop ? undefined : ending.card);
+    if (ending.fresh && ending.card) {
+      endSays.replaceChildren(h("p", {}, [ending.card.sentence, ending.card.grew].join(" ")));
+      notifier.system(`Your Focus is done. ${ending.card.sentence}`);
+    }
+    notifier.setTitle(tabTitle(view.name, mineNow?.timer, ending.pending));
+    wake.want(mineNow?.timer.phase === "focus" && awakeOn() && canWake());
+    if (inboxHeld && !cardFirst() && mineNow?.timer.phase !== "focus") ((inboxHeld = false), showInbox());
     sounds.ambience(mine && scene.shown() === "room" ? shown.theme : undefined);
     strip.update(view, sel, now);
     drawInvite(view);
@@ -1192,6 +1253,8 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     if (key === inboxKey) return;
     inboxKey = key;
     if (!view || (!view.inbox.length && !view.physical.length && !posted.length && !finds.length)) return inboxPop?.close();
+    // Not over the end of a Focus: it opens after.
+    if (!inboxPop && cardFirst()) return void ((inboxHeld = true), (inboxKey = null));
     // Drawn here, they needn't open the card again.
     if (finds.length) findsNew = false;
     const held = inboxBody.contains(inboxBody.ownerDocument.activeElement);
@@ -1290,6 +1353,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     closeTower();
     chat.dispose();
     (clearInterval(tick), offWalk(), sounds.stop());
+    wake.want(false);
     sound.dispose(), music.dispose();
     ro.disconnect();
     taps.dispose();

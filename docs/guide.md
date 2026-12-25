@@ -24,7 +24,7 @@ It's easier to get going when a friend is working next to you.
 
 - Open Timer and choose how long you'd like to work and rest. If you join a friend's Focus, you'll both finish at the same time.
 - Fill in "Working on" to tell your friends what you're up to. It shows next to your name and on a little sign at your Desk.
-- Want to do whatever a friend is doing? Tap their Character and choose Follow. You'll join their Focus and Breaks, and go where they go.
+- Want to do whatever a friend is doing? Tap their Character and choose Follow. You'll join their Focus and Breaks, and go where they go. Their Break never cuts your own Focus short.
 - Look at This week in Timer to see how much time you've spent focusing together.
 - During a Focus you can still refill your drink, play music and chat. Everything else will be there on your Break.
 
