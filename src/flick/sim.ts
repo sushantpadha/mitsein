@@ -72,7 +72,7 @@ export async function act(p: Player, roomId: string, available: Available, choos
   const s = await stateOf(p, roomId);
   const step = nextStep(s, p.uid, available, now);
   if (step === "skip") return p.client.skipFlickTurn(roomId, s, available, now).then(() => true, () => false);
-  if (step === "end" || step === "abandon") return p.client.endFlick(roomId, step === "abandon").then(() => true, () => false);
+  if (step === "end") return p.client.endFlick(roomId).then(() => true, () => false);
   if (!flickView(s, p.uid).myShot) return false;
   const plan = choose(s, p.uid);
   await p.client.flickShoot(roomId, s, plan.pid, plan.aim, available);

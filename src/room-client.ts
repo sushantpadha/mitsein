@@ -26,6 +26,8 @@ import { collectionClient, trackingFinds } from "./collection-client";
 import { decorClient } from "./decor-client";
 import { poolClient } from "./pool/client";
 import { flickClient } from "./flick/client";
+import { tableClient } from "./team-match-client";
+import { TABLE_GAMES } from "./team-match";
 
 export type Base = "cat" | "dog" | "octopus";
 export interface Character {
@@ -77,6 +79,8 @@ export interface RawRoom {
   desks: Record<string, string> | string[];
   members: Record<string, RawMember>;
   connections?: Record<string, Record<string, RawConnection>>;
+  /** By game, then Member: an entry for each of their tabs that has that game's screen open. */
+  atTable?: Partial<Record<"pool" | "flick", Record<string, Record<string, true>>>>;
   /** `level` is sips left, 0..FULL; a Room from before v3 has none, which reads as full. */
   mugs?: Record<string, { level?: number; refilledAt: number; drink?: DrinkKind }>;
   bottles?: Record<string, { level?: number; refilledAt: number }>;
@@ -325,6 +329,7 @@ export function roomClient(auth: SignedIn, raw: Store, zone: () => string | unde
     ...decorClient(store, uid),
     ...flickClient(store, uid),
     ...poolClient(store, uid),
+    ...tableClient(store, uid),
 
     /** Creates the profile on first sign-in. */
     async ensureProfile() {
@@ -468,6 +473,7 @@ export function roomClient(auth: SignedIn, raw: Store, zone: () => string | unde
           changes[`rooms/${roomId}/desks/${mine.desk}`] = null;
           // Letters to me go; the ones I sent are the readers'.
           changes[`letters/${roomId}/${me}`] = null;
+          for (const game of TABLE_GAMES) changes[`rooms/${roomId}/atTable/${game}/${me}`] = null;
         }
       }
       await store.update(changes, expect);
@@ -541,6 +547,23 @@ export function roomClient(auth: SignedIn, raw: Store, zone: () => string | unde
       if (!entry) return store.set(`rooms/${roomId}/timers/${uid()}`, next);
       await store.update(within(`rooms/${roomId}`, { [`timers/${uid()}`]: next, ...entry }));
     },
+    /**
+     * "Add 5 minutes", to my timer alone: a running Break ends 5 minutes later, and one that has run out starts again for
+     * 5, at `activity`. Does nothing on a Focus.
+     */
+    async addBreakTime(roomId: string, activity: BreakActivity): Promise<void> {
+      const path = `rooms/${roomId}/timers/${uid()}`;
+      const t = now(), more = 5 * 60_000;
+      const phase = deriveTimer((await store.get(path)) ?? undefined, t).phase;
+      if (phase === "focus") return;
+      if (phase === "break") {
+        const { timer } = await myBreak(roomId);
+        return store.set(path, { ...timer, endsAt: timer.endsAt! + more, activity });
+      }
+      const { focusMin, breakMin } = await myTimer(roomId);
+      await store.set(path, { phase: "break", startedAt: t, endsAt: t + more, focusMin, breakMin, activity, changedAt: serverTimestamp() });
+    },
+
     /** Moves the Football to x, y (Room px), rolling through the bounce points `via` (at most 2). Only while I'm on a Break. */
     /** Picks the track for everyone on my Radio Break. */
     async setRadio(roomId: string, track: number): Promise<void> {

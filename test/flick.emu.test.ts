@@ -233,10 +233,14 @@ describe("only the shooter shoots", () => {
   });
 });
 
+/** `p` at the table, as their open screen says. */
+const sit = (roomId: string, p: Person) => set(ref(p.db, `rooms/${roomId}/atTable/flick/${p.uid}/tab`), true);
+
 describe("stuck turns", () => {
   it("a shooter who is Offline can be skipped, by one step, and never twice at once", async () => {
     const { roomId, turn, shooter, teammate, bob } = await started();
     await bob.client.connect(roomId, "desktop").markActive();
+    await sit(roomId, shooter);
     const next = { n: turn.n + 1, k: turn.k, kicker: teammate.uid, at: serverTimestamp() };
     await expect(set(ref(bob.db, `${base(roomId)}/state/turn`), { ...next, n: turn.n + 2 })).rejects.toThrow(denied);
     await expect(set(ref(teammate.db, `${base(roomId)}/state/turn`), { ...next, k: turn.k + 1 })).rejects.toThrow(denied);
@@ -249,6 +253,7 @@ describe("stuck turns", () => {
   it("nobody can hand the turn on while the shooter is Online and in time", async () => {
     const { roomId, turn, shooter, teammate, bob } = await started();
     await shooter.client.connect(roomId, "desktop").markActive();
+    await sit(roomId, shooter);
     const next = { n: turn.n + 1, k: turn.k, kicker: teammate.uid, at: serverTimestamp() };
     for (const p of [teammate, bob, shooter]) await expect(set(ref(p.db, `${base(roomId)}/state/turn`), next)).rejects.toThrow(denied);
   });
@@ -256,6 +261,7 @@ describe("stuck turns", () => {
   it("a shooter who starts a Focus can be skipped, though connected", async () => {
     const { roomId, turn, shooter, teammate } = await started();
     await shooter.client.connect(roomId, "desktop").markActive();
+    await sit(roomId, shooter);
     const next = { n: turn.n + 1, k: turn.k, kicker: teammate.uid, at: serverTimestamp() };
     await expect(set(ref(teammate.db, `${base(roomId)}/state/turn`), next)).rejects.toThrow(denied);
     await shooter.client.startFocus(roomId);

@@ -29,9 +29,9 @@ export function createPoolLauncher(o: PoolOpts): PoolLauncher {
     noun: "Pool",
     watch: (roomId, on, onError) => client.watchPool(roomId, on, onError),
     step: nextStep,
-    run: async (step, state, available, now) => {
-      if (step === "skip") await client.skipPoolTurn(o.roomId, state, available, now);
-      else await client.endPool(o.roomId, step === "abandon");
+    run: async (step, state, available, now, since) => {
+      if (step === "skip") await client.skipPoolTurn(o.roomId, state, available, now, since);
+      else await client.endPool(o.roomId);
     },
     screen: ({ back, available }) =>
       poolScreen({
@@ -42,6 +42,8 @@ export function createPoolLauncher(o: PoolOpts): PoolLauncher {
           shoot: (state, aim, cue) => client.poolShoot(o.roomId, state, aim, available, cue),
           again: () => client.openPoolLobby(o.roomId).catch(warn("again")),
           end: () => client.endPool(o.roomId, true).catch(warn("end")),
+          addTime: () => client.addBreakTime(o.roomId, "pool").catch(warn("time")),
+          now: () => client.now(),
           back,
           hear: o.hear,
         },

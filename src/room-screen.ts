@@ -207,7 +207,8 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     if (step && "joinFocus" in step) return done(client.joinFocus(roomId, step.joinFocus));
     if (step && "walk" in step) return done(client.walkTo(roomId, step.walk));
     if (step) return done(client.setBreakActivity(roomId, step.activity));
-    // Same Break and Activity: step into their game too.
+    // Same Break and Activity: step into their game too. One held at a table past their Break has nothing to follow.
+    if (them.timer.phase !== "break") return;
     if (them.activity === "tower") openTower();
     else if (them.activity === "hop" && hopLauncher.liveSeed() !== null && !hopLauncher.isOpen()) hopLauncher.play();
     else if (them.activity === "pool") pool.open();
@@ -306,14 +307,18 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     if (tower) return;
     cover();
     const frame = openGameFrame(stage, { title: "Tower", game: "tower", onBack: () => (closeTower(), leaveGame()) });
-    const card = towerRoom({ me: me.uid, write: (t) => client.writeTower(roomId, t) });
+    const card = towerRoom({ me: me.uid, write: (t) => client.writeTower(roomId, t), addTime: () => client.addBreakTime(roomId, "tower").catch((e) => console.warn("Time not added:", e)) });
     frame.body.append(card.el);
     tower = { card, frame };
     if (view) (frame.update(view), card.update(view));
     card.el.focus();
   }
   /** Back to Room from a game: I stay at the Arcade but stop counting as that game's player. */
-  const leaveGame = () => client.setBreakActivity(roomId, "arcade").catch((e) => console.warn("Activity not set:", e));
+  const leaveGame = () => {
+    // With my Break over there's nothing to set: closing the screen is leaving.
+    if (view?.members.find((m) => m.isMe)?.timer.phase !== "break") return;
+    void client.setBreakActivity(roomId, "arcade").catch((e) => console.warn("Activity not set:", e));
+  };
   /** Set when I asked for the Arcade; the list of minigames pops once my Character stops walking there. */
   let arcadeAsked = false;
   /** Set once my Activity shows the Arcade after I asked; leaving it after that drops the ask. */
@@ -1002,17 +1007,19 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     banner.hidden = !view.invitations.length;
     jamChip.hidden = !view.jamLink;
     if (view.jamLink) jamChip.href = view.jamLink;
-    // A game screen stays open only while my Break Activity is that game.
+    // A game screen opens for my Break Activity, and closes when I pick another or start a timer.
     const playing = mine?.timer.phase === "break" ? mine.activity : undefined;
+    // My Break ran out and I've sent my Character nowhere: a match on screen, or the Tower, stays.
+    const ranOut = mine?.timer.phase === "none" && !mine.place;
     if (tower) {
-      if (playing === "tower") (tower.frame.update(view), tower.card.update(view));
+      if (playing === "tower" || ranOut) (tower.frame.update(view), tower.card.update(view));
       else closeTower();
     }
     // A Desk Hop run outlasts the Break it started in; it closes only when I pick another Activity.
     if (playing && playing !== "hop") hopLauncher.close();
     // Football's and Pool's, while I'm playing that one.
-    if (playing !== "flick") flick.close();
-    if (playing !== "pool") pool.close();
+    if (playing !== "flick" && !(ranOut && flick.holds())) flick.close();
+    if (playing !== "pool" && !(ranOut && pool.holds())) pool.close();
     // Kept while the "arcade" write is still landing; dropped only when my Break ends.
     // The list pops only while I'm at the Arcade still picking; another pick (mine or Follow's) drops the ask.
     if (!playing) arcadeAsked = false;

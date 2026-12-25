@@ -2,7 +2,7 @@
 // own client spreads them under its names. Each match keeps its public state at `<root>/$roomId/state` with `phase`,
 // `teams/$uid` and `abandoned` (`database.rules.json` has the same three for each game).
 import type { Store } from "./store";
-import type { RawLobbyState, Team } from "./team-match";
+import type { RawLobbyState, TableGame, Team } from "./team-match";
 
 export function teamMatchWrites(store: Store, uid: () => string, root: string, o: { clear: string[]; extra?: (roomId: string) => string[] }) {
   const state = (roomId: string) => `${root}/${roomId}/state`;
@@ -29,10 +29,39 @@ export function teamMatchWrites(store: Store, uid: () => string, root: string, o
       await writes.openLobby(roomId, noun);
       await store.set(`${state(roomId)}/teams/${uid()}`, team);
     },
-    /** Ends the match: `abandoned` when a team was left empty (no winner). Any team Member may. */
+    /** Ends the match, `abandoned` with no winner. Any team Member may. */
     async end(roomId: string, abandoned = false): Promise<void> {
       await store.update({ [`${state(roomId)}/phase`]: "over", ...(abandoned ? { [`${state(roomId)}/abandoned`]: true } : {}) }, { [`${state(roomId)}/phase`]: "play" });
     },
   };
   return writes;
+}
+
+export function tableClient(store: Store, uid: () => string) {
+  return {
+    /**
+     * Notes that this tab is at `game`'s table until the returned function is called. The server clears it if the
+     * connection drops, and it is written again when the connection is back. Each tab has its own entry.
+     */
+    sitAtTable(roomId: string, game: TableGame): () => Promise<void> {
+      const mine = `rooms/${roomId}/atTable/${game}/${uid()}`;
+      const entry = `${mine}/${store.newKey(mine)}`;
+      let sitting = true;
+      const stop = store.watchConnected(async (connected) => {
+        if (!connected) return;
+        try {
+          await store.onDisconnect(entry).remove();
+          if (sitting) await store.set(entry, true);
+        } catch {
+          // Not a Member any more.
+        }
+      });
+      return async () => {
+        sitting = false;
+        stop();
+        // Refused once I've left the Room, which took the entry with it.
+        await Promise.all([store.onDisconnect(entry).cancel(), store.set(entry, null)]).catch(() => {});
+      };
+    },
+  };
 }

@@ -1,9 +1,10 @@
-// The parts of a team game's screen that every game shares: the lobby, the winner card and the End button. A game's
+// The parts of a team game's screen that every game shares: the lobby, the winner card, the End button and the strip. A game's
 // own file draws its table, its scoreboard and its bar. Each takes what it shows and calls back; nothing here reads
 // the database.
 import { h } from "./dom";
 import { characterSprite } from "./room-scene";
-import { canStart, otherTeam, teamName, TEAMS, type Available, type Lobby, type Phase, type Team } from "./team-match";
+import { canStart, otherTeam, stripOf, teamName, TEAMS, type Available, type Lobby, type Phase, type Rosters, type Strip, type Team } from "./team-match";
+import type { Timer } from "./timers";
 import type { MemberView, RoomView } from "./view-model";
 import "./team-match.css";
 
@@ -77,11 +78,13 @@ export interface OverShow {
   abandoned: boolean;
   /** What a game adds under the winner: its score. */
   detail?: string;
-  /** What to say, in place of "A team was left with nobody playing", when a match is called off. */
+  /** What to say, in place of "The match was called off", when there's no winner. */
   calledOff?: string;
   nameOf(uid: string): string;
+  /** A rematch needs a Break, so there's none to offer once mine has run out. */
+  again: boolean;
 }
-/** The winner card, or "Called off" when a team was left with nobody playing. */
+/** The winner card, or "Called off" when the match ended with no winner. */
 export function teamOver(o: { actions: { again(): void; back(): void } }) {
   const el = h("div", { class: "tm-card frame tm-over" });
   return {
@@ -92,10 +95,10 @@ export function teamOver(o: { actions: { again(): void; back(): void } }) {
       el.replaceChildren(
         h("h3", { class: "tm-title" }, a.abandoned ? "Called off" : `${teamName(w!)} wins!`),
         a.abandoned
-          ? h("p", {}, a.calledOff ?? "A team was left with nobody playing, so there is no winner.")
+          ? h("p", {}, a.calledOff ?? "The match was called off, so there is no winner.")
           : h("div", { class: "tm-result" }, h("p", { class: `tm-winner team-${w}` }, "Winner: ", teamTag(w!), ` ${names(w!)}`), h("p", { class: "tm-loser" }, "Loser: ", teamTag(otherTeam(w!)), ` ${names(otherTeam(w!))}`)),
         a.detail && !a.abandoned ? h("p", { class: "tm-detail" }, a.detail) : "",
-        h("div", { class: "row" }, h("button", { class: "btn primary", type: "button", onclick: () => o.actions.again() }, "Play again"), h("button", { class: "btn", type: "button", onclick: () => o.actions.back() }, "Back to Room")),
+        h("div", { class: "row" }, a.again ? h("button", { class: "btn primary", type: "button", onclick: () => o.actions.again() }, "Play again") : "", h("button", { class: "btn", type: "button", onclick: () => o.actions.back() }, "Back to Room")),
       );
     },
   };
@@ -120,4 +123,81 @@ export function endButton(end: () => void) {
     },
   }, "End the match");
   return el;
+}
+
+export interface StripShow {
+  /** My own timer. */
+  timer: Timer;
+  /** A match under way (or the Tower), and whether I'm in it. */
+  running: boolean;
+  playing: boolean;
+  /** Who has left, while that keeps the match waiting; empty while it can go on. */
+  gone: string[];
+  /** I may end the match. */
+  canEnd: boolean;
+}
+
+/** What a match's strip shows: the names of the teams that are away, and whether I may end it. */
+export function stripShow(a: { view: RoomView; me: string; teams: Rosters; running: boolean; available: Available; /** The turn has sat long enough for a watcher to end a match everyone left. */ stale: boolean }): StripShow {
+  const mine = a.view.members.find((m) => m.uid === a.me)!;
+  const playing = TEAMS.some((t) => a.teams[t].includes(a.me));
+  const away = a.running ? TEAMS.filter((t) => !a.teams[t].some(a.available)) : [];
+  const gone = away.flatMap((t) => a.teams[t]).map((u) => a.view.members.find((m) => m.uid === u)?.name ?? "Someone");
+  return { timer: mine.timer, running: a.running, playing, gone, canEnd: playing || (away.length === TEAMS.length && a.stale) };
+}
+
+const names = (all: string[]) => (all.length > 1 ? `${all.slice(0, -1).join(", ")} and ${all[all.length - 1]}` : all[0]);
+
+/**
+ * The strip above the board: the Break's last minute, a team that left, or the Break being over. Its sentence is a live
+ * region that only changes when the news does, so a screen reader hears it once.
+ */
+export function matchStrip(o: { over: string; addTime(): Promise<void>; pause?(): void; end?(): void }) {
+  const say = h("p", { role: "status" });
+  const row = h("div", { class: "tm-strip-row" });
+  const el = h("div", { class: "tm-strip" }, say, row);
+  let key = "";
+  let kind: Strip = null;
+  let last: StripShow;
+  let playOn: number | undefined;
+  /** Focus goes back to the game, not to nowhere, as the buttons go. */
+  const back = () => el.parentElement?.focus({ preventScroll: true });
+  const button = (label: string, onclick: (b: HTMLButtonElement) => void, primary = false) =>
+    h("button", { class: `btn${primary ? " primary" : ""}`, type: "button", onclick: (e: Event) => onclick(e.currentTarget as HTMLButtonElement) }, label);
+  const more = (primary: boolean) =>
+    button(
+      "Add 5 minutes",
+      (b) => {
+        // A second tap while the first is on its way would add ten.
+        b.disabled = true;
+        back();
+        void o.addTime().finally(() => (b.disabled = false));
+      },
+      primary,
+    );
+  const pause = () => (o.pause ? button("Pause", () => o.pause!()) : "");
+  const playOnButton = () =>
+    button("Play on", () => {
+      playOn = last.timer.endsAt;
+      back();
+      update(last);
+    });
+  function buttons(a: StripShow) {
+    if (kind === "warn") return [more(true), playOnButton()];
+    if (kind === "over") return [more(false), pause()];
+    if (kind === "left") return [a.playing ? pause() : "", a.canEnd && o.end ? endButton(o.end) : ""];
+    return [];
+  }
+  function update(a: StripShow) {
+    last = a;
+    kind = stripOf({ ...a, paused: a.gone.length > 0, playOn });
+    const text = kind === "warn" ? "Your Break ends in 1 minute." : kind === "left" ? `${names(a.gone)} left the table. The match waits here.` : kind === "over" ? o.over : "";
+    const next = `${kind}|${text}|${a.playing}|${a.canEnd}`;
+    if (next === key) return;
+    key = next;
+    el.className = kind ? `tm-strip frame on ${kind}` : "tm-strip";
+    say.textContent = text;
+    row.replaceChildren(...buttons(a));
+  }
+  return { el, update, kind: () => kind };
 }

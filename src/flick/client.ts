@@ -2,7 +2,7 @@
 // stream with the whole Room. Only the Member whose turn it is writes a flick, and the same write moves the turn on
 // (`database.rules.json`); everyone's screen shows what that Member's screen rolled.
 import { serverTimestamp, type Store } from "../store";
-import { canStart, rosters, TEAMS, type Team } from "../team-match";
+import { canStart, paused, type Team } from "../team-match";
 import { teamMatchWrites } from "../team-match-client";
 import { TUNING, type Aim } from "./physics";
 import { makeShot, shotsOf, standingOf, turnAfter, type Available, type RawFlick, type RawTurn } from "./play";
@@ -21,7 +21,7 @@ export function flickClient(store: Store, uid: () => string) {
     openFlickLobby: (roomId: string) => lobby.openLobby(roomId, "football match"),
     /** Puts me on a team, or off with null, opening the lobby if need be. Only before the match starts. */
     chooseFlickTeam: (roomId: string, team: Team | null) => lobby.chooseTeam(roomId, "football match", team),
-    /** Ends the match: `abandoned` when a team was left empty (no winner). Any Member may. */
+    /** Ends the match: `abandoned` with no winner, which only "End the match" asks for. */
     endFlick: (roomId: string, abandoned = false) => lobby.end(roomId, abandoned),
 
     /** Starts the match from the lobby: Red flicks first. `available` is who may play now. */
@@ -46,26 +46,24 @@ export function flickClient(store: Store, uid: () => string) {
       const changes: Record<string, unknown> = { [`${state(roomId)}/shots/${t.k}`]: shot };
       if (standingOf(after).winner) changes[`${state(roomId)}/phase`] = "over";
       else {
-        const next = t.k + 1 < TUNING.maxFlicks ? turnAfter(after, available) : null;
+        // A team that is away still gets its turn, and the match waits for it.
+        const next = t.k + 1 < TUNING.maxFlicks ? (turnAfter(after, available) ?? turnAfter(after, () => true)) : null;
         if (next) changes[`${state(roomId)}/turn`] = turnOf(next.kicker, t.n + 1, t.k + 1);
         else Object.assign(changes, { [`${state(roomId)}/phase`]: "over", [`${state(roomId)}/abandoned`]: true });
       }
-      await store.update(changes, { [`${state(roomId)}/turn/n`]: t.n });
+      await store.update(changes, { [`${state(roomId)}/turn/n`]: t.n, [`${state(roomId)}/phase`]: "play" });
     },
 
     /**
-     * Hands a stuck turn on: a flicker who isn't available, or has waited past the limit, is replaced by the next in their
-     * team. With nobody to take over, a slow Online player is waited for; a team with nobody left ends the match.
+     * Hands a stuck turn on: a flicker who has left the table, or has waited past the limit since `since`, is replaced by
+     * the next in their team. With nobody to take over, the match waits.
      */
-    async skipFlickTurn(roomId: string, s: RawFlick, available: Available, now: number): Promise<void> {
+    async skipFlickTurn(roomId: string, s: RawFlick, available: Available, now: number, since = 0): Promise<void> {
       const t = s.turn;
-      if (!t) return;
-      const out: Record<string, true> = { ...t.out, ...(now > t.at + TUNING.turnMs ? { [t.kicker]: true as const } : {}) };
+      if (!t || paused(s.teams ?? {}, available)) return;
+      const out: Record<string, true> = { ...t.out, ...(now > Math.max(t.at, since) + TUNING.turnMs ? { [t.kicker]: true as const } : {}) };
       const next = turnAfter(s, available, out);
-      if (!next) {
-        if (TEAMS.some((tm) => !rosters(s.teams ?? {})[tm].some(available))) return client.endFlick(roomId, true);
-        return;
-      }
+      if (!next) return;
       await store.update({ [`${state(roomId)}/turn`]: turnOf(next.kicker, t.n + 1, t.k, Object.keys(out).length ? { out } : {}) }, { [`${state(roomId)}/turn/n`]: t.n });
     },
   };

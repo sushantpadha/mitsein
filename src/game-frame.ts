@@ -9,7 +9,7 @@ import type { RoomView } from "./view-model";
 export interface GameFrame {
   /** Where the game mounts; positioned, fills the frame below the header. */
   body: HTMLElement;
-  /** Shows the Members on a Break with this game as their Activity. */
+  /** Shows the Members on a Break with this game as their Activity, or at its table. */
   update(view: RoomView): void;
   /** Removes the frame. Doesn't call `onBack`. */
   close(): void;
@@ -30,7 +30,7 @@ export function openGameFrame(stage: HTMLElement, o: { title: string; game: Brea
   return {
     body,
     update(view) {
-      const ms = view.members.filter((m) => m.timer.phase === "break" && m.activity === o.game);
+      const ms = view.members.filter((m) => m.tables.some((t) => t === o.game) || (m.timer.phase === "break" && m.activity === o.game));
       const next = JSON.stringify(ms.map((m) => [m.uid, m.name, m.character]));
       if (next === key) return;
       key = next;

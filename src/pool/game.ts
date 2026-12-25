@@ -9,8 +9,8 @@
 // and "Hold to power up, let go to shoot" on the slider.
 import { h } from "../dom";
 import type { SoundId } from "../sound-policy";
-import { shotNews, teamName, type Available, type Team } from "../team-match";
-import { endButton, teamLobby, teamOver } from "../team-match-ui";
+import { paused, shotNews, teamName, type Available, type Team } from "../team-match";
+import { endButton, matchStrip, stripShow, teamLobby, teamOver } from "../team-match-ui";
 import type { RoomView } from "../view-model";
 import { aimToward, ballsOf, dirOf, FRAME_EVERY, placeCue, POCKETS, roll, sweepPower, TUNING, type Aim, type Ball, type Group, type Rolled } from "./physics";
 import { poolView, pottedOf, shotsOf, type PoolView, type RawPool, type RawShot } from "./play";
@@ -38,6 +38,9 @@ export interface PoolActions {
   shoot(state: RawPool, aim: Aim, cue?: { x: number; y: number }): Promise<void>;
   again(): Promise<void>;
   end(): Promise<void>;
+  addTime(): Promise<void>;
+  /** The server's clock. */
+  now(): number;
   back(): void;
   hear(sound: SoundId, by: string): void;
 }
@@ -91,6 +94,7 @@ export function poolScreen(o: { me: string; actions: PoolActions }): PoolScreen 
     actions: { join: (team) => void actions.join(team), start: () => void actions.start() },
   });
   const overCard = teamOver({ actions: { again: () => void actions.again(), back: () => actions.back() } });
+  const strip = matchStrip({ over: "Your Break is over. Finish the match, or pause it for later.", addTime: () => actions.addTime(), pause: () => actions.back(), end: () => void actions.end() });
   const why = h("p", { class: "pl-why", "aria-live": "polite" });
   const canvas = h("canvas", { class: "pl-table", width: String(W), height: String(H), "aria-label": "Pool table", role: "img" });
   const ctx = canvas.getContext("2d")!;
@@ -126,12 +130,15 @@ export function poolScreen(o: { me: string; actions: PoolActions }): PoolScreen 
   const stop = endButton(() => void actions.end());
   const keys = h("p", { class: "pl-keys" }, "Keys: ◀ ▶ turn, hold Space for power, let go to shoot.");
   const bar = h("div", { class: "tm-bar frame" }, status, why, place, keys, stop);
-  const el = h("div", { class: "pool tm-root", role: "group", "aria-label": "Pool", tabindex: -1, onkeydown: key, onkeyup: keyUp }, board, h("div", { class: "tm-main" }, lobbyCard.el, stage, overCard.el), bar);
+  const el = h("div", { class: "pool tm-root", role: "group", "aria-label": "Pool", tabindex: -1, onkeydown: key, onkeyup: keyUp }, strip.el, board, h("div", { class: "tm-main" }, lobbyCard.el, stage, overCard.el), bar);
 
   const name = (uid: string) => view?.members.find((m) => m.uid === uid)?.name ?? "Someone";
   const nameOf = (uid: string) => (uid === o.me ? "You" : name(uid));
   const busy = () => !!reveal && performance.now() < reveal.until;
-  const myTurn = () => pv.phase === "play" && pv.myShot && !busy() && !sending && turnKey !== sentKey;
+  /** A whole team is away from the table, so nobody shoots. */
+  const onBreak = () => view?.members.find((m) => m.uid === o.me)?.timer.phase === "break";
+  const waiting = () => pv.phase === "play" && paused(state.teams ?? {}, available);
+  const myTurn = () => pv.phase === "play" && pv.myShot && !waiting() && !busy() && !sending && turnKey !== sentKey;
   const cueOf = (t: Ball[]) => t.find((b) => b.id === 0);
   /** The table as I see it to shoot: the white ball where I put it, when I had it in hand. */
   const tableForMe = () => (pv.inHand && placed ? pv.table.map((b) => (b.id === 0 ? { ...b, ...placed } : b)) : pv.table);
@@ -403,16 +410,20 @@ export function poolScreen(o: { me: string; actions: PoolActions }): PoolScreen 
     if (!text) {
       if (reveal && busy()) text = performance.now() < reveal.settled ? `${nameOf(reveal.shot.kicker)} ${reveal.shot.kicker === o.me ? "shoot" : "shoots"}…` : "";
       else if (pv.phase === "lobby" || pv.phase === "none") text = "Pick a team, then start.";
-      else if (pv.phase === "over") text = pv.abandoned ? "Called off: a team has nobody playing." : `${teamName(pv.winner!)} wins the match.`;
+      else if (pv.phase === "over") text = pv.abandoned ? "Called off: no winner." : `${teamName(pv.winner!)} wins the match.`;
       else if (myTurn()) text = placing ? "You have the white ball in hand. Move it, then place it." : angle === null ? "Your shot. Point at the table to aim." : "Your shot. Hold the slider and let go to shoot.";
-      else if (t) text = `${nameOf(t.kicker)} ${t.kicker === o.me ? "shoot" : "shoots"}…`;
+      // Nobody is said to be shooting who isn't there.
+      else if (t && !waiting() && available(t.kicker)) text = `${nameOf(t.kicker)} ${t.kicker === o.me ? "shoot" : "shoots"}…`;
     }
     if (status.textContent !== text) status.textContent = text;
     const settledNow = !reveal || !busy() || performance.now() >= reveal.settled;
     const named = settledNow && lo && pv.phase !== "lobby" ? lo.note : "";
     if (why.textContent !== named) why.textContent = named;
     const mine = myTurn();
-    stop.hidden = !(pv.phase === "play" && pv.mine);
+    // The strip over a waiting match has its own.
+    stop.hidden = !(pv.phase === "play" && pv.mine) || strip.kind() === "left";
+    // With the match waiting there may be nothing left to say in the bar.
+    bar.hidden = strip.kind() === "left" && !text && !named;
     keys.hidden = !mine;
     place.hidden = !(mine && placing);
     slider.classList.toggle("off", !mine || placing);
@@ -426,8 +437,9 @@ export function poolScreen(o: { me: string; actions: PoolActions }): PoolScreen 
     why.hidden = mode === "lobby";
     el.dataset.mode = mode;
     drawBoard();
+    strip.update(stripShow({ view: view!, me: o.me, teams: pv.teams, running: pv.phase === "play", available, stale: !!pv.turn && actions.now() > pv.turn.at + TUNING.turnMs }));
     if (mode === "lobby") lobbyCard.update({ view: view!, teams: state.teams, rosters: pv.teams, mine: pv.mine, phase: pv.phase, available, watching: (m) => m.timer.phase === "break" && m.activity === "pool", nameOf });
-    if (mode === "over") overCard.update({ teams: pv.teams, winner: pv.winner, abandoned: pv.abandoned, nameOf });
+    if (mode === "over") overCard.update({ teams: pv.teams, winner: pv.winner, abandoned: pv.abandoned, nameOf, again: onBreak() });
     if (mode === "play") (fit(), paint(), canvas.setAttribute("aria-label", tableWords(pv.table)));
     drawStatus();
     const mineNow = myTurn();

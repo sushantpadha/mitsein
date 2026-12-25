@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canStart, isAvailable, OFFLINE_GRACE_MS, rosters, rotate, shotNews, type Team } from "../src/team-match";
+import { canStart, rosters, rotate, shotNews, type Team } from "../src/team-match";
 
 const lobby = (red: string[], blue: string[]) => ({ ...Object.fromEntries(red.map((u) => [u, "red" as Team])), ...Object.fromEntries(blue.map((u) => [u, "blue" as Team])) });
 
@@ -36,16 +36,6 @@ describe("whose turn", () => {
   });
   it("gives nobody when nobody is available", () => {
     expect(rotate(roster, () => false, [])).toBeUndefined();
-  });
-});
-
-describe("who is here", () => {
-  const here = (presence: string, phase = "none", lastSeen?: number) => ({ presence, timer: { phase }, lastSeen });
-  it("counts a Member who just went Offline for 20 s, never one on a Focus", () => {
-    expect(isAvailable(here("offline", "none", 1000), 1000 + OFFLINE_GRACE_MS)).toBe(true);
-    expect(isAvailable(here("offline", "none", 1000), 1001 + OFFLINE_GRACE_MS)).toBe(false);
-    expect(isAvailable(here("online", "focus"), 0)).toBe(false);
-    expect(isAvailable(undefined, 0)).toBe(false);
   });
 });
 

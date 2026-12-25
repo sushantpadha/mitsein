@@ -9,8 +9,8 @@
 // players, then pull back and let go.", and "Goal!" over the pitch.
 import { h } from "../dom";
 import type { SoundId } from "../sound-policy";
-import { shotNews, teamName, type Available, type Team } from "../team-match";
-import { endButton, teamLobby, teamOver, teamTag } from "../team-match-ui";
+import { paused, shotNews, teamName, type Available, type Team } from "../team-match";
+import { endButton, matchStrip, stripShow, teamLobby, teamOver, teamTag } from "../team-match-ui";
 import type { RoomView } from "../view-model";
 import { aimToward, BALL, dirOf, FRAME_EVERY, GY0, GY1, numberOf, PLAYERS, pullLength, radiusOf, inside, roll, strengthOfPull, teamOfId, TUNING, type Aim, type Body, type Rolled } from "./physics";
 import { flickView, shotsOf, type FlickView, type RawFlick, type RawShot } from "./play";
@@ -39,6 +39,9 @@ export interface FlickActions {
   shoot(state: RawFlick, pid: number, aim: Aim): Promise<void>;
   again(): Promise<void>;
   end(): Promise<void>;
+  addTime(): Promise<void>;
+  /** The server's clock. */
+  now(): number;
   back(): void;
   hear(sound: SoundId, by: string): void;
 }
@@ -117,13 +120,17 @@ export function flickScreen(o: { me: string; actions: FlickActions }): FlickScre
   const meter = h("div", { class: "fl-meter", role: "meter", "aria-label": "Strength", "aria-valuemin": "0", "aria-valuemax": "100" }, meterFill, h("span", { class: "fl-meter-label" }, "Strength"));
   const stop = endButton(() => void actions.end());
   const keys = h("p", { class: "fl-keys" }, "Keys: 1 2 3 pick a player, ◀ ▶ turn, ▲ ▼ strength, Enter flicks.");
+  const strip = matchStrip({ over: "Your Break is over. Finish the match, or pause it for later.", addTime: () => actions.addTime(), pause: () => actions.back(), end: () => void actions.end() });
   const bar = h("div", { class: "tm-bar frame fl-bar" }, h("div", { class: "fl-row" }, status, meter), h("div", { class: "fl-row" }, keys, stop));
-  const el = h("div", { class: "flick tm-root", role: "group", "aria-label": "Football", tabindex: -1, onkeydown: key }, board, h("div", { class: "tm-main" }, lobbyCard.el, stage, overCard.el), bar);
+  const el = h("div", { class: "flick tm-root", role: "group", "aria-label": "Football", tabindex: -1, onkeydown: key }, strip.el, board, h("div", { class: "tm-main" }, lobbyCard.el, stage, overCard.el), bar);
 
   const name = (uid: string) => view?.members.find((m) => m.uid === uid)?.name ?? "Someone";
   const nameOf = (uid: string) => (uid === o.me ? "You" : name(uid));
   const busy = () => !!reveal && performance.now() < reveal.until;
-  const myTurn = () => fv.phase === "play" && fv.myShot && !busy() && !sending && turnKey !== sentKey;
+  const onBreak = () => view?.members.find((m) => m.uid === o.me)?.timer.phase === "break";
+  /** A whole team is away from the table, so nobody flicks. */
+  const waiting = () => fv.phase === "play" && paused(state.teams ?? {}, available);
+  const myTurn = () => fv.phase === "play" && fv.myShot && !waiting() && !busy() && !sending && turnKey !== sentKey;
   const mine = () => (fv.mine ? PLAYERS[fv.mine] : []);
   const bodyOf = (id: number) => fv.table.find((b) => b.id === id);
 
@@ -488,14 +495,18 @@ export function flickScreen(o: { me: string; actions: FlickActions }): FlickScre
     if (!text) {
       if (reveal && busy()) text = performance.now() < reveal.settled ? `${nameOf(reveal.shot.kicker)} ${reveal.shot.kicker === o.me ? "flick" : "flicks"}…` : reveal.shot.goal ? "Goal!" : "";
       else if (fv.phase === "lobby" || fv.phase === "none") text = "Pick a team, then start.";
-      else if (fv.phase === "over") text = fv.abandoned ? (fv.capped ? `Called off after ${TUNING.maxFlicks} flicks.` : "Called off: a team has nobody playing.") : `${teamName(fv.winner!)} wins the match.`;
+      else if (fv.phase === "over") text = fv.abandoned ? (fv.capped ? `Called off after ${TUNING.maxFlicks} flicks.` : "Called off: no winner.") : `${teamName(fv.winner!)} wins the match.`;
       else if (myTurn()) text = sel === null ? "Your flick. Pick one of your players, then pull back and let go." : aim ? `Strength ${aim.pw}. Let go to flick.` : "Pull back from the player, then let go.";
       else if (lo?.note) text = lo.note;
-      else if (t) text = `${nameOf(t.kicker)} ${t.kicker === o.me ? "flick" : "flicks"}…`;
+      // Nobody is said to be flicking who isn't there.
+      else if (t && !waiting() && available(t.kicker)) text = `${nameOf(t.kicker)} ${t.kicker === o.me ? "flick" : "flicks"}…`;
     }
     if (status.textContent !== text) status.textContent = text;
     const mineNow = myTurn();
-    stop.hidden = !(fv.phase === "play" && fv.mine);
+    // The strip over a waiting match has its own.
+    stop.hidden = !(fv.phase === "play" && fv.mine) || strip.kind() === "left";
+    // With the match waiting there may be nothing left to say in the bar.
+    bar.hidden = strip.kind() === "left" && !text;
     keys.hidden = !mineNow;
     meter.classList.toggle("off", !(mineNow && aim));
     if (aim) {
@@ -512,8 +523,9 @@ export function flickScreen(o: { me: string; actions: FlickActions }): FlickScre
     overCard.el.hidden = mode !== "over";
     el.dataset.mode = mode;
     drawBoard();
+    strip.update(stripShow({ view: view!, me: o.me, teams: fv.teams, running: fv.phase === "play", available, stale: !!fv.turn && actions.now() > fv.turn.at + TUNING.turnMs }));
     if (mode === "lobby") lobbyCard.update({ view: view!, teams: state.teams, rosters: fv.teams, mine: fv.mine, phase: fv.phase, available, watching: (m) => m.timer.phase === "break" && m.activity === "flick", nameOf });
-    if (mode === "over") overCard.update({ teams: fv.teams, winner: fv.winner, abandoned: fv.abandoned, detail: `${teamName("red")} ${fv.score.red}, ${teamName("blue")} ${fv.score.blue}${fv.sudden || fv.flicks >= TUNING.softCap ? ` after ${fv.flicks} flicks` : ""}.`, calledOff: fv.capped ? `Nobody scored enough in ${TUNING.maxFlicks} flicks, so there is no winner.` : undefined, nameOf });
+    if (mode === "over") overCard.update({ teams: fv.teams, winner: fv.winner, abandoned: fv.abandoned, detail: `${teamName("red")} ${fv.score.red}, ${teamName("blue")} ${fv.score.blue}${fv.sudden || fv.flicks >= TUNING.softCap ? ` after ${fv.flicks} flicks` : ""}.`, calledOff: fv.capped ? `Nobody scored enough in ${TUNING.maxFlicks} flicks, so there is no winner.` : undefined, nameOf, again: onBreak() });
     if (mode === "play") (fit(), paint(), canvas.setAttribute("aria-label", pitchWords(fv.score)));
     drawStatus();
     const mineNow = myTurn();

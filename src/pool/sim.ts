@@ -88,7 +88,7 @@ export async function act(p: Player, roomId: string, available: Available, choos
   const s = await stateOf(p, roomId);
   const step = nextStep(s, p.uid, available, now);
   if (step === "skip") return p.client.skipPoolTurn(roomId, s, available, now).then(() => true, () => false);
-  if (step === "end" || step === "abandon") return p.client.endPool(roomId, step === "abandon").then(() => true, () => false);
+  if (step === "end") return p.client.endPool(roomId).then(() => true, () => false);
   const view = poolView(s, p.uid);
   if (!view.myShot) return false;
   const plan = choose(s, p.uid);
