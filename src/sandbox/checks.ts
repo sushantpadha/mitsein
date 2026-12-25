@@ -113,7 +113,7 @@ function decorations() {
     const hit = document.elementsFromPoint(r.x + r.width / 2, r.y + r.height / 2).find((e) => scene.contains(e));
     if (p.slot === "rug") {
       if (hit?.closest("[data-decor]") === el) out.push(`the rug at ${p.label} takes a tap meant for the floor`);
-    } else if (!hit?.closest(".character-btn") && hit?.closest("[data-decor]") !== el) out.push(`a tap on the Decoration at ${p.label} misses it`);
+    } else if (!hit?.closest(`.character-btn, [data-mark="${p.id}"]`) && hit?.closest("[data-decor]") !== el) out.push(`a tap on the Decoration at ${p.label} misses it`);
     return out;
   });
 }

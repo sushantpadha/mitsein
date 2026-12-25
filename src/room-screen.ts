@@ -793,7 +793,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     const ask = ++decorAsk;
     void import("./decor-ui").then((m) => {
       if (closed || ask !== decorAsk) return;
-      decorating ??= m.decorUi({ roomId, popups, view: () => onScreen, walking: (uid) => scene.walking(uid), shown: () => scene.shown(), desk: () => thing("desk") });
+      decorating ??= m.decorUi({ roomId, popups, view: () => onScreen, walking: (uid) => scene.walking(uid), shown: () => scene.shown(), desk: () => thing("desk"), scene: scene.el, cards, pick: (id) => things.place(id) });
       decorating.use(place);
     }, (e) => console.warn("Decorating didn't load:", e));
   }

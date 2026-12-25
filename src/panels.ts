@@ -55,7 +55,7 @@ export interface RoomContext {
   fillMug(to: string, same: DrinkKind): void;
   /** Refills my Mug: walk to the machine, ask which Drink there. */
   refillMug(): void;
-  /** Stands me up, or opens the list of Decoration places: what nothing on screen can be tapped for (use-things.ts). */
+  /** Stands me up, or starts decorating: what nothing on screen can be tapped for (use-things.ts). */
   use?(id: "stand" | "decorate"): void;
   /** Starts my Focus, or shares one that just began. */
   startFocus?(): void;

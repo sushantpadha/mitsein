@@ -20,6 +20,7 @@ All notable changes to Mitsein are recorded here. The format follows [Keep a Cha
 
 ### Changed
 
+- **Decorate** marks each place in the Room and the Garden with a dashed outline to tap, in place of the list. **Done**, Back or Escape ends it.
 - **Room**, **Garden** and **Farm** are at the top on a wide screen too. The **Go to** list under Timer is gone: tap a thing where it stands. **Decorate** stays in Timer.
 - Your phone's **Back** button, and **Escape**, close whatever is on top: a popup, Settings or a game. With nothing open, Back goes to **My Rooms**, which is also under **Account** in Settings.
 - The arrow beside the Room's name and Desk Hop's **Leave** are gone.

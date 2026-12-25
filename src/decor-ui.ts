@@ -1,10 +1,11 @@
-// The Decorations' popups: the list of every place, and the picker of one, opened once my Character is at it. Its own
-// chunk: import it with `import()`, as it draws every piece.
+// Decorating: the marks over every place with their Done card, and the picker of one place, opened once my Character is
+// at it. Its own chunk: import it with `import()`, as it draws every piece.
+import { onBack, OVER } from "./back";
 import { client } from "./client";
 import { decorArt } from "./content/decor-art";
 import { decorationOf, type Slot } from "./content/decorations";
 import { visitDay } from "./merchant";
-import { decorPlaces, fitting, inSight, placeBox, standsAtPlace } from "./decor";
+import { DESK, decorMarks, decorPlaces, fitting, inSight, pieceName, placeBox, standsAtPlace } from "./decor";
 import { h, svg } from "./dom";
 import type { Popup, Popups } from "./popup";
 import type { SceneId } from "./layout-registry";
@@ -20,11 +21,14 @@ export interface DecorUiOptions {
   shown(): SceneId;
   /** My Desk's element, for the picker to point at. */
   desk(): HTMLElement;
+  /** The scene's element, where the marks go. */
+  scene: HTMLElement;
+  /** Where the card with "Done" goes. */
+  cards: HTMLElement;
+  /** A mark was pressed. */
+  pick(place: string): void;
 }
 export type DecorUi = ReturnType<typeof decorUi>;
-
-/** The Desk's place, in the list and the picker; the shared ones are in decor.ts. */
-const DESK = "desk";
 
 const art = (kind: string) => h("span", { class: "item-art", "aria-hidden": "true" }, decorArt[kind] ? svg(decorArt[kind]) : null);
 
@@ -36,7 +40,6 @@ export function decorUi(o: DecorUiOptions) {
 
   /** What stands in place `id` now. */
   const at = (view: RoomView, id: string) => (id === DESK ? view.deskDecor[me()!.uid] : view.decor[id]);
-  const nameOf = (kind: string | undefined) => (!kind ? "empty" : (decorationOf(kind)?.name ?? "something newer (reload to see it)"));
   const labelOf = (id: string) => decorPlaces.find((p) => p.id === id)?.label ?? "Your Desk";
 
   /** Keeps the keyboard in `content`: on the button for `choice`, else on the list itself. */
@@ -100,7 +103,7 @@ export function decorUi(o: DecorUiOptions) {
           );
         };
         return {
-          key: [here, kinds, kinds.map((k) => elsewhere(k)?.id), note],
+          key: [here, kinds, kinds.map((k) => elsewhere(k)?.id), note, view.merchant.here, view.merchant.next, view.tz],
           els: () => [
             ...(kinds.length
               ? [
@@ -114,12 +117,12 @@ export function decorUi(o: DecorUiOptions) {
                         "button",
                         { type: "button", class: "btn small", "data-choice": kind, "aria-pressed": String(kind === here), onclick: () => choose(kind) },
                         art(kind),
-                        h("span", {}, nameOf(kind), note ? h("br", {}) : null, note ? h("small", {}, note) : null),
+                        h("span", {}, pieceName(kind), note ? h("br", {}) : null, note ? h("small", {}, note) : null),
                       );
                     }),
                   ),
                 ]
-              : [h("p", {}, "The Room has nothing for this place yet.")]),
+              : [h("p", {}, `The Room has nothing for this place yet. ${view.merchant.here ? "The Merchant is in the Garden today." : `The Merchant next comes on ${visitDay(view.merchant.next, view.tz, client.now())}.`}`)]),
             here && !decorationOf(here) ? h("p", {}, "Something from a newer version is here. Reload to see it.") : null,
             here ? h("button", { type: "button", class: "btn small quiet take-down", "data-choice": "take-down", onclick: () => choose(null) }, "Take down") : null,
             note ? h("p", { role: "status" }, note) : null,
@@ -129,41 +132,66 @@ export function decorUi(o: DecorUiOptions) {
     );
   }
 
-  /** Every place, by scene, and what's in it. */
-  function list() {
-    const groups: [string, string[]][] = [
-      ["Room", decorPlaces.filter((p) => p.scene === "room").map((p) => p.id)],
-      ["Garden", decorPlaces.filter((p) => p.scene === "garden").map((p) => p.id)],
-      ["Yours", [DESK]],
-    ];
-    live(
-      (content) => o.popups.modal({ title: "Decorate", content, onclose: () => (open = undefined) }),
-      (view) => ({
-        key: [view.merchant.here, view.merchant.next, view.tz, groups.map(([, ids]) => ids.map((id) => at(view, id)))],
-        els: () => [
-          ...groups.flatMap(([title, ids]) => [
-            h("h3", {}, title),
-            h(
-              "div",
-              { class: "popup-list" },
-              ...ids.map((id) => {
-                const kind = at(view, id);
-                return h("button", { type: "button", class: "btn small", "data-choice": id, onclick: () => (open?.popup.close(), use(id)) }, art(kind ?? ""), h("span", {}, `${labelOf(id)}: ${nameOf(kind)}`));
-              }),
-            ),
-          ]),
-          h("p", {}, view.merchant.here ? "The Merchant is in the Garden today." : `The Merchant next comes on ${visitDay(view.merchant.next, view.tz, client.now())}.`),
-        ],
-      }),
-    );
+  /** The marks and the card, while decorating. */
+  let mode: { marks: Map<string, HTMLElement>; card: HTMLElement; text: HTMLElement; from: HTMLElement | null; offBack(): void } | undefined;
+
+  function drawMarks() {
+    const view = o.view();
+    if (!mode || !view) return;
+    for (const { id, scene, label, box } of decorMarks(view)) {
+      let el = mode.marks.get(id);
+      if (!el) {
+        el = h("button", { type: "button", class: "decor-mark", "data-mark": id, onclick: () => o.pick(id) });
+        if (scene === "garden") el.dataset.in = "garden";
+        mode.marks.set(id, el);
+        o.scene.append(el);
+      }
+      Object.assign(el.style, { left: `${box.x0}px`, top: `${box.y0}px`, width: `${box.x1 - box.x0}px`, height: `${box.y1 - box.y0}px` });
+      el.setAttribute("aria-label", label);
+      el.title = label;
+    }
+    const shown = o.shown();
+    const text = shown === "room" ? "Tap a dashed place to decorate it. The Garden has a few more." : shown === "garden" ? "Tap a dashed place to decorate it. The Room has more." : "Decorate in the Room or the Garden.";
+    if (mode.text.textContent !== text) mode.text.textContent = text;
   }
 
-  /** Opens the list, or walks me to place `id` and opens its picker. My own Desk needs no walk. */
+  /** Puts a mark on every place until `done`; the keyboard goes to the first one in sight. */
+  function start() {
+    if (!me() || me()!.timer.phase === "focus") return;
+    o.popups.close();
+    if (!mode) {
+      const text = h("p", { role: "status" });
+      const from = o.cards.ownerDocument.activeElement as HTMLElement | null;
+      const card = h("div", { class: "seat-cards decor-bar" }, h("div", { class: "seat-card frame" }, text, h("div", { class: "seat-card-row" }, h("button", { type: "button", class: "btn primary", onclick: () => done() }, "Done"))));
+      o.cards.prepend(card);
+      mode = { marks: new Map(), card, text, from, offBack: onBack(() => done(), OVER.card) };
+      drawMarks();
+    }
+    mode.card.scrollIntoView({ block: "nearest" });
+    [...mode.marks.values()].find((el) => el.getClientRects().length)?.focus({ preventScroll: true });
+  }
+
+  /** Ends decorating, however it was ended. */
+  function done() {
+    const was = mode;
+    if (!was) return;
+    mode = undefined;
+    cancel();
+    open?.popup.close();
+    const doc = was.card.ownerDocument, held = doc.activeElement;
+    const mine = held === doc.body || was.card.contains(held) || [...was.marks.values()].includes(held as HTMLElement);
+    was.offBack();
+    was.card.remove();
+    for (const el of was.marks.values()) el.remove();
+    if (mine && was.from?.isConnected) was.from.focus({ preventScroll: true });
+  }
+
+  /** Starts decorating, or walks me to place `id` and opens its picker. My own Desk needs no walk. */
   function use(id?: string) {
     cancel();
     const m = me();
     if (!m) return;
-    if (!id) return list();
+    if (!id) return start();
     const place = decorPlaces.find((p) => p.id === id);
     // Appearing Away, I can't walk, so it opens where I am.
     if (!place || m.manualAway) return picker(id);
@@ -187,9 +215,10 @@ export function decorUi(o: DecorUiOptions) {
     cancel,
     /** Call with each new view. Decorating isn't for a Focus: what is open closes. */
     update() {
-      if (open && me()?.timer.phase === "focus") return open.popup.close();
+      if (me()?.timer.phase === "focus") return mode ? done() : open?.popup.close();
+      drawMarks();
       open?.draw();
     },
-    dispose: cancel,
+    dispose: () => (done(), cancel()),
   };
 }

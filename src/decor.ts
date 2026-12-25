@@ -1,7 +1,7 @@
 // The places for Decorations: nine shared ones, and one on each Desk (`propPlaces.decor`). Pure, and in the main bundle;
 // the drawing is decor-scene.ts and the picker decor-ui.ts. No piece is solid, so none changes a walk.
 import { decorationOf, slotOf, type Slot } from "./content/decorations";
-import type { Box } from "./desk-layout";
+import { DESK_W, iso, propPlaces, type Box } from "./desk-layout";
 import { DECOR } from "./garden/layout";
 import { registerPoint, type SceneId } from "./layout-registry";
 import type { MemberView } from "./view-model";
@@ -51,12 +51,34 @@ export function shownDecor(stored: Record<string, string> = {}): Record<string, 
   return out;
 }
 
+/** My Desk's place, beside the shared ones. */
+export const DESK = "desk";
+/** A Desk piece is too small to press, so its mark is larger than it. */
+const DESK_MARK = 14;
+
+export const pieceName = (kind: string | undefined) => (!kind ? "empty" : (decorationOf(kind)?.name ?? "something newer (reload to see it)"));
+
+/** What is marked while decorating: every shared place and my own Desk, where it is (scene px) and what it's called. */
+export function decorMarks(view: { decor: Record<string, string>; deskDecor: Record<string, string>; members: Pick<MemberView, "uid" | "isMe" | "spot">[] }) {
+  const me = view.members.find((m) => m.isMe);
+  const mark = (id: string, scene: SceneId, label: string, kind: string | undefined, box: Box) => ({ id, scene, label: `${label}: ${pieceName(kind)}`, box });
+  const marks = decorPlaces.map((p) => mark(p.id, p.scene, p.label, view.decor[p.id], placeBox(p)));
+  if (!me) return marks;
+  const at = iso(...propPlaces.decor);
+  // A right-hand Desk is mirrored.
+  const x = me.spot.desk.x + (me.spot.mirror ? DESK_W - at.x : at.x), y = me.spot.desk.y + at.y - 3;
+  const half = DESK_MARK / 2;
+  // Before the Garden's, so that the keyboard goes through the Room first.
+  marks.splice(marks.findIndex((m) => m.scene !== "room"), 0, mark(DESK, "room", "Your Desk", view.deskDecor[me.uid], { x0: x - half, y0: y - half, x1: x + half, y1: y + half }));
+  return marks;
+}
+
 /** The owned kinds this build knows that go in a `slot` place. */
 export const fitting = (owned: Record<string, unknown>, slot: Slot) => Object.keys(owned).filter((k) => slotOf(k) === slot && decorationOf(k));
 
 /**
  * The place a floor tap at `p` in `scene` opens: one it is inside that shows a piece. An empty place takes no tap, nor
- * does a rug, which people walk on: those are changed from Timer's "Decorate".
+ * does a rug, which people walk on: those are changed while decorating (Timer's "Decorate").
  */
 export function placeAt(view: { decor: Record<string, string> }, scene: SceneId, p: Pt) {
   return decorPlaces.find((d) => {

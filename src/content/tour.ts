@@ -87,7 +87,7 @@ export const walkthroughs: Record<string, Step[]> = {
   Letters: [{ target: "mailbox", text: "Write a friend a Letter, and tuck in something from the Pantry if you like. They can open it in the morning, and only they can read it." }],
   "The Merchant and Decorations": [
     { target: "merchant", text: "The Merchant is a snail with a shop on its shell. It visits on Wednesdays and Thursdays and trades decorations for things from your Pantry." },
-    { target: "tab-timer", text: "To put your decorations up, open Timer and choose Decorate. The Room keeps every piece, so you can change your mind any time." },
+    { target: "tab-timer", text: "To put your decorations up, open Timer, choose Decorate and tap a dashed place. The Room keeps every piece, so you can change your mind any time." },
   ],
   "Seasons and festivals": [{ target: "festival", text: "There's a festival in the Garden every weekend. Come by whenever suits you and take part, and the Room gets a keepsake to remember it by." }],
   "The Collection": [{ target: "book", text: "This tome remembers every crop, fish and Dish you've found together, and who found each one first. It has hints for the ones still out there." }],

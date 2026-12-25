@@ -1288,6 +1288,10 @@ html.page-hidden .wx-cloud { animation: none; }
 .decor-desk { line-height: 0; }
 /* The Beach has no back wall: what hangs stands on a post in the sea. */
 .scene[data-theme="beach"] .decor-wall::before { content: ""; position: absolute; left: 50%; top: 100%; width: 2px; height: 13px; margin-left: -1px; background: #8a5a3b; }
+/* While decorating: a dashed mark over each place, above everyone so that it takes the tap. */
+.decor-mark { position: absolute; z-index: 999; box-sizing: border-box; margin: 0; padding: 0; border: 1px dashed #fff; border-radius: 3px; background: #0002; box-shadow: 0 0 0 0.5px #0008; cursor: pointer; }
+.decor-mark::before { content: ""; position: absolute; inset: -2px; }
+.decor-mark:focus-visible { outline: 1px solid var(--accent); outline-offset: 1px; }
 .decor-list { width: min(32ch, 100%); }
 .decor-list p { margin: 0 0 6px; color: var(--ink-soft); }
 .decor-list h3 { margin: 8px 0 2px; font-size: inherit; }
