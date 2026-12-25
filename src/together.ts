@@ -29,6 +29,19 @@ export function focusSpans(log: FocusLog | undefined, raw: RawTimer | undefined,
   return spans;
 }
 
+/** Two Focus log entries this close are one Focus: saving new Lengths starts a new entry. */
+const SAME_GAP = 2000;
+
+/** When the Focus whose last entry starts at `since` began: entries that run into one another are one. */
+export function runFrom(spans: Span[], since: number) {
+  let from = since;
+  for (;;) {
+    const before = spans.find((x) => x.s < from && Math.abs(x.e - from) <= SAME_GAP);
+    if (!before) return from;
+    from = before.s;
+  }
+}
+
 /** Monday 00:00 local time of the week holding `now`. */
 export function weekStart(now: number): number {
   const d = new Date(now);

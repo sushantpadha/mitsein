@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { askWords, signOf, tabTitle, timerText, wholeMin } from "../src/focus-sign";
+import { askWords, focusToJoin, signOf, tabTitle, timerText, wholeMin } from "../src/focus-sign";
 
 const MIN = 60_000;
 const member = (name: string, leftMs: number, o: { isMe?: boolean; phase?: "focus" | "break" | "none"; of?: number } = {}) => ({
@@ -69,5 +69,19 @@ describe("the question before ending early", () => {
   it("isn't asked with under a minute left", () => {
     expect(askWords([member("Alice", MIN - 1, { isMe: true })])).toBeNull();
     expect(askWords([member("Alice", MIN, { isMe: true })])?.ask).toBe("End your Focus with 1 minute left?");
+  });
+});
+
+describe("Focus with", () => {
+  const who = (uid: string, phase: "focus" | "none", isMe = false) => ({ uid, isMe, timer: { phase } });
+
+  it("offers the picked Member's Focus, else anyone's", () => {
+    const members = [who("a", "none", true), who("b", "focus"), who("c", "focus")];
+    expect(focusToJoin(members, "c")?.uid).toBe("c");
+    expect(focusToJoin(members)?.uid).toBe("b");
+  });
+
+  it("is not offered during my own Focus, however theirs ends", () => {
+    expect(focusToJoin([who("a", "focus", true), who("b", "focus")], "b")).toBeUndefined();
   });
 });

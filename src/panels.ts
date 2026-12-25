@@ -22,8 +22,7 @@ import { easyCatch, setEasyCatch } from "./garden/easy";
 import { glowOn, setGlow } from "./things-look";
 import { sounds } from "./sounds";
 import { TAP_GUARD_MS } from "./seat-cards";
-import { askWords, timerText } from "./focus-sign";
-import { runFrom } from "./focus-end";
+import { askWords, focusToJoin, timerText } from "./focus-sign";
 import { awakeOn, canWake, setAwake } from "./wake-lock";
 import { atArcade } from "./timers";
 import type { SceneId } from "./layout-registry";
@@ -541,7 +540,7 @@ export function timerPanel(ctx: RoomContext): Panel & { ask(): void } {
   function end(write: () => Promise<unknown>) {
     const me = mine();
     if (me?.focusSince !== undefined) {
-      const min = Math.round((client.now() - runFrom(latest!.focusSpans[me.uid] ?? [], me.focusSince)) / 60_000);
+      const min = Math.round((client.now() - me.focusSince) / 60_000);
       ended.textContent = min ? `You focused for ${min} minute${min === 1 ? "" : "s"}.` : "";
       saidOf = me.focusSince;
     }
@@ -678,9 +677,7 @@ export function timerPanel(ctx: RoomContext): Panel & { ask(): void } {
       const withUid = t.joinedBreakOf ?? t.joinedFocusOf;
       status.className = `timer-status phase-${t.phase}`;
       status.textContent = t.phase === "none" ? "No timer running." : `${timerText(t)} left${withUid ? ` (with ${view.members.find((m) => m.uid === withUid)?.name ?? "someone"})` : ""}`;
-      // Someone else's own Focus I'm not on: the selected Member's first, else anyone's.
-      const focusing = view.members.filter((m) => !m.isMe && m.timer.phase === "focus" && !m.timer.joinedFocusOf && !(t.phase === "focus" && t.endsAt === m.timer.endsAt));
-      const host = focusing.find((m) => m.uid === ctx.target()) ?? focusing[0];
+      const host = focusToJoin(view.members, ctx.target());
       focusHost = host?.uid;
       joinFocus.hidden = !host;
       joinFocus.textContent = host ? `Focus with ${host.name}` : "";

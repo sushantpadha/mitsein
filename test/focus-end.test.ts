@@ -1,7 +1,8 @@
 // The end of a Focus: logging it when it runs out, what the card says and when it shows.
 import { describe, expect, it } from "vitest";
-import { advance, now, roomWith, signInAs, type Person } from "./memory-people";
+import { advance, now, roomWith, signInAs, signInVia, type Person } from "./memory-people";
 import { focusEnd, focusSentence, GRACE_MS, SETTLE_MS, type EndCard } from "../src/focus-end";
+import { signOf } from "../src/focus-sign";
 import { LOG_KEEP } from "../src/together";
 import { roomView } from "../src/view-model";
 import { waitFor } from "./shared-people";
@@ -275,5 +276,67 @@ describe("the end card", () => {
     advance(15 * MIN + 1000);
     await alice.client.logFocus(roomId);
     expect((await shown(device(alice, roomId)))?.sentence).toBe("You focused for 25 minutes.");
+  });
+
+  it("leaves out the growth from those who finished later", async () => {
+    const { roomId, alice, bob } = await pair();
+    await alice.client.plant(roomId, 0, "carrot");
+    await alice.store.set(`rooms/${roomId}/focusTotal`, 60);
+    await alice.client.startFocus(roomId);
+    advance(3 * MIN);
+    await bob.client.startFocus(roomId);
+    advance(22 * MIN + 1000);
+    await alice.client.logFocus(roomId);
+    advance(3 * MIN);
+    await bob.client.logFocus(roomId);
+    // Bob's minutes ripened it: mine took it from 60 to 85 of 100.
+    const grew = (await shown(device(alice, roomId)))?.grew;
+    expect(grew).toContain("Your carrot");
+    expect(grew).not.toContain("ripe");
+  });
+
+  it("is there on a second device after joining a Break", async () => {
+    const { roomId, alice, bob } = await focused();
+    await alice.client.logFocus(roomId);
+    await bob.client.logFocus(roomId);
+    advance(MIN);
+    await alice.client.joinBreak(roomId, bob.uid);
+    expect((await shown(device(alice, roomId)))?.minutes).toBe(25);
+  });
+
+  it("is there on a second device after joining a Break, for a joined Focus", async () => {
+    const { roomId, alice, bob } = await pair();
+    await bob.client.startFocus(roomId);
+    advance(10 * MIN);
+    await alice.client.joinFocus(roomId, bob.uid);
+    advance(15 * MIN + 1000);
+    await alice.client.logFocus(roomId);
+    advance(MIN);
+    await alice.client.joinBreak(roomId, bob.uid);
+    expect((await shown(device(alice, roomId)))?.minutes).toBe(15);
+  });
+
+  it("is not there on a second device for a Focus ended early for a Break", async () => {
+    const { roomId, alice } = await pair();
+    await alice.client.startFocus(roomId);
+    advance(18 * MIN);
+    await alice.client.stopTimer(roomId);
+    advance(1000);
+    await alice.client.startBreak(roomId);
+    expect((await device(alice, roomId).see()).pending).toBe(false);
+  });
+
+  it("counts a Focus whole when its lengths were saved on a slow connection", async () => {
+    const { roomId } = await pair();
+    const slow = await signInVia("alice", (s) => ({ ...s, transaction: (path, next) => (advance(5000), s.transaction(path, next)) }));
+    await slow.client.startFocus(roomId);
+    advance(10 * MIN);
+    await slow.client.setTimerLengths(roomId, 25, 5);
+    // The bar goes on from where it was.
+    const view = await waitFor(slow.client, roomId, (s) => roomView(s, slow.uid, now()));
+    expect(signOf(view.members)!.left).toBeCloseTo(0.6, 1);
+    advance(15 * MIN + 1000);
+    await slow.client.logFocus(roomId);
+    expect((await shown(device(slow, roomId)))?.sentence).toBe("You focused for 25 minutes.");
   });
 });

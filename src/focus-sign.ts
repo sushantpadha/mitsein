@@ -44,6 +44,13 @@ export function signOf(members: Timed[]): Sign | null {
   return { min: wholeMin(leftMs), left: Math.min(1, leftMs / length), other: differs ? `${them.name} has ${wholeMin(them.timer.leftMs)} min` : undefined };
 }
 
+/** Whose Focus "Focus with" joins: `target`'s own if they have one, else anyone's. None during mine, which it would replace. */
+export function focusToJoin<M extends { uid: string; isMe: boolean; timer: Pick<Timer, "phase" | "joinedFocusOf"> }>(members: M[], target?: string | null) {
+  if (members.some((m) => m.isMe && m.timer.phase === "focus")) return undefined;
+  const focusing = members.filter((m) => !m.isMe && m.timer.phase === "focus" && !m.timer.joinedFocusOf);
+  return focusing.find((m) => m.uid === target) ?? focusing[0];
+}
+
 /** The tab's title; `done` while the card for a Focus of mine is waiting. The unread count goes in front (notifier.ts). */
 export const tabTitle = (room: string, mine: Pick<Timer, "phase" | "leftMs"> | undefined, done: boolean) =>
   mine?.phase === "focus" ? `${wholeMin(mine.leftMs)} min · ${room}` : done ? `Focus done · ${room}` : `${room} · Mitsein`;

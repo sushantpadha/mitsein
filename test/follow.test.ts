@@ -25,6 +25,15 @@ describe("followStep", () => {
     expect(followStep(who("a", t("focus", 5)), who("b", t("break", 9)))).toBeNull();
     expect(followStep(who("a", t("focus", 5)), who("b", t("break", 9), "pool"))).toBeNull();
   });
+  it("never moves my Focus to theirs, which ends at another time", () => {
+    expect(followStep(who("a", t("focus", 5)), who("b", t("focus", 9)))).toBeNull();
+  });
+  it("joins the Focus they started during mine once mine is over", () => {
+    const follow = follower(), them = who("b", t("focus", 9));
+    follow.see(them, null);
+    expect(follow.step(who("a", t("focus", 5)), them)).toBeUndefined();
+    expect(follow.step(who("a", t("break", 7)), them)).toEqual({ joinFocus: "b" });
+  });
   it("doesn't join a Break whose host has left", () => {
     expect(followStep(who("a", t("none")), who("b", t("break", 9)), false)).toBeNull();
   });

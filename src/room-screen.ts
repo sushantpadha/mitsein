@@ -924,8 +924,9 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
       seat: seatOf,
       following,
       playing: pool.playing() || flick.playing() || (hopLauncher.isOpen() && hopLauncher.liveSeed() !== null),
-      // Unseen, a walk is slow to end and there is nothing to wait for. Behind the end card, a new one waits unheard.
-      walking: cardFirst() || walkingHome(),
+      // Unseen, a walk is slow to end and there is nothing to wait for. Behind the end card a new one waits unheard,
+      // unless I'm elsewhere and would miss the seat.
+      walking: walkingHome() || (cardFirst() && notifier.looking()),
       answers: answers(),
     });
     remember(seats.answers);

@@ -36,6 +36,7 @@ function paint() {
 }
 
 export const notifier = {
+  looking,
   setTitle(title: string) {
     baseTitle = title;
     paint();

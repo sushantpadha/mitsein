@@ -7,7 +7,7 @@ import { raise, type RawAnimal } from "./farm/growth";
 import { growCrop, type PlotView, type Sky } from "./garden/growth";
 import type { RawRoom } from "./room-client";
 import { DEFAULT_BREAK_MIN, type RawTimer } from "./timers";
-import { focusMinutes, togetherTime, type FocusLog, type Span } from "./together";
+import { focusMinutes, runFrom, togetherTime, type FocusLog } from "./together";
 import type { RoomView } from "./view-model";
 
 const MIN = 60_000;
@@ -17,8 +17,6 @@ export const CARD_MIN = 5;
 export const SETTLE_MS = 5000;
 /** A log entry lands a write before the Room's total moves for it, so the card gives the total that long. */
 export const GRACE_MS = 1000;
-/** Two Focus log entries this close are one Focus: saving new Lengths, or joining another, starts a new entry. */
-const SAME_GAP = 2000;
 
 export interface EndCard {
   /** When the Focus ended, which says which card this is. */
@@ -40,24 +38,23 @@ export interface Run {
 
 /**
  * My last Focus, if it ran to its end. The Timer says so while it still holds the Focus, or holds the Break written out
- * the moment it ran out; once rewritten, `seen` (what this device watched running) and the log do.
+ * the moment it ran out; once rewritten, the log does, with `seen` (what this device watched running) and `theirEnds`
+ * (when others' Focuses end or ended).
  */
-export function finishedRun(raw: RawTimer | undefined, log: FocusLog | undefined, seen: Run | undefined, now: number): Run | null {
+export function finishedRun(raw: RawTimer | undefined, log: FocusLog | undefined, seen: Run | undefined, now: number, theirEnds: number[] = []): Run | null {
   if (raw?.phase === "focus") return raw.endsAt! <= now ? { s: raw.startedAt!, e: raw.endsAt!, breakMin: raw.breakMin } : null;
   const rolled = raw?.phase === "break" ? Object.values(log ?? {}).find((x) => x.e === raw.startedAt) : undefined;
   if (rolled) return { s: rolled.s, e: rolled.e, breakMin: raw!.breakMin ?? DEFAULT_BREAK_MIN };
+  // A Break joined or started since. My last entry ran out if it lasted the whole Length, or ended just when another's
+  // Focus did, as a joined one does; not if this device saw it was to run longer.
+  if (raw?.phase === "break") {
+    const spans = Object.values(log ?? {});
+    const last = spans.sort((a, b) => b.e - a.e)[0];
+    const cut = last && seen?.s === last.s && seen.e > last.e;
+    if (last && !cut && (last.e - runFrom(spans, last.s) >= raw.focusMin * MIN || theirEnds.includes(last.e))) return { s: last.s, e: last.e, breakMin: raw.breakMin };
+  }
   // Ended early, its entry stops short of when it was to end.
   return seen && now >= seen.e && log?.[`f${seen.s}`]?.e === seen.e ? seen : null;
-}
-
-/** When the Focus whose last entry starts at `since` began: entries that run into one another are one. */
-export function runFrom(spans: Span[], since: number) {
-  let from = since;
-  for (;;) {
-    const before = spans.find((x) => x.s < from && Math.abs(x.e - from) <= SAME_GAP);
-    if (!before) return from;
-    from = before.s;
-  }
 }
 
 /** Another Member's share of my Focus: the minutes, whether it was all of it, and whether theirs still runs. */
@@ -80,16 +77,18 @@ export function focusSentence(minutes: number, companions: Companion[], union: n
   return `${you}, ${union} of them with ${list(names)}${still}.`;
 }
 
-/** What `gained` minutes of the Room's Focus changed: Plots that reached a new stage, animals with something new. */
+/** What the last `gained` minutes up to `sky` changed: Plots that reached a new stage, animals with something new. */
 export function grownWords(o: { plots: (PlotView | undefined)[]; farm?: Record<string, RawAnimal>; sky: Sky; gained: number; me: string; name(uid: string): string | undefined }) {
   const before = { ...o.sky, focusTotal: o.sky.focusTotal - o.gained };
   const ripe: string[] = [], staged: string[] = [], has: string[] = [], items: string[] = [];
   for (const plot of o.plots) {
-    if (!plot || growCrop(plot, before).stage === plot.stage) continue;
+    if (!plot) continue;
+    const { stage } = growCrop(plot, o.sky);
+    if (growCrop(plot, before).stage === stage) continue;
     const whose = plot.by === o.me ? "your" : o.name(plot.by) ? `${o.name(plot.by)}'s` : "the";
     const crop = `${whose} ${(cropOf(plot.kind)?.name ?? plot.kind).toLowerCase()}`;
-    if (plot.stage === "ripe") (ripe.push(`${crop} is ripe`), items.push(plot.kind));
-    else staged.push(`${crop} ${plot.stage === "sprout" ? "has sprouted" : "is growing"}`);
+    if (stage === "ripe") (ripe.push(`${crop} is ripe`), items.push(plot.kind));
+    else staged.push(`${crop} ${stage === "sprout" ? "has sprouted" : "is growing"}`);
   }
   for (const [kind, good] of Object.entries(goods)) {
     const names = animals.filter((a) => species[a.species].gives === kind && raise(a, o.farm?.[a.id], o.sky).ready && !raise(a, o.farm?.[a.id], before).ready);
@@ -136,7 +135,11 @@ export function focusEnd(me: string, storage: { get(k: string): string | null; s
       load();
       const raw = room.timers?.[me], log = room.focusLog?.[me];
       if (raw?.phase === "focus") save({ ...memo, seen: { s: raw.startedAt!, e: raw.endsAt!, breakMin: raw.breakMin } });
-      const run = finishedRun(raw, log, memo.seen, now);
+      const theirEnds = [
+        ...Object.entries(room.focusLog ?? {}).flatMap(([uid, l]) => (uid === me ? [] : Object.values(l).map((x) => x.e))),
+        ...Object.entries(room.timers ?? {}).flatMap(([uid, t]) => (uid === me || t.phase !== "focus" ? [] : [t.endsAt!])),
+      ];
+      const run = finishedRun(raw, log, memo.seen, now, theirEnds);
       if (!run || memo.closed === run.e) return ((shown = undefined), { pending: false });
       save({ ...memo, seen: run });
       if (shown?.end === run.e) return { pending: true, card: shown };
@@ -165,10 +168,12 @@ export function focusEnd(me: string, storage: { get(k: string): string | null; s
       // Minutes the Room's total took from this Focus: mine, and those who finished with me.
       const mine = Object.values(log ?? {}).filter((x) => x.s >= from && x.e <= run.e);
       const theirs = others.flatMap((m) => Object.values(room.focusLog?.[m.uid] ?? {}).filter((x) => Math.abs(x.e - run.e) <= MIN));
+      // Those who finished later are in the Room's total too, and their minutes are no part of this card's growth.
+      const later = Object.values(room.focusLog ?? {}).flatMap((l) => Object.values(l).filter((x) => x.e - run.e > MIN));
       const grown = grownWords({
         plots: view.plots,
         farm: room.farm,
-        sky: { roomId: view.roomId, tz: view.tz, day: view.day, focusTotal: view.focusTotal },
+        sky: { roomId: view.roomId, tz: view.tz, day: view.day, focusTotal: view.focusTotal - later.reduce((sum, x) => sum + focusMinutes(x), 0) },
         gained: [...mine, ...theirs].reduce((sum, x) => sum + focusMinutes(x), 0),
         me,
         name: (uid) => view.members.find((m) => m.uid === uid)?.name,

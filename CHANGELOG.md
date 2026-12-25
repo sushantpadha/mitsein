@@ -18,7 +18,7 @@ All notable changes to Mitsein are recorded here. The format follows [Keep a Cha
 
 ### Changed
 
-- **End Focus early** asks before it ends your Focus, and following a friend no longer ends it when they take a Break.
+- **End Focus early** asks before it ends your Focus. **Focus with** and Follow no longer change a Focus that's running.
 
 ### Fixed
 

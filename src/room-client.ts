@@ -293,11 +293,11 @@ export function roomClient(auth: SignedIn, raw: Store, zone: () => string | unde
 
   /**
    * Logs the Focus my next timer write ends, if any, and returns my timer's lengths. Call it before every write to my timer.
-   * The key is the Focus's start, so logging the same Focus twice is harmless.
+   * The key is the Focus's start, so logging the same Focus twice is harmless. `at` is when it ends, else now.
    */
-  const myTimer = async (roomId: string) => {
+  const myTimer = async (roomId: string, at?: number) => {
     const raw: RawTimer | null = await store.get(`rooms/${roomId}/timers/${uid()}`);
-    const span = endingFocus(raw, now());
+    const span = endingFocus(raw, at ?? now());
     // Only the write that creates the entry grows the Room's total, so two devices ending one Focus count it once.
     if (span) {
       const logged = await store.transaction(`rooms/${roomId}/focusLog/${uid()}/f${span.s}`, (old) => (old === null ? span : undefined));
@@ -889,17 +889,19 @@ export function roomClient(auth: SignedIn, raw: Store, zone: () => string | unde
      * rolled into a Break doesn't move that Break's end (others may have joined it).
      */
     async setTimerLengths(roomId: string, focusMin: number, breakMin: number) {
-      // A running Focus restarts from now, so what ran so far is logged.
-      await myTimer(roomId);
+      // A running Focus restarts from now, so what ran so far is logged. One moment ends that entry and starts the next,
+      // or a slow connection would leave a gap and the two would count as two Focuses.
+      const at = now();
+      await myTimer(roomId, at);
       const raw: RawTimer | null = await store.get(`rooms/${roomId}/timers/${uid()}`);
-      const t = deriveTimer(raw ?? undefined, now());
+      const t = deriveTimer(raw ?? undefined, at);
       const host = await stillHere(roomId, t);
       // The same Break goes on, so its Activity does too.
       const activity = t.phase === "break" && raw?.phase === "break" && raw.activity ? { activity: raw.activity } : {};
-      const startedAt = (t.phase === "break" && breakStart(raw ?? undefined)) || now();
+      const startedAt = (t.phase === "break" && breakStart(raw ?? undefined)) || at;
       const running = t.phase === "none" ? {} : { startedAt, endsAt: t.endsAt, ...host, ...activity };
       // New lengths are not a start or a stop, so they send nobody home.
-      const changedAt = timerChangedAt(raw ?? undefined, now());
+      const changedAt = timerChangedAt(raw ?? undefined, at);
       await store.set(`rooms/${roomId}/timers/${uid()}`, { phase: t.phase, ...running, focusMin, breakMin, ...(changedAt ? { changedAt } : {}) });
     },
 

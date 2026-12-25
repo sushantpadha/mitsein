@@ -8,7 +8,7 @@ import type { LightPhase } from "./lighting";
 import { deskLayout, type DeskSpot } from "./desk-layout";
 import { breakStart, deriveTimer, timerChangedAt, type BreakActivity, type Timer } from "./timers";
 import { AWAY_AFTER, whereAll, type Place, type Where } from "./places";
-import { focusSpans, type Span, type Together } from "./together";
+import { focusSpans, runFrom, type Span, type Together } from "./together";
 import type { RawParty } from "./party-start";
 import { growCrop, PLOT_COUNT, type PantryItem, type PlotView, type RawCrop } from "./garden/growth";
 import type { RawRadio } from "./radio";
@@ -293,7 +293,7 @@ export function roomView(state: RoomState, me: string, now: number): RoomView {
         sittings: Object.fromEntries(tables.map((g) => [g, Object.keys(room.atTable![g]![uid])])),
         heldAtTable,
         breakSince: timer.phase === "break" ? breakStart(stored) : undefined,
-        focusSince: timer.phase === "focus" ? stored?.startedAt : undefined,
+        focusSince: timer.phase === "focus" ? runFrom(Object.values(room.focusLog?.[uid] ?? {}), stored!.startedAt!) : undefined,
         pending: waiting(uid),
       };
     })
