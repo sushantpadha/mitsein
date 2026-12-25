@@ -32,7 +32,7 @@ To start, open [Mitsein](https://sushantpadha.github.io/mitsein/), sign in with 
 
 **Make it yours**
 
-- **Pick a Room.** There are six: Lofi night, the Punder Meowfflin office, Christmas, Beach, Doom Castle and Rooftop. Light follows your clock, and the weather and seasons change.
+- **Pick a Room.** There are seven: Lofi night, the Punder Meowfflin office, Christmas, Beach, Doom Castle, Rooftop and the Eclipse Observatory. Light follows your clock, and the weather and seasons change.
 - **Set the mood.** Lofi music plays during your Focus, and most Rooms have small sounds of their own. You can turn either off.
 - **Dress up.** Choose a cat, a dog or an octopus and give it a hat. Decorate your Desk, the Room and the Garden.
 

@@ -641,7 +641,7 @@ const rooftop: Show = {
   },
 };
 
-const shows: Record<PartyTheme, Show> = { lofi, office, christmas, beach, rooftop };
+const shows: Record<PartyTheme, Show> = { lofi, office, christmas, beach, rooftop, eclipse: lofi };
 let stop: (() => void) | undefined;
 
 /** Plays the theme's show over `scene`. One already on goes first. */

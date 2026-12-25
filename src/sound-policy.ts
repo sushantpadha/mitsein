@@ -69,7 +69,7 @@ export const soundLabels: Record<SoundId, string> = {
   partyRooftop: "Secret: Rooftop",
 };
 /** What the tome's secret sounds like in each theme. */
-export const partySounds = { lofi: "partyLofi", office: "partyOffice", christmas: "partyChristmas", beach: "partyBeach", rooftop: "partyRooftop" } as const;
+export const partySounds = { lofi: "partyLofi", office: "partyOffice", christmas: "partyChristmas", beach: "partyBeach", rooftop: "partyRooftop", eclipse: "partyLofi" } as const;
 
 export const groups = ["effects", "music", "ambience"] as const;
 export type SoundGroup = (typeof groups)[number];

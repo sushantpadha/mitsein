@@ -138,7 +138,7 @@ export const quests: Topic[] = [
     title: "Making it yours",
     about: "Open Settings, the gear at the top, and make yourself at home.",
     points: [
-      "Pick a look for your Room: Lofi night, the Punder Meowfflin office, Christmas, Beach, Doom Castle or a Rooftop at sunset. Everyone in the Room sees the change.",
+      "Pick a look for your Room: Lofi night, the Punder Meowfflin office, Christmas, Beach, Doom Castle, a Rooftop at sunset or an Eclipse Observatory under a black sun. Everyone in the Room sees the change.",
       "Change your Character, the sounds, the font and the text size to suit you.",
       "Add your birthday, and there will be a cake on your Desk when the day comes.",
       "Turn on \"Highlight things you can use\" under Accessibility, and a soft glow shows you what you can use right now.",

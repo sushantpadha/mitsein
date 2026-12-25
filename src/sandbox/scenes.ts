@@ -575,6 +575,7 @@ export const scenes: Scene[] = [
       await s.keepOnline();
     },
   },
+  outside("eclipse", "summer", "clear", "The Eclipse Observatory", "eclipse"),
   { name: "iron-court", title: "Doom Castle", people: ["alice", "cara"], build: ({ people, roomId }) => people.alice.client.setTheme(roomId, "court") },
   { name: "new-room", title: "A new Room, just you", people: ["alice"] },
   { name: "invite-popup", title: "Alone, with the invite from the strip open", people: ["alice"], clicks: [".invite-chip .btn"] },
@@ -1019,7 +1020,7 @@ export const scenes: Scene[] = [
     clicks: ['[data-thing="book"]', ".popup-modal"],
   },
   // The tome's secret, three quick taps, in each theme.
-  ...(["lofi", "office", "christmas", "beach", "rooftop"] as const).map((theme): Scene => ({
+  ...(["lofi", "office", "christmas", "beach", "rooftop", "eclipse"] as const).map((theme): Scene => ({
     name: `party-${theme}`,
     title: `The tome's secret in ${theme}`,
     people: ["alice", "bob", "cara"],

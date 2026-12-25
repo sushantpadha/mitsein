@@ -26,6 +26,7 @@ export interface WindowLook {
   snow: "falls" | "frost";
 }
 export const windowLooks: Record<RoomTheme | "garden", WindowLook> = {
+  eclipse: { cloud: "#8a6fa8", veil: { cloudy: "rgba(58,44,92,.5)", rain: "rgba(32,30,66,.65)", snow: "rgba(150,140,190,.4)" }, snow: "falls" },
   court: { cloud: "#778bb9", veil: { cloudy: "#14162844", rain: "#14162866", snow: "#ffffff33" }, snow: "falls" },
   lofi: { cloud: "#6d6794", veil: { cloudy: "rgba(78,74,112,.5)", rain: "rgba(40,44,74,.65)", snow: "rgba(150,152,190,.45)" }, snow: "falls" },
   office: { cloud: "#f2f4f6", veil: { cloudy: "rgba(150,162,176,.75)", rain: "rgba(78,92,112,.85)", snow: "rgba(176,190,208,.8)" }, snow: "falls" },
