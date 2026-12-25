@@ -518,7 +518,7 @@ async function oldRoom({ roomId, joinKey, clock, keepOnline, people: { alice, bo
   const { store } = alice, now = clock.now(), a = alice.uid, b = bob.uid, pair = [a, b].sort().join("_");
   const conn = (uid: string) => ({ [`old-${uid}`]: { device: "desktop", lastActive: now } });
   await store.set(`rooms/${roomId}`, {
-    meta: { name: "Old Room", createdAt: now - 30 * 24 * HOUR, joinKey, theme: "office", jamLink: "https://example.org/jam" },
+    meta: { name: "Old Room", createdAt: now - 30 * 24 * HOUR, joinKey, theme: "office", jamLink: "https://open.spotify.com/jam" },
     desks: { 0: a, 1: b },
     members: {
       [a]: { desk: "0", joinedAt: now - 30 * 24 * HOUR, joinKey, workingOn: "thesis", lastRead: { group: 1, [pair]: 1 } },

@@ -1,4 +1,5 @@
 // The only module that knows about Rooms. It reads and writes them through a Store (Firebase or in memory).
+import { jamUrl } from "./jam";
 import { validBirthday } from "./birthdays";
 import { deviceZone, isZone } from "./calendar";
 import { EXISTS, increment, serverTimestamp, type Expect, type Store } from "./store";
@@ -469,9 +470,11 @@ export function roomClient(auth: SignedIn, raw: Store, zone: () => string | unde
       await store.set(`rooms/${roomId}/meta/tz`, tz);
     },
 
-    /** Any Member can set the Jam link (`https` only) or clear it with null. */
+    /** Any Member can set the Jam link (only what `jamUrl` allows) or clear it with null. */
     async setJamLink(roomId: string, link: string | null) {
-      await store.set(`rooms/${roomId}/meta/jamLink`, link);
+      const url = link === null ? null : jamUrl(link);
+      if (link !== null && !url) throw new Error("not a music link");
+      await store.set(`rooms/${roomId}/meta/jamLink`, url);
     },
 
     /** Replaces the share link; the old one stops working. Returns the new joinKey. */

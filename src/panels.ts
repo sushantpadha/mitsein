@@ -1,5 +1,6 @@
 // The Send, Timer and Me panels. Each is built once and updated with the
 // latest view, so inputs keep focus while the Room streams changes.
+import { jamUrl } from "./jam";
 import { plotName } from "./garden/growth";
 import { namer } from "./garden/names";
 import { currentLook, DEFAULT_LOOK, fontSizes, fonts, panelThemes, setLook, type FontId, type PanelTheme } from "./theme";
@@ -134,7 +135,7 @@ function characterEditor(): Panel {
 function roomSettings(ctx: RoomContext): Panel {
   const name = h("input", { class: "input", maxLength: 60, "aria-label": "Room name" });
   const status = h("p", { class: "muted", role: "status" });
-  const jam = h("input", { class: "input", type: "url", placeholder: "https:// link for a shared jam", maxLength: 500, "aria-label": "Jam link" });
+  const jam = h("input", { class: "input", type: "url", placeholder: "Spotify, YouTube or other music link", maxLength: 500, "aria-label": "Jam link" });
   const jamHost = h("span", { class: "muted" });
   const joinJam = h("a", { class: "btn small", target: "_blank", rel: "noopener noreferrer", hidden: true }, "Join jam");
   const themes = ([["lofi", "Lofi night"], ["office", "Punder Meowfflin"], ["christmas", "Christmas"], ["beach", "Beach"], ["court", "Doom Castle"], ["rooftop", "Rooftop"]] as const).map(
@@ -192,7 +193,7 @@ function roomSettings(ctx: RoomContext): Panel {
         onsubmit: async (e: Event) => {
           e.preventDefault();
           const v = jam.value.trim();
-          if (v && !/^https:\/\/\S+$/.test(v)) return say("Jam links must start with https://");
+          if (v && !jamUrl(v)) return say("Use a Spotify, YouTube, Apple Music or other music link.");
           await client.setJamLink(ctx.roomId, v || null).then(() => say(v ? "Jam link set." : "Jam link cleared."), () => say("Jam link not set."));
         },
       },
