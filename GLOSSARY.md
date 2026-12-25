@@ -199,11 +199,11 @@ A rest period that one Member starts and others may join, sharing its end time.
 _Avoid_: Pause
 
 **Together time**:
-How long a Member focused while at least one other Member of the Room was also on a Focus, this week (from Monday, local time). Shown in the Timer tab, in total and per Member.
+How long a Member focused while at least one other Member of the Room was also on a Focus, this week (from Monday, local time). Shown in the Timer tab, in total and per Member. The minutes each pair focused together are also kept for good, a figure per UTC day, and the tab adds up those of the Member's pairs as "In all", including pairs with someone who has left.
 _Avoid_: Co-working time, shared time, stats
 
 **Season**:
-Spring, summer, autumn or winter. Each lasts one week, Monday to Sunday in the Room's time zone, and they come round every four weeks. Every Room has the same Season. A Room's days, weeks and Seasons follow its time zone, which any Member can change in Settings.
+Spring, summer, autumn or winter. Each lasts one week, Monday to Sunday in the Room's time zone, and they come round every four weeks. Every Room has the same Season. A Room's days, weeks and Seasons follow its time zone, which any Member can change in Settings (the days Together time is kept by are UTC).
 
 **Weather**:
 What it is like outside a Room for one day: clear, cloudy, rain or wind, with snow instead of rain in winter. Everyone in the Room sees the same, through the window.

@@ -1,5 +1,6 @@
 // Together time: how long I focused while others did too. Worked out on the client
-// from the Focus log plus the running timers. Pure.
+// from the Focus log plus the running timers. The hours each pair focused together are also kept for good,
+// a figure per day. Pure.
 import type { RawTimer } from "./timers";
 
 export interface Span {
@@ -65,3 +66,56 @@ export function hoursText(ms: number): string {
   const min = Math.floor(ms / 60_000);
   return min < 60 ? `${min}m` : `${Math.floor(min / 60)}h ${String(min % 60).padStart(2, "0")}m`;
 }
+
+export const DAY = 24 * 3_600_000;
+/** The minutes a pair focused together on UTC day number `d`. UTC, as the Room's time zone can change. */
+export interface DayFigure {
+  d: number;
+  m: number;
+}
+/** Kept at `rooms/$room/together/<a>/<b>/d<day>`, with the two uids in order. A figure only ever grows. */
+export type Together = Record<string, Record<string, Record<string, DayFigure>>>;
+
+/** The minutes both covered up to `now`, by day number. */
+export function dayMinutes(a: Span[], b: Span[], now: number): Map<number, number> {
+  const ms = new Map<number, number>();
+  const theirs = merge(b, 0, now);
+  for (const x of merge(a, 0, now))
+    for (const y of theirs) {
+      const end = Math.min(x.e, y.e);
+      for (let s = Math.max(x.s, y.s); s < end; ) {
+        const d = Math.floor(s / DAY), e = Math.min(end, (d + 1) * DAY);
+        ms.set(d, (ms.get(d) ?? 0) + e - s);
+        s = e;
+      }
+    }
+  return new Map([...ms].map(([d, x]) => [d, Math.round(x / 60_000)] as const).filter(([, m]) => m > 0));
+}
+
+/** The day figures of my pairs that the Focus spans put above what is kept (`was`). */
+export function grownDays(kept: Together | undefined, spans: Record<string, Span[]>, me: string, now: number) {
+  const grown: { a: string; b: string; d: number; m: number; was: number }[] = [];
+  for (const [other, theirs] of Object.entries(spans)) {
+    if (other === me) continue;
+    const [a, b] = [me, other].sort();
+    for (const [d, m] of dayMinutes(spans[me] ?? [], theirs, now)) {
+      const was = kept?.[a]?.[b]?.[`d${d}`]?.m ?? 0;
+      if (m > was) grown.push({ a, b, d, m, was });
+    }
+  }
+  return grown;
+}
+
+/** All my pairs' days added up, in minutes: what is kept, plus what the logs hold beyond it. */
+export function inAll(kept: Together | undefined, spans: Record<string, Span[]>, me: string, now: number): number {
+  let total = 0;
+  for (const [a, byB] of Object.entries(kept ?? {}))
+    for (const [b, days] of Object.entries(byB))
+      // A pair stored the wrong way round would count twice.
+      if (a < b && (a === me || b === me)) for (const x of Object.values(days)) total += x.m;
+  for (const x of grownDays(kept, spans, me, now)) total += x.m - x.was;
+  return total;
+}
+
+/** "12 h 30 min", or "25 min" under an hour. */
+export const inAllText = (min: number) => (min < 60 ? `${min} min` : `${Math.floor(min / 60)} h ${min % 60} min`);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { endingFocus, focusSpans, hoursText, togetherTime, weekStart } from "../src/together";
+import { DAY, dayMinutes, endingFocus, focusSpans, grownDays, hoursText, inAll, inAllText, togetherTime, weekStart, type Together } from "../src/together";
 
 const MIN = 60_000;
 const sp = (s: number, e: number) => ({ s: s * MIN, e: e * MIN });
@@ -46,5 +46,53 @@ describe("hoursText", () => {
   it("formats minutes and hours", () => {
     expect(hoursText(25 * MIN)).toBe("25m");
     expect(hoursText(125 * MIN)).toBe("2h 05m");
+  });
+});
+
+/** Day 100's midnight, UTC. */
+const MIDNIGHT = 100 * DAY;
+const at = (from: number, to: number) => ({ s: MIDNIGHT + from * MIN, e: MIDNIGHT + to * MIN });
+const later = MIDNIGHT + 2 * DAY;
+
+describe("dayMinutes", () => {
+  it("splits a Focus at UTC midnight", () => {
+    expect([...dayMinutes([at(-30, 45)], [at(-20, 60)], later)]).toEqual([[99, 20], [100, 45]]);
+  });
+  it("counts a moment once, adds separate stretches and stops at now", () => {
+    expect([...dayMinutes([at(0, 30), at(10, 40), at(60, 120)], [at(0, 180)], MIDNIGHT + 70 * MIN)]).toEqual([[100, 50]]);
+  });
+  it("skips a day with under half a minute, and never passes 1440", () => {
+    expect([...dayMinutes([{ s: MIDNIGHT, e: MIDNIGHT + 20_000 }], [at(0, 5)], later)]).toEqual([]);
+    expect([...dayMinutes([at(0, 1500)], [at(0, 1500)], later)]).toEqual([[100, 1440], [101, 60]]);
+  });
+});
+
+describe("the hours kept", () => {
+  const spans = { a: [at(0, 30)], b: [at(0, 30)], c: [at(0, 10)] };
+  const kept = (m: number): Together => ({ a: { b: { d100: { d: 100, m } } } });
+
+  it("gives the same figure to both of a pair, and only to my pairs", () => {
+    expect(grownDays({}, spans, "a", later)).toEqual([{ a: "a", b: "b", d: 100, m: 30, was: 0 }, { a: "a", b: "c", d: 100, m: 10, was: 0 }]);
+    expect(grownDays({}, spans, "b", later)[0]).toEqual({ a: "a", b: "b", d: 100, m: 30, was: 0 });
+  });
+  it("grows a day, never shrinks one, and writes nothing when nothing changed", () => {
+    const two = { a: spans.a, b: spans.b };
+    expect(grownDays(kept(20), two, "a", later)).toEqual([{ a: "a", b: "b", d: 100, m: 30, was: 20 }]);
+    expect(grownDays(kept(30), two, "a", later)).toEqual([]);
+    expect(grownDays(kept(90), { a: spans.a, b: [] }, "a", later)).toEqual([]);
+    expect(inAll(kept(90), two, "a", later)).toBe(90);
+  });
+  it("adds up what is kept and what the logs hold beyond it", () => {
+    const stored: Together = { a: { b: { d50: { d: 50, m: 60 }, d100: { d: 100, m: 20 } }, gone: { d60: { d: 60, m: 5 } } } };
+    expect(inAll(stored, { a: spans.a, b: spans.b }, "a", later)).toBe(60 + 30 + 5);
+    expect(inAll(stored, { b: spans.b, a: spans.a }, "b", later)).toBe(60 + 30);
+  });
+  it("ignores a pair stored the wrong way round, which would count twice", () => {
+    expect(inAll({ b: { a: { d100: { d: 100, m: 500 } } } }, {}, "a", later)).toBe(0);
+  });
+  it("reads as hours and minutes", () => {
+    expect(inAllText(25)).toBe("25 min");
+    expect(inAllText(750)).toBe("12 h 30 min");
+    expect(inAllText(720)).toBe("12 h 0 min");
   });
 });

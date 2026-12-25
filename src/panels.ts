@@ -3,7 +3,7 @@
 import { plotName } from "./garden/growth";
 import { currentLook, DEFAULT_LOOK, fontSizes, fonts, panelThemes, setLook, type FontId, type PanelTheme } from "./theme";
 import { WORKING_ON_MAX } from "./working-on";
-import { hoursText, togetherTime, weekStart } from "./together";
+import { hoursText, inAll, inAllText, togetherTime, weekStart } from "./together";
 import { birthdayPanel } from "./birthday-view";
 import { accessories, actionArt, baseNames, tints, type AccessoryPlace } from "./assets";
 import { h } from "./dom";
@@ -516,7 +516,8 @@ export function timerPanel(ctx: RoomContext): Panel {
     });
   const weekTotal = h("p", { class: "week-total" });
   const weekEach = h("ul", { class: "week-each" });
-  const week = section("This week", weekTotal, weekEach);
+  const allTotal = h("p", { class: "week-total" });
+  const week = section("This week", weekTotal, weekEach, allTotal);
   const el = h(
     "div",
     { class: "panel-stack" },
@@ -611,6 +612,9 @@ export function timerPanel(ctx: RoomContext): Panel {
       weekTotal.textContent = together.total ? `Focused together: ${hoursText(together.total)}` : "You haven't focused together yet this week.";
       const lines = together.total ? others.map((m) => `with ${m.name}: ${hoursText(together.withEach[m.uid] ?? 0)}`) : [];
       if (lines.join("|") !== [...weekEach.children].map((li) => li.textContent).join("|")) weekEach.replaceChildren(...lines.map((l) => h("li", {}, l)));
+      const all = inAll(view.together, view.focusSpans, me.uid, now);
+      allTotal.textContent = all ? `In all: ${inAllText(all)}` : "";
+      allTotal.hidden = !all;
       if (!edited) {
         focusLen.value = String(t.focusMin);
         breakLen.value = String(t.breakMin);
