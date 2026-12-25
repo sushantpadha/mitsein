@@ -23,6 +23,7 @@ All notable changes to Mitsein are recorded here. The format follows [Keep a Cha
 - Pickers for cooking, letters, festivals and trades show each kind once with a count, and the Merchant's offers each have their own **Trade** button, with the items picked for you.
 - **Walk over** labels the Kiss and Hug where your Character goes to a friend.
 - The welcome shows its menu of things to see only when you ask for it.
+- The Room's occasional sounds and ambience vary a little in volume, pitch and side from one play to the next, and fade in and out instead of starting and stopping abruptly.
 - **Join jam** takes only links to music and listening-together sites, such as Spotify, YouTube, Apple Music and SoundCloud. The page also limits which sites it loads from.
 
 ## [v0.4.0] - 2026-12-26

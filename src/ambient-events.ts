@@ -6,6 +6,19 @@ const events = new Map([
   ["court", ["castle-torch", "castle-zap", "castle-rune", "castle-drip"]],
 ]);
 
+/** How far each visit's sound may differ from the next: its level (a share of the Ambience volume, never more), playback rate and pan. */
+export const VARIATION = { level: [0.8, 1], rate: [0.97, 1.03], pan: 0.25 } as const;
+
+/** One visit's variation, drawn from `random` (0 up to 1). Pure, so a test can pass its own numbers. */
+export function ambientVariation(random: () => number) {
+  const between = (lo: number, hi: number) => lo + (hi - lo) * random();
+  return {
+    volume: between(...VARIATION.level),
+    rate: between(...VARIATION.rate),
+    pan: between(-VARIATION.pan, VARIATION.pan),
+  };
+}
+
 /** Returns `run`, told the theme to sound, or undefined for quiet. `play` returns how to cut its clip short. */
 export function ambientEvents(play: (name: string) => (() => void) | undefined) {
   let theme: string | undefined;

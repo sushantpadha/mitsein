@@ -181,9 +181,12 @@ describe("the music's state", () => {
     sounds.set(defaultSettings());
   });
   it("loops the Room ambience through Focus and stops it independently", () => {
+    vi.useFakeTimers();
     sounds.ambience("beach");
     const loop = FakeAudio.made.at(-1)!;
-    expect(loop).toMatchObject({ paused: false, loop: true, volume: 0.3 });
+    expect(loop).toMatchObject({ paused: false, loop: true, volume: 0 });
+    vi.advanceTimersByTime(2000); // the loop fades in over 2 s
+    expect(loop).toMatchObject({ volume: 0.3 });
     expect(loop.src).toMatch(/ambience-beach\.ogg$/);
 
     sounds.focus(true);
@@ -200,13 +203,16 @@ describe("the music's state", () => {
     expect(loop.paused).toBe(false);
     sounds.ambience("christmas");
     expect(loop.src).toMatch(/ambience-christmas\.ogg$/);
-    sounds.ambience("court"); // no bed, only its occasional sounds
+    sounds.ambience("court"); // no bed, only its occasional sounds: fades out first
+    vi.advanceTimersByTime(2000);
     expect(loop.paused).toBe(true);
     sounds.ambience();
     expect(loop.paused).toBe(true);
     sounds.ambience("beach");
     sounds.stop();
+    vi.advanceTimersByTime(2000);
     expect(loop.paused).toBe(true);
+    vi.useRealTimers();
   });
   it("has a sound button that a Break turns back on, apart from the music", () => {
     sounds.ambience("beach");
