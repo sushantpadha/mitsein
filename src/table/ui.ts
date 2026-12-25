@@ -73,7 +73,7 @@ export function tableUi(o: TableUiOptions) {
     body.replaceChildren(...content(view, me, t));
     if (held !== undefined) (body.querySelector<HTMLElement>(`[data-key="${held}"]`) ?? body).focus({ preventScroll: true });
     if (t?.over && plays(t, me.uid)) {
-      sawGame(o.roomId, me.uid, t.n);
+      sawGame(o.roomId, me.uid, t.at);
       const el = o.table();
       if (el) tableMark(el, view);
     }
@@ -116,7 +116,7 @@ export function tableUi(o: TableUiOptions) {
           ),
         ),
       );
-    const putAway = () => button("away", "Put it away", () => act(() => client.clearGame(o.roomId)));
+    const putAway = () => button("away", "Put it away", () => act(() => client.clearGame(o.roomId, t?.at)));
 
     if (!t) return [status("Pick a game. It stays on the table, so you can each play a turn whenever you pass by."), offer()];
 
@@ -135,7 +135,7 @@ export function tableUi(o: TableUiOptions) {
         h("div", { class: "gt-seats" }, piece(t.host), h("span", { class: "gt-piece gt-empty", "aria-hidden": "true" })),
         line("gt-rule", rules[t.game]),
         ...past(t.last),
-        h("div", { class: "gt-actions" }, button("sit", "Sit down and start", () => act(() => client.sitAtGame(o.roomId)), "primary"), ...(free(t, ids, client.now()) ? [putAway()] : [])),
+        h("div", { class: "gt-actions" }, button("sit", "Sit down and start", () => act(() => client.sitAtGame(o.roomId, t.at)), "primary"), ...(free(t, ids, client.now()) ? [putAway()] : [])),
       ];
     }
 
@@ -203,7 +203,7 @@ export function tableUi(o: TableUiOptions) {
       if (asking && mine)
         actions.push(
           h("span", { class: "gt-ask" }, "End this game?"),
-          button("away", "Yes, put it away", () => act(() => client.clearGame(o.roomId))),
+          button("away", "Yes, put it away", () => act(() => client.clearGame(o.roomId, t.at))),
           button("keep", "Keep playing", () => ((asking = false), update())),
         );
       else actions.push(mine ? button("away", "Put it away", () => ((asking = true), update())) : putAway());

@@ -174,6 +174,6 @@ export function tableCall(t: RawTable | undefined, me: string, members: Readonly
   if (!t || gone(t, members) !== undefined) return;
   if (!t.guest) return t.host === me ? undefined : "waiting";
   if (!plays(t, me)) return;
-  if (t.over) return seen < t.n ? "over" : undefined;
+  if (t.over) return seen !== t.at ? "over" : undefined;
   return t.turn === me ? "turn" : undefined;
 }

@@ -30,9 +30,10 @@ export function gamesTableClient(store: Store, uid: () => string) {
     },
 
     /** Sits down across from whoever set a game out, which starts it. */
-    async sitAtGame(roomId: string): Promise<void> {
+    async sitAtGame(roomId: string, at?: number): Promise<void> {
       const t = await read(roomId), me = uid();
-      if (!t || t.guest || t.host === me) throw new Error("no seat to take");
+      // `at` is the game I was shown: another one set out meanwhile isn't what I agreed to.
+      if (!t || t.guest || t.host === me || (at !== undefined && t.at !== at)) throw new Error("no seat to take");
       const first = firstMover(t.host, me, t.last);
       await write(roomId, t, { ...t, guest: me, first, turn: first, at: serverTimestamp() });
     },
@@ -50,8 +51,10 @@ export function gamesTableClient(store: Store, uid: () => string) {
     },
 
     /** Puts the game away: a player any time, anyone once the table is free. */
-    async clearGame(roomId: string): Promise<void> {
-      await write(roomId, await read(roomId), null);
+    async clearGame(roomId: string, at?: number): Promise<void> {
+      const shown = at ?? (await read(roomId))?.at;
+      // A transaction, so a slow press can't take away a game set out since.
+      await store.transaction(path(roomId), (t: RawTable | null) => (t === null || t.at === shown ? null : undefined));
     },
   };
 }

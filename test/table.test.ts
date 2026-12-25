@@ -107,7 +107,7 @@ describe("the Games table", () => {
     const done = await finish(roomId, people);
     const ids = new Set([alice.uid, bob.uid]);
     expect(tableCall(done, alice.uid, ids, 0)).toBe("over");
-    expect(tableCall(done, alice.uid, ids, done.n)).toBeUndefined();
+    expect(tableCall(done, alice.uid, ids, done.at)).toBeUndefined();
 
     // Played again by one of the two, it starts at once, the other way round.
     await bob.client.setOutGame(roomId, "four");
@@ -137,6 +137,19 @@ describe("the Games table", () => {
     await bob.client.leaveRoom(roomId);
     await cara.client.setOutGame(roomId, "othello");
     expect(await table(cara, roomId)).toMatchObject({ host: cara.uid, n: 2 });
+  });
+
+  it("leaves a game set out since alone, when a slow press was about the one before", async () => {
+    const { roomId, people } = await roomWith("alice", "bob");
+    const [alice, bob] = people;
+    await alice.client.setOutGame(roomId, "othello");
+    const shown = (await table(alice, roomId)).at;
+    await alice.client.clearGame(roomId, shown);
+    // The test's clock moves with each write, so the next game has its own time.
+    await alice.client.setOutGame(roomId, "four");
+    await alice.client.clearGame(roomId, shown);
+    expect(await table(alice, roomId)).toMatchObject({ game: "four" });
+    await expect(bob.client.sitAtGame(roomId, shown)).rejects.toThrow();
   });
 
   it("does not ask a newcomer to a two-player game for anything", async () => {

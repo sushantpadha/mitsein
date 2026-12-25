@@ -7,7 +7,7 @@ import { tableCall, type Call } from "./game";
 import "./table.css";
 
 const key = (roomId: string, uid: string) => `mitsein:table:${uid}:${roomId}`;
-/** The number of the last game whose end this device has shown me. */
+/** When the last game whose end this device has shown me was finished. */
 export function seenGame(roomId: string, uid: string) {
   try {
     return Number(localStorage.getItem(key(roomId, uid))) || 0;
@@ -15,9 +15,9 @@ export function seenGame(roomId: string, uid: string) {
     return 0;
   }
 }
-export function sawGame(roomId: string, uid: string, n: number) {
+export function sawGame(roomId: string, uid: string, at: number) {
   try {
-    localStorage.setItem(key(roomId, uid), String(n));
+    localStorage.setItem(key(roomId, uid), String(at));
   } catch {}
 }
 
