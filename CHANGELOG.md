@@ -6,6 +6,8 @@ All notable changes to Mitsein are recorded here. The format follows [Keep a Cha
 
 ### Added
 
+- The Collection's tome now holds a **Scrapbook** of your Room: hours together, your longest day, first and biggest catch, first finds, and when the Room opened and each friend joined.
+- **Season goals** in the same tome: grow, cook, fish and focus together during the week's Season. Each goal reached leaves a mark in the scrapbook.
 - **A new Room, the Eclipse Observatory.** A domed window on a black sun, a star chart on the floor, and an orrery and telescope in the corners. Pick it in Room settings.
 - A **Games table** in the Room, with 6 by 6 Othello and Drop four. The board stays out between Breaks, so you can each play a turn when you pass by, and a mark over the table says when it's yours.
 - When your Break is over, a card asks whether you're ready for another Focus. When a friend starts one, you can join them from a card, even in a game.

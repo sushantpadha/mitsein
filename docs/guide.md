@@ -125,6 +125,14 @@ Open the floating tome in the Room to look back at everything you've found toget
 - It remembers every crop, fish and Dish, everything the Farm gave you, and who found each one first. It has hints for the ones still out there.
 - They say the tome is more than a book. Someone left a note about it on the first page, but half the words have rubbed out.
 
+### Season goals and the scrapbook
+
+The tome also holds a little list for this week, and the story of your Room so far.
+
+- Open Goals on the first page to see what you can do together this week: grow, cook and fish for the Season, and keep each other company in Focus.
+- Each goal you reach leaves a mark of that Season in the scrapbook, and the next week brings a fresh list.
+- The scrapbook remembers your hours together, your longest day, your first catch and the day each of you joined.
+
 ### Making it yours
 
 Open Settings, the gear at the top, and make yourself at home.

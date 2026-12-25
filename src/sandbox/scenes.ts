@@ -1,10 +1,10 @@
 // The sandbox's scenes: named Rooms built on the in-memory store, for `?sandbox` and for tests.
 // Build them with real Room client calls, so they can't drift from the product. Adding one: add to `scenes`.
-import { addDays, dayOf, seasonOf, weatherOn, type Season, type Weather } from "../calendar";
+import { addDays, dayOf, seasonOf, weatherOn, weekKey, zoneOr, type Season, type Weather } from "../calendar";
 import { createClock, type Clock } from "../clock";
 import { activities } from "../content/activities";
 import { basics } from "../content/guide";
-import { PANTRY_CAP, PLOT_COUNT } from "../garden/growth";
+import { PANTRY_CAP, PLOT_COUNT, type PantryItem } from "../garden/growth";
 import { crops, type CropKind } from "../content/crops";
 import { decorations } from "../content/decorations";
 import { decorPlaces, fitting } from "../decor";
@@ -585,6 +585,37 @@ function atGames(name: string, title: string, build: (s: Stage) => Promise<unkno
   };
 }
 
+/** Notes what is in the Pantry toward this week's Season goals, as an open Room does. */
+async function countGoals({ roomId, people: { alice } }: Stage) {
+  const [pantry, goals, tz] = await Promise.all(["pantry", "goals", "meta/tz"].map((path) => alice.store.get(`rooms/${roomId}/${path}`)));
+  await alice.client.countGoals(roomId, { pantry: Object.entries((pantry ?? {}) as Record<string, Omit<PantryItem, "id">>).map(([id, x]) => ({ ...x, id })), goals: goals ?? {}, tz: zoneOr(tz) });
+}
+
+/** Minutes `alice` and `bob` focused together on each of the days `back` days ago, as kept. */
+async function togetherOn({ roomId, clock, people: { alice, bob } }: Stage, days: [back: number, minutes: number][]) {
+  const [a, b] = [alice.uid, bob.uid].sort();
+  for (const [back, m] of days) {
+    const d = Math.floor(clock.now() / DAY) - back;
+    await alice.store.set(`rooms/${roomId}/together/${a}/${b}/d${d}`, { d, m });
+  }
+}
+
+/** A year of a Room: finds, hours together, and marks from two earlier weeks. */
+async function aYear(s: Stage) {
+  const { roomId, clock, keepOnline, people: { alice, bob } } = s;
+  await larder(s);
+  await cookDish(s, alice);
+  const now = clock.now();
+  await alice.store.set(`rooms/${roomId}/meta/createdAt`, Date.parse("2025-03-04T12:00:00"));
+  await alice.store.set(`rooms/${roomId}/members/${alice.uid}/joinedAt`, Date.parse("2025-03-04T12:00:00"));
+  await alice.store.set(`rooms/${roomId}/members/${bob.uid}/joinedAt`, Date.parse("2025-03-09T12:00:00"));
+  await togetherOn(s, [[1, 95], [9, 250], [16, 340], [30, 180], [60, 75]]);
+  const week = weekKey(dayOf(now, zoneOr(await alice.store.get(`rooms/${roomId}/meta/tz`))));
+  await alice.store.set(`rooms/${roomId}/goals/${addDays(week, -7)}`, { a: "minnow", b: "perch", c: "carp" });
+  await alice.store.set(`rooms/${roomId}/goals/${addDays(week, -14)}`, { a: "minnow", b: "perch", c: "carp", d: "strawberry", e: "tulip", f: "strawberry" });
+  await keepOnline();
+}
+
 export const scenes: Scene[] = [
   // The Games table: its mark in the Room, then each state of its board.
   { name: "table-mark", title: "A Games table with my move waiting", people: ["alice", "bob"], build: (s) => played(s, "othello", "bob", "alice", 6, "alice") },
@@ -596,6 +627,31 @@ export const scenes: Scene[] = [
   atGames("table-othello-over", "Othello, finished", (s) => played(s, "othello", "bob", "alice", 40)),
   atGames("table-four", "Drop four, my turn", (s) => played(s, "four", "bob", "alice", 9, "alice")),
   atGames("table-four-over", "Drop four, finished", (s) => played(s, "four", "bob", "alice", 42)),
+  // The Season goals (#136) and the scrapbook (#135), at the back of the Collection.
+  {
+    name: "season-goals",
+    title: "This week's Season goals, part done (detached modal)",
+    people: ["alice", "bob"],
+    async build(s) {
+      const { roomId, keepOnline, people: { alice, bob } } = s;
+      // The week of the scenes' start is a summer one.
+      await alice.client.plant(roomId, 0, "blueberry");
+      await bob.client.plant(roomId, 1, "blueberry");
+      await logFocus(s, 240);
+      const made = await alice.store.get(`rooms/${roomId}/plots`);
+      for (const i of [0, 1]) await alice.client.harvest(roomId, i, made[i].id);
+      for (const [kind, size] of [["minnow", 8], ["perch", 31], ["bass", 40]] as const) await bob.client.keepFish(roomId, bob.client.newItemId(roomId), kind, size);
+      await countGoals(s);
+      await togetherOn(s, [[0, 140]]);
+      await keepOnline();
+      await alice.client.seenFinds(roomId, ["blueberry", "minnow", "perch", "bass"]);
+    },
+    clicks: ['[data-thing="book"]', '[data-act="goals"]'],
+  },
+  { name: "scrapbook-first", title: "The Collection's first page, with the ways to the goals and scrapbook", people: ["alice", "bob"], build: aYear, clicks: ['[data-thing="book"]', ".popup-modal"] },
+  { name: "scrapbook", title: "The scrapbook after a year (detached modal)", people: ["alice", "bob"], build: aYear, clicks: ['[data-thing="book"]', '[data-act="scrapbook"]'] },
+  { name: "scrapbook-marks", title: "The scrapbook's Season marks (detached modal)", people: ["alice", "bob"], build: aYear, clicks: ['[data-thing="book"]', '[data-act="scrapbook"]', '[aria-label="Next page"]', '[aria-label="Next page"]'] },
+  { name: "scrapbook-new", title: "The scrapbook of a new Room (detached modal)", people: ["alice"], clicks: ['[data-thing="book"]', '[data-act="scrapbook"]'] },
   outside("lofi", "spring", "rain", "Spring rain, Lofi night", "weather-rain"),
   outside("christmas", "winter", "snow", "Snow, Cold Christmas", "weather-snow"),
   outside("office", "autumn", "wind", "Autumn wind, the office", "weather-wind"),
