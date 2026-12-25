@@ -500,6 +500,23 @@ html.page-hidden .wx-cloud { animation: none; }
   .character-btn .character, .character > .body, .paws > svg, .held > svg, .character-btn.presence-offline::after, .football.rolling svg { animation: none !important; }
 }
 
+/* The invite: its buttons and what they say, the chip where a friend's will be, and the + under the strip. */
+.invite .input { width: 100%; margin-bottom: 8px; }
+.invite-buttons { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.invite p { margin: 8px 0 0; }
+.invite p:empty { display: none; }
+.invite-card > p { margin: 0 0 8px; }
+.invite-chip { justify-content: center; flex: 1 0 auto; }
+.invite-plus { display: none; }
+@media (min-width: 600px) {
+  .invite-plus:not([hidden]) { display: block; align-self: flex-start; min-width: 32px; }
+  .folded .invite-plus:not([hidden]) { display: none; }
+}
+@media (pointer: coarse) {
+  .invite .invite-buttons > .btn.small, .invite-chip > .btn.small, .invite .input { min-height: 44px; }
+  .invite-buttons > a.btn { display: inline-flex; align-items: center; }
+}
+
 /* Actions: projectiles and pops. */
 .stage { position: relative; }
 .card p { margin: 0 0 6px; }
@@ -654,6 +671,9 @@ html.page-hidden .wx-cloud { animation: none; }
 .sign-in-note p { margin: 0 0 4px; }
 .sign-in-note .input { width: 100%; }
 .home-story { color: inherit; }
+.invite-hello { width: 100%; max-width: 440px; display: grid; justify-items: center; gap: 8px; text-align: center; overflow-wrap: anywhere; }
+.invite-hello h1 { font-size: var(--fs-2); line-height: 1.1; margin: 0; }
+.invite-hello p { margin: 0; }
 .home-end, .game-frame, .landing > .logo { color: var(--on-dark); }
 .home-end { display: grid; justify-items: center; gap: 8px; text-align: center; }
 .home-end p { margin: 0; }

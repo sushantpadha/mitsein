@@ -566,6 +566,8 @@ export const scenes: Scene[] = [
   },
   { name: "iron-court", title: "Doom Castle", people: ["alice", "cara"], build: ({ people, roomId }) => people.alice.client.setTheme(roomId, "court") },
   { name: "new-room", title: "A new Room, just you", people: ["alice"] },
+  { name: "invite-popup", title: "Alone, with the invite from the strip open", people: ["alice"], clicks: [".invite-chip .btn"] },
+  { name: "invite-settings", title: "Settings with a friend in and room for two more", people: ["alice", "bob"], clicks: ['[aria-label="Settings"]'] },
   // The first-time welcome and walkthroughs (#89): the welcome as a newcomer gets it, a step of the basics, one feature.
   { name: "tour-welcome", title: "The welcome, for someone new", people: ["alice"], tour: true },
   { name: "tour-basics", title: "The basics, from the first step (with a friend)", people: ["alice", "bob"], tour: true, clicks: [HELP, TOUR(basics.title)] },

@@ -8,7 +8,7 @@ import type { Panel } from "./panels";
 import { CHAT_MAX, type RawChat } from "./room-client";
 import { chatTabs, type RoomView } from "./view-model";
 
-export function chatPanel(roomId: string, me: string, onUnread: (on: boolean) => void, onMessage: (from: string) => void = () => {}): Panel & { dispose(): void } {
+export function chatPanel(roomId: string, me: string, invite: Panel, onUnread: (on: boolean) => void, onMessage: (from: string) => void = () => {}): Panel & { dispose(): void } {
   let view: RoomView | null = null;
   let selected: string | null = null;
   const pairs: Record<string, RawChat | null> = {};
@@ -22,7 +22,6 @@ export function chatPanel(roomId: string, me: string, onUnread: (on: boolean) =>
   let selectorKey = "";
   let listKey = "";
 
-  const empty = h("p", { class: "muted" }, "You can chat here as soon as a friend joins.");
   const selector = h("div", { class: "chat-tabs", role: "tablist", "aria-label": "Chats" });
   const list = h("ol", { class: "chat-list", "aria-live": "polite" });
   const input = h("input", { class: "input", maxLength: CHAT_MAX, "aria-label": "Message", autocomplete: "off" });
@@ -46,7 +45,7 @@ export function chatPanel(roomId: string, me: string, onUnread: (on: boolean) =>
     sendBtn,
   );
   const body = h("div", { class: "chat" }, selector, list, form);
-  const el = h("section", { class: "panel-section chat-panel" }, empty, body);
+  const el = h("section", { class: "panel-section chat-panel" }, invite.el, body);
 
   function render() {
     if (!view) return;
@@ -84,7 +83,8 @@ export function chatPanel(roomId: string, me: string, onUnread: (on: boolean) =>
     onUnread(tabs.some((t) => t.unread && !(t === current && visible)));
 
     const alone = view.members.length < 2;
-    empty.hidden = !alone;
+    invite.update(view);
+    invite.el.hidden ||= !alone;
     body.hidden = alone;
     if (alone || !current) return;
 

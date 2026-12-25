@@ -9,6 +9,8 @@ All notable changes to Mitsein are recorded here. The format follows [Keep a Cha
 - When a friend opens Pool, Football or Desk Hop, you get a card with **Sit down** and **Not now**, and their lobby saves your seat.
 - Desk Hop waits up to 20 seconds for your partner, with **Start alone**.
 - The Timer tab adds **In all** under This week: the hours you've focused together, now kept for good.
+- An invite link now tells your friend who saved them a Desk and what Mitsein is.
+- Alone in a Room, **Invite a friend** sits next to your name, and Send and Chat offer the link too.
 
 ### Fixed
 

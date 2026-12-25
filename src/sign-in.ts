@@ -1,6 +1,7 @@
 // What the Sign in buttons do when signing in fails: the message beside the button, and a way out of a browser
 // Google refuses.
 import { h } from "./dom";
+import { linkField } from "./invite";
 
 export type Failure = { message: string; openInBrowser: boolean };
 
@@ -61,7 +62,7 @@ function openInBrowser() {
         copy.textContent = "Link copied";
       } catch {
         // Some in-app browsers refuse the clipboard: show the link to copy by hand.
-        out.replaceChildren(h("input", { class: "input", readOnly: true, value: link, "aria-label": "Link to this page", onfocus: (e: Event) => (e.target as HTMLInputElement).select() }));
+        out.replaceChildren(linkField(link, "Link to this page"));
       }
     },
   }, "Copy link");

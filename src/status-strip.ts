@@ -2,6 +2,7 @@
 // timer, "Working on" line, Mug and Water Bottle level. Tapping a chip selects that Member.
 import { icons } from "./assets";
 import { h, svg } from "./dom";
+import { invitePlaces } from "./invite";
 import { drinkInfo } from "./drinks";
 import { characterSprite, presenceLabel } from "./room-scene";
 import { memberColor } from "./theme";
@@ -24,10 +25,13 @@ interface Chip {
 /** Extra text for a Member's timer slot; filled in by the timer feature. */
 export type TimerText = (m: MemberView, now: number) => string;
 
-export function createStrip(el: HTMLElement, onSelect: (uid: string) => void, timerText: TimerText = () => "", onAway: (away: boolean) => void = () => {}) {
+export function createStrip(el: HTMLElement, onSelect: (uid: string) => void, timerText: TimerText = () => "", onAway: (away: boolean) => void = () => {}, onInvite: () => void = () => {}) {
   const chips = new Map<string, Chip>();
   let away = false;
   const awayBtn = h("button", { class: "away-toggle", title: "Appear Away", onclick: () => onAway(!away) }, "💤");
+
+  // Where the friend's chip will be, while I'm alone.
+  const invite = h("div", { class: "chip invite-chip", role: "listitem" }, h("button", { class: "btn small primary", "aria-haspopup": "dialog", onclick: () => onInvite() }, "Invite a friend"));
 
   function chipFor(m: MemberView) {
     let c = chips.get(m.uid);
@@ -83,6 +87,8 @@ export function createStrip(el: HTMLElement, onSelect: (uid: string) => void, ti
         c.select.setAttribute("aria-label", `${m.name}${m.isMe ? " (you)" : ""}: ${presence}${outside}${device}${timer ? `, ${timer}` : ""}${m.workingOn ? `, working on ${m.workingOn}` : ""}, ${mug}, Water Bottle ${Math.round(m.bottle.level * 100)}% full`);
         if (!m.isMe) c.select.setAttribute("aria-pressed", String(selected === m.uid));
       }
+      if (invitePlaces(view).strip) order.push(invite);
+      else invite.remove();
       for (const [uid, c] of chips) if (!view.members.some((m) => m.uid === uid)) (c.el.remove(), chips.delete(uid));
       if (order.some((e, i) => el.children[i] !== e)) el.replaceChildren(...order);
     },
