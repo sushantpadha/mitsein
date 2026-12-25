@@ -451,7 +451,32 @@ const football: Demo = {
   },
 };
 
-export const demos: Record<string, Demo> = { football, tower, hop, pool, garden, farm, fishing, cooking, letters, merchant, festivals, collection };
+/** Othello: a move traps two pieces and turns them over, then the mark waits on the table. */
+const gamesTable: Demo = {
+  icon: furniture.gamesTable,
+  secs: 8,
+  still: 4.5,
+  build() {
+    const x = (i: number) => 19 + i * 18;
+    const cells = [0, 1, 2, 3, 4].map((i) => at(h("i", { class: "demo-cell" }), x(i), 4));
+    const mine = [0, 1, 2, 3].map((i) => at(cat(), x(i) + 1, 5));
+    const theirs = [1, 2].map((i) => at(friend(), x(i) + 1, 5));
+    const dot = at(h("i", { class: "demo-dot" }), x(3) + 6, 10);
+    const mark = at(h("b", { class: "demo-mark" }, "!"), 74, 25);
+    return {
+      el: view("games-table", ...cells, ...mine, ...theirs, dot, stand(furniture.gamesTable, 55, 52), mark),
+      draw(t) {
+        dot.hidden = t >= 2.5;
+        mine[3].hidden = t < 2.5;
+        for (const i of [1, 2]) mine[i].hidden = !(theirs[i - 1].hidden = t >= 3.3);
+        mark.hidden = t < 5.4;
+        return says(t, [[2.5, "Pick a spot that traps your friend's pieces."], [5.4, "They turn over, and they're yours."], [99, "Then get on with your day. A mark on the table tells your friend it's their turn."]]);
+      },
+    };
+  },
+};
+
+export const demos: Record<string, Demo> = { "games-table": gamesTable, football, tower, hop, pool, garden, farm, fishing, cooking, letters, merchant, festivals, collection };
 
 /** The animation for `id`, looping until it leaves the page. */
 export function demo(id: string): HTMLElement {

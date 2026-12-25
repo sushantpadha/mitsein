@@ -574,6 +574,19 @@ export const furniture = {
     "ooooooooooooooooo", "ossssyyyryyysssso", "osskkssssssskksso", "oskggkoooookggkso", "oskggkowkwokggkso", "osskksooooosskkso", "oSSSSSSSSSSSSSSSo", "ooooooooooooooooo",
   ], { s: "#b9c0cc", S: "#7f8896", k: "#33303f", g: "#6f7787", y: "#ffc65c", r: "#e5484d" }),
   football: pix(["..ooo..", ".owwwo.", "owkwkwo", "owwkwwo", "owkwkwo", ".owwwo.", "..ooo.."]),
+  // The Games table: a green board with a few pieces on it, on a low wooden table.
+  gamesTable: pix([
+    "..oooooooooooooo..",
+    "..ogGgkgGgGgGgGo..",
+    ".oGgGgGkwkgGgGgGo.",
+    ".ogGgGgGkwGgwgGgo.",
+    "oooooooooooooooooo",
+    "owwwwwwwwwwwwwwwwo",
+    "oooooooooooooooooo",
+    ".oWo..........oWo.",
+    ".oWo..........oWo.",
+    ".ooo..........ooo.",
+  ], { g: "#3f9b6a", G: "#358459", k: "#33303f", w: "#fff6e0", W: "#8a5f42" }),
 };
 
 /** What sits on every Desk besides the Mug and Water Bottle (those are drawn with a CSS fill). */

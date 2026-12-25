@@ -3,7 +3,7 @@
 // A thing with no svg of its own (Plots, the Pond) has none, and style.css gives it a soft shape instead.
 
 /** Art that is not the thing itself: effects, paws, a ball, a gift, a crop, the tome's circle and sparks. */
-const NOT_ART = ".animal-fx, .animal-paw, .animal-ball, .animal-gift, .plot-crop, .tome > i, .glow-copy";
+const NOT_ART = ".animal-fx, .animal-paw, .animal-ball, .animal-gift, .plot-crop, .tome > i, .table-mark, .glow-copy";
 
 const sources = (thing: HTMLElement) => [...thing.querySelectorAll<SVGElement>("svg")].filter((s) => !s.closest(NOT_ART));
 

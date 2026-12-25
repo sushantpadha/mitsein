@@ -9,6 +9,8 @@ import { crops, type CropKind } from "../content/crops";
 import { decorations } from "../content/decorations";
 import { decorPlaces, fitting } from "../decor";
 import { gives, merchantOn } from "../merchant";
+import { GAMES_TABLE_SPOT } from "../desk-layout";
+import { replay, type GameKind, type RawTable } from "../table/game";
 import { weekFor } from "../festivals";
 import type { GiftOf } from "../garden/festival-client";
 import { animals, type AnimalId } from "../content/animals";
@@ -556,7 +558,44 @@ async function sendsToAlice({ roomId, people: { alice, bob } }: Stage) {
   for (const end = Date.now() + 5000; Date.now() < end && !document.querySelector(".bell.unread"); ) await new Promise((r) => setTimeout(r, 50));
 }
 
+/** Sets `kind` out on the Games table, `host` first and `guest` sitting down, and plays until it is `turn`'s move after `moves`. */
+async function played({ roomId, people }: Stage, kind: GameKind, host: Name, guest: Name, moves: number, turn?: Name) {
+  await people[host].client.setOutGame(roomId, kind);
+  await people[guest].client.sitAtGame(roomId);
+  for (let n = 0; ; n++) {
+    const t = (await people[host].store.get(`rooms/${roomId}/gamesTable`)) as RawTable;
+    if (t.over || (n >= moves && (!turn || t.turn === people[turn].uid))) return;
+    const { legal } = replay(kind, t.log);
+    // Middling picks, so the board fills unevenly, as a real one does.
+    await people[t.turn === people[host].uid ? host : guest].client.playMove(roomId, legal[(n * 5 + 2) % legal.length]);
+  }
+}
+
+/** `alice` already at the Games table, which the page taps, after `build`. */
+function atGames(name: string, title: string, build: (s: Stage) => Promise<unknown> = async () => {}): Scene {
+  return {
+    name,
+    title,
+    people: ["alice", "bob"],
+    clicks: ['[data-thing="table"]', ".gt"],
+    async build(s) {
+      await build(s);
+      await s.people.alice.client.walkTo(s.roomId, { scene: "room", ...GAMES_TABLE_SPOT });
+    },
+  };
+}
+
 export const scenes: Scene[] = [
+  // The Games table: its mark in the Room, then each state of its board.
+  { name: "table-mark", title: "A Games table with my move waiting", people: ["alice", "bob"], build: (s) => played(s, "othello", "bob", "alice", 6, "alice") },
+  atGames("table-empty", "The Games table with nothing on it"),
+  atGames("table-waiting", "A game I set out, waiting for someone", (s) => s.people.alice.client.setOutGame(s.roomId, "othello")),
+  atGames("table-sit", "A friend's game, with a seat saved for me", (s) => s.people.bob.client.setOutGame(s.roomId, "four")),
+  atGames("table-othello", "Othello, my turn", (s) => played(s, "othello", "bob", "alice", 9, "alice")),
+  atGames("table-othello-wait", "Othello, my friend's turn", (s) => played(s, "othello", "bob", "alice", 9, "bob")),
+  atGames("table-othello-over", "Othello, finished", (s) => played(s, "othello", "bob", "alice", 40)),
+  atGames("table-four", "Drop four, my turn", (s) => played(s, "four", "bob", "alice", 9, "alice")),
+  atGames("table-four-over", "Drop four, finished", (s) => played(s, "four", "bob", "alice", 42)),
   outside("lofi", "spring", "rain", "Spring rain, Lofi night", "weather-rain"),
   outside("christmas", "winter", "snow", "Snow, Cold Christmas", "weather-snow"),
   outside("office", "autumn", "wind", "Autumn wind, the office", "weather-wind"),

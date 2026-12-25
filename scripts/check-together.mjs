@@ -477,6 +477,55 @@ const CHECKS = {
     await gone(offer, "the offer when both Breaks end together");
   },
 
+  async "games-table"(t) {
+    const [alice, bob] = await t.both();
+    const board = (p) => dialog(p.page, "Games table");
+    const mark = (p, says) => p.page.getByRole("button", { name: `Games table, ${says}`, exact: true });
+    const open = async (p) => {
+      await tab(p.page, "Timer");
+      await goTo(p.page, "Games table");
+      await seen(board(p), `${p.name}'s board`);
+    };
+    const close = (p) => button(board(p), "Close").click();
+    const drop = async (p, column, pieces) => {
+      await button(board(p), `Drop a piece in column ${column}`).click();
+      await until(async () => (await db.get(`rooms/${alice.id}/gamesTable/log`))?.length === pieces, `move ${pieces} didn't land`);
+    };
+    // With no Break: Alice sets a game out and leaves it, and Bob is told someone is waiting.
+    await open(alice);
+    await button(board(alice), /^Drop four/).click();
+    await seen(board(alice).getByText("as soon as a friend sits down"), "Alice waiting");
+    await close(alice);
+    await seen(mark(bob, "a friend is waiting to play"), "Bob's mark for the waiting game", 15_000);
+    await open(bob);
+    await button(board(bob), "Sit down and start").click();
+    await seen(board(bob).getByText("Your turn."), "the second to sit moves first");
+    await drop(bob, 1, 1);
+    await close(bob);
+    await seen(mark(alice, "your turn"), "Alice's mark for her turn");
+    // They take turns, one looking on while the other moves.
+    await open(alice);
+    await drop(alice, 2, 2);
+    await open(bob);
+    for (let n = 3; n <= 5; n += 2) {
+      await drop(bob, 1, n);
+      await drop(alice, 2, n + 1);
+    }
+    await close(alice);
+    await drop(bob, 1, 7);
+    await seen(board(bob).getByText("You got four in a row!"), "Bob's win");
+    await seen(mark(alice, "your game has ended"), "Alice's mark for the ended game");
+    await open(alice);
+    await seen(board(alice).getByText(`${bob.name} got four in a row.`), "the result, for Alice");
+    await gone(mark(alice, "your game has ended"), "the mark once seen");
+    // Again: whoever went second starts.
+    await button(board(alice), /^Othello/).click();
+    await seen(board(alice).getByText("Your turn. Tap a dot."), "Alice starts the next game");
+    await seen(board(bob).getByText(`It's ${alice.name}'s turn.`), "Bob's open board turned to the new game");
+    await board(alice).getByRole("button", { name: /^Play row/ }).first().click();
+    await seen(board(bob).getByText("Your turn. Tap a dot."), "Bob's turn in Othello");
+  },
+
   async "old-room"(t) {
     // Sign both in first, for their uids.
     const people = {};

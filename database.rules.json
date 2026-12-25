@@ -323,6 +323,58 @@
             ".validate": false
           }
         },
+        "gamesTable": {
+          ".write": "auth != null && root.child('rooms').child($roomId).child('members').child(auth.uid).exists() && ((!newData.exists() && (auth.uid == data.child('host').val() || auth.uid == data.child('guest').val() || (data.child('over').val() == true || !root.child('rooms').child($roomId).child('members').child(data.child('host').val()).exists() || (data.child('guest').exists() && !root.child('rooms').child($roomId).child('members').child(data.child('guest').val()).exists()) || now > data.child('at').val() + 604800000))) || (newData.exists() && ((newData.child('host').val() == auth.uid && !newData.child('guest').exists() && !newData.child('first').exists() && !newData.child('turn').exists() && !newData.child('log').exists() && !newData.child('over').exists() && newData.child('n').val() == (data.exists() ? data.child('n').val() + 1 : 1) && (!data.exists() || ((data.child('over').val() == true || !root.child('rooms').child($roomId).child('members').child(data.child('host').val()).exists() || (data.child('guest').exists() && !root.child('rooms').child($roomId).child('members').child(data.child('guest').val()).exists()) || now > data.child('at').val() + 604800000) && ((data.child('over').val() == true && newData.child('last/game').val() == data.child('game').val() && newData.child('last/first').val() == data.child('first').val() && newData.child('last/log').val() == (data.child('log').exists() ? data.child('log').val() : '') && newData.child('last/other').val() == (data.child('first').val() == data.child('host').val() ? data.child('guest').val() : data.child('host').val())) || (data.child('over').val() != true && newData.child('last/game').val() == data.child('last/game').val() && newData.child('last/first').val() == data.child('last/first').val() && newData.child('last/other').val() == data.child('last/other').val() && newData.child('last/log').val() == data.child('last/log').val()))))) || (data.child('over').val() == true && (auth.uid == data.child('host').val() || auth.uid == data.child('guest').val()) && newData.child('host').val() == data.child('host').val() && newData.child('guest').val() == data.child('guest').val() && root.child('rooms').child($roomId).child('members').child(data.child('host').val()).exists() && root.child('rooms').child($roomId).child('members').child(data.child('guest').val()).exists() && newData.child('first').val() == (data.child('first').val() == data.child('host').val() ? data.child('guest').val() : data.child('host').val()) && newData.child('turn').val() == newData.child('first').val() && !newData.child('log').exists() && !newData.child('over').exists() && newData.child('n').val() == (data.exists() ? data.child('n').val() + 1 : 1) && ((data.child('over').val() == true && newData.child('last/game').val() == data.child('game').val() && newData.child('last/first').val() == data.child('first').val() && newData.child('last/log').val() == (data.child('log').exists() ? data.child('log').val() : '') && newData.child('last/other').val() == (data.child('first').val() == data.child('host').val() ? data.child('guest').val() : data.child('host').val())) || (data.child('over').val() != true && newData.child('last/game').val() == data.child('last/game').val() && newData.child('last/first').val() == data.child('last/first').val() && newData.child('last/other').val() == data.child('last/other').val() && newData.child('last/log').val() == data.child('last/log').val()))) || (data.exists() && !data.child('guest').exists() && auth.uid != data.child('host').val() && root.child('rooms').child($roomId).child('members').child(data.child('host').val()).exists() && newData.child('guest').val() == auth.uid && newData.child('game').val() == data.child('game').val() && newData.child('host').val() == data.child('host').val() && newData.child('n').val() == data.child('n').val() && newData.child('last/game').val() == data.child('last/game').val() && newData.child('last/first').val() == data.child('last/first').val() && newData.child('last/other').val() == data.child('last/other').val() && newData.child('last/log').val() == data.child('last/log').val() && newData.child('first').val() == (data.child('last/first').val() == data.child('host').val() ? auth.uid : (data.child('last/first').val() == auth.uid ? data.child('host').val() : auth.uid)) && newData.child('turn').val() == newData.child('first').val() && !newData.child('log').exists() && !newData.child('over').exists()) || (data.child('guest').exists() && data.child('over').val() != true && data.child('turn').val() == auth.uid && newData.child('game').val() == data.child('game').val() && newData.child('host').val() == data.child('host').val() && newData.child('guest').val() == data.child('guest').val() && newData.child('first').val() == data.child('first').val() && newData.child('n').val() == data.child('n').val() && newData.child('last/game').val() == data.child('last/game').val() && newData.child('last/first').val() == data.child('last/first').val() && newData.child('last/other').val() == data.child('last/other').val() && newData.child('last/log').val() == data.child('last/log').val() && newData.child('log').isString() && newData.child('log').val().length == (data.child('log').exists() ? data.child('log').val().length + 1 : 1) && (!data.child('log').exists() || newData.child('log').val().beginsWith(data.child('log').val())) && (newData.child('turn').val() == data.child('host').val() || newData.child('turn').val() == data.child('guest').val())))))",
+          ".validate": "newData.hasChildren(['game', 'host', 'n', 'at'])",
+          "game": {
+            ".validate": "newData.val() == 'othello' || newData.val() == 'four'"
+          },
+          "host": {
+            ".validate": "newData.isString()"
+          },
+          "guest": {
+            ".validate": "newData.isString()"
+          },
+          "first": {
+            ".validate": "newData.isString()"
+          },
+          "turn": {
+            ".validate": "newData.isString()"
+          },
+          "log": {
+            ".validate": "newData.isString() && newData.val().matches(/^[0-9a-zA-F]{0,42}$/)"
+          },
+          "over": {
+            ".validate": "newData.val() == true"
+          },
+          "n": {
+            ".validate": "newData.isNumber()"
+          },
+          "at": {
+            ".validate": "newData.val() == now"
+          },
+          "last": {
+            ".validate": "newData.hasChildren(['game', 'first', 'other', 'log'])",
+            "game": {
+              ".validate": "newData.val() == 'othello' || newData.val() == 'four'"
+            },
+            "first": {
+              ".validate": "newData.isString()"
+            },
+            "other": {
+              ".validate": "newData.isString()"
+            },
+            "log": {
+              ".validate": "newData.isString() && newData.val().length <= 42"
+            },
+            "$other": {
+              ".validate": false
+            }
+          },
+          "$other": {
+            ".validate": false
+          }
+        },
         "tower": {
           ".write": "auth != null && newData.exists() && root.child('rooms').child($roomId).child('members').child(auth.uid).exists()",
           ".validate": "newData.hasChildren(['layers', 'seq', 'by', 'at']) && newData.parent().child('timers').child(auth.uid).child('phase').val() == 'break' && newData.parent().child('timers').child(auth.uid).child('endsAt').val() > now && newData.child('seq').val() == (data.exists() ? data.child('seq').val() : 0) + 1 && (data.child('fell').val() != true || (!newData.hasChild('fell') && newData.child('layers').val() == '777777777777777777'))",

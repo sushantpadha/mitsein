@@ -20,6 +20,7 @@ const art: Record<Drawn, string[] | "css"> = {
   football: [furniture.football],
   radio: [furniture.radio],
   arcade: [furniture.arcade],
+  table: [furniture.gamesTable],
   refill: [furniture.refillMachine],
   water: [furniture.waterStation],
   desk: [furniture.desk],

@@ -6,6 +6,7 @@ All notable changes to Mitsein are recorded here. The format follows [Keep a Cha
 
 ### Added
 
+- A **Games table** in the Room, with 6 by 6 Othello and Drop four. The board stays out between Breaks, so you can each play a turn when you pass by, and a mark over the table says when it's yours.
 - When your Break is over, a card asks whether you're ready for another Focus. When a friend starts one, you can join them from a card, even in a game.
 - **25 / 5**, **50 / 10**, **No end** and **Custom** above Start Focus. Custom opens your own Lengths. A Focus with no end counts up until you press **Take a Break** or **Stop**.
 - After 100 minutes of Focus in a row, the card at the end offers **Add 10 minutes** to your Break.

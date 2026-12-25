@@ -28,6 +28,7 @@ export const activities: Activity[] = [
       { id: "football", name: "Table Football", text: "Two teams take turns to flick one player each. The first to three goals wins." },
     ],
   },
+  { id: "games-table", name: "Games table", text: "A little table in your Room holds a game of Othello or Drop four. Play a turn when you pass by, and your friend will find it later." },
   { id: "garden", name: "Garden", text: "Step through the Door and you'll find six Plots waiting for something to grow. There's a different season every week, each with its own seeds." },
   { id: "farm", name: "Farm", text: "Go through the Gate in the Garden's fence to meet three hens, two cows and two sheep. They're always happy to see you." },
   { id: "fishing", name: "Fishing", text: "You'll find the Pond in the Garden, through the Door. Come by on a Break, cast your line and see what's swimming around today." },

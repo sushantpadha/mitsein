@@ -249,6 +249,10 @@ _Avoid_: Seated (that is at a Desk), joined
 A minigame for two Teams at one table, picked from the Arcade's list: eight ball with solids and stripes. The first ball legally potted after the break gives that Team its group. Potting a ball of your group means the same Member shoots again; otherwise the other Team shoots, and Members rotate within a Team. A foul (the white ball potted, nothing hit, or the wrong ball hit first) gives the other Team the white ball in hand. Clearing your group and then potting the 8 ball wins; potting it earlier loses. The shooter aims with the mouse or a finger and stops a fast strength slider by letting go. The shooter's screen works out the roll and stores it, and fouls and the winner are worked out from the stored shots, so every screen shows the same table. One frame is the match.
 _Avoid_: Billiards, snooker
 
+**Games table**:
+The low table in the Room where one board game, 6 by 6 Othello or Drop four (7 by 6), stays out between Breaks. It starts when the second Member sits down, and each of the two moves whenever they pass by, with a Break or without, though not in a Focus. Whoever didn't move first moves first in the next game. A mark over the table shows that it's your move, that a friend is waiting for someone to sit down, or that your game has ended. A game whose player has left, or that nobody has moved in for a week, is anyone's to put away. It is not At the table, which is about Pool and the Football match.
+_Avoid_: Board game corner, Arcade (that is the cabinet and its minigames)
+
 **Arcade**:
 The cabinet in the Room's lower-left corner. Members whose Break Activity is minigames stand beside it, with their game's icon overhead once they pick one. Tapping it pops the list of minigames (the Tower, Desk Hop, Pool and the Football match); while the game itself plays in its own game screen.
 _Avoid_: Game Door, game corner

@@ -68,6 +68,9 @@ export const walkthroughs: Record<string, Step[]> = {
     { target: "football", text: "Give the Football a tap to kick it around the Room." },
     { target: "arcade", text: "The Arcade has four minigames: the Tower, Desk Hop, Pool and Table Football, where two teams flick a ball into each other's goals. Your friends can join in or watch." },
   ],
+  "Games table": [
+    { target: "table", text: "Set out Othello or Drop four here. Play a turn when you pass by, and a mark over the table will tell you when your friend has played theirs." },
+  ],
   Growing: [
     { target: "plot-1", text: "Tap an empty Plot and pick a seed to plant. Seeds are free, and nothing you grow will ever wilt." },
     { target: "pantry", text: "Your crops grow while anyone in the Room focuses. Once they're ripe, harvest them into the Pantry, which you all share." },
