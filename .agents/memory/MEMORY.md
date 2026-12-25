@@ -1,1 +1,2 @@
 - [Release tag before deploy](release-tag-before-deploy.md) — remind to tag and update CHANGELOG.md before every deploy
+- [Two children, one heavy command](two-children-one-heavy-command.md) — laptop runs out of memory; use the shared flock
