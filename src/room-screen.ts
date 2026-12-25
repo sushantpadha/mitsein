@@ -31,7 +31,7 @@ import { actionArt, gameBadges, icons } from "./assets";
 import { chatPanel } from "./chat-panel";
 import { towerRoom, type TowerRoom } from "./tower-room";
 import { barTargets, barTime, gameBar } from "./game-bar";
-import { onBack, OVER } from "./back";
+import { closeTop, onBack, OVER } from "./back";
 import { GAME_SCREEN, openGameFrame, type GameFrame } from "./game-frame";
 import { noEndOn, roundCardView } from "./round-cards";
 import { crossedStart, roundCard, startToShare, type RoundCard } from "./rounds";
@@ -45,7 +45,7 @@ import { atArcade } from "./timers";
 import { createStrip } from "./status-strip";
 import { createHopLauncher } from "./hop/launcher";
 import { createFlickLauncher } from "./flick/launcher";
-import { SHORT, shapeOf, type Shape } from "./screen-shape";
+import { SHORT, shapeWhile, type Shape } from "./screen-shape";
 import { createPoolLauncher } from "./pool/launcher";
 import { roomView, type Bundle, type RoomView } from "./view-model";
 import { follower } from "./follow";
@@ -311,9 +311,10 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     );
   }
   const sheetBody = h("div", { class: "sheet-body" }, settings.el);
+  // Escape closes the Wardrobe before the sheet under it, wherever the focus is.
   const sheet = h(
     "div",
-    { class: "sheet", role: "dialog", "aria-modal": "true", "aria-label": "Settings", hidden: true, onkeydown: (e: KeyboardEvent) => e.key === "Escape" && (e.preventDefault(), closeSheet()) },
+    { class: "sheet", role: "dialog", "aria-modal": "true", "aria-label": "Settings", hidden: true, onkeydown: (e: KeyboardEvent) => e.key === "Escape" && (e.preventDefault(), closeTop() || closeSheet()) },
     h("div", { class: "sheet-backdrop", onclick: () => closeSheet() }),
     h(
       "div",
@@ -901,6 +902,8 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
   // "Join X's Break" offers float over the top of the stage.
   const banner = h("div", { class: "break-banner", role: "group", "aria-label": "Break invitations" });
   let bannerKey = "";
+  /** A new Break invitation not yet brought into view. */
+  let bannerUnseen = false;
   // A seat saved for me at a game's table (seats.ts). It takes the Break offers' place.
   const seatView = seatCardsView({ sit: (card) => void sitDown(card), no: notNow });
   const seatEl = seatView.el;
@@ -1074,8 +1077,14 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     if (inv !== bannerKey) {
       bannerKey = inv;
       banner.replaceChildren(...offers.map((i) => h("button", { class: "btn primary", onclick: () => void client.joinBreak(roomId, i.host) }, `Join ${i.hostName}'s Break`)));
+      bannerUnseen = !!offers.length;
     }
     banner.hidden = !offers.length || cardFirst();
+    // The drawer under the Room scrolls: a new invitation may be above where I am. Focus stays.
+    if (bannerUnseen && !banner.hidden && banner.getClientRects().length) {
+      bannerUnseen = false;
+      if (shape !== "wide") banner.scrollIntoView({ block: "nearest" });
+    }
   }
   // My Focus: the sign over the Room while it runs, and the card at its end, ahead of everything else in that place.
   const sign = focusSignView();
@@ -1294,10 +1303,13 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
 
   /** The Room's scale where it stays put: from the screen's width, or its height on a phone on its side. */
   let roomK = 1;
+  /** The window's width when the shape was last picked. */
+  let shapedAt = 0;
   function shapeScreen() {
     const win = screen.ownerDocument.defaultView ?? window;
-    const next = shapeOf(win), changed = next !== shape;
+    const next = shapeWhile(win, screen.classList.contains("typing"), { shape, width: shapedAt }), changed = next !== shape;
     shape = next;
+    shapedAt = win.innerWidth;
     // The keyboard shortens the screen; the Room and the layout stay as they were.
     if (screen.classList.contains("typing") && !changed) return;
     const w = screen.clientWidth, height = screen.clientHeight;

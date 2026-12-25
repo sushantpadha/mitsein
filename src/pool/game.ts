@@ -319,6 +319,8 @@ export function poolScreen(o: { me: string; actions: PoolActions }): PoolScreen 
   canvas.addEventListener("pointerdown", (e) => {
     if (!myTurn()) return;
     e.preventDefault();
+    // Escape must reach this screen while the mouse is down.
+    el.focus({ preventScroll: true });
     if (placing) {
       moveCue(tablePoint(e));
       if (mouse(e)) confirmPlace();
@@ -337,6 +339,7 @@ export function poolScreen(o: { me: string; actions: PoolActions }): PoolScreen 
   slider.addEventListener("pointerdown", (e) => {
     if (!myTurn()) return;
     e.preventDefault();
+    el.focus({ preventScroll: true });
     if (placing) return confirmPlace();
     if (angle === null) angle = startAim(tableForMe());
     slider.setPointerCapture(e.pointerId);
@@ -365,6 +368,9 @@ export function poolScreen(o: { me: string; actions: PoolActions }): PoolScreen 
   }
   function key(e: KeyboardEvent) {
     if (e.key === "Escape" && run) {
+      // Only the shot: the game screen's own Escape leaves.
+      e.preventDefault();
+      e.stopPropagation();
       cancelRun();
       return;
     }

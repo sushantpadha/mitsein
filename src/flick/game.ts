@@ -423,6 +423,8 @@ export function flickScreen(o: { me: string; actions: FlickActions }): FlickScre
       drag = { by: e.pointerId, anchor: pt };
     } else return;
     canvas.setPointerCapture(e.pointerId);
+    // Escape must reach this screen while the mouse is down.
+    el.focus({ preventScroll: true });
     message = "";
     paint();
     drawStatus();
@@ -451,6 +453,9 @@ export function flickScreen(o: { me: string; actions: FlickActions }): FlickScre
   }
   function key(e: KeyboardEvent) {
     if (e.key === "Escape" && (drag || sel !== null)) {
+      // Only the aim: the game screen's own Escape leaves.
+      e.preventDefault();
+      e.stopPropagation();
       cancelDrag();
       sel = aim = null;
       paint();
