@@ -771,7 +771,8 @@ html.page-hidden .wx-cloud { animation: none; }
 .focus-sign-bar { width: 100%; height: 6px; background: var(--frame); }
 .focus-sign-bar i { display: block; height: 100%; background: var(--focus); }
 .focus-sign .btn { display: none; min-height: 44px; width: 100%; color: var(--ink); pointer-events: auto; }
-@media (max-width: 599.98px) { .folded .focus-sign .btn { display: block; } }
+/* Folded by me, not for a moment by a popup: the panel is out of reach, and the scene is clear of the button. */
+@media (max-width: 599.98px) { .folded:not(.steady) .focus-sign .btn { display: block; } }
 /* A short stage (the panel open on a phone): small enough to stay above the Characters. */
 .stage.short .focus-sign { width: min(132px, 100% - 16px); gap: 1px; padding: 0 4px; }
 .stage.short .focus-sign-time { font-size: calc(1.4 * var(--fs)); }
