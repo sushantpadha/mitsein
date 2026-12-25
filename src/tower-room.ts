@@ -5,6 +5,7 @@ import { TOWER_BLOCK, towerArt, towerBlockArt } from "./assets";
 import { h, svg } from "./dom";
 import { FRESH_TOWER } from "./room-client";
 import { characterSprite, fitScale } from "./room-scene";
+import { matchStrip } from "./team-match-ui";
 import { amberHalf, canPull, greenHalf, myTurn, pull, pullRisk, sweepMs, zoneAt } from "./tower";
 import type { MemberView, RoomView } from "./view-model";
 
@@ -32,6 +33,8 @@ export function towerRoom(opts: {
   me: string;
   /** Writes the Tower; rejects when another pull got there first. */
   write(t: { layers: string; seq: number; pulled?: Pick; fell?: true; best: number }): Promise<void>;
+  /** "Add 5 minutes" to my Break. */
+  addTime(): Promise<void>;
 }): TowerRoom {
   let view: RoomView | undefined;
   let picked: Pick | null = null;
@@ -59,7 +62,8 @@ export function towerRoom(opts: {
   const rebuild = h("button", { class: "btn primary", onclick: () => send({ layers: FRESH_TOWER, best: view!.tower.best }) }, "Rebuild the Tower");
   const meterRow = h("div", { class: "tr-meter" }, bar, pullBtn);
   const selector = h("div", { class: "tr-selector frame" }, status, meterRow, rebuild);
-  const el = h("div", { class: "tower-room", role: "group", "aria-label": "Tower", tabindex: -1, onkeydown: key }, stageWrap, selector);
+  const strip = matchStrip({ over: "Your Break is over.", addTime: () => opts.addTime() });
+  const el = h("div", { class: "tower-room", role: "group", "aria-label": "Tower", tabindex: -1, onkeydown: key }, strip.el, stageWrap, selector);
 
   const fit = () => {
     const k = fitScale(stageWrap.clientWidth, stageWrap.clientHeight);
@@ -71,7 +75,10 @@ export function towerRoom(opts: {
   ro.observe(stageWrap);
 
   const othersPlaying = (v: RoomView) => v.members.some((m) => !m.isMe && m.timer.phase === "break" && m.activity === "tower");
-  const canPlay = (v: RoomView) => myTurn(v.tower.by, opts.me, othersPlaying(v)) && !v.tower.fell && !sending;
+  const mine = (v: RoomView) => v.members.find((m) => m.isMe)!;
+  /** A pull needs a Break. */
+  const onBreak = (v: RoomView) => mine(v).timer.phase === "break";
+  const canPlay = (v: RoomView) => onBreak(v) && myTurn(v.tower.by, opts.me, othersPlaying(v)) && !v.tower.fell && !sending;
   const players = (v: RoomView) => v.members.filter((m) => m.timer.phase === "break" && m.activity === "tower");
 
   /** The Tower's box in Room px: left, top, width, height. */
@@ -152,13 +159,15 @@ export function towerRoom(opts: {
       message ||
       (t.fell
         ? `${v.members.find((m) => m.uid === t.by)?.name ?? "Someone"} toppled it at ${t.layers.length}.${best}`
-        : !canPlay(v)
+        : !onBreak(v)
+          ? `${t.layers.length} layers.${best}`
+          : !canPlay(v)
           ? `${t.layers.length} layers. ${sending ? "Pulling…" : `${waitingFor}'s turn.`}${best}`
           : picked
             ? `Stop the marker in the green, then Pull.`
             : `${t.layers.length} layers. Tap a block below the top two.${best}`);
     meterRow.hidden = !picked || t.fell;
-    rebuild.hidden = !t.fell;
+    rebuild.hidden = !t.fell || !onBreak(v);
     if (picked) {
       const r = blockAt(t.layers, picked);
       Object.assign(pickMark.style, { left: `${r.x}px`, top: `${r.y}px`, width: `${r.w}px`, height: `${r.h}px` });
@@ -258,8 +267,9 @@ export function towerRoom(opts: {
   }
   function update(v: RoomView) {
     view = v;
-    // A pick goes stale when the Tower changed under it.
-    if (picked && !canPull(v.tower.layers, picked.layer, picked.slot)) (picked = null), cancelAnimationFrame(raf);
+    // A pick goes stale when the Tower changed under it, or my Break ran out.
+    if (picked && (!onBreak(v) || !canPull(v.tower.layers, picked.layer, picked.slot))) (picked = null), cancelAnimationFrame(raf);
+    strip.update({ timer: mine(v).timer, running: true, playing: true, gone: [], canEnd: false });
     drawTower(v);
     drawPeople(v);
     drawSelector();

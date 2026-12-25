@@ -56,6 +56,8 @@ export interface Scene {
   clicks?: string[];
   /** Keys pressed on whatever has the focus once the clicks are done, as a keyboard player would. */
   keys?: string[];
+  /** Ms the clock moves on once the clicks are done, for what a Break's end does to an open screen. */
+  later?: number;
   /** The "Highlight things you can use" switch is on. */
   glow?: true;
   /** The first-time welcome and walkthroughs are on, from a clean device (an ordinary scene never shows them). */
@@ -430,12 +432,13 @@ const allHere = () => true;
 
 const POOL_GO = [...ARCADE_GAME, ".arcade-game:nth-of-type(3)"];
 const FLICK_GO = [...ARCADE_GAME, ".arcade-game:nth-of-type(4)"];
-/** Everyone on a Break, the first (who the page is) at the Arcade ready to pick `game`, the rest already at it, and the teams picked. */
-async function gameTeams(game: "pool" | "flick", { roomId, people }: Stage, red: Name[], blue: Name[]) {
+/** Everyone on a Break, the first (who the page is) at the Arcade ready to pick `game`, the rest already at its table (but for `away`), and the teams picked. */
+async function gameTeams(game: "pool" | "flick", { roomId, people }: Stage, red: Name[], blue: Name[], away: Name[] = []) {
   const names = Object.keys(people) as Name[];
   for (const [i, n] of names.entries()) {
     await people[n].client.startBreak(roomId);
     await people[n].client.setBreakActivity(roomId, i === 0 ? "arcade" : game);
+    if (i > 0 && !away.includes(n)) people[n].client.sitAtTable(roomId, game);
   }
   for (const [team, who] of [["red", red], ["blue", blue]] as const)
     for (const n of who) await (game === "pool" ? people[n].client.choosePoolTeam(roomId, team) : people[n].client.chooseFlickTeam(roomId, team));
@@ -1000,6 +1003,23 @@ export const scenes: Scene[] = [
     clicks: POOL_GO,
     keys: ["ArrowRight", "ArrowRight", "ArrowUp", "ArrowUp"],
   },
+  ...(
+    [
+      ["pool-minute", "Pool: 1 minute left of the Break, with Add 5 minutes and Play on", 4 * MIN + 10_000, []],
+      ["pool-break-over", "Pool: the Break is over, and the match stays", 5 * MIN + 10_000, []],
+      ["pool-left", "Pool: partner left the table, and the match waits", 0, ["bob"]],
+    ] as [string, string, number, Name[]][]
+  ).map(([name, title, later, away]): Scene => ({
+    name,
+    title,
+    people: ["alice", "bob"],
+    async build(s) {
+      await gameTeams("pool", s, ["alice"], ["bob"], away);
+      await s.people.alice.client.startPool(s.roomId, allHere);
+    },
+    clicks: POOL_GO,
+    later,
+  })),
   ...(
     [
       ["pool-groups", "Pool: mid-game, each team has a group and balls left", (st: StandingNow, n: number) => !st.open && n >= 8],

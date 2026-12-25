@@ -6,6 +6,8 @@ All notable changes to Mitsein are recorded here. The format follows [Keep a Cha
 
 ### Fixed
 
+- A Pool or Football match stays on screen when your Break runs out, with **Add 5 minutes**. The Tower stays too.
+- Leaving the table, closing the tab or losing your connection only pauses a match. Only **End the match** ends it.
 - The signed-out home page has a Sign in button under the logo, and "What you can do here" is readable again.
 - A failed or blocked sign-in now says what happened and lets you try again.
 - A new Focus or Break length now stays as you typed it until you press **Save**, which tells you when it's saved.

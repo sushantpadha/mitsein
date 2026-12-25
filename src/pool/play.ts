@@ -2,10 +2,10 @@
 // A shot stores what the shooter's screen rolled: the aim, the power, the first ball the white ball hit, the order the
 // balls fell in, where every ball ended and, when the white ball was in hand, where it was placed. Fouls, groups, turns
 // and the winner are worked out here from that log alone, on every screen, never by rolling again. So all screens agree.
-import { isAvailable, OFFLINE_GRACE_MS, otherTeam, rosters, rotate, teamName, TEAMS, type Available, type Phase, type RawLobbyState, type Team } from "../team-match";
+import { OFFLINE_GRACE_MS, otherTeam, paused, rosters, rotate, teamName, TEAMS, type Available, type Phase, type RawLobbyState, type Team } from "../team-match";
 import { ballsOf, fromStored, groupOf, rack, respotEight, roll, toStored, TUNING, type Aim, type Ball, type Group, type Rolled } from "./physics";
 
-export { isAvailable, OFFLINE_GRACE_MS, type Available, type Phase };
+export { OFFLINE_GRACE_MS, type Available, type Phase };
 
 /** The turn under way. `n` goes up with every write (a raced one is refused); `k` is the shot, counted from 0. */
 export interface RawTurn {
@@ -183,8 +183,8 @@ export const groupLeft = (st: Standing, team: Team): number[] | null => {
   return g ? ballsOf(g).filter((id) => st.table.some((b) => b.id === id)) : null;
 };
 
-/** Whether the turn is stuck on its shooter: not available any more, or the wait ran out. */
-export const stalled = (t: RawTurn, available: Available, now: number) => !available(t.kicker) || now > t.at + TUNING.turnMs;
+/** Whether the turn is stuck on its shooter: gone from the table, or the wait ran out. The wait is counted from `since`, when the match last stopped waiting for someone, so nobody is timed out for time they or the other team were away. */
+export const stalled = (t: RawTurn, available: Available, now: number, since = 0) => !available(t.kicker) || now > Math.max(t.at, since) + TUNING.turnMs;
 
 /** Who shoots after the last shot: the same player after a good pot, otherwise a player of the team up, rotating by visit. Null when it is over or a team is empty. `skip` are those timed out on this shot. */
 export function turnAfter(s: RawPool, available: Available, skip: Record<string, true> = {}): { team: Team; kicker: string } | null {
@@ -199,16 +199,13 @@ export function turnAfter(s: RawPool, available: Available, skip: Record<string,
   return kicker ? { team: st.up, kicker } : null;
 }
 
-/** What `me` should do about the state now, if anything. Every player's screen runs this, and the rules let one write land. */
-export type Step = "skip" | "end" | "abandon" | null;
-export function nextStep(s: RawPool, me: string, available: Available, now: number): Step {
+/** What `me` should do about the state now, if anything. Every player's screen runs this, and the rules let one write land. A match with a whole team away just waits. */
+export type Step = "skip" | "end" | null;
+export function nextStep(s: RawPool, me: string, available: Available, now: number, since = 0): Step {
   if (s.phase !== "play" || !s.turn) return null;
-  const mayEnd = !!s.teams?.[me] || now > s.turn.at + TUNING.turnMs;
-  if (standingOf(s).winner) return mayEnd ? "end" : null;
-  const roster = rosters(s.teams ?? {});
-  if (TEAMS.some((t) => !roster[t].some(available))) return mayEnd ? "abandon" : null;
-  if (!s.teams?.[me]) return null;
-  return stalled(s.turn, available, now) ? "skip" : null;
+  if (standingOf(s).winner) return !!s.teams?.[me] || now > s.turn.at + TUNING.turnMs ? "end" : null;
+  if (!s.teams?.[me] || paused(s.teams, available)) return null;
+  return stalled(s.turn, available, now, since) ? "skip" : null;
 }
 
 export interface PoolView {

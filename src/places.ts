@@ -76,11 +76,14 @@ function freeSpot(f: Floor, p: Pt, held: Pt[]): Pt {
   return held.some((o) => overlaps(o, spot)) ? nearest(f, p, (q) => !held.some((o) => overlaps(o, q)), 2.5) : spot;
 }
 
+/** On a Break, or still at a table it ran out at. */
+const onBreak = (m: MemberView) => m.timer.phase === "break" || m.heldAtTable;
+
 /** Where `m` is when its Place doesn't count: at its Desk, or a spot for its Break Activity. */
 function usual(m: MemberView, members: MemberView[], football: Pt, placed: Set<MemberView>): Where {
   const { atDesk, facing } = m.spot;
   const at = (at: Pt, pose: Where["pose"], face: Where["face"]): Where => ({ scene: "room", at, pose, face, placed: false });
-  if (m.timer.phase !== "break" || m.activity === "desk") return at(atDesk, "desk", facing);
+  if (!onBreak(m) || m.activity === "desk") return at(atDesk, "desk", facing);
   // Anglers stand round the Pond and cooks round the Campfire, out in the Garden: at the spot they chose, or the next if
   // two chose one at once. One with no stored spot (their connection dropped) fills in after, so never moves one who has
   // a spot.
@@ -97,7 +100,7 @@ function usual(m: MemberView, members: MemberView[], football: Pt, placed: Set<M
   }
   // Radio listeners sit on the Couch with the couch sitters. An Activity this build doesn't know stands.
   const seat = (a: string) => (a === "couch" || a === "radio" ? "couch" : a === "football" || a === "desk" || atArcade(a as never) ? a : "stand");
-  const same = members.filter((o) => o.timer.phase === "break" && !placed.has(o) && seat(o.activity) === seat(m.activity));
+  const same = members.filter((o) => onBreak(o) && !placed.has(o) && seat(o.activity) === seat(m.activity));
   const k = same.indexOf(m);
   if (m.activity === "football") {
     const { face, ...spot } = footballSpot(football, k);
@@ -105,7 +108,7 @@ function usual(m: MemberView, members: MemberView[], football: Pt, placed: Set<M
   }
   // Off playing a game: standing by the arcade cabinet, in one queue for both games.
   if (atArcade(m.activity)) {
-    const gamers = members.filter((o) => o.timer.phase === "break" && atArcade(o.activity));
+    const gamers = members.filter((o) => onBreak(o) && atArcade(o.activity));
     return at(arcadeSpot(gamers.indexOf(m)), "stand", "left");
   }
   if (seat(m.activity) === "stand") return at(standSpot(k), "stand", "front");

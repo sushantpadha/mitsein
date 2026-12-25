@@ -6,12 +6,13 @@ import { isBirthday, validBirthday } from "./birthdays";
 import { dayOf, seasonOf, weatherOn, zoneOr, type Season, type Weather } from "./calendar";
 import type { LightPhase } from "./lighting";
 import { deskLayout, type DeskSpot } from "./desk-layout";
-import { deriveTimer, timerChangedAt, type BreakActivity, type Timer } from "./timers";
+import { breakStart, deriveTimer, timerChangedAt, type BreakActivity, type Timer } from "./timers";
 import { AWAY_AFTER, whereAll, type Place, type Where } from "./places";
 import { focusSpans, type Span } from "./together";
 import type { RawParty } from "./party-start";
 import { growCrop, PLOT_COUNT, type PantryItem, type PlotView, type RawCrop } from "./garden/growth";
 import type { RawRadio } from "./radio";
+import { TABLE_GAMES, type TableGame } from "./team-match";
 import { lettersView, type LetterView } from "./letters";
 import type { RawCooking } from "./garden/cooking-client";
 import type { Found, RawFishing } from "./garden/fishing-client";
@@ -56,9 +57,15 @@ export interface MemberView {
   /** `sips` left, 0..FULL; `level` is the same as a fraction, for the fill. */
   mug: { sips: number; level: number; /** Offline: grey, with no steam or condensation. */ cooled: boolean; drink: DrinkKind; refilledAt?: number; marshmallow: boolean };
   bottle: { sips: number; level: number; refilledAt?: number };
-  /** What they do on a Break; "couch" when not on one. */
+  /** What they do on a Break; "couch" when not on one, unless `heldAtTable`. */
   activity: BreakActivity;
+  /** The games whose table they're at: that game's screen is open on a device of theirs. */
+  tables: TableGame[];
+  /** Their Break ran out at a table they're still at, so their Character stays at the Arcade. */
+  heldAtTable: boolean;
   timer: Timer;
+  /** Which Break they're on (`breakStart`). */
+  breakSince?: number;
   /** Their Place, while it is newer than their last timer change. */
   place?: Place;
   /** What they show at the Pond, while fishing. */
@@ -238,6 +245,9 @@ export function roomView(state: RoomState, me: string, now: number): RoomView {
       const refilledAt = room.mugs?.[uid]?.refilledAt;
       const bottleAt = room.bottles?.[uid]?.refilledAt;
       const timer = deriveTimer(room.timers?.[uid], now);
+      const tables = TABLE_GAMES.filter((g) => room.atTable?.[g]?.[uid]);
+      const stored = room.timers?.[uid];
+      const heldAtTable = timer.phase === "none" && stored?.phase === "break" && tables.some((g) => g === stored.activity);
       const birthday = validBirthday(room.birthdays?.[uid]) ? room.birthdays![uid] : undefined;
       return {
         uid,
@@ -272,7 +282,10 @@ export function roomView(state: RoomState, me: string, now: number): RoomView {
             : undefined,
         dish: room.dishes?.[uid],
         where: undefined as unknown as Where,
-        activity: timer.phase === "break" ? (room.timers?.[uid]?.activity ?? "couch") : "couch",
+        activity: timer.phase === "break" || heldAtTable ? (stored?.activity ?? "couch") : "couch",
+        tables,
+        heldAtTable,
+        breakSince: timer.phase === "break" ? breakStart(stored) : undefined,
         pending: waiting(uid),
       };
     })

@@ -26,7 +26,7 @@ async function settle(roomId: string, follows: Follow[]) {
       const step = f.step(of(v, me), of(v, them));
       if (!step) continue;
       advance(10);
-      if ("join" in step) await me.client.joinBreak(roomId, step.join);
+      if ("join" in step) await me.client.joinBreak(roomId, step.join, step.at);
       else if ("walk" in step) await me.client.walkTo(roomId, step.walk);
       else if ("activity" in step) await me.client.setBreakActivity(roomId, step.activity);
       writes[i]++;
@@ -143,5 +143,108 @@ describe("Follow", () => {
     // Only the Activity: no Place for someone who is Away.
     expect(await settle(roomId, [ab])).toEqual([1]);
     expect(of(await look(bob, roomId), alice).where.placed).toBe(false);
+  });
+});
+
+const MIN = 60_000;
+const timerOf = (who: Person, roomId: string) => who.store.get(`rooms/${roomId}/timers/${who.uid}`);
+const add = async (who: Person, roomId: string) => (advance(10), who.client.addBreakTime(roomId, "pool"));
+const activity = async (who: Person, roomId: string) => of(await look(who, roomId), who).activity;
+/** Alice hosts, Bob joins, both at Pool and in step. `mutual` has them follow each other, `first` taking the first step. */
+async function atPool(mutual: boolean, first: "alice" | "bob" = "alice") {
+  const { roomId, people: [alice, bob] } = await room("alice", "bob");
+  await alice.client.startBreak(roomId, "pool");
+  await bob.client.joinBreak(roomId, alice.uid, "pool");
+  const ab = following(alice, bob), ba = following(bob, alice);
+  // One-way: Bob, who joined, follows Alice.
+  const follows = !mutual ? [ba] : first === "alice" ? [ab, ba] : [ba, ab];
+  await settle(roomId, follows);
+  return { roomId, alice, bob, follows, still: follows.map(() => 0) };
+}
+
+describe("Follow and \"Add 5 minutes\"", () => {
+  for (const first of ["alice", "bob"] as const)
+    for (const presser of ["alice", "bob"] as const)
+      it(`two following each other: ${presser} adds time, ${first} looks first, and only ${presser}'s timer moves`, async () => {
+        const t = await atPool(true, first);
+        const [me, other] = presser === "alice" ? [t.alice, t.bob] : [t.bob, t.alice];
+        const [mine, theirs] = [await timerOf(me, t.roomId), await timerOf(other, t.roomId)];
+        await add(me, t.roomId);
+        expect(await settle(t.roomId, t.follows)).toEqual(t.still);
+        expect((await timerOf(me, t.roomId)).endsAt).toBe(mine.endsAt + 5 * MIN);
+        expect(await timerOf(other, t.roomId)).toEqual(theirs);
+        expect([await activity(t.alice, t.roomId), await activity(t.bob, t.roomId)]).toEqual(["pool", "pool"]);
+      });
+
+  it("two following each other both add time, and each gets their own 5 minutes", async () => {
+    const t = await atPool(true);
+    const before = (await timerOf(t.alice, t.roomId)).endsAt;
+    for (const who of [t.alice, t.bob]) {
+      await add(who, t.roomId);
+      expect(await settle(t.roomId, t.follows)).toEqual(t.still);
+    }
+    for (const who of [t.alice, t.bob]) {
+      expect((await timerOf(who, t.roomId)).endsAt).toBe(before + 5 * MIN);
+      expect(await activity(who, t.roomId)).toBe("pool");
+    }
+  });
+
+  it("a follower's added time stays when the one they follow picks something else", async () => {
+    const t = await atPool(false);
+    await add(t.bob, t.roomId);
+    const end = (await timerOf(t.bob, t.roomId)).endsAt;
+    await t.alice.client.setBreakActivity(t.roomId, "tower");
+    expect(await settle(t.roomId, t.follows)).toEqual([1]);
+    expect(await timerOf(t.bob, t.roomId)).toMatchObject({ endsAt: end, activity: "tower" });
+  });
+
+  it("time added by the one followed stays theirs, also after they pick something else", async () => {
+    const t = await atPool(false);
+    const mine = await timerOf(t.bob, t.roomId);
+    await add(t.alice, t.roomId);
+    expect(await settle(t.roomId, t.follows)).toEqual([0]);
+    await t.alice.client.setBreakActivity(t.roomId, "tower");
+    expect(await settle(t.roomId, t.follows)).toEqual([1]);
+    expect(await timerOf(t.bob, t.roomId)).toMatchObject({ endsAt: mine.endsAt, activity: "tower" });
+  });
+
+  it("once both Breaks ran out, one adding time puts only them back on a Break", async () => {
+    const t = await atPool(true);
+    advance(6 * MIN);
+    await settle(t.roomId, t.follows);
+    const theirs = await timerOf(t.bob, t.roomId);
+    await add(t.alice, t.roomId);
+    expect(await settle(t.roomId, t.follows)).toEqual(t.still);
+    expect(await timerOf(t.bob, t.roomId)).toEqual(theirs);
+    // Bob's own press then: each on their own added time.
+    const hers = await timerOf(t.alice, t.roomId);
+    await add(t.bob, t.roomId);
+    expect(await settle(t.roomId, t.follows)).toEqual(t.still);
+    expect(await timerOf(t.alice, t.roomId)).toEqual(hers);
+  });
+
+  it("a follower whose Break ran out joins again when the one followed picks something else", async () => {
+    const t = await atPool(false);
+    await add(t.alice, t.roomId);
+    await settle(t.roomId, t.follows);
+    advance(6 * MIN);
+    await t.alice.client.setBreakActivity(t.roomId, "tower");
+    await settle(t.roomId, t.follows);
+    expect(await timerOf(t.bob, t.roomId)).toMatchObject({ endsAt: (await timerOf(t.alice, t.roomId)).endsAt, activity: "tower" });
+  });
+
+  it("changing the Break length is not a new Break to whoever follows", async () => {
+    const t = await atPool(false);
+    await t.bob.client.setBreakActivity(t.roomId, "couch");
+    await t.alice.client.setTimerLengths(t.roomId, 25, 10);
+    expect(await settle(t.roomId, t.follows)).toEqual([0]);
+  });
+
+  it("joins a new Break at the same game in one write, so the game never closes", async () => {
+    const t = await atPool(false);
+    advance(10);
+    await t.alice.client.startBreak(t.roomId, "pool");
+    expect(await settle(t.roomId, t.follows)).toEqual([1]);
+    expect(await timerOf(t.bob, t.roomId)).toMatchObject({ activity: "pool", joinedBreakOf: t.alice.uid, endsAt: (await timerOf(t.alice, t.roomId)).endsAt });
   });
 });

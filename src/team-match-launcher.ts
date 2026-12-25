@@ -1,11 +1,9 @@
 // A team game for one open Room, whatever the game: it watches the match's state, keeps the match moving whoever has the
-// screen open (settling a shot, handing on a stuck turn, ending a match with an empty team), and opens the game screen.
+// screen open (settling a shot, handing on a stuck turn), opens the game screen, and notes that I'm at the table.
 // A game gives it how to watch and what to do about a step, and draws its own screen.
 import { client } from "./client";
 import { openGameFrame, type GameFrame } from "./game-frame";
-import type { Available, RawLobbyState } from "./team-match";
-import { isAvailable } from "./team-match";
-import type { BreakActivity } from "./timers";
+import { paused, tableWatch, type Available, type RawLobbyState, type TableGame } from "./team-match";
 import type { RoomView } from "./view-model";
 
 export interface MatchLauncher {
@@ -13,6 +11,8 @@ export interface MatchLauncher {
   open(): void;
   close(): void;
   isOpen(): boolean;
+  /** The screen has a match of mine on it, running or just over, so the end of my Break doesn't close it. */
+  holds(): boolean;
   update(view: RoomView): void;
   /** What the game's popup offers. */
   label(): string;
@@ -25,7 +25,7 @@ export interface MatchScreen<S> {
   close(): void;
 }
 
-export interface MatchOpts<S extends RawLobbyState & { turn?: { n: number; k: number } }, Step extends string> {
+export interface MatchOpts<S extends RawLobbyState & { turn?: { n: number; k: number; kicker: string } }, Step extends string> {
   roomId: string;
   me: string;
   /** The Room stage the game covers; read when it opens, since Pop out moves it. */
@@ -33,21 +33,21 @@ export interface MatchOpts<S extends RawLobbyState & { turn?: { n: number; k: nu
   /** The Member left the screen themselves (Back to Room, Esc), not because the Room closed it. */
   onBack(): void;
   title: string;
-  /** The Break Activity whose players the frame lists. */
-  game: BreakActivity;
+  /** Its Break Activity, and the table I sit at while the screen is open. */
+  game: TableGame;
   /** Names the game in a console warning. */
   noun: string;
   watch(roomId: string, on: (s: S) => void, onError: (e: Error) => void): () => void;
   /** What I should do about the state now, if anything; every screen asks. */
-  step(state: S, me: string, available: Available, now: number): Step | null;
+  step(state: S, me: string, available: Available, now: number, since: number): Step | null;
   /** Does it. The rules let one write of each kind land, so a refused one is dropped. */
-  run(step: Step, state: S, available: Available, now: number): Promise<void>;
+  run(step: Step, state: S, available: Available, now: number, since: number): Promise<void>;
   /** Draws the game; `back` leaves the screen, and `available` is who can take a turn now. */
   screen(ctx: { back(): void; available: Available }): MatchScreen<S>;
   label(state: S, onTeam: boolean): string;
 }
 
-export function createMatchLauncher<S extends RawLobbyState & { turn?: { n: number; k: number } }, Step extends string>(o: MatchOpts<S, Step>): MatchLauncher {
+export function createMatchLauncher<S extends RawLobbyState & { turn?: { n: number; k: number; kicker: string } }, Step extends string>(o: MatchOpts<S, Step>): MatchLauncher {
   let state = {} as S;
   let view: RoomView | null = null;
   let screen: MatchScreen<S> | null = null;
@@ -56,15 +56,29 @@ export function createMatchLauncher<S extends RawLobbyState & { turn?: { n: numb
   let tried = "";
   let triedAt = 0;
 
-  /** Who can take a turn: here (or only just gone) and not on a Focus. */
-  const available: Available = (uid) => isAvailable(view?.members.find((x) => x.uid === uid), client.now());
+  const watchTable = tableWatch(o.game);
+  let here = new Set<string>();
+  /** Stands me up from the table; set while the screen is open. */
+  let stand: (() => Promise<void>) | null = null;
+  let held = false;
+  /** When the turn last waited for someone to come back; its time limit runs from then. */
+  let since = client.now();
+
+  /** Who can take a turn: at the table and not on a Focus. My own open screen counts before its entry is back. */
+  const available: Available = (uid) => (uid === o.me && screen ? view?.members.find((x) => x.uid === uid)?.timer.phase !== "focus" : here.has(uid));
+  const draw = () => {
+    if (!screen || !view) return;
+    held = state.phase === "play" ? !!state.teams?.[o.me] : held && state.phase === "over";
+    screen.update(view, state, available);
+  };
 
   /** Every Member's screen runs this: the rules let only one write of each kind land. */
   async function drive() {
     const mine = view?.members.find((m) => m.isMe);
-    if (acting || !mine || mine.presence === "offline") return;
     const now = client.now();
-    const step = o.step(state, o.me, available, now);
+    if (state.turn && (paused(state.teams ?? {}, available) || !available(state.turn.kicker))) since = now;
+    if (acting || !mine || mine.presence === "offline") return;
+    const step = o.step(state, o.me, available, now, since);
     if (!step) return;
     // The same attempt isn't repeated for a few seconds, even if it is refused.
     const key = `${step}:${state.turn?.n}:${state.turn?.k}:${state.phase}`;
@@ -73,7 +87,7 @@ export function createMatchLauncher<S extends RawLobbyState & { turn?: { n: numb
     triedAt = now;
     acting = true;
     try {
-      await o.run(step, state, available, now);
+      await o.run(step, state, available, now, since);
     } catch {
       // Another screen got there first.
     } finally {
@@ -87,20 +101,24 @@ export function createMatchLauncher<S extends RawLobbyState & { turn?: { n: numb
     const s = (screen = o.screen({ back: () => (close(), o.onBack()), available }));
     f.body.append(s.el);
     f.update(view);
-    s.update(view, state, available);
+    stand = client.sitAtTable(o.roomId, o.game);
+    draw();
     s.el.focus({ preventScroll: true });
   }
   function close() {
     screen?.close();
     frame?.close();
     screen = frame = null;
+    held = false;
+    void stand?.();
+    stand = null;
   }
 
   const stop = o.watch(
     o.roomId,
     (next) => {
       state = next;
-      if (view) screen?.update(view, state, available);
+      draw();
       void drive();
     },
     (e) => console.warn(`${o.noun} data:`, e),
@@ -110,9 +128,11 @@ export function createMatchLauncher<S extends RawLobbyState & { turn?: { n: numb
     open,
     close,
     isOpen: () => !!screen,
+    holds: () => held,
     update(next) {
       view = next;
-      screen?.update(next, state, available);
+      here = watchTable(next.members, client.now());
+      draw();
       frame?.update(next);
       void drive();
     },

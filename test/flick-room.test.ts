@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { roomWith } from "./memory-people";
 import { act, blueScores, playOut, redScores, simulate, stateOf, wobbly, type Choose, type Player } from "../src/flick/sim";
-import { flickView, isAvailable, nextStep, OFFLINE_GRACE_MS, outcomesOf, shotsOf, standingOf, turnAfter, winnerOf, type RawFlick, type RawShot } from "../src/flick/play";
+import { flickView, nextStep, outcomesOf, shotsOf, standingOf, turnAfter, winnerOf, type RawFlick, type RawShot } from "../src/flick/play";
 import { fromStored, kickoff, roll, toStored, TUNING, type Body } from "../src/flick/physics";
 import type { Team } from "../src/team-match";
 
@@ -189,15 +189,15 @@ describe("nobody gets stuck", () => {
     expect((await stateOf(by.bob, roomId)).turn).toMatchObject({ n: 1, k: 0, kicker: by.cara.uid, out: { [by.alice.uid]: true } });
   });
 
-  it("ends a match whose team is left empty, with no winner", async () => {
+  it("waits, never calling it off, while a whole team is away", async () => {
     const { roomId, by } = await lobby({ alice: "red", bob: "blue" });
     await by.alice.client.startFlick(roomId, everyone);
     const gone = (u: string) => u !== by.bob.uid;
-    expect(nextStep(await stateOf(by.alice, roomId), by.alice.uid, gone, by.alice.client.now())).toBe("abandon");
-    await act(by.alice, roomId, gone, redScores);
+    expect(nextStep(await stateOf(by.alice, roomId), by.alice.uid, gone, by.alice.client.now())).toBeNull();
+    expect(await act(by.alice, roomId, gone, redScores)).toBe(true);
     const s = await stateOf(by.alice, roomId);
-    expect(s).toMatchObject({ phase: "over", abandoned: true });
-    expect(flickView(s, by.alice.uid).winner).toBeNull();
+    expect(s.phase).toBe("play");
+    expect(s.abandoned).toBeUndefined();
   });
 
   it("calls a match off at 200 flicks with no winner", async () => {
@@ -213,11 +213,5 @@ describe("nobody gets stuck", () => {
     expect(end).toMatchObject({ phase: "over", abandoned: true });
     expect(shotsOf(end)).toHaveLength(TUNING.maxFlicks);
     expect(flickView(end, by.alice.uid)).toMatchObject({ capped: true, winner: null, phase: "over" });
-  });
-
-  it("gives an Offline Member the same 20 s grace as Pool", () => {
-    const m = (presence: string, lastSeen?: number) => ({ presence, timer: { phase: "none" }, lastSeen });
-    expect(isAvailable(m("offline", 1000), 1000 + OFFLINE_GRACE_MS)).toBe(true);
-    expect(isAvailable(m("offline", 1000), 1001 + OFFLINE_GRACE_MS)).toBe(false);
   });
 });

@@ -13,7 +13,7 @@ export type Phase = "lobby" | "play" | "over";
 export interface RawLobbyState {
   phase?: Phase;
   teams?: Lobby;
-  /** Ended with no winner because a team was left empty, or the match was called off. */
+  /** Ended with no winner: someone ended the match, or it hit the game's cap. */
   abandoned?: true;
 }
 /** The teams as ordered lists, which is the order players take turns in (uid order, so every screen agrees). */
@@ -30,15 +30,61 @@ export const canStart = (lobby: Lobby, available: (uid: string) => boolean = () 
   return TEAMS.every((t) => r[t].some(available));
 };
 
-/** Who can take a turn right now: not Offline, not on a Focus. */
+/** The games a Member sits down to. Who is at which is stored at `rooms/$room/atTable/$game/$uid`. */
+export const TABLE_GAMES = ["pool", "flick"] as const;
+export type TableGame = (typeof TABLE_GAMES)[number];
+
+/** Who can take a turn right now: at the table and not on a Focus. */
 export type Available = (uid: string) => boolean;
 
-/** How long a Member who has gone Offline still counts as here, so a dropped connection doesn't cost them their turn. */
+/** A dropped connection's seat stays theirs this long, so a short drop doesn't pause the match. */
 export const OFFLINE_GRACE_MS = 20_000;
-/** Whether a Member can take a turn: not on a Focus (that counts at once), and not Offline for longer than the grace. */
-export function isAvailable(m: { presence: string; lastSeen?: number; timer: { phase: string } } | undefined, now: number): boolean {
-  if (!m || m.timer.phase === "focus") return false;
-  return m.presence !== "offline" || (m.lastSeen !== undefined && now - m.lastSeen <= OFFLINE_GRACE_MS);
+/** A seat that has just emptied is kept this long: the server may clear it before it shows the connection gone. */
+export const SETTLE_MS = 2_000;
+/** What the table needs to know of a Member (`MemberView`). */
+export interface Seated {
+  uid: string;
+  tables: TableGame[];
+  presence: string;
+  lastSeen?: number;
+  timer: { phase: string };
+}
+/**
+ * One screen's look at `game`'s table, asked again with every view: who is at it now. Someone who stands up is gone
+ * after `SETTLE_MS`. Someone whose connection dropped (they're Offline, and were at it at the last look) keeps the seat
+ * for the grace.
+ */
+export function tableWatch(game: TableGame) {
+  let sat = new Set<string>();
+  /** When each seat was first seen empty. */
+  const emptied = new Map<string, number>();
+  return (members: Seated[], now: number): Set<string> => {
+    const keeps = (m: Seated) => {
+      if (m.tables.includes(game)) return emptied.delete(m.uid), true;
+      if (!sat.has(m.uid)) return emptied.delete(m.uid), false;
+      const at = emptied.get(m.uid) ?? now;
+      emptied.set(m.uid, at);
+      return now - at <= SETTLE_MS || (m.presence === "offline" && m.lastSeen !== undefined && now - m.lastSeen <= OFFLINE_GRACE_MS);
+    };
+    return (sat = new Set(members.filter((m) => m.timer.phase !== "focus" && keeps(m)).map((m) => m.uid)));
+  };
+}
+
+/** A match waits while a whole team is away from the table. */
+export const paused = (lobby: Lobby, available: Available) => !canStart(lobby, available);
+
+/** The Break's last minute, when the strip warns of its end. */
+export const WARN_MS = 60_000;
+export type Strip = "warn" | "left" | "over" | null;
+/**
+ * Which strip a game screen shows above the board, one at a time. `running` is a match under way (or the Tower), `playing`
+ * that I'm in it, and `playOn` the end of the Break I've already answered "Play on" to.
+ */
+export function stripOf(o: { running: boolean; playing: boolean; paused: boolean; timer: { phase: string; leftMs: number; endsAt?: number }; playOn?: number }): Strip {
+  if (!o.running) return null;
+  if (o.playing && o.timer.phase === "break" && o.timer.leftMs <= WARN_MS && o.playOn !== o.timer.endsAt) return "warn";
+  if (o.paused) return "left";
+  return o.playing && o.timer.phase === "none" ? "over" : null;
 }
 
 /**

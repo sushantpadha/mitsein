@@ -90,6 +90,12 @@ async function show(root: HTMLElement, scene: Scene, as: string | null) {
     await frame();
     document.activeElement?.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true }));
   }
+  if (scene.later) {
+    // Only once the game screen is up: a Break that ran out first would have no screen to keep.
+    await found(".tm-root");
+    stage.clock.advance(scene.later);
+    await stage.keepOnline();
+  }
   if (scene.fire) dispatchEvent(new CustomEvent("mitsein:fish", { detail: scene.fire }));
   await frame();
 }

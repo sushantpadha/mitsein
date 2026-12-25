@@ -29,9 +29,9 @@ export function createFlickLauncher(o: FlickOpts): FlickLauncher {
     noun: "Football",
     watch: (roomId, on, onError) => client.watchFlick(roomId, on, onError),
     step: nextStep,
-    run: async (step, state, available, now) => {
-      if (step === "skip") await client.skipFlickTurn(o.roomId, state, available, now);
-      else await client.endFlick(o.roomId, step === "abandon");
+    run: async (step, state, available, now, since) => {
+      if (step === "skip") await client.skipFlickTurn(o.roomId, state, available, now, since);
+      else await client.endFlick(o.roomId);
     },
     screen: ({ back, available }) =>
       flickScreen({
@@ -42,6 +42,8 @@ export function createFlickLauncher(o: FlickOpts): FlickLauncher {
           shoot: (state, pid, aim) => client.flickShoot(o.roomId, state, pid, aim, available),
           again: () => client.openFlickLobby(o.roomId).catch(warn("again")),
           end: () => client.endFlick(o.roomId, true).catch(warn("end")),
+          addTime: () => client.addBreakTime(o.roomId, "flick"),
+          now: () => client.now(),
           back,
           hear: o.hear,
         },

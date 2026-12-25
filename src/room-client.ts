@@ -6,7 +6,7 @@ import { cleanWorkingOn } from "./working-on";
 import type { RawParty } from "./party-start";
 import { endingFocus, LOG_KEEP, type FocusLog } from "./together";
 import type { RawRadio } from "./radio";
-import { deriveTimer, timerChangedAt, type BreakActivity, type RawTimer } from "./timers";
+import { breakStart, deriveTimer, timerChangedAt, type BreakActivity, type RawTimer } from "./timers";
 import { AWAY_AFTER, PLACE_MAX, type Place } from "./places";
 import { drinkOf, type DrinkKind } from "./drinks";
 import { gardenClient } from "./garden/client";
@@ -26,6 +26,8 @@ import { collectionClient, trackingFinds } from "./collection-client";
 import { decorClient } from "./decor-client";
 import { poolClient } from "./pool/client";
 import { flickClient } from "./flick/client";
+import { tableClient } from "./team-match-client";
+import { TABLE_GAMES } from "./team-match";
 
 export type Base = "cat" | "dog" | "octopus";
 export interface Character {
@@ -77,6 +79,8 @@ export interface RawRoom {
   desks: Record<string, string> | string[];
   members: Record<string, RawMember>;
   connections?: Record<string, Record<string, RawConnection>>;
+  /** By game, then Member: an entry for each of their tabs that has that game's screen open. */
+  atTable?: Partial<Record<"pool" | "flick", Record<string, Record<string, true>>>>;
   /** `level` is sips left, 0..FULL; a Room from before v3 has none, which reads as full. */
   mugs?: Record<string, { level?: number; refilledAt: number; drink?: DrinkKind }>;
   bottles?: Record<string, { level?: number; refilledAt: number }>;
@@ -303,6 +307,13 @@ export function roomClient(auth: SignedIn, raw: Store, zone: () => string | unde
     return { timer, rolled: true };
   };
 
+  /** The host a timer was joined from, while they're still a Member: the rules refuse one who has left. */
+  const stillHere = async (roomId: string, t: Pick<RawTimer, "joinedBreakOf" | "joinedFocusOf">) => {
+    const host = t.joinedBreakOf ?? t.joinedFocusOf;
+    if (!host || (await store.get(`rooms/${roomId}/members/${host}`)) === null) return {};
+    return t.joinedBreakOf ? { joinedBreakOf: host } : { joinedFocusOf: host };
+  };
+
   const fishing = fishingClient(store, uid);
   const cooking = cookingClient(store, uid);
   const farm = farmClient(store, uid);
@@ -325,6 +336,7 @@ export function roomClient(auth: SignedIn, raw: Store, zone: () => string | unde
     ...decorClient(store, uid),
     ...flickClient(store, uid),
     ...poolClient(store, uid),
+    ...tableClient(store, uid),
 
     /** Creates the profile on first sign-in. */
     async ensureProfile() {
@@ -468,6 +480,7 @@ export function roomClient(auth: SignedIn, raw: Store, zone: () => string | unde
           changes[`rooms/${roomId}/desks/${mine.desk}`] = null;
           // Letters to me go; the ones I sent are the readers'.
           changes[`letters/${roomId}/${me}`] = null;
+          for (const game of TABLE_GAMES) changes[`rooms/${roomId}/atTable/${game}/${me}`] = null;
         }
       }
       await store.update(changes, expect);
@@ -541,6 +554,25 @@ export function roomClient(auth: SignedIn, raw: Store, zone: () => string | unde
       if (!entry) return store.set(`rooms/${roomId}/timers/${uid()}`, next);
       await store.update(within(`rooms/${roomId}`, { [`timers/${uid()}`]: next, ...entry }));
     },
+    /**
+     * "Add 5 minutes", to my timer alone: a running Break ends 5 minutes later, and one that has run out starts again for
+     * 5, at `activity`. Either way it is the same Break (`breakStart`). Does nothing on a Focus.
+     */
+    async addBreakTime(roomId: string, activity: BreakActivity): Promise<void> {
+      const path = `rooms/${roomId}/timers/${uid()}`;
+      const t = now(), more = 5 * 60_000;
+      const raw: RawTimer | undefined = (await store.get(path)) ?? undefined;
+      const phase = deriveTimer(raw, t).phase;
+      if (phase === "focus") return;
+      if (phase === "break") {
+        const { timer } = await myBreak(roomId);
+        const { joinedBreakOf, ...own } = timer;
+        return store.set(path, { ...own, ...(await stillHere(roomId, { joinedBreakOf })), endsAt: timer.endsAt! + more, activity });
+      }
+      const { focusMin, breakMin } = await myTimer(roomId);
+      await store.set(path, { phase: "break", startedAt: breakStart(raw) ?? t, endsAt: t + more, focusMin, breakMin, activity, changedAt: serverTimestamp() });
+    },
+
     /** Moves the Football to x, y (Room px), rolling through the bounce points `via` (at most 2). Only while I'm on a Break. */
     /** Picks the track for everyone on my Radio Break. */
     async setRadio(roomId: string, track: number): Promise<void> {
@@ -778,13 +810,13 @@ export function roomClient(auth: SignedIn, raw: Store, zone: () => string | unde
       await store.update(within(`rooms/${roomId}`, { [`timers/${uid()}`]: timer, ...entry }));
     },
 
-    /** Joins another Member's Break, sharing its end time. */
-    async joinBreak(roomId: string, host: string) {
+    /** Joins another Member's Break, sharing its end time, at `activity` if given. */
+    async joinBreak(roomId: string, host: string, activity?: BreakActivity) {
       const t = now();
       const hostTimer = deriveTimer((await store.get(`rooms/${roomId}/timers/${host}`)) ?? undefined, t);
       if (hostTimer.phase !== "break" || hostTimer.joinedBreakOf) throw new Error("no open Break to join");
       const { focusMin, breakMin } = await myTimer(roomId);
-      await store.set(`rooms/${roomId}/timers/${uid()}`, { phase: "break", startedAt: t, endsAt: hostTimer.endsAt, focusMin, breakMin, joinedBreakOf: host, changedAt: serverTimestamp() });
+      await store.set(`rooms/${roomId}/timers/${uid()}`, { phase: "break", startedAt: t, endsAt: hostTimer.endsAt, focusMin, breakMin, joinedBreakOf: host, changedAt: serverTimestamp(), ...(activity ? { activity } : {}) });
     },
 
     /** Joins another Member's Focus, sharing its end time. Joining a joined Focus joins its host. */
@@ -813,12 +845,11 @@ export function roomClient(auth: SignedIn, raw: Store, zone: () => string | unde
       await myTimer(roomId);
       const raw: RawTimer | null = await store.get(`rooms/${roomId}/timers/${uid()}`);
       const t = deriveTimer(raw ?? undefined, now());
-      // The rules only accept joinedBreakOf while the host is still a Member.
-      const joinedOf = t.joinedBreakOf ?? t.joinedFocusOf;
-      const host = joinedOf && (await store.get(`rooms/${roomId}/members/${joinedOf}`)) !== null ? (t.joinedBreakOf ? { joinedBreakOf: joinedOf } : { joinedFocusOf: joinedOf }) : {};
+      const host = await stillHere(roomId, t);
       // The same Break goes on, so its Activity does too.
       const activity = t.phase === "break" && raw?.phase === "break" && raw.activity ? { activity: raw.activity } : {};
-      const running = t.phase === "none" ? {} : { startedAt: now(), endsAt: t.endsAt, ...host, ...activity };
+      const startedAt = (t.phase === "break" && breakStart(raw ?? undefined)) || now();
+      const running = t.phase === "none" ? {} : { startedAt, endsAt: t.endsAt, ...host, ...activity };
       // New lengths are not a start or a stop, so they send nobody home.
       const changedAt = timerChangedAt(raw ?? undefined, now());
       await store.set(`rooms/${roomId}/timers/${uid()}`, { phase: t.phase, ...running, focusMin, breakMin, ...(changedAt ? { changedAt } : {}) });

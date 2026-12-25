@@ -35,3 +35,13 @@
 .tm-sprite .character { position: absolute; inset: 0; }
 .tm-bar { display: grid; gap: 6px; padding: 8px; justify-items: center; }
 .tm-status { margin: 0; text-align: center; }
+/* The strip above the board. Off, it takes no room but stays in the page, so a screen reader hears it fill. */
+.tm-strip { display: grid; gap: 6px; }
+.tm-strip:not(.on) { margin-bottom: -6px; }
+.tm-strip p { margin: 0; }
+.tm-strip.on { padding: 2px 4px; color: var(--ink); }
+.tm-strip.warn { box-shadow: 0 0 0 2px #f79617; margin: 0 2px; }
+.tm-strip-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.tm-strip-row:empty { display: none; }
+.tm-strip-row .btn { flex: 1 1 0; min-height: 44px; white-space: nowrap; }
+.tm-strip.warn .btn.primary { flex-grow: 2; }

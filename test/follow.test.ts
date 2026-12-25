@@ -27,6 +27,10 @@ describe("followStep", () => {
   it("doesn't join a Break I host", () => {
     expect(followStep(who("a", t("none")), who("b", t("break", 9, "a")))).toBeNull();
   });
+  it("joins at their Arcade Activity, in the same write", () => {
+    expect(followStep(who("a", t("none")), who("b", t("break", 9), "pool"))).toEqual({ join: "b", at: "pool" });
+    expect(followStep(who("a", t("none")), who("b", t("break", 9), "desk"))).toEqual({ join: "b" });
+  });
   it("matches their Break Activity once on the same Break", () => {
     expect(followStep(who("a", t("break", 9, "b")), who("b", t("break", 9), "hop"))).toEqual({ activity: "hop" });
     expect(followStep(who("a", t("break", 9, "b"), "hop"), who("b", t("break", 9), "hop"))).toBeNull();

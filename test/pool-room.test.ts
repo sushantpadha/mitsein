@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { roomWith } from "./memory-people";
 import { act, bluePots, redPots, playOut, stateOf, type Choose, type Player } from "../src/pool/sim";
-import { isAvailable, nextStep, OFFLINE_GRACE_MS, outcomesOf, poolView, shotsOf, standingOf, turnAfter, type RawPool, type RawShot } from "../src/pool/play";
+import { nextStep, outcomesOf, poolView, shotsOf, standingOf, turnAfter, type RawPool, type RawShot } from "../src/pool/play";
 import { fromStored, rack, roll, toStored, TUNING, type Ball } from "../src/pool/physics";
 import type { Team } from "../src/team-match";
 
@@ -211,20 +211,14 @@ describe("nobody gets stuck", () => {
     expect(t).toMatchObject({ n: 1, k: 0, kicker: by.cara.uid, out: { [by.alice.uid]: true } });
   });
 
-  it("ends a match whose team is left empty, with no winner", async () => {
+  it("waits, never calling it off, while a whole team is away", async () => {
     const { roomId, by } = await lobby({ alice: "red", bob: "blue" });
     await by.alice.client.startPool(roomId, everyone);
     const gone = (u: string) => u !== by.bob.uid;
-    expect(nextStep(await stateOf(by.alice, roomId), by.alice.uid, gone, by.alice.client.now())).toBe("abandon");
-    await act(by.alice, roomId, gone, redPots);
+    expect(nextStep(await stateOf(by.alice, roomId), by.alice.uid, gone, by.alice.client.now())).toBeNull();
+    expect(await act(by.alice, roomId, gone, redPots)).toBe(true);
     const s = await stateOf(by.alice, roomId);
-    expect(s).toMatchObject({ phase: "over", abandoned: true });
-    expect(poolView(s, by.alice.uid).winner).toBeNull();
-  });
-
-  it("gives an Offline Member the same 20 s grace as Football", () => {
-    const m = (presence: string, lastSeen?: number) => ({ presence, timer: { phase: "none" }, lastSeen });
-    expect(isAvailable(m("offline", 1000), 1000 + OFFLINE_GRACE_MS)).toBe(true);
-    expect(isAvailable(m("offline", 1000), 1001 + OFFLINE_GRACE_MS)).toBe(false);
+    expect(s.phase).toBe("play");
+    expect(s.abandoned).toBeUndefined();
   });
 });
