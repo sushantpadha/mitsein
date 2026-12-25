@@ -22,6 +22,7 @@ All notable changes to Mitsein are recorded here. The format follows [Keep a Cha
 
 ### Fixed
 
+- "Try it out" for fishing opens even while the Garden is still loading.
 - A Pool or Football match stays on screen when your Break runs out, with **Add 5 minutes**. The Tower stays too.
 - Leaving the table, closing the tab or losing your connection only pauses a match. Only **End the match** ends it.
 - The signed-out home page has a Sign in button under the logo, and "What you can do here" is readable again.

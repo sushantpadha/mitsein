@@ -454,9 +454,9 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
   let phased: { popup: Popup; phase: Timer["phase"] } | undefined;
   /** A thing in the Room, for a popup to point at. */
   const thing = (id: ThingId) => {
-    const el = scene.el.querySelector<HTMLElement>(`[data-thing="${id}"]`)!;
-    // Out of sight in another scene: point at the way there.
-    return el.getClientRects().length ? el : scene.el.querySelector<HTMLElement>(`[data-thing="${wayOut(scene.shown(), allThings().find((t) => t.id === id)!.scene).thing}"]`)!;
+    const el = scene.el.querySelector<HTMLElement>(`[data-thing="${id}"]`);
+    // Out of sight in another scene, or that scene is still loading: point at the way there.
+    return el?.getClientRects().length ? el : scene.el.querySelector<HTMLElement>(`[data-thing="${wayOut(scene.shown(), allThings().find((t) => t.id === id)!.scene).thing}"]`)!;
   };
   /** The Farm's now-and-then calls: on while the Farm is the scene on screen. */
   const calls = farmCalls({ animals: () => view?.animals ?? [], call: (species, pitch) => !closed && hear("farmCalls", "", false, true, pitch, species) });
