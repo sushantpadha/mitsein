@@ -4,7 +4,7 @@ All notable changes to Mitsein are recorded here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
-## [v0.4.0] - TBD
+## [v0.4.0] - 2026-12-26
 
 It's easier to invite a friend, stay in a game together and see a Focus through to the end.
 
