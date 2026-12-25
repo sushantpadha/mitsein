@@ -709,6 +709,8 @@ html.page-hidden .wx-cloud { animation: none; }
 .divider { border: 0; border-top: var(--px) solid var(--paper-lo); margin: 10px 0; }
 .advanced > summary { cursor: pointer; color: var(--ink-soft); margin: 4px 0 8px; }
 .timer-row { flex-wrap: wrap; }
+/* Sized while empty, so "Saved" and "Not saved" move nothing. */
+.len-said { width: 9ch; min-height: 1lh; white-space: nowrap; }
 .timer-row .big { flex: 1 1 100%; order: -1; min-height: 44px; }
 .away-toggle { flex: none; align-self: flex-start; padding: 0 2px; font: inherit; color: inherit; background: none; border: calc(3 * var(--px)) solid transparent; border-image: var(--pf-btn) 3 3 4 fill / calc(3 * var(--px)) calc(3 * var(--px)) calc(4 * var(--px)); border-bottom-width: calc(4 * var(--px)); cursor: pointer; opacity: 0.6; }
 .away-toggle[aria-pressed="true"] { opacity: 1; border-image-source: var(--pf-btn-down); }
