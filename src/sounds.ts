@@ -463,7 +463,7 @@ function syncAmbience() {
   const ambienceTrack = ambienceTracks.get(ambienceTheme!);
   if (!ambienceTrack || !ambienceOn()) {
     if (!ambienceEl) return;
-    // The Ambience switch mutes at once; a theme with no bed, or a hidden tab, fades the loop out first.
+    // The Ambience switch mutes at once; a theme with no bed fades the loop out first.
     if (!ambienceOn()) {
       clearInterval(loopFade?.timer);
       loopFade = undefined;
@@ -478,17 +478,15 @@ function syncAmbience() {
   const el = ambienceEl;
   el.loop = true;
   if (el.src !== src) el.src = src;
-  const fadingOut = loopFade?.el === el && loopFade.to === 0;
   if (el.paused && !el.error) {
     // A loop starts quiet and fades in. The browser may refuse until a tap; the next sync tries again.
     el.volume = 0;
     void el.play().catch(() => {});
     fadeLoop(el, settings.volume);
-  } else if (fadingOut) {
+  } else if (loopFade?.el === el) {
+    // A fade out turns back, and a fade in follows the slider.
     fadeLoop(el, settings.volume);
-  } else if (loopFade?.el !== el) {
-    el.volume = settings.volume;
-  }
+  } else el.volume = settings.volume;
 }
 
 /** One visit's sound (a pigeon, a plane), under the Ambience switch and the sound button. Returns how to cut it short. */
