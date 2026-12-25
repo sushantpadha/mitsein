@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { decorArt } from "../src/content/decor-art";
 import { decorations, merchantKinds, slotOf, slots } from "../src/content/decorations";
-import { decorPlaces, fitting, inSight, placeAt, placeBox, shownDecor, SLOT_SIZE } from "../src/decor";
-import { deskLayout, standSpot, arcadeSpot, REFILL_SPOT, WATER_SPOT, BOOK_SPOT } from "../src/desk-layout";
+import { decorMarks, decorPlaces, fitting, inSight, placeAt, placeBox, shownDecor, SLOT_SIZE } from "../src/decor";
+import { deskLayout, standSpot, arcadeSpot, REFILL_SPOT, WATER_SPOT, BOOK_SPOT, DESK_W } from "../src/desk-layout";
 import { gardenSpots } from "../src/garden/layout";
 import { findPath, nearest } from "../src/paths";
 import { sceneFloor } from "../src/places";
@@ -48,6 +48,18 @@ describe("Decorations", () => {
             expect(findPath(f, nearest(f, home), q).at(-1), name).toEqual(q);
           }
         }
+  });
+
+  it("decorating marks every place by name, and my own Desk among the Room's", () => {
+    const spot = deskLayout(2)[1];
+    const marks = decorMarks({ decor: { "wall-left": fitting(decorations, "wall")[0] }, deskDecor: { me: "desk-duck" }, members: [{ uid: "me", isMe: true, spot }] });
+    expect(marks.map((m) => m.id)).toEqual([...decorPlaces.filter((p) => p.scene === "room").map((p) => p.id), "desk", ...decorPlaces.filter((p) => p.scene === "garden").map((p) => p.id)]);
+    expect(marks[0].label).toBe(`Left wall: ${decorations[fitting(decorations, "wall")[0]].name}`);
+    expect(marks[1].label).toBe("Right wall: empty");
+    const desk = marks.find((m) => m.id === "desk")!;
+    expect(desk.label).toBe(`Your Desk: ${decorations["desk-duck"].name}`);
+    expect(desk.box.x0).toBeGreaterThan(spot.desk.x);
+    expect(desk.box.x1).toBeLessThan(spot.desk.x + DESK_W);
   });
 
   it("a tap opens only a filled wall, lamp or Garden place", () => {

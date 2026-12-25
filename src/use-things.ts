@@ -1,5 +1,5 @@
 // Using a thing (a tap on or near it, or its button by keyboard): walk over and use it, or offer to start a Break there
-// first. Standing up and the list of Decoration places have no thing of their own, and are buttons in Timer.
+// first. Standing up and decorating have no thing of their own, and are buttons in Timer.
 import { client } from "./client";
 import { placeAt } from "./decor";
 import { standSpot } from "./desk-layout";
@@ -30,7 +30,7 @@ export function thingUser(o: {
   book?(thing: Thing): void;
   /** The Games table: walk there and open the board. */
   table?(): void;
-  /** The Decorations: the list of every place, or the picker of one (walking there first). */
+  /** The Decorations: start decorating, or the picker of one place (walking there first). */
   decorate?(place?: string): void;
   /** The Pond, already fishing: to the line. */
   fish?(): void;
@@ -79,7 +79,7 @@ export function thingUser(o: {
     else if (row.activity === "fish") o.fish?.();
   }
 
-  /** A Decoration place: tapped, or picked from the list. Allowed wherever walking is. */
+  /** A Decoration place: tapped. Allowed wherever walking is. */
   function place(id?: string) {
     const me = o.view()?.members.find((m) => m.isMe);
     if (!me || canUse("walk", me.timer.phase) === "no") return;
