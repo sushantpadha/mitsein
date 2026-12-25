@@ -525,7 +525,7 @@
               ".validate": "newData.isNumber()"
             },
             "focus": {
-              ".validate": "newData.isNumber() && newData.val() >= 0"
+              ".validate": "newData.isNumber() && (newData.val() >= 0 || (newData.val() >= -570 && !root.child('rooms').child($roomId).exists()))"
             },
             "boost": {
               ".write": "auth != null && root.child('rooms').child($roomId).child('members').child(auth.uid).exists() && data.parent().exists() && newData.exists() && newData.parent().child('wateredOn').exists() && (!data.parent().child('wateredOn').exists() || newData.parent().child('wateredOn').val() > data.parent().child('wateredOn').val())",
@@ -558,6 +558,9 @@
             },
             "from": {
               ".validate": "newData.isString() && newData.val().matches(/^(hen|cow|sheep)-[1-9]$/) && !newData.parent().child('size').exists() && !newData.parent().child('used1').exists()"
+            },
+            "gift": {
+              ".validate": "newData.val() == true && !root.child('rooms').child($roomId).exists()"
             },
             "used1": {
               ".validate": "newData.isString() && newData.val().matches(/^[A-Za-z0-9_-]{20}$/) && newData.parent().child('kind').val().beginsWith('dish-') && !newData.parent().child('size').exists()"

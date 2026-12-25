@@ -97,7 +97,7 @@ export function merchantShop(o: { roomId: string; view(): RoomView | null; name(
     const short = rows.filter((r) => r.ids.size < r.n).map((r) => `${r.n - r.ids.size} more ${noun(r.want)}`);
     const ready = !missing.length && !short.length;
     const me = view.members.find((m) => m.isMe)?.uid;
-    const given = ids.map((id) => view.pantry.find((x) => x.id === id)!).map((x) => `${itemOf(x.kind, x.size).name}${x.size === undefined ? "" : ` ${x.size} cm`} (${x.by === me ? "yours" : `${o.name(x.by)}'s`})`);
+    const given = ids.map((id) => view.pantry.find((x) => x.id === id)!).map((x) => `${itemOf(x.kind, x.size).name}${x.size === undefined ? "" : ` ${x.size} cm`} (${x.gift ? "from the welcome basket" : x.by === me ? "yours" : `${o.name(x.by)}'s`})`);
     const state = busy
       ? "Trading…"
       : sold

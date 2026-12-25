@@ -13,7 +13,7 @@ import { EXISTS, type Store } from "./store";
 export async function findFromPantry(store: Store, roomId: string, id: string) {
   try {
     const item: Omit<PantryItem, "id"> | null = await store.get(`rooms/${roomId}/pantry/${id}`);
-    if (!item) return;
+    if (!item || item.gift) return;
     const path = `rooms/${roomId}/found/${item.kind}`;
     if ((await store.get(path)) !== null) return;
     const value: Found = { by: item.by, at: item.at, from: id };
@@ -48,8 +48,8 @@ export function collectionClient(store: Store, uid: () => string) {
     async backfillFinds(roomId: string, pantry: PantryItem[], found: Record<string, Found>) {
       const writes: Promise<void>[] = [];
       for (let i = pantry.length - 1; i >= 0; i--) {
-        const { id, kind } = pantry[i], key = `${roomId}/${kind}`;
-        if (found[kind] || tried.has(key)) continue;
+        const { id, kind, gift } = pantry[i], key = `${roomId}/${kind}`;
+        if (gift || found[kind] || tried.has(key)) continue;
         tried.add(key);
         writes.push(findFromPantry(store, roomId, id));
       }

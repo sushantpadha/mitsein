@@ -20,6 +20,7 @@ export interface Enclosed {
   by: string;
   at: number;
   size?: number;
+  gift?: true;
 }
 /** Stored at `letters/$room/$reader/bodies/$id`, which the database refuses until the Envelope's `opensAt`. */
 export interface LetterBody {

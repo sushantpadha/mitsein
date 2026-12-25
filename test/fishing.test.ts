@@ -3,7 +3,7 @@ import { biting, fish, type FishKind } from "../src/content/fish";
 import { fishArt } from "../src/content/fish-art";
 import { cropOf } from "../src/content/crops";
 import { seasons, weatherWeights } from "../src/content/weather";
-import { cast, MISS_COST, modeOf, MODES, NET_SLIDE, overNet, step, STEP, tuning, type Game } from "../src/garden/fishing";
+import { cast, hasLanded, MISS_COST, modeOf, MODES, NET_SLIDE, overNet, step, STEP, tuning, type Game } from "../src/garden/fishing";
 import type { LightPhase } from "../src/lighting";
 
 const phases: LightPhase[] = ["dawn", "day", "dusk", "night"];
@@ -188,5 +188,47 @@ describe("Fishing", () => {
       expect(g.size).toBeGreaterThanOrEqual(fish[g.kind].size[0]);
       expect(g.size).toBeLessThanOrEqual(fish[g.kind].size[1]);
     }
+  });
+});
+
+describe("The first catch", () => {
+  const first = (seed: number, easy = false) => cast(seed, water, easy, undefined, true);
+  const play = (g: Game, player: Player) => {
+    for (let ms = 0; ms < 200_000 && g.phase !== "caught" && g.phase !== "missed"; ms += STEP) g = step(g, player(g, ms), STEP);
+    return g;
+  };
+
+  it("has the issue's numbers", () => {
+    expect(MODES.first).toEqual({ net: 0.45, window: 12_000, speed: 0.5, pull: 0.04, time: 60_000, miss: 0, pulls: 3, bites: ["minnow", "perch"] });
+  });
+
+  it("bites only minnow or perch, wants three pulls, and is used with Easy catch on too", () => {
+    for (let seed = 0; seed < 200; seed++) {
+      const g = first(seed, seed % 2 === 1);
+      expect(["minnow", "perch"]).toContain(g.kind);
+      expect([g.need, modeOf(g)]).toEqual([3, MODES.first]);
+    }
+  });
+
+  it("loses no time for a missed tap, and a careful or a slow hand lands it", () => {
+    let g = first(1);
+    while (g.phase !== "bite") g = step(g, false, STEP);
+    g = step(g, true, STEP);
+    for (let i = 0; i < 60; i++) g = step(g, false, STEP);
+    while (overNet(g)) g = step(g, false, STEP);
+    const before = g.time;
+    g = step(g, true, STEP);
+    expect([g.last, before - g.time < 2 * STEP]).toEqual(["miss", true]);
+    for (let seed = 0; seed < 50; seed++) for (const player of [careful, slow()]) expect(play(first(seed), player).phase).toBe("caught");
+  });
+
+  it("is over once the room shows a fish of mine landed", () => {
+    const found = (by: string, sizeBy = by) => ({ by, at: 0, size: 10, sizeBy });
+    const item = (by: string, size?: number) => ({ id: "x", kind: "perch", by, at: 0, ...(size ? { size } : {}) });
+    expect(hasLanded({ found: {}, pantry: [] }, "me")).toBe(false);
+    expect(hasLanded({ found: { pike: found("you"), carrot: { by: "me", at: 0 } }, pantry: [item("you", 9), item("me")] }, "me")).toBe(false);
+    expect(hasLanded({ found: { pike: found("me") }, pantry: [] }, "me")).toBe(true);
+    expect(hasLanded({ found: { pike: found("you", "me") }, pantry: [] }, "me")).toBe(true);
+    expect(hasLanded({ found: {}, pantry: [item("me", 9)] }, "me")).toBe(true);
   });
 });

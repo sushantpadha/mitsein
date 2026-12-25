@@ -9,6 +9,7 @@ import type { RawRadio } from "./radio";
 import { breakStart, deriveTimer, timerChangedAt, type BreakActivity, type RawTimer } from "./timers";
 import { AWAY_AFTER, PLACE_MAX, type Place } from "./places";
 import { drinkOf, type DrinkKind } from "./drinks";
+import { basketFor } from "./garden/basket";
 import { gardenClient } from "./garden/client";
 import { merchantClient } from "./garden/merchant-client";
 import { festivalClient } from "./garden/festival-client";
@@ -364,22 +365,35 @@ export function roomClient(auth: SignedIn, raw: Store, zone: () => string | unde
       await store.update(within(`profiles/${me}`, { name, character: defaultCharacter }));
     },
 
-    async createRoom(name: string) {
+    /** With the welcome basket, all in one write; if that is refused, the Room is made without it. */
+    async createRoom(name: string, gifts = true) {
       const me = uid();
       const roomId = store.newKey("rooms");
       const joinKey = newJoinKey();
       const tz = zone();
-      await store.update({
-        [`rooms/${roomId}`]: {
-          meta: { name, createdAt: serverTimestamp(), joinKey, ...(tz ? { tz } : {}) },
-          desks: { 0: me },
-          members: { [me]: { desk: "0", joinedAt: serverTimestamp(), joinKey } },
-          mugs: { [me]: { level: MUG_FULL, refilledAt: serverTimestamp(), drink: "coffee" } },
-          bottles: { [me]: { level: BOTTLE_FULL, refilledAt: serverTimestamp() } },
-        },
-        [`joinKeys/${joinKey}`]: roomId,
-        [`profiles/${me}/rooms/${roomId}`]: true,
-      });
+      const make = (extra: object) =>
+        store.update({
+          [`rooms/${roomId}`]: {
+            meta: { name, createdAt: serverTimestamp(), joinKey, ...(tz ? { tz } : {}) },
+            desks: { 0: me },
+            members: { [me]: { desk: "0", joinedAt: serverTimestamp(), joinKey } },
+            mugs: { [me]: { level: MUG_FULL, refilledAt: serverTimestamp(), drink: "coffee" } },
+            bottles: { [me]: { level: BOTTLE_FULL, refilledAt: serverTimestamp() } },
+            ...extra,
+          },
+          [`joinKeys/${joinKey}`]: roomId,
+          [`profiles/${me}/rooms/${roomId}`]: true,
+        });
+      if (gifts) {
+        try {
+          await make(basketFor(me, () => store.newKey(`rooms/${roomId}/pantry`)));
+          return { roomId, joinKey };
+        } catch (e) {
+          if (!/permission/i.test(String(e))) throw e;
+          console.warn("No welcome basket:", e);
+        }
+      }
+      await make({});
       return { roomId, joinKey };
     },
 

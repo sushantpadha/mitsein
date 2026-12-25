@@ -209,7 +209,7 @@ export function lettersUi(o: LettersUiOptions) {
       "div",
       { class: "letter-item" },
       h("span", { class: "item-art", "aria-hidden": "true" }, svg(art)),
-      h("span", {}, h("b", {}, what), item.size === undefined ? ` from ${name(item.by)}, ${date(item.at)}` : `, ${item.size} cm, caught by ${name(item.by)}, ${date(item.at)}`),
+      h("span", {}, h("b", {}, what), item.size === undefined ? ` from ${item.gift ? "the welcome basket" : name(item.by)}, ${date(item.at)}` : `, ${item.size} cm, caught by ${name(item.by)}, ${date(item.at)}`),
     );
   }
 
