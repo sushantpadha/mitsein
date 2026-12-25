@@ -1,6 +1,7 @@
 // The home page: the Room with two friends at their Desks, and a short list of what you can do here.
 import { h } from "./dom";
 import { demoRoom } from "./demo-room";
+import { inviteHeadline } from "./invite";
 
 const FEATURES = [
   "Make a room and invite up to three friends with a link.",
@@ -12,6 +13,28 @@ const FEATURES = [
   "Write a letter for a friend to open in the morning, and drop by the festival every weekend.",
   "Choose where you all meet: a cozy night in, a beach, a rooftop at sunset, even a castle.",
 ];
+
+/** What an invite link opens, signed out: who saved the Desk, what Mitsein is, and the same demo Room. */
+export function invitePage(from: string | null, cta: Node) {
+  const demo = demoRoom();
+  const [who, rest] = inviteHeadline(from);
+  const el = h(
+    "main",
+    { class: "home" },
+    h("img", { class: "home-logo", src: "logo.svg", alt: "Mitsein", width: 328, height: 80 }),
+    h(
+      "section",
+      { class: "invite-hello frame" },
+      // Their name is only text, kept in its own writing direction.
+      h("h1", {}, h("bdi", {}, who), rest),
+      h("p", {}, "Mitsein is a cozy room to share, where you work side by side and take your Breaks together."),
+      cta,
+      h("p", { class: "muted" }, "Free, and it works right here in your browser."),
+    ),
+    h("figure", { class: "home-demo frame" }, demo.el),
+  );
+  return { el, stop: demo.stop };
+}
 
 export function homePage(cta: () => Node) {
   const demo = demoRoom();

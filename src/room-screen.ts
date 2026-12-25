@@ -46,8 +46,10 @@ import { wayOut } from "./ways";
 import { onWalkEnd } from "./walk-end";
 import { createTour, pointAt } from "./tour";
 import { noFestival } from "./content/tour";
+import { inviteCard, inviteLink, invitePlaces } from "./invite";
 
-export const shareLink = (joinKey: string) => `${location.origin}${location.pathname}#/j/${joinKey}`;
+/** `from` is the sender's name, as the app knows them; without one the friend reads "A friend". */
+export const shareLink = (joinKey: string, from?: string | null) => inviteLink(`${location.origin}${location.pathname}`, joinKey, from);
 
 type Tab = "actions" | "timer" | "chat";
 const TAB_KEY = "mitsein:tab";
@@ -151,7 +153,8 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
       refresh();
     },
     roomId,
-    shareLink,
+    // Not the profile's name, which falls back to the email's first half.
+    shareLink: (joinKey: string) => shareLink(joinKey, me.displayName),
     signOut: opts.signOut,
     target: () => (view ? target(view) : null),
     busy: (uid: string) => scene.busy(uid),
@@ -175,7 +178,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
       else pickDrink((d) => send(d), same);
     },
   };
-  const chat = chatPanel(roomId, me.uid, (on) => tabButtons.find((b) => b.dataset.tab === "chat")?.classList.toggle("unread", on), (from) => hear("chat", from));
+  const chat = chatPanel(roomId, me.uid, inviteCard(ctx.shareLink), (on) => tabButtons.find((b) => b.dataset.tab === "chat")?.classList.toggle("unread", on), (from) => hear("chat", from));
   const panels: Record<Tab, Panel> = {
     actions: actionsPanel(ctx),
     timer: timerPanel(ctx),
@@ -236,6 +239,25 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     if (isFolded()) return setFold(false), selectTab("actions");
     refresh();
   };
+
+  // The invite in a popup: from the chip beside my name while I'm alone, and from the + under the strip after.
+  let invitePop: { popup: Popup; card: ReturnType<typeof inviteCard>; from: "strip" | "plus" } | undefined;
+  function openInvite(from: "strip" | "plus") {
+    if (!view) return;
+    const card = inviteCard(ctx.shareLink);
+    card.update(view);
+    const popup = popups.modal({ title: "Invite a friend", content: card.el, onclose: () => invitePop?.popup === popup && (invitePop = undefined) });
+    invitePop = { popup, card, from };
+  }
+  const plus = h("button", { class: "btn small invite-plus", "aria-label": "Invite a friend", title: "Invite a friend", "aria-haspopup": "dialog", hidden: true, onclick: () => openInvite("plus") }, "+");
+  /** Each place an invite shows goes the moment it no longer should, its popup with it. */
+  function drawInvite(v: RoomView) {
+    const places = invitePlaces(v);
+    plus.hidden = !places.plus;
+    if (!invitePop) return;
+    if (!places[invitePop.from]) invitePop.popup.close();
+    else invitePop.card.update(v);
+  }
 
   const title = h("h1", { class: "room-name" });
   const stripEl = h("div", { class: "strip", role: "list", "aria-label": "Members" });
@@ -824,7 +846,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
         scene.show,
       );
     });
-  const strip = createStrip(stripEl, select, (m) => timerText(m.timer), (away) => void client.setManualAway(roomId, away).catch((e) => console.warn("Away not saved:", e)));
+  const strip = createStrip(stripEl, select, (m) => timerText(m.timer), (away) => void client.setManualAway(roomId, away).catch((e) => console.warn("Away not saved:", e)), () => openInvite("strip"));
   // Zoom steps away from the fitted scale; zoomed in, the Room scrolls inside its own box.
   let zoom = Math.min(ZOOM_MAX, Number(store.get(ZOOM_KEY)) || 0);
   // Pinch or Ctrl+wheel zooms; a plain wheel zooms too while the Room isn't scrolling. Reset shows only when zoomed.
@@ -925,7 +947,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     sentSays,
     seatSays,
     stage,
-    h("aside", { class: "side" }, stripEl, panel, tabbar),
+    h("aside", { class: "side" }, stripEl, plus, panel, tabbar),
     sheet,
   );
   root.append(screen);
@@ -1067,6 +1089,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     scene.update(shown, sel, now);
     sounds.ambience(mine && scene.shown() === "room" ? shown.theme : undefined);
     strip.update(view, sel, now);
+    drawInvite(view);
     hopLauncher.update(view);
     flick.update(view);
     pool.update(view);
