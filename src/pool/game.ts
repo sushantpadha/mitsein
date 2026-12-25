@@ -8,7 +8,6 @@
 // status and the last result below. Labels: "Red · Solids · 5 left", "Alice shoots", "Foul: hit a stripe first.",
 // and "Hold to power up, let go to shoot" on the slider.
 import { h } from "../dom";
-import { longAim, setLongAim } from "./aim";
 import type { SoundId } from "../sound-policy";
 import { paused, shotNews, teamName, type Available, type Team } from "../team-match";
 import { endButton, matchStrip, stripShow, teamLobby, teamOver } from "../team-match-ui";
@@ -133,9 +132,8 @@ export function poolScreen(o: { me: string; actions: PoolActions }): PoolScreen 
   const status = h("p", { class: "tm-status", "aria-live": "polite" });
   const place = h("button", { class: "btn primary", type: "button", onclick: () => confirmPlace() }, "Place the white ball here");
   const stop = endButton(() => void actions.end());
-  const longer = h("button", { class: "btn small pl-longer", type: "button", "aria-pressed": String(longAim()), onclick: () => (setLongAim(!longAim()), longer.setAttribute("aria-pressed", String(longAim())), paint()) }, "Longer aim line");
   const keys = h("p", { class: "pl-keys" }, "Keys: ◀ ▶ turn, hold Space for power, let go to shoot.");
-  const bar = h("div", { class: "tm-bar frame" }, status, why, place, keys, longer, stop);
+  const bar = h("div", { class: "tm-bar frame" }, status, why, place, keys, stop);
   const el = h("div", { class: "pool tm-root", role: "group", "aria-label": "Pool", tabindex: -1, onkeydown: key, onkeyup: keyUp }, strip.el, board, h("div", { class: "tm-main" }, lobbyCard.el, stage, overCard.el), bar);
 
   const name = (uid: string) => view?.members.find((m) => m.uid === uid)?.name ?? "Someone";
@@ -209,11 +207,11 @@ export function poolScreen(o: { me: string; actions: PoolActions }): PoolScreen 
     }
     c.globalAlpha = 1;
   }
-  /** The aim: a line of fixed length from the white ball, short or long. It is the same wherever it points, up to the cushion. */
+  /** The aim: a short line of fixed length from the white ball. It is the same wherever it points, up to the cushion. */
   function drawAim(cue: Ball, ang: number) {
     const d = dirOf(ang);
     lc.fillStyle = "rgba(255,255,255,0.9)";
-    for (let i = 0; i < (longAim() ? TUNING.aimLong : TUNING.aimLen); i += 2) {
+    for (let i = 0; i < TUNING.aimLen; i += 2) {
       const x = cue.x + d.x * (5 + i), y = cue.y + d.y * (5 + i);
       if (x < 0 || y < 0 || x > TUNING.table.w || y > TUNING.table.h) break;
       lc.fillRect(Math.round(RAIL + x), Math.round(RAIL + y), 1, 1);
@@ -432,7 +430,7 @@ export function poolScreen(o: { me: string; actions: PoolActions }): PoolScreen 
     stop.hidden = !(pv.phase === "play" && pv.mine) || strip.kind() === "left";
     // With the match waiting there may be nothing left to say in the bar.
     bar.hidden = strip.kind() === "left" && !text && !named;
-    keys.hidden = longer.hidden = !mine;
+    keys.hidden = !mine;
     place.hidden = !(mine && placing);
     slider.classList.toggle("off", !mine || placing);
     slider.setAttribute("aria-disabled", String(!mine || placing));

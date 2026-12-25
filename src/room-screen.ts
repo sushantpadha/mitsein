@@ -1013,6 +1013,11 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
       );
     },
     no: (card) => (answerRound(card), refresh()),
+    custom: () => {
+      setFold(false);
+      selectTab("timer");
+      timer.lengths();
+    },
   });
   /** Draws it. A Break to join is offered at the foot of the scene, so the two can both be up. */
   function drawRound(v: RoomView, home: Element, held: boolean) {

@@ -7,12 +7,11 @@ All notable changes to Mitsein are recorded here. The format follows [Keep a Cha
 ### Added
 
 - When your Break is over, a card asks whether you're ready for another Focus. When a friend starts one, you can join them from a card, even in a game.
-- **25 / 5**, **50 / 10** and **No end** above Start Focus. A Focus with no end counts up until you press **Take a Break** or **Stop**.
+- **25 / 5**, **50 / 10**, **No end** and **Custom** above Start Focus. Custom opens your own Lengths. A Focus with no end counts up until you press **Take a Break** or **Stop**.
 - After 100 minutes of Focus in a row, the card at the end offers **Add 10 minutes** to your Break.
 - On a phone, a bar under a game shows the time left and sends a Heart, Smile, Hug or Kiss, and opens Chat without leaving. On any screen, what friends send shows over the game.
 - A newcomer picks their look first: an animal nobody has yet, and a colour.
 - Desk Hop shows its controls before your first run, and says what knocked you over.
-- Pool has a **Longer aim line**.
 
 ### Changed
 

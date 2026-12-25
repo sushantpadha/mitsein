@@ -500,7 +500,7 @@ export function mePanel(ctx: RoomContext): Panel {
 
 
 /** The Timer panel; `ask` is "End Focus early", from its own button or the sign's. */
-export function timerPanel(ctx: RoomContext): Panel & { ask(): void } {
+export function timerPanel(ctx: RoomContext): Panel & { ask(): void; lengths(): void } {
   const status = h("p", { class: "timer-status", "aria-live": "off" });
   const startFocus = h("button", { class: "btn", onclick: () => (ctx.startFocus ? ctx.startFocus() : void client.startFocus(ctx.roomId, noEndOn())) }, "Start Focus");
   const startBreak = h("button", { class: "btn", onclick: () => client.startBreak(ctx.roomId) }, "Start Break");
@@ -517,8 +517,18 @@ export function timerPanel(ctx: RoomContext): Panel & { ask(): void } {
       return { on: (t: { focusMin: number; breakMin: number }) => !noEndOn() && t.focusMin === focus && t.breakMin === rest, el: h("button", { class: "btn small choice", type: "button", "aria-label": `${focus} minutes of Focus, ${rest} of Break`, onclick: pick }, `${focus} / ${rest}`) };
     }),
     { on: () => noEndOn(), el: h("button", { class: "btn small choice", type: "button", "aria-label": "No end: a Focus that goes on until you stop it", onclick: () => (setNoEnd(!noEndOn()), latest && update(latest)) }, "No end") },
+    { on: (t: { focusMin: number; breakMin: number }) => !noEndOn() && !presets.some((p) => p.focus === t.focusMin && p.rest === t.breakMin), el: h("button", { class: "btn small choice", type: "button", "aria-label": "Custom: choose your own Lengths", onclick: () => openLengths() }, "Custom") },
   ];
   const lengthRow = h("div", { class: "row focus-lengths", role: "group", "aria-label": "How long" }, ...lengths.map((l) => l.el));
+  /** Opens my own Lengths, ready to type in. */
+  function openLengths() {
+    setNoEnd(false);
+    if (latest) update(latest);
+    advanced.open = true;
+    advanced.scrollIntoView?.({ block: "nearest" });
+    focusLen.focus();
+    focusLen.select();
+  }
   // A Focus with no end is done whenever I say, so nothing asks first.
   const takeBreak = h("button", { class: "btn primary big", type: "button", onclick: () => finish(() => client.startBreak(ctx.roomId)) }, "Take a Break");
   const stopOpen = h("button", { class: "btn small quiet", type: "button", onclick: () => finish(() => client.stopTimer(ctx.roomId)) }, "Stop");
@@ -640,11 +650,7 @@ export function timerPanel(ctx: RoomContext): Panel & { ask(): void } {
     asked.hidden = !asking;
   }
   draw();
-  const el = h(
-    "div",
-    { class: "panel-stack" },
-    section("Timer", usual, asked),
-    h(
+  const advanced = h(
       "details",
       { class: "advanced" },
       h("summary", {}, "Lengths"),
@@ -680,10 +686,9 @@ export function timerPanel(ctx: RoomContext): Panel & { ask(): void } {
         h("button", { class: "btn small", type: "submit" }, "Save"),
         saidLen,
       ),
-    ),
-    week,
-  );
-  return { el, ask, update };
+    );
+  const el = h("div", { class: "panel-stack" }, section("Timer", usual, asked), advanced, week);
+  return { el, ask, lengths: openLengths, update };
   function update(view: RoomView) {
       const me = view.members.find((m) => m.isMe);
       if (!me) return;

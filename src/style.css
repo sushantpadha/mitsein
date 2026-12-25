@@ -776,7 +776,7 @@ html.page-hidden .wx-cloud { animation: none; }
 .focus-sign { position: absolute; top: 2px; left: 50%; translate: -50% 0; z-index: 4; box-sizing: border-box; width: max-content; min-width: 140px; max-width: min(260px, 100% - 16px); display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 3px 10px; padding: 2px 6px; text-align: center; color: var(--on-dark); border: calc(3 * var(--px)) solid transparent; border-image: var(--pf-wood) 3 fill / calc(3 * var(--px)) stretch; pointer-events: none; }
 .focus-sign.counting .focus-sign-bar { display: none; }
 .focus-sign.counting .focus-sign-time { font-size: var(--fs); }
-.panel-section .row.row.row.row.focus-lengths { grid-template-columns: repeat(3, 1fr); }
+.panel-section .row.row.row.row.focus-lengths { grid-template-columns: repeat(4, 1fr); }
 .focus-lengths .btn { min-width: 0; min-height: 44px; padding-inline: 2px; text-transform: none; white-space: nowrap; }
 .focus-sign[hidden] { display: none; }
 .focus-sign p { margin: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

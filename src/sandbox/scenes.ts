@@ -654,6 +654,16 @@ export const scenes: Scene[] = [
     },
   },
   {
+    name: "round-custom",
+    title: "Custom on the Break-over card: my Lengths, open to type in",
+    people: ["alice", "bob"],
+    async build({ roomId, ago, keepOnline, people: { alice } }) {
+      await ago(6 * MIN, () => alice.client.startBreak(roomId));
+      await keepOnline();
+    },
+    clicks: ["#tab-timer", ".focus-lengths .btn:last-child"],
+  },
+  {
     name: "round-friend",
     title: "Bob started a Focus: join it, or not now",
     people: ["alice", "bob"],

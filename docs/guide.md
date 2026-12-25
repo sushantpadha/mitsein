@@ -22,7 +22,7 @@ There's plenty more to do here. Try whatever sounds fun, in any order you like.
 
 It's easier to get going when a friend is working next to you.
 
-- Open Timer and choose 25 / 5, 50 / 10, or a length of your own. Pick No end if you'd like to work until you feel done, and press Take a Break when you are. If you join a friend's Focus, you'll both finish at the same time and share the same Break.
+- Open Timer and choose 25 / 5, 50 / 10, or Custom for a length of your own. Pick No end if you'd like to work until you feel done, and press Take a Break when you are. If you join a friend's Focus, you'll both finish at the same time and share the same Break.
 - Fill in "Working on" to tell your friends what you're up to. It shows next to your name and on a little sign at your Desk.
 - Want to do whatever a friend is doing? Tap their Character and choose Follow. You'll join their Focus and Breaks, and go where they go. Their Break never cuts your own Focus short.
 - Look at This week in Timer to see how much time you've spent focusing together.
