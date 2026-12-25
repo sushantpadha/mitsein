@@ -278,7 +278,7 @@ The radio in front of the Couch, and the Break Activity of listening to it. Ever
 _Avoid_: Music Break, stereo, jukebox
 
 **Follow**:
-Copying another Member's Focus and Break: you join their Focus, or join their Break and then do whatever Break Activity they pick, minigame included (the Desk means your own). If they stand at a Place, you stand beside them. With no timer there is nothing to follow. It lasts until you stop it. Picking something yourself holds until they change again. "Add 5 minutes" moves only the Break of whoever presses it, on either side of a Follow.
+Copying another Member's Focus and Break: you join their Focus, or join their Break and then do whatever Break Activity they pick, minigame included (the Desk means your own). If they stand at a Place, you stand beside them. With no timer there is nothing to follow. It lasts until you stop it. Nothing they do changes your running Focus: you catch up, with whatever they are still doing, when yours is done. Picking something yourself holds until they change again. "Add 5 minutes" moves only the Break of whoever presses it, on either side of a Follow.
 _Avoid_: Spectate, mirror
 
 **Break Invitation**:

@@ -32,10 +32,11 @@ export const followKey = (them: Doing, hopSeed: number | string | null) =>
  * added to theirs or to mine is for whoever added it.
  */
 export function followStep(me: Doing, them: Doing, joinable = true, fresh = false, news = true): FollowStep {
+  // Nothing they do moves a running Focus of mine.
+  if (me.timer.phase === "focus") return null;
   if (them.timer.phase === "focus") {
     const focusHost = them.timer.joinedFocusOf ?? them.uid;
-    const sameFocus = me.timer.phase === "focus" && me.timer.endsAt === them.timer.endsAt;
-    return sameFocus || focusHost === me.uid ? null : { joinFocus: focusHost };
+    return focusHost === me.uid ? null : { joinFocus: focusHost };
   }
   if (them.timer.phase !== "break") return null;
   const host = them.timer.joinedBreakOf ?? them.uid;
@@ -76,7 +77,8 @@ export function follower() {
       spotAt = at ?? spotAt;
     },
     step(me: Doing, them: Doing, joinable = true): FollowStep | undefined {
-      if (!catching) return undefined;
+      // What they do waits for my Focus to end, and is still news then.
+      if (!catching || me.timer.phase === "focus") return undefined;
       const step = followStep(me, them, joinable, fresh, them.breakSince !== had);
       if (them.timer.phase === "break" && !(step && "join" in step)) had = them.breakSince;
       catching = !!step;

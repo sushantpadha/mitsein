@@ -13,9 +13,16 @@ All notable changes to Mitsein are recorded here. The format follows [Keep a Cha
 - The Timer tab adds **In all** under This week: the hours you've focused together, now kept for good.
 - An invite link now tells your friend who saved them a Desk and what Mitsein is.
 - Alone in a Room, **Invite a friend** sits next to your name, and Send and Chat offer the link too.
+- A sign over the Room and the tab title count down your Focus in minutes, and a phone's screen stays awake for it.
+- When a Focus runs out, a card says how long you focused, with whom, and what grew.
+
+### Changed
+
+- **End Focus early** asks before it ends your Focus. **Focus with** and Follow no longer change a Focus that's running.
 
 ### Fixed
 
+- "Try it out" for fishing opens even while the Garden is still loading.
 - A Pool or Football match stays on screen when your Break runs out, with **Add 5 minutes**. The Tower stays too.
 - Leaving the table, closing the tab or losing your connection only pauses a match. Only **End the match** ends it.
 - The signed-out home page has a Sign in button under the logo, and "What you can do here" is readable again.

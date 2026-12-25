@@ -4,6 +4,21 @@
 let unread = 0;
 /** Windows showing Mitsein: the tab, plus the Pop out window while open. */
 const windows = new Set<Window>([window]);
+const looking = () => [...windows].some((w) => w.document.hasFocus());
+
+function show(text: string) {
+  if (!("Notification" in window) || Notification.permission !== "granted") return;
+  const opts = { body: text, tag: "mitsein", silent: true };
+  // Chrome on Android throws on `new Notification`; it only allows them
+  // through the service worker, which is registered in production builds.
+  const sw = navigator.serviceWorker;
+  (sw ? sw.getRegistration() : Promise.resolve(undefined))
+    .then((reg) => {
+      if (reg) return reg.showNotification("Mitsein", opts);
+      new Notification("Mitsein", opts);
+    })
+    .catch(() => {});
+}
 let baseTitle = document.title;
 const favicon = () => document.querySelector<HTMLLinkElement>('link[rel="icon"]');
 const plainIcon = favicon()?.href ?? "data:,";
@@ -14,33 +29,28 @@ function badge(n: number) {
 }
 
 function paint() {
-  document.title = unread ? `(${unread}) ${baseTitle}` : baseTitle;
+  // The Pop out window too.
+  for (const w of windows) w.document.title = unread ? `(${unread}) ${baseTitle}` : baseTitle;
   const link = favicon();
   if (link) link.href = unread ? badge(unread) : plainIcon;
 }
 
 export const notifier = {
+  looking,
   setTitle(title: string) {
     baseTitle = title;
     paint();
   },
   /** Something reached me. Cues only if the tab isn't focused; `system: false` keeps it to the count. */
   notify(text: string, system = true) {
-    if ([...windows].some((w) => w.document.hasFocus())) return;
+    if (looking()) return;
     unread++;
     paint();
-    if (system && "Notification" in window && Notification.permission === "granted") {
-      const opts = { body: text, tag: "mitsein", silent: true };
-      // Chrome on Android throws on `new Notification`; it only allows them
-      // through the service worker, which is registered in production builds.
-      const sw = navigator.serviceWorker;
-      (sw ? sw.getRegistration() : Promise.resolve(undefined))
-        .then((reg) => {
-          if (reg) return reg.showNotification("Mitsein", opts);
-          new Notification("Mitsein", opts);
-        })
-        .catch(() => {});
-    }
+    if (system) show(text);
+  },
+  /** News of my own: a system notification if I'm elsewhere, and nothing added to the count. */
+  system(text: string) {
+    if (!looking()) show(text);
   },
   supported: () => "Notification" in window,
   permission: () => ("Notification" in window ? Notification.permission : "denied"),

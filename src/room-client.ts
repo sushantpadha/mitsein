@@ -4,7 +4,7 @@ import { deviceZone, isZone } from "./calendar";
 import { EXISTS, increment, serverTimestamp, type Expect, type Store } from "./store";
 import { cleanWorkingOn } from "./working-on";
 import type { RawParty } from "./party-start";
-import { endingFocus, focusSpans, grownDays, LOG_KEEP, type DayFigure, type FocusLog, type Together } from "./together";
+import { endingFocus, focusMinutes, focusSpans, grownDays, LOG_KEEP, type DayFigure, type FocusLog, type Together } from "./together";
 import type { RawRadio } from "./radio";
 import { breakStart, deriveTimer, timerChangedAt, type BreakActivity, type RawTimer } from "./timers";
 import { AWAY_AFTER, PLACE_MAX, type Place } from "./places";
@@ -293,15 +293,15 @@ export function roomClient(auth: SignedIn, raw: Store, zone: () => string | unde
 
   /**
    * Logs the Focus my next timer write ends, if any, and returns my timer's lengths. Call it before every write to my timer.
-   * The key is the Focus's start, so logging the same Focus twice is harmless.
+   * The key is the Focus's start, so logging the same Focus twice is harmless. `at` is when it ends, else now.
    */
-  const myTimer = async (roomId: string) => {
+  const myTimer = async (roomId: string, at?: number) => {
     const raw: RawTimer | null = await store.get(`rooms/${roomId}/timers/${uid()}`);
-    const span = endingFocus(raw, now());
+    const span = endingFocus(raw, at ?? now());
     // Only the write that creates the entry grows the Room's total, so two devices ending one Focus count it once.
     if (span) {
       const logged = await store.transaction(`rooms/${roomId}/focusLog/${uid()}/f${span.s}`, (old) => (old === null ? span : undefined));
-      const minutes = Math.min(180, Math.round((span.e - span.s) / 60_000));
+      const minutes = focusMinutes(span);
       if (logged.committed && minutes) await store.set(`rooms/${roomId}/focusTotal`, increment(minutes));
       // Not awaited: the timer write shouldn't wait for it, and opening the Room saves it again.
       if (logged.committed) void saveTogether(roomId).catch(() => {});
@@ -822,11 +822,24 @@ export function roomClient(auth: SignedIn, raw: Store, zone: () => string | unde
       // One by one, so an event the server thinks is still fresh can't block the rest.
       const deletes = Object.keys(old).map((id) => store.set(`rooms/${roomId}/events/${id}`, null));
       const log: FocusLog | null = await store.get(`rooms/${roomId}/focusLog/${uid()}`);
-      for (const [k, x] of Object.entries(log ?? {})) if (x.e < now() - LOG_KEEP) deletes.push(store.set(`rooms/${roomId}/focusLog/${uid()}/${k}`, null));
+      // The Focus still on my Timer keeps its entry, or my next timer change would count it again.
+      const timer: RawTimer | null = await store.get(`rooms/${roomId}/timers/${uid()}`);
+      const current = timer?.phase === "focus" ? `f${timer.startedAt}` : undefined;
+      for (const [k, x] of Object.entries(log ?? {})) if (k !== current && x.e < now() - LOG_KEEP) deletes.push(store.set(`rooms/${roomId}/focusLog/${uid()}/${k}`, null));
       const weeks: Festivals = (await store.get(`rooms/${roomId}/festivals`)) ?? {};
       for (const [week, entries] of Object.entries(weeks))
         for (const [who, x] of Object.entries(entries)) if (x.at < now() - FESTIVAL_KEEP) deletes.push(store.set(`rooms/${roomId}/festivals/${week}/${who}`, null));
       await Promise.allSettled(deletes);
+    },
+
+    /**
+     * Logs my Focus once it has run out, so that the Room's crops and animals grow then and not at my next timer change.
+     * The Timer stays as it is. One that ended before the log's keep is left to that change: its entry may have been
+     * tidied away, and writing it again would count it twice.
+     */
+    async logFocus(roomId: string): Promise<void> {
+      const t: RawTimer | null = await store.get(`rooms/${roomId}/timers/${uid()}`);
+      if (t?.phase === "focus" && t.endsAt! <= now() && t.endsAt! > now() - LOG_KEEP) await myTimer(roomId);
     },
 
     async startFocus(roomId: string) {
@@ -876,17 +889,19 @@ export function roomClient(auth: SignedIn, raw: Store, zone: () => string | unde
      * rolled into a Break doesn't move that Break's end (others may have joined it).
      */
     async setTimerLengths(roomId: string, focusMin: number, breakMin: number) {
-      // A running Focus restarts from now, so what ran so far is logged.
-      await myTimer(roomId);
+      // A running Focus restarts from now, so what ran so far is logged. One moment ends that entry and starts the next,
+      // or a slow connection would leave a gap and the two would count as two Focuses.
+      const at = now();
+      await myTimer(roomId, at);
       const raw: RawTimer | null = await store.get(`rooms/${roomId}/timers/${uid()}`);
-      const t = deriveTimer(raw ?? undefined, now());
+      const t = deriveTimer(raw ?? undefined, at);
       const host = await stillHere(roomId, t);
       // The same Break goes on, so its Activity does too.
       const activity = t.phase === "break" && raw?.phase === "break" && raw.activity ? { activity: raw.activity } : {};
-      const startedAt = (t.phase === "break" && breakStart(raw ?? undefined)) || now();
+      const startedAt = (t.phase === "break" && breakStart(raw ?? undefined)) || at;
       const running = t.phase === "none" ? {} : { startedAt, endsAt: t.endsAt, ...host, ...activity };
       // New lengths are not a start or a stop, so they send nobody home.
-      const changedAt = timerChangedAt(raw ?? undefined, now());
+      const changedAt = timerChangedAt(raw ?? undefined, at);
       await store.set(`rooms/${roomId}/timers/${uid()}`, { phase: t.phase, ...running, focusMin, breakMin, ...(changedAt ? { changedAt } : {}) });
     },
 

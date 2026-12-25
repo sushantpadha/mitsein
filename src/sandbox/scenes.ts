@@ -451,6 +451,11 @@ const flickTeams = (s: Stage, red: Name[], blue: Name[]) => gameTeams("flick", s
 
 const HUG = ['[aria-label="Physical"] [data-kind="hug"]'];
 
+/** Everyone starts a Focus, a few minutes apart, `alice` last. */
+async function bothFocus({ roomId, ago, people }: Stage) {
+  for (const [i, p] of Object.values(people).reverse().entries()) await ago((12 - 4 * i) * MIN, () => p.client.startFocus(roomId));
+}
+
 /** One scene per Break Activity. A new Activity doesn't type-check until it has a row here. */
 const breaks: Record<BreakActivity, { title: string; build?: Scene["build"]; clicks?: string[] }> = {
   couch: { title: "on the Couch" },
@@ -612,6 +617,29 @@ export const scenes: Scene[] = [
     },
     clicks: b.clicks,
   })),
+  // The sign, the question and the end of a Focus (#126). "working" has the sign with a partner's time.
+  { name: "focus-folded", title: "A Focus with the panel folded", people: ["alice", "bob"], build: bothFocus, clicks: [".tab.fold"] },
+  { name: "focus-ask", title: "Ending a Focus early: the question", people: ["alice", "bob"], build: bothFocus, clicks: ["#tab-timer", ".end-focus"] },
+  { name: "focus-three", title: "A Focus in a Room of three", people: ["alice", "bob", "cara"], build: bothFocus },
+  { name: "focus-four", title: "A Focus in a Room of four", people: four, build: bothFocus },
+  {
+    name: "focus-done",
+    title: "A Focus just ended: the card, with what grew",
+    people: ["alice", "bob"],
+    async build({ roomId, ago, keepOnline, people: { alice, bob } }) {
+      // A carrot and the cows 30 minutes short, which the two Focuses cover.
+      await alice.client.plant(roomId, 0, "carrot");
+      await alice.store.set(`rooms/${roomId}/focusTotal`, 160);
+      await alice.store.set(`rooms/${roomId}/plots/0/focus`, 90);
+      await ago(26 * MIN, async () => {
+        await alice.client.startFocus(roomId);
+        await bob.client.startFocus(roomId);
+      });
+      // Bob's screen isn't this one.
+      await bob.client.logFocus(roomId);
+      await keepOnline();
+    },
+  },
   {
     name: "offline",
     title: "A Member who is Offline",

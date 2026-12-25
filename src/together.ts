@@ -7,6 +7,8 @@ export interface Span {
   s: number;
   e: number;
 }
+/** The minutes a logged Focus adds to the Room's total: at most the three hours the rules take at once. */
+export const focusMinutes = (x: Span) => Math.min(180, Math.round((x.e - x.s) / 60_000));
 /** A Member's logged Focuses, keyed `f<startedAt>`. */
 export type FocusLog = Record<string, Span>;
 /** Log entries older than this are deleted by their owner. */
@@ -25,6 +27,19 @@ export function focusSpans(log: FocusLog | undefined, raw: RawTimer | undefined,
   const current = endingFocus(raw, now);
   if (current && !spans.some((x) => x.s === current.s)) spans.push(current);
   return spans;
+}
+
+/** Two Focus log entries this close are one Focus: saving new Lengths starts a new entry. */
+const SAME_GAP = 2000;
+
+/** When the Focus whose last entry starts at `since` began: entries that run into one another are one. */
+export function runFrom(spans: Span[], since: number) {
+  let from = since;
+  for (;;) {
+    const before = spans.find((x) => x.s < from && Math.abs(x.e - from) <= SAME_GAP);
+    if (!before) return from;
+    from = before.s;
+  }
 }
 
 /** Monday 00:00 local time of the week holding `now`. */
