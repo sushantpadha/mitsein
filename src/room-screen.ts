@@ -1377,6 +1377,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     joinParty(view, now);
     newInCollection(view, now);
     void client.backfillFinds(roomId, view.pantry, view.found);
+    void client.countGoals(roomId, view);
     // A bubble follows a Character that has moved.
     popups.place();
     tour.see();

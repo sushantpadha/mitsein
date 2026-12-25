@@ -180,6 +180,14 @@ The post by the house wall in the Garden, where a Member writes and reads Letter
 The Room's shared album of every kind of crop, fish, Dish and Farm Good ever found, opened from the floating tome in the Room, which glows when there is a new find. A found entry shows who found it first and when, and a fish's biggest size and whose it was; the others are shapes with a hint. Whoever grew a crop, caught a fish, cooked a Dish or collected a Farm Good found it, whoever harvested it. A first find never changes.
 _Avoid_: Album, encyclopedia, achievements
 
+**Scrapbook**:
+The pages at the back of the Collection that tell the Room's story from what it keeps: Together time, the longest day, the first and biggest fish, first finds, when the Room opened and each Member joined, and the Season marks. A moment with nothing kept for it is left out.
+_Avoid_: History, timeline, memories
+
+**Season goal**:
+One of four things for the Room to do together in a Season's week: harvest three of the Season's own crops, cook two Dishes made with them, keep three fish, and focus together for five hours. A goal reached leaves a mark of that Season in the Scrapbook.
+_Avoid_: Quest, challenge, achievement
+
 **Decoration**:
 A piece the Room owns for one kind of place: a wall, a rug, a lamp, a Garden or a Desk piece. There are nine shared places in the Room and the Garden, which any Member can change, and one on each Desk, which only its Member can. Taking a piece down keeps it. A shared piece stands in one place at a time; any number of Desks can show a Desk piece. A Decoration never blocks a walk, and only a filled wall, lamp or Garden place takes a tap; the rest are changed from "Go to: Decorate".
 _Avoid_: Furniture, item (that is the Pantry's), skin

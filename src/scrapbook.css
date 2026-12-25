@@ -1,0 +1,13 @@
+/* The Season goals and scrapbook pages of the Collection's book (scrapbook-pages.ts). */
+/* The two ways there share one line, so the first page grows by a line and no more. */
+.book-more { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.entry .moment-art svg { height: 27px; }
+.goal-until { color: var(--ink-soft); text-align: center; }
+.entry.goal:has(> .goal-mark) { grid-template-columns: 44px 1fr 27px; }
+.goal-mark { display: inline-grid; }
+.goal-mark svg { width: 27px; height: 27px; }
+.goal-bar { display: block; height: 8px; margin-top: 2px; border: 2px solid var(--frame); }
+.goal-bar i { display: block; height: 100%; background: var(--accent); }
+.season-marks { list-style: none; margin: 0; padding: 0; }
+.season-marks li { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 48px; border-bottom: 2px dotted var(--ink-soft); }
+.mark-row { display: flex; gap: 2px; }

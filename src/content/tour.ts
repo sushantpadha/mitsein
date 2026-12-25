@@ -88,6 +88,7 @@ export const walkthroughs: Record<string, Step[]> = {
   ],
   "Seasons and festivals": [{ target: "festival", text: "There's a festival in the Garden every weekend. Come by whenever suits you and take part, and the Room gets a keepsake to remember it by." }],
   "The Collection": [{ target: "book", text: "This tome remembers every crop, fish and Dish you've found together, and who found each one first. It has hints for the ones still out there." }],
+  "Season goals and the scrapbook": [{ target: "book", text: "Open the tome to find this week's Season goals and your scrapbook. Each goal you reach together leaves a little mark to look back on." }],
   "Making it yours": [{ target: "gear", text: "Make yourself at home. In Settings you can change your Character, the Room's theme, the sounds and the text, and add your birthday." }],
 };
 

@@ -25,6 +25,8 @@ import { cookingClient, type RawCooking } from "./garden/cooking-client";
 import { servingClient, type RawDish } from "./garden/serving-client";
 import type { PantryItem, RawCrop } from "./garden/growth";
 import { collectionClient, trackingFinds } from "./collection-client";
+import { goalsClient } from "./goals-client";
+import type { GoalLog } from "./seasonal-goals";
 import { decorClient } from "./decor-client";
 import { poolClient } from "./pool/client";
 import { flickClient } from "./flick/client";
@@ -104,6 +106,8 @@ export interface RawRoom {
   focusLog?: Record<string, FocusLog>;
   /** The minutes each pair focused together, per day, kept for good. A leaver's pairs stay. */
   together?: Together;
+  /** The Pantry items noted toward each week's Season goals (seasonal-goals.ts). */
+  goals?: GoalLog;
   /** The Room's total Focus minutes, which crops and animals grow with. */
   focusTotal?: number;
   /** The Room's radio: the last track picked on a Radio Break. */
@@ -343,6 +347,7 @@ export function roomClient(auth: SignedIn, raw: Store, zone: () => string | unde
     now,
     ...gardenClient(store, uid),
     ...farm,
+    ...goalsClient(store),
     ...servingClient(store, uid),
     ...merchantClient(store, uid),
     ...festivalClient(store, uid),
