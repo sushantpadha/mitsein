@@ -27,6 +27,21 @@ export function inviteLink(base: string, joinKey: string, name?: string | null) 
   return `${base}#/j/${joinKey}${first ? `?from=${encodeURIComponent(first)}` : ""}`;
 }
 
+/** The link back to a Room for someone who is already a Member. */
+export const roomLink = (base: string, roomId: string) => `${base}#/r/${roomId}`;
+
+/** Whether to offer "Tell <name>" for the friend you're sending to. */
+export const canTell = (member: { isMe: boolean; presence: string } | undefined) => !!member && !member.isMe && member.presence === "offline";
+
+/** The ready words for telling an offline friend you're in the Room. */
+export function tellText(roomName: string) {
+  const where = roomName.trim() || "our Room";
+  return `I'm in ${where} on Mitsein. Come join me when you're free.`;
+}
+
+/** The full message with its Room link, for copying or pasting. */
+export const tellMessage = (roomName: string, link: string) => `${tellText(roomName)} ${link}`;
+
 const decode = (s: string) => {
   try {
     return decodeURIComponent(s);
@@ -61,6 +76,33 @@ export function invitePlaces(view: { members: readonly unknown[] }) {
 const JUST_YOU = "It's just you for now. Send your friend the link and they can come and sit with you.";
 const roomFor = (n: number) => `There's room for ${["one", "two", "three"][n - 1]} more. Anyone with the link can join.`;
 const COPIED = "Link copied. Paste it into your chat with them.";
+const MESSAGE_COPIED = "Message copied. Paste it into your chat with them.";
+const manualCopy = (what: string, phone: boolean) =>
+  `Your browser wouldn't copy it. ${phone ? `Press and hold the ${what} above, then choose Copy.` : `Select the ${what} above and copy it.`}`;
+// The window of the tap: after Pop out the opener's clipboard and share menu don't work from the mini window.
+const winOf = (e: Event) => (e.currentTarget as Element).ownerDocument.defaultView ?? window;
+
+async function copyText(win: Window, text: string, onCopied: () => void, onFailed: () => void) {
+  try {
+    await win.navigator.clipboard.writeText(text);
+    onCopied();
+  } catch {
+    onFailed();
+  }
+}
+
+async function shareOrCopy(win: Window, data: ShareData, text: string, onCopied: () => void, onFailed: () => void) {
+  if (win.navigator.share) {
+    try {
+      await win.navigator.share(data);
+      return;
+    } catch (e) {
+      // Closed by them: nothing to say.
+      if ((e as Error).name === "AbortError") return;
+    }
+  }
+  await copyText(win, text, onCopied, onFailed);
+}
 
 /** A link in a field, selected on focus, to copy by hand. */
 export function linkField(link: string, label: string) {
@@ -76,30 +118,17 @@ export function inviteButtons(link: () => string, { shown = false, after = [] as
   const field = linkField(link(), "Invite link");
   field.hidden = !shown;
   const said = h("p", { class: "muted", role: "status" });
-  // The window of the tap: after Pop out the opener's clipboard and share menu don't work from the mini window.
-  const winOf = (e: Event) => (e.currentTarget as Element).ownerDocument.defaultView ?? window;
-  async function copy(win: Window) {
-    try {
-      await win.navigator.clipboard.writeText(link());
-      said.textContent = COPIED;
-    } catch {
-      field.value = link();
-      field.hidden = false;
-      said.textContent = `Your browser wouldn't copy it. ${phone ? "Press and hold the link above, then choose Copy." : "Select the link above and copy it."}`;
-    }
-  }
-  async function send(win: Window) {
+  const copied = () => void (said.textContent = COPIED);
+  const failed = () => {
+    field.value = link();
+    field.hidden = false;
+    said.textContent = manualCopy("link", phone);
+  };
+  const copy = (win: Window) => copyText(win, link(), copied, failed);
+  const send = (win: Window) => {
     said.textContent = "";
-    if (win.navigator.share) {
-      try {
-        return await win.navigator.share({ url: link() });
-      } catch (e) {
-        // Closed by them: nothing to say.
-        if ((e as Error).name === "AbortError") return;
-      }
-    }
-    await copy(win);
-  }
+    return shareOrCopy(win, { url: link() }, link(), copied, failed);
+  };
   const buttons = phone
     ? [
         h("button", { class: "btn small primary", type: "button", onclick: (e: Event) => void send(winOf(e)) }, "Send invite"),
@@ -135,6 +164,63 @@ export function inviteCard(shareLink: (joinKey: string) => string, say: "alone" 
       }
       const next = say === "alone" && view.members.length === 1 ? JUST_YOU : roomFor(left);
       if (text.textContent !== next) text.textContent = next;
+    },
+  };
+}
+
+/** A "Tell <name>" button shown when the friend you're sending to is offline. */
+export function tellCard(roomUrl: (roomId: string) => string) {
+  let key = "";
+  let data: ShareData = {};
+  let message = "";
+  const phone = matchMedia("(pointer: coarse)").matches;
+  const hint = h("p", { class: "muted" });
+  const field = linkField("", "Message");
+  field.hidden = true;
+  const said = h("p", { class: "muted", role: "status" });
+  const btn = h("button", {
+    class: "btn small primary",
+    type: "button",
+    onclick: (e: Event) => {
+      said.textContent = "";
+      void shareOrCopy(
+        winOf(e),
+        data,
+        message,
+        () => void (said.textContent = MESSAGE_COPIED),
+        () => {
+          field.value = message;
+          field.hidden = false;
+          said.textContent = manualCopy("message", phone);
+        },
+      );
+    },
+  });
+  const el = h("div", { class: "invite tell-card", hidden: true }, h("hr", { class: "divider" }), hint, field, h("div", { class: "invite-buttons" }, btn), said);
+  return {
+    el,
+    update(view: RoomView, roomId: string, to: string | null) {
+      const recv = view.members.find((m) => m.uid === to);
+      const show = canTell(recv);
+      el.hidden = !show;
+      if (!show || !recv) {
+        key = "";
+        return;
+      }
+      const url = roomUrl(roomId);
+      const nextKey = `${roomId}:${recv.uid}:${recv.name}:${view.name}`;
+      const nextMsg = tellMessage(view.name, url);
+      if (nextKey !== key || nextMsg !== message) {
+        key = nextKey;
+        data = { text: tellText(view.name), url };
+        message = nextMsg;
+        field.value = message;
+        field.hidden = true;
+        said.textContent = "";
+        hint.textContent = `${recv.name} is offline. Send a message so they hear from you.`;
+        field.setAttribute("aria-label", `Message for ${recv.name}`);
+        btn.textContent = `Tell ${recv.name}`;
+      }
     },
   };
 }

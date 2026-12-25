@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanName, inviteHeadline, inviteLink, invitePlaces, readHash } from "../src/invite";
+import { canTell, cleanName, inviteHeadline, inviteLink, invitePlaces, readHash, roomLink, tellMessage, tellText } from "../src/invite";
 import { roomWith, signInAs } from "./memory-people";
 
 const BASE = "https://example.org/mitsein/";
@@ -97,5 +97,43 @@ describe("where the invite shows", () => {
 
   it("shows nowhere before the Room has arrived", () => {
     expect(invitePlaces({ members: [] })).toEqual({ strip: false, cards: false, settings: 0, plus: false });
+  });
+});
+
+describe("telling an offline friend", () => {
+  it("builds a Room link and message without an invite key", () => {
+    const link = roomLink(BASE, "room-123");
+    expect(link).toBe(`${BASE}#/r/room-123`);
+    expect(readHash(hashOf(link))).toEqual({ kind: "r", id: "room-123", from: null });
+    expect(tellText("Our Room")).toBe("I'm in Our Room on Mitsein. Come join me when you're free.");
+    expect(tellText("   ")).toBe("I'm in our Room on Mitsein. Come join me when you're free.");
+    expect(tellMessage("Our Room", link)).toBe(`I'm in Our Room on Mitsein. Come join me when you're free. ${link}`);
+  });
+
+  it("shows only when the friend you are sending to is offline", () => {
+    expect(canTell(undefined)).toBe(false);
+    expect(canTell({ isMe: true, presence: "offline" })).toBe(false);
+    expect(canTell({ isMe: false, presence: "online" })).toBe(false);
+    expect(canTell({ isMe: false, presence: "away" })).toBe(false);
+    expect(canTell({ isMe: false, presence: "offline" })).toBe(true);
+  });
+
+  it("tracks a real friend going online and offline", async () => {
+    const { roomId, joinKey, people } = await roomWith("alice");
+    const [alice] = people;
+    const bob = await signInAs("bob");
+    await bob.client.joinRoom(joinKey);
+
+    const before = await alice.see(roomId, (v) => v.members.length === 2);
+    expect(canTell(before.members.find((m) => m.uid === bob.uid))).toBe(true);
+
+    const conn = bob.client.connect(roomId, "phone");
+    await conn.markActive();
+    const online = await alice.see(roomId, (v) => v.members.find((m) => m.uid === bob.uid)?.presence === "online");
+    expect(canTell(online.members.find((m) => m.uid === bob.uid))).toBe(false);
+
+    await conn.disconnect();
+    const offline = await alice.see(roomId, (v) => v.members.find((m) => m.uid === bob.uid)?.presence === "offline");
+    expect(canTell(offline.members.find((m) => m.uid === bob.uid))).toBe(true);
   });
 });

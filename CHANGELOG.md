@@ -12,6 +12,7 @@ All notable changes to Mitsein are recorded here. The format follows [Keep a Cha
 - On a phone, a bar under a game shows the time left and sends a Heart, Smile, Hug or Kiss, and opens Chat without leaving. On any screen, what friends send shows over the game.
 - A newcomer picks their look first: an animal nobody has yet, and a colour.
 - Desk Hop shows its controls before your first run, and says what knocked you over.
+- When the friend you're sending to is offline, the Send tab offers **Tell <name>** to open your phone's share menu (or copy a message) with a link back to the Room.
 
 ### Changed
 
