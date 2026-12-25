@@ -35,6 +35,7 @@ import { roomFloor, type Where } from "./places";
 import { allThings, canUse, type ThingId } from "./things";
 import { crossings, sceneNames, wayOut } from "./ways";
 import { incursion, RITUAL_TURNS } from "./incursion";
+import { eclipseBackdrop, orrery, telescope } from "./eclipse-room";
 import { court, gild, throne, visor } from "./iron-court";
 import { BOTTLE_FULL, MUG_FULL, type Character, type RoomTheme, type Vessel } from "./room-client";
 import type { EventView, MemberView, RoomView } from "./view-model";
@@ -369,6 +370,11 @@ const backdrops: Record<RoomTheme, () => HTMLElement[]> = {
   ],
   rooftop: () => [rooftop(), ...plants()],
   beach: () => [...beach(), ...plants()],
+  eclipse: () => [
+    ...eclipseBackdrop(),
+    named(stand(orrery, TALL_PLANT_LEFT.x, TALL_PLANT_LEFT.y), "orrery"),
+    named(stand(telescope, TALL_PLANT_RIGHT.x, TALL_PLANT_RIGHT.y), "telescope"),
+  ],
 };
 
 /** A small still picture of `theme`'s Room, for picking one in Settings. */
