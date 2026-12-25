@@ -1,5 +1,5 @@
-// The things in a scene that can be used: tap picking, the "Go to" list, the `?edit` overlay and check:sandbox all read
-// this one table. Pure; boxes come from the live layout values. A new thing is a new row.
+// The things in a scene that can be used: tap picking, the `?edit` overlay and check:sandbox all read this one table.
+// Pure; boxes come from the live layout values. A new thing is a new row.
 import { furniture, spriteSize } from "./assets";
 import { CAMPFIRE, CAMPFIRE_SPOTS, FESTIVAL, FESTIVAL_SPOTS, FISHING_SPOTS, GARDEN_DOOR, GARDEN_DOOR_SPOT, MAILBOX, MAILBOX_SPOT, MERCHANT, MERCHANT_SPOT, PANTRY, PANTRY_SPOT, plotBox, plotSpot, PLOTS, POND, SIGN, SIGN_SPOT, ROOM_DOOR, ROOM_DOOR_SPOT } from "./garden/layout";
 import { animals, fullName, species, type AnimalId } from "./content/animals";
@@ -90,7 +90,7 @@ export const gardenThings: Thing[] = [
   { id: "sign", scene: "garden", label: "Pond's sign", when: "always", box: () => onFeet(furniture.pondSign, SIGN), spots: () => [SIGN_SPOT] },
   { id: "pantry", scene: "garden", label: "Pantry", when: "walk", box: () => onFeet(furniture.pantryCrate, PANTRY), spots: () => [PANTRY_SPOT] },
   { id: "mailbox", scene: "garden", label: "Mailbox", when: "walk", box: () => onFeet(furniture.mailbox, MAILBOX), spots: () => [MAILBOX_SPOT] },
-  // There only on its visit days: away, a floor tap ignores it and "Go to" leaves it out. Never solid.
+  // There only on its visit days: away, a floor tap ignores it. Never solid.
   { id: "merchant", scene: "garden", label: "Merchant", when: "walk", box: () => onFeet(furniture.merchant, MERCHANT), spots: () => [MERCHANT_SPOT] },
   // There only on its weekend, as the Merchant is on its days. Never solid.
   { id: "festival", scene: "garden", label: "Festival", when: "walk", box: () => ({ x0: FESTIVAL.x - 22, y0: FESTIVAL.y - 20, x1: FESTIVAL.x + 22, y1: FESTIVAL.y }), spots: () => FESTIVAL_SPOTS },
@@ -110,26 +110,6 @@ export const farmThings: Thing[] = [
 ];
 export const sceneThings: Record<SceneId, Thing[]> = { room: roomThings, garden: gardenThings, farm: farmThings };
 export const allThings = () => Object.values(sceneThings).flat();
-
-/**
- * The "Go to" list, in order: the things, standing about, and the other two scenes (see `leadsTo`),
- * then the Garden's and the Farm's things, each listed only when I'm there (the Pond and Campfire always: they can be gone to from inside).
- */
-export type GoId = ThingId | "stand" | "decorate" | "gate";
-export const goTo: { id: GoId; label: string; when: When; /** Listed only in this scene. */ only?: SceneId }[] = [
-  ...(["couch", "football", "stand", "radio", "arcade", "refill", "water", "desk", "book", "door"] as const).map((id) =>
-    id === "door" ? { id, label: "Garden", when: "walk" as const } : (roomThings.find((t) => t.id === id) ?? { id: "stand" as const, label: "Stand", when: "walk" as const }),
-  ),
-  { id: "gate", label: "Farm", when: "walk" },
-  // The sign is only read, so it isn't somewhere to go.
-  ...gardenThings.filter((t) => !t.go && t.id !== "sign").map(({ id, label, when }) => ({ id, label, when, ...(id !== "pond" && id !== "campfire" && { only: "garden" as const }) })),
-  ...farmThings.filter((t) => !t.go).map(({ id, label, when }) => ({ id, label, when, only: "farm" as const })),
-  // Every Decoration place, in one list. Shown once the Room owns a piece.
-  { id: "decorate", label: "Decorate", when: "walk" },
-];
-
-/** Where the "Go to" list's Door and Gate rows lead from `shown`: the two scenes that aren't on screen, the Room first. */
-export const leadsTo = (id: "door" | "gate", shown: SceneId): SceneId => (id === "door" ? (shown === "room" ? "garden" : "room") : shown === "farm" ? "garden" : "farm");
 
 /**
  * The thing a tap at `p` means: of those usable in `phase` within `reach` scene px, the nearest box, and of two it is

@@ -1,6 +1,7 @@
 // The bar under a game (#128): on a phone, the time left, four things to send and Chat, since a game there covers the
 // panels. What friends send shows just above it for a moment, and on a laptop at the foot of the game.
 import { actionArt, icons } from "./assets";
+import { onBack, OVER } from "./back";
 import { h, svg } from "./dom";
 import { actionIcon } from "./room-scene";
 import type { ActionKind } from "./room-client";
@@ -38,7 +39,7 @@ export interface BarState {
 }
 
 export function gameBar(o: { send(kind: ActionKind): void; /** The Chat panel is wanted in the sheet, or given back. */ chat(open: boolean): void }) {
-  let shownAt = 0, open = false, saying: ReturnType<typeof setTimeout> | undefined;
+  let shownAt = 0, open = false, saying: ReturnType<typeof setTimeout> | undefined, offBack = () => {};
   const time = h("span", { class: "game-bar-time" });
   const guarded = (f: () => void) => () => void (performance.now() - shownAt >= TAP_GUARD_MS && f());
   const sends = barKinds.map((kind) => h("button", { class: "btn", type: "button", "data-kind": kind, onclick: guarded(() => o.send(kind)) }, actionIcon(kind)));
@@ -63,6 +64,8 @@ export function gameBar(o: { send(kind: ActionKind): void; /** The Chat panel is
   function setChat(on: boolean) {
     if (on === open) return;
     open = on;
+    if (on) offBack = onBack(() => setChat(false), OVER.chat);
+    else offBack();
     sheet.hidden = !on;
     chat.setAttribute("aria-expanded", String(on));
     if (on) hush();

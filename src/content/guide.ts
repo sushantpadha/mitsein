@@ -118,7 +118,7 @@ export const quests: Topic[] = [
   {
     title: "The Merchant and Decorations",
     about: "Every Wednesday and Thursday, a snail with a shop on its shell visits the Garden.",
-    points: ["Trade things from the Pantry for decorations for the Room, the Garden and your own Desk.", "To put a decoration up, open Timer and choose Go to: Decorate. The Room keeps every piece, so you can change your mind any time."],
+    points: ["Trade things from the Pantry for decorations for the Room, the Garden and your own Desk.", "To put a decoration up, open Timer and choose Decorate. The Room keeps every piece, so you can change your mind any time."],
   },
   {
     title: "Seasons and festivals",

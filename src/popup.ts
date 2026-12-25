@@ -1,6 +1,7 @@
 // The two popup styles: an attached bubble, with a wedge pointing at its target, and a detached modal with a title.
-// One is open at a time. A close button, Escape or a tap outside closes it and focus goes back to what opened it.
+// One is open at a time. A close button, Escape, the phone's Back or a tap outside closes it and focus goes back to what opened it.
 // A `quiet` modal is a card nobody asked for: it blocks nothing, and waits out of sight while another popup is open.
+import { onBack, OVER } from "./back";
 import { h, svg } from "./dom";
 
 export type Box = { x: number; y: number; w: number; h: number };
@@ -215,6 +216,8 @@ export function createPopups(
     };
     const resized = quiet ? null : new ResizeObserver(position);
 
+    const offBack = onBack(() => popup.close(), quiet ? OVER.card : OVER.popup);
+
     const entry: Open = {
       popup,
       box,
@@ -226,6 +229,7 @@ export function createPopups(
         const held = box.contains(now) || (!quiet && (!now || now === box.ownerDocument.body || !!backdrop?.contains(now)));
         if (quiet) card = undefined;
         else open = undefined;
+        offBack();
         resized?.disconnect();
         backdrop?.remove();
         box.remove();

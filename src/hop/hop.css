@@ -81,7 +81,6 @@
 .hop-mates li.down { color: #ff9f9f; }
 .hop-hint { position: absolute; left: 0; right: 0; top: 46px; text-align: center; pointer-events: none; font-size: var(--fs); text-shadow: 1px 1px 0 var(--frame); }
 .hop-hint:empty { display: none; }
-.hop-leave { position: absolute; right: 6px; top: 6px; }
 .hop-leap {
   position: absolute;
   right: 8px;

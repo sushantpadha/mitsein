@@ -15,6 +15,9 @@ All notable changes to Mitsein are recorded here. The format follows [Keep a Cha
 
 ### Changed
 
+- **Room**, **Garden** and **Farm** are at the top on a wide screen too. The **Go to** list under Timer is gone: tap a thing where it stands. **Decorate** stays in Timer.
+- Your phone's **Back** button, and **Escape**, close whatever is on top: a popup, Settings or a game. With nothing open, Back goes to **My Rooms**, which is also under **Account** in Settings.
+- The arrow beside the Room's name and Desk Hop's **Leave** are gone.
 - Settings fills the phone and is split into **You**, **Sound**, **This Room** and **Account** tabs. Themes show as pictures, **Sign out** is a plain button, and **Reset link** is now **Make a new invite link**.
 - On a phone, or any screen taller than it is wide, the Room stays one size. The Member boxes, cards and popups sit in a drawer under it, and **Room**, **Garden** and **Farm** sit above it beside the sound buttons. On its side, the Room fills the height with everything else beside it.
 - Two people who press Start Focus within a minute of each other share one Focus. Joining a Focus shares its Break length too, and leaves your own lengths as they were.

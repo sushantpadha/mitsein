@@ -89,7 +89,7 @@ export interface OverShow {
   again: boolean;
 }
 /** The winner card, or "Called off" when the match ended with no winner. */
-export function teamOver(o: { actions: { again(): void; back(): void } }) {
+export function teamOver(o: { actions: { again(): void } }) {
   const el = h("div", { class: "tm-card frame tm-over" });
   return {
     el,
@@ -102,7 +102,8 @@ export function teamOver(o: { actions: { again(): void; back(): void } }) {
           ? h("p", {}, a.calledOff ?? "The match was called off, so there is no winner.")
           : h("div", { class: "tm-result" }, h("p", { class: `tm-winner team-${w}` }, "Winner: ", teamTag(w!), ` ${names(w!)}`), h("p", { class: "tm-loser" }, "Loser: ", teamTag(otherTeam(w!)), ` ${names(otherTeam(w!))}`)),
         a.detail && !a.abandoned ? h("p", { class: "tm-detail" }, a.detail) : "",
-        h("div", { class: "row" }, a.again ? h("button", { class: "btn primary", type: "button", onclick: () => o.actions.again() }, "Play again") : "", h("button", { class: "btn", type: "button", onclick: () => o.actions.back() }, "Back to Room")),
+        // The way out is the game screen's Back to Room.
+        a.again ? h("div", { class: "row" }, h("button", { class: "btn primary", type: "button", onclick: () => o.actions.again() }, "Play again")) : "",
       );
     },
   };

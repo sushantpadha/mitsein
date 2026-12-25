@@ -95,7 +95,7 @@ export function flickScreen(o: { me: string; actions: FlickActions }): FlickScre
     ],
     actions: { join: (team) => void actions.join(team), start: () => void actions.start() },
   });
-  const overCard = teamOver({ actions: { again: () => void actions.again(), back: () => actions.back() } });
+  const overCard = teamOver({ actions: { again: () => void actions.again() } });
   const canvas = h("canvas", { class: "fl-pitch", width: String(W), height: String(H), "aria-label": "Table Football pitch", role: "img" });
   const ctx = canvas.getContext("2d")!;
   const goalBanner = h("div", { class: "fl-goal", "aria-hidden": "true", hidden: true }, "Goal!");

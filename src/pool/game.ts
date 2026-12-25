@@ -98,7 +98,7 @@ export function poolScreen(o: { me: string; actions: PoolActions }): PoolScreen 
     ],
     actions: { join: (team) => void actions.join(team), start: () => void actions.start() },
   });
-  const overCard = teamOver({ actions: { again: () => void actions.again(), back: () => actions.back() } });
+  const overCard = teamOver({ actions: { again: () => void actions.again() } });
   const strip = matchStrip({ over: "Your Break is over. Finish the match, or pause it for later.", addTime: () => actions.addTime(), pause: () => actions.back(), end: () => void actions.end() });
   const why = h("p", { class: "pl-why", "aria-live": "polite" });
   const canvas = h("canvas", { class: "pl-table", width: String(W), height: String(H), "aria-label": "Pool table", role: "img" });

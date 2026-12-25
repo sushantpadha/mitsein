@@ -5,6 +5,7 @@
 //   #/r/<id>    a Room
 import "./style.css";
 import type { User } from "firebase/auth";
+import { toRooms, underRooms } from "./back";
 import { client } from "./client";
 import { now } from "./clock";
 import { h } from "./dom";
@@ -57,8 +58,11 @@ async function doSignOut() {
   await firebase.signOutNow();
   me = null;
   store.remove(LAST_ROOM);
-  go("#/");
+  leaveForRooms();
 }
+
+/** To My Rooms (the home page, once signed out), without leaving the Room behind Back. */
+const leaveForRooms = () => (location.hash === "#/" || !location.hash ? route() : toRooms());
 
 function card(...kids: (Node | string)[]) {
   return h("main", { class: "landing" }, h("h1", { class: "logo" }, "Mitsein"), h("div", { class: "frame" }, ...kids));
@@ -143,26 +147,34 @@ async function join(key: string) {
   }
 }
 
-function room(roomId: string) {
+function room(roomId: string, fromRooms: boolean) {
+  underRooms(fromRooms);
   store.set(LAST_ROOM, roomId);
   show();
   closeRoom = openRoom(root, roomId, me!, {
     signOut: doSignOut,
     gone: () => {
       if (store.get(LAST_ROOM) === roomId) store.remove(LAST_ROOM);
-      go("#/");
+      leaveForRooms();
     },
   });
 }
 
+/** The address of the page shown last: from My Rooms, it is already under a Room. */
+let shown: string | null = null;
+
 async function route() {
+  const before = shown;
+  shown = location.hash;
   const { kind, id, from } = readHash(location.hash);
   if (location.hash === "#/home") return showHome();
   if (!me) return kind === "j" ? showInvite(from) : showHome();
   if (kind === "j") return join(id);
-  if (kind === "r") return room(id);
+  if (kind === "r") return room(id, before === "#/");
   const last = store.get(LAST_ROOM);
-  if (!location.hash && last) return go(`#/r/${last}`);
+  if (!location.hash && last) return location.replace(`#/r/${last}`);
+  // My Rooms has one address, so that Back to it never opens the last Room again.
+  if (!location.hash) history.replaceState(history.state, "", (shown = "#/"));
   return landing();
 }
 
