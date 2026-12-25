@@ -30,8 +30,9 @@ import { atArcade } from "./timers";
 import type { SceneId } from "./layout-registry";
 import { canUse, goTo, leadsTo, type GoId } from "./things";
 import { sceneNames } from "./ways";
-import { actionIcon, characterSprite } from "./room-scene";
+import { actionIcon, characterSprite, themePicture } from "./room-scene";
 import type { RoomView } from "./view-model";
+import "./settings.css";
 
 export interface Panel {
   el: HTMLElement;
@@ -137,7 +138,7 @@ function roomSettings(ctx: RoomContext): Panel {
   const jamHost = h("span", { class: "muted" });
   const joinJam = h("a", { class: "btn small", target: "_blank", rel: "noopener noreferrer", hidden: true }, "Join jam");
   const themes = ([["lofi", "Lofi night"], ["office", "Punder Meowfflin"], ["christmas", "Christmas"], ["beach", "Beach"], ["court", "Doom Castle"], ["rooftop", "Rooftop"]] as const).map(
-    ([t, label]) => [t, h("button", { class: "btn small choice", onclick: () => client.setTheme(ctx.roomId, t).catch((e) => console.warn("Theme not set:", e)) }, label)] as const,
+    ([t, label]) => [t, h("button", { class: "btn small choice", onclick: () => client.setTheme(ctx.roomId, t).catch((e) => console.warn("Theme not set:", e)) }, themePicture(t), h("span", {}, label))] as const,
   );
   const zone = h("select", { class: "input", "aria-label": "Time zone" });
   let seenZone = "";
@@ -150,8 +151,23 @@ function roomSettings(ctx: RoomContext): Panel {
     status.textContent = msg;
     setTimeout(() => status.textContent === msg && (status.textContent = ""), 2500);
   };
-  const el = section(
-    "Room",
+  const newLink = h(
+    "button",
+    {
+      class: "btn small",
+      onclick: async (e: Event) => {
+        if (!winOf(e).confirm("Make a new invite link? The old link will stop working.")) return;
+        await client.resetLink(ctx.roomId).then(() => say("New invite link made."), () => say("Invite link not changed."));
+      },
+    },
+    "Make a new invite link",
+  );
+  const el = h(
+    "div",
+    { class: "panel-stack" },
+    section("Theme", h("div", { class: "theme-grid", role: "group", "aria-label": "Room theme" }, ...themes.map(([, b]) => b))),
+    section(
+      "Name",
     h(
       "form",
       {
@@ -166,6 +182,9 @@ function roomSettings(ctx: RoomContext): Panel {
       name,
       h("button", { class: "btn small", type: "submit" }, "Rename"),
     ),
+    ),
+    section(
+      "Jam link",
     h(
       "form",
       {
@@ -182,6 +201,9 @@ function roomSettings(ctx: RoomContext): Panel {
       h("button", { class: "btn small", type: "button", onclick: () => ((jam.value = ""), client.setJamLink(ctx.roomId, null).then(() => say("Jam link cleared."))) }, "Clear"),
     ),
     h("div", { class: "row" }, jamHost, joinJam),
+    ),
+    section(
+      "Time zone",
     h(
       "form",
       {
@@ -191,12 +213,12 @@ function roomSettings(ctx: RoomContext): Panel {
           await client.setTimeZone(ctx.roomId, zone.value).then(() => say("Time zone saved."), () => say("Time zone not saved."));
         },
       },
-      h("span", { class: "label" }, "Time zone"),
       zone,
       h("button", { class: "btn small", type: "submit" }, "Save"),
     ),
     h("p", { class: "muted" }, "Changing the time zone can change today's garden, farm, visitors and festival."),
-    h("div", { class: "row", role: "group", "aria-label": "Room theme" }, h("span", { class: "label" }, "Theme"), ...themes.map(([, b]) => b)),
+    ),
+    h("div", { class: "row" }, newLink),
     status,
   );
   return {
@@ -223,7 +245,7 @@ function roomSettings(ctx: RoomContext): Panel {
 /** At the top of Settings while there is room for someone. */
 function inviteSection(ctx: RoomContext): Panel {
   const card = inviteCard(ctx.shareLink, "room");
-  const el = section("Invite someone", card.el);
+  const el = h("section", { class: "panel-section settings-invite", "aria-label": "Invite someone" }, card.el);
   return { el, update: (v) => (card.update(v), void (el.hidden = card.el.hidden)) };
 }
 
@@ -346,7 +368,7 @@ function stack(...panels: Panel[]): Panel {
   return { el: h("div", { class: "panel-stack" }, ...panels.map((p) => p.el)), update: (v) => panels.forEach((p) => p.update(v)) };
 }
 
-/** Alerts (with the opt-in Room alerts) and Pop out, then the Danger group: Reset link, Leave Room, Sign out. */
+/** The Account tab: alerts (with the opt-in Room alerts), Pop out, My Rooms, Sign out, and Leave Room set apart. */
 function account(ctx: RoomContext): Panel {
   let view: RoomView | undefined;
   const notify = h("button", { class: "btn small", onclick: async () => (await notifier.request(), syncNotify()) }, "Turn on alerts");
@@ -367,30 +389,14 @@ function account(ctx: RoomContext): Panel {
     notify.disabled = p !== "default";
     notify.textContent = p === "granted" ? "Alerts on" : p === "denied" ? "Alerts blocked" : "Turn on alerts";
   };
-  return {
-    el: section(
-      "Account",
-      h("div", { class: "row" }, notify, ctx.popOut ? h("button", { class: "btn small", onclick: ctx.popOut }, "Pop out") : null),
-      alertChoices,
-      h(
-        "details",
-        { class: "advanced danger" },
-        h("summary", {}, "Danger"),
-        h(
-          "div",
-          { class: "row" },
-          h(
-            "button",
-            {
-              class: "btn small",
-              onclick: async (e: Event) => {
-                if (!winOf(e).confirm("Reset the share link? The old link will stop working.")) return;
-                await client.resetLink(ctx.roomId);
-              },
-            },
-            "Reset link",
-          ),
-          h(
+  const alerts = section("Alerts", h("div", { class: "row" }, notify), alertChoices);
+  const rooms = h(
+    "a",
+    // Set from the app's own window: after Pop out a link here would move the mini window only.
+    { class: "btn small", href: "#/", onclick: (e: Event) => (e.preventDefault(), void (location.hash = "#/")) },
+    "My Rooms",
+  );
+  const leave = h(
             "button",
             {
               class: "btn small",
@@ -406,14 +412,24 @@ function account(ctx: RoomContext): Panel {
               },
             },
             "Leave Room",
-          ),
-          h("button", { class: "btn small quiet", onclick: () => ctx.signOut() }, "Sign out"),
-        ),
+          );
+  return {
+    el: h(
+      "div",
+      { class: "panel-stack" },
+      tagged(alerts, "This device"),
+      section(
+        "Account",
+        ...(ctx.popOut ? [h("div", { class: "row" }, h("button", { class: "btn small", onclick: ctx.popOut }, "Pop out"))] : []),
+        h("div", { class: "row" }, rooms),
+        h("div", { class: "row" }, h("button", { class: "btn small", onclick: () => ctx.signOut() }, "Sign out")),
       ),
+      h("div", { class: "leaving" }, section("Leaving", h("div", { class: "row" }, leave))),
     ),
     update(v) {
       view = v;
       syncNotify();
+      alerts.hidden = !notifier.supported();
     },
   };
 }
@@ -494,9 +510,69 @@ export function actionsPanel(ctx: RoomContext): Panel {
   return sendPanel(ctx);
 }
 
-export function mePanel(ctx: RoomContext): Panel {
-  return stack(inviteSection(ctx), characterEditor(), soundsSection(), accessibilitySection(), screenSection(), appearanceSection(), roomSettings(ctx), birthdayPanel(ctx), account(ctx));
+/** Says who a section's settings are for, beside its heading; screen readers hear it with the section too. */
+function tagged(el: HTMLElement, tag: string) {
+  const title = el.querySelector("h2")!;
+  const mark = h("span", { class: "set-tag", id: `set-tag-${++tags}` }, tag);
+  const head = h("div", { class: "set-head" });
+  title.replaceWith(head);
+  head.append(title, mark);
+  el.setAttribute("aria-describedby", mark.id);
+  return el;
 }
+let tags = 0;
+
+const tag = (p: Panel, text: string): Panel => (tagged(p.el, text), p);
+
+/** Settings: the invite while there is room, then four tabs. */
+export function mePanel(ctx: RoomContext): Panel {
+  const banner = h("p", { class: "set-banner", role: "note", id: "set-banner" }, "Changes here are for everyone in the Room.");
+  const room = roomSettings(ctx);
+  room.el.prepend(banner);
+  const tabs: [id: string, label: string, panel: Panel][] = [
+    ["you", "You", stack(tag(characterEditor(), "Everyone sees it"), tag(birthdayPanel(ctx), "Everyone sees it"), tag(appearanceSection(), "This device"), tag(accessibilitySection(), "This device"), tag(screenSection(), "This device"))],
+    ["sound", "Sound", stack(tag(soundsSection(), "This device"))],
+    ["room", "This Room", room],
+    ["account", "Account", account(ctx)],
+  ];
+  const buttons = tabs.map(([id, label], i) =>
+    h("button", { class: "set-tab", type: "button", role: "tab", id: `set-tab-${id}`, "aria-controls": `set-panel-${id}`, onclick: () => show(i) }, label),
+  );
+  const pages = tabs.map(([id, , p]) => {
+    const page = h("div", { class: "set-page", role: "tabpanel", id: `set-panel-${id}`, "aria-labelledby": `set-tab-${id}` }, p.el);
+    if (id === "room") page.setAttribute("aria-describedby", banner.id);
+    return page;
+  });
+  function show(at: number) {
+    buttons.forEach((b, i) => {
+      b.setAttribute("aria-selected", String(i === at));
+      b.tabIndex = i === at ? 0 : -1;
+      pages[i].hidden = i !== at;
+    });
+  }
+  show(0);
+  const list = h(
+    "div",
+    {
+      class: "set-tabs",
+      role: "tablist",
+      "aria-label": "Settings",
+      onkeydown: (e: KeyboardEvent) => {
+        const at = buttons.indexOf(e.target as HTMLButtonElement), n = buttons.length;
+        const next = { ArrowRight: (at + 1) % n, ArrowLeft: (at + n - 1) % n, Home: 0, End: n - 1 }[e.key];
+        if (at < 0 || next === undefined) return;
+        e.preventDefault();
+        show(next);
+        buttons[next].focus();
+      },
+    },
+    ...buttons,
+  );
+  const invite = inviteSection(ctx);
+  const all = [invite, ...tabs.map(([, , p]) => p)];
+  return { el: h("div", { class: "settings" }, invite.el, list, ...pages), update: (v) => all.forEach((p) => p.update(v)) };
+}
+
 
 
 /** The Timer panel; `ask` is "End Focus early", from its own button or the sign's. */

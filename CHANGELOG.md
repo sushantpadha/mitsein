@@ -15,6 +15,7 @@ All notable changes to Mitsein are recorded here. The format follows [Keep a Cha
 
 ### Changed
 
+- Settings fills the phone and is split into **You**, **Sound**, **This Room** and **Account** tabs. Themes show as pictures, **Sign out** is a plain button, and **Reset link** is now **Make a new invite link**.
 - Two people who press Start Focus within a minute of each other share one Focus. Joining a Focus shares its Break length too, and leaves your own lengths as they were.
 - The Tower gets harder as it grows past 18 layers, and fills a phone's screen.
 - The Arcade's Football is now called Table Football. Its rules and Pool's are three short lines each.

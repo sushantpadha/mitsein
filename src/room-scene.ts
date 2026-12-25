@@ -371,6 +371,17 @@ const backdrops: Record<RoomTheme, () => HTMLElement[]> = {
   beach: () => [...beach(), ...plants()],
 };
 
+/** A small still picture of `theme`'s Room, for picking one in Settings. */
+export function themePicture(theme: RoomTheme) {
+  const els = backdrops[theme]();
+  if (theme === "court") els[0].append(svg(court(false)));
+  const art = h("span", { class: "theme-art" }, ...els, stand(theme === "court" ? throne : furniture.couch, COUCH.x + COUCH.w / 2, COUCH.feet));
+  // Nothing in the picture may pass for the thing in the Room (the Layout Editor and the checks go by these).
+  for (const el of art.querySelectorAll<HTMLElement>("[data-name], [data-prop], [data-rug], [data-hut]"))
+    for (const k of ["name", "prop", "rug", "hut"]) delete el.dataset[k];
+  return h("span", { class: "theme-pic", "aria-hidden": "true" }, art);
+}
+
 /** One stop at the Refill Machine or Water Station (see visit). */
 interface Visit {
   uid: string;

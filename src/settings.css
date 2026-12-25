@@ -1,0 +1,33 @@
+/* ⚙ Settings: full screen on a phone, a side drawer on wider screens. Two classes each, to beat .frame. */
+.sheet { position: fixed; inset: 0; z-index: 50; display: flex; }
+.sheet[hidden] { display: none; }
+.sheet-backdrop { position: absolute; inset: 0; background: var(--frame); opacity: 0.6; }
+.sheet .sheet-card { position: relative; width: 100%; height: 100%; display: flex; flex-direction: column; margin: 0; padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); }
+.sheet-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.sheet-head h2 { margin: 0; }
+/* Nothing in the sheet is wider than it; clip the stray scroll width that invisible overflow adds. */
+.sheet-body { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; }
+@media (min-width: 600px) {
+  .sheet { justify-content: flex-end; }
+  .sheet .sheet-card { width: min(100vw, max(380px, 50vw), max(380px, 23.75 * var(--fs), 34ch)); }
+}
+
+.settings { display: flex; flex-direction: column; gap: 10px; }
+.settings-invite .invite-card > p { margin-top: 0; }
+.set-tabs { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; background: var(--paper); border-bottom: var(--px) solid var(--paper-lo); }
+.set-tab { flex: 1 0 auto; min-height: 44px; padding: 4px; font: inherit; color: var(--ink-soft); background: none; border: 0; border-bottom: calc(2 * var(--px)) solid transparent; cursor: pointer; }
+.set-tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); background: var(--paper-lo); }
+.set-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 8px; margin-bottom: 8px; }
+.panel-section .set-head h2 { margin: 0; }
+.set-tag { color: var(--ink-soft); }
+.set-banner { margin: 0; padding: 8px; color: var(--on-dark); background: var(--frame); }
+.leaving { margin-top: 12px; padding-top: 12px; border-top: var(--px) solid var(--paper-lo); }
+
+/* Themes as small pictures of the Room (176x144, at half size). */
+.theme-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 96px), 1fr)); gap: 6px; }
+.theme-grid .btn.small.choice { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; padding-inline: 0; line-height: 1.1; text-transform: none; }
+.theme-pic { display: block; width: 88px; height: 72px; overflow: hidden; }
+.theme-art { display: block; position: relative; isolation: isolate; width: 176px; height: 144px; scale: 0.5; transform-origin: 0 0; image-rendering: pixelated; letter-spacing: 0; pointer-events: none; }
+.theme-art svg { display: block; }
+.theme-art * { animation: none !important; }
+.settings a.btn { display: flex; align-items: center; justify-content: center; text-decoration: none; }

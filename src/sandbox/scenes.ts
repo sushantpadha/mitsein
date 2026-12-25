@@ -579,6 +579,9 @@ export const scenes: Scene[] = [
   { name: "new-room", title: "A new Room, just you", people: ["alice"] },
   { name: "invite-popup", title: "Alone, with the invite from the strip open", people: ["alice"], clicks: [".invite-chip .btn"] },
   { name: "invite-settings", title: "Settings with a friend in and room for two more", people: ["alice", "bob"], clicks: ['[aria-label="Settings"]'] },
+  { name: "settings-sound", title: "Settings, the Sound tab", people: ["alice", "bob"], clicks: ['[aria-label="Settings"]', "#set-tab-sound"] },
+  { name: "settings-room", title: "Settings, the This Room tab", people: ["alice", "bob"], clicks: ['[aria-label="Settings"]', "#set-tab-room"] },
+  { name: "settings-account", title: "Settings, the Account tab", people: ["alice", "bob"], clicks: ['[aria-label="Settings"]', "#set-tab-account"] },
   // The first-time welcome and walkthroughs (#89): the welcome as a newcomer gets it, a step of the basics, one feature.
   { name: "tour-welcome", title: "The welcome, for someone new", people: ["alice"], tour: true },
   { name: "tour-look", title: "Picking a look before the welcome, with two friends in", people: ["alice", "bob", "cara"], tour: true, build: ({ people }) => people.alice.client.setCharacter(defaultCharacter) },

@@ -176,7 +176,7 @@ h1, h2 { font-size: var(--fs); margin: 0.6em 0; }
 .panel-section .row:not(:has(> :not(.btn.small, .label))):has(> .label) { grid-template-columns: repeat(auto-fill, minmax(min(100%, max(5.25 * var(--fs), 9ch + 20px)), 1fr)); }
 .panel-section .row.row.row.row:has(.swatch) { grid-template-columns: repeat(auto-fill, 30px); }
 /* Two columns, or one where a word needs it. Each font button is in its own font, so it takes its width from the text size. */
-.panel-section .row.row.row.row:is([aria-label="Room theme"], [aria-label="Physical"]) { grid-template-columns: repeat(auto-fit, minmax(min(100%, max(40%, 9ch + 24px)), 1fr)); }
+.panel-section .row.row.row.row[aria-label="Physical"] { grid-template-columns: repeat(auto-fit, minmax(min(100%, max(40%, 9ch + 24px)), 1fr)); }
 .panel-section .row.row.row.row[aria-label="Font"] { grid-template-columns: repeat(auto-fit, minmax(min(100%, max(40%, 6.5 * var(--fs) + 20px)), 1fr)); }
 /* A labelled row: the label sits in a gutter that grows with the text size, level with the first line. */
 .panel-section .row:has(> .label) { position: relative; padding-left: calc(max(3.5 * var(--fs), 7ch) + 4px); }
@@ -717,19 +717,6 @@ html.page-hidden .wx-cloud { animation: none; }
 .arcade-icon { line-height: 0; }
 .arcade-icon svg { width: 14px; height: 14px; image-rendering: pixelated; }
 
-/* ⚙ settings sheet: bottom sheet on narrow screens, side drawer on wide ones. */
-.sheet { position: fixed; inset: 0; z-index: 50; display: flex; align-items: flex-end; }
-.sheet[hidden] { display: none; }
-.sheet-backdrop { position: absolute; inset: 0; background: var(--frame); opacity: 0.6; }
-.sheet-card { position: relative; width: 100%; max-height: 85dvh; display: flex; flex-direction: column; margin: 0; padding-bottom: env(safe-area-inset-bottom); }
-.sheet-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
-.sheet-head h2 { margin: 0; }
-/* Nothing in the sheet is wider than it; clip the stray scroll width that invisible overflow adds. */
-.sheet-body { overflow-y: auto; overflow-x: hidden; }
-@media (min-width: 600px) {
-  .sheet { justify-content: flex-end; align-items: stretch; }
-  .sheet-card { width: min(100vw, max(380px, 50vw), max(380px, 23.75 * var(--fs), 34ch)); max-height: none; height: 100%; }
-}
 .divider { border: 0; border-top: var(--px) solid var(--paper-lo); margin: 10px 0; }
 .advanced > summary { cursor: pointer; color: var(--ink-soft); margin: 4px 0 8px; }
 .timer-row { flex-wrap: wrap; }
@@ -749,7 +736,6 @@ html.page-hidden .wx-cloud { animation: none; }
 .wardrobe { position: fixed; inset: 0; z-index: 60; overflow-y: auto; border-radius: 0; display: flex; flex-direction: column; gap: 8px; }
 .wardrobe[hidden] { display: none; }
 .wardrobe .preview { align-self: center; zoom: 3; }
-.danger > summary { color: var(--offline); }
 [hidden] { display: none !important; }
 .break-banner { position: absolute; left: 8px; right: 8px; bottom: 8px; display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; z-index: 4; }
 /* A seat saved for me at a game: over the top of the scene, clear of the Couch, or under a game screen's header. */
