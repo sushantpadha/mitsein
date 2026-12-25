@@ -2,13 +2,13 @@
 // Loads every `?sandbox` scene, at desktop and phone size, on a dev server of its own, and fails on console
 // errors and warnings, uncaught exceptions, requests to anything but that server, and whatever src/sandbox/checks.ts
 // finds in the page. `npm run check:sandbox -- <scene>...` checks only those.
-import { existsSync, mkdtempSync, realpathSync, rmSync } from "node:fs";
+import { mkdtempSync, realpathSync, rmSync } from "node:fs";
 import { createServer as netServer } from "node:net";
 import { availableParallelism, tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { chromium } from "playwright-core";
 import { createServer } from "vite";
+import { launch } from "./browser.mjs";
 
 const SIZES = {
   desktop: { viewport: { width: 1440, height: 900 } },
@@ -24,23 +24,6 @@ const freePort = () =>
       s.close(() => resolve(port));
     });
   });
-
-/** The browser Playwright installed, else a preinstalled Chromium, else Chrome. */
-async function launch() {
-  // Nothing outside this machine resolves, so a stray request can't leave it.
-  const args = ["--no-proxy-server", "--autoplay-policy=no-user-gesture-required", "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1"];
-  const preinstalled = "/opt/pw-browsers/chromium";
-  const tries = [{}, ...(existsSync(preinstalled) ? [{ executablePath: preinstalled }] : []), { channel: "chrome" }];
-  let failure;
-  for (const t of tries) {
-    try {
-      return await chromium.launch({ args, ...t });
-    } catch (e) {
-      failure = e;
-    }
-  }
-  throw new Error(`no Chromium (try: npx playwright-core install chromium)\n${failure.message}`);
-}
 
 /** Loads `path` in `page` and returns what's wrong with it. */
 async function load(page, url) {
