@@ -1,6 +1,6 @@
 // WebAudio synth for every Room sound, plus the per-device settings.
 // Nothing here decides *whether* a sound plays: that is sound-policy.ts.
-import { ambientEvents } from "./ambient-events";
+import { ambientEvents, ambientVariation } from "./ambient-events";
 import { now } from "./clock";
 import { defaultSettings, groups, musicPlays, musicState, soundIds, soundPolicy, type SoundEvent, type SoundId, type SoundSettings } from "./sound-policy";
 
@@ -431,57 +431,127 @@ const events = ambientEvents((name) => ambientClip(name));
 // The events stop in a hidden tab; the bed plays on.
 addEventListener("visibilitychange", () => syncAmbience());
 
+/** How long a loop takes to fade in or out. */
+const LOOP_FADE_MS = 2000;
+/** The fade in and out of one visit's sound, in seconds. */
+const CLIP_FADE_IN = 0.2;
+const CLIP_FADE_OUT = 0.5;
+/** The loop's fade under way: its element, where it is going (0 when out) and its timer. */
+let loopFade: { el: HTMLAudioElement; to: number; timer: ReturnType<typeof setInterval> } | undefined;
+
+/** Moves a loop's volume to `to` over LOOP_FADE_MS, then runs `then`. A fade already under way to the same place stays. */
+function fadeLoop(el: HTMLAudioElement, to: number, then?: () => void) {
+  if (loopFade?.el === el && loopFade.to === to) return;
+  clearInterval(loopFade?.timer);
+  loopFade = undefined;
+  const from = el.volume;
+  if (from === to) return then?.();
+  const steps = 20;
+  let i = 0;
+  const timer = setInterval(() => {
+    el.volume = from + ((to - from) * ++i) / steps;
+    if (i < steps) return;
+    clearInterval(timer);
+    loopFade = undefined;
+    then?.();
+  }, LOOP_FADE_MS / steps);
+  loopFade = { el, to, timer };
+}
+
 function syncAmbience() {
   events(ambienceOn() && !(typeof document !== "undefined" && document.hidden) ? ambienceTheme : undefined);
   const ambienceTrack = ambienceTracks.get(ambienceTheme!);
   if (!ambienceTrack || !ambienceOn()) {
-    ambienceEl?.pause();
+    if (!ambienceEl) return;
+    // The Ambience switch mutes at once; a theme with no bed, or a hidden tab, fades the loop out first.
+    if (!ambienceOn()) {
+      clearInterval(loopFade?.timer);
+      loopFade = undefined;
+      ambienceEl.volume = 0;
+      ambienceEl.pause();
+    } else fadeLoop(ambienceEl, 0, () => ambienceEl?.pause());
     return;
   }
 
   const src = new URL(file(ambienceTrack), location.href).href;
   ambienceEl ??= new Audio();
-  ambienceEl.loop = true;
-  ambienceEl.volume = settings.volume;
-  if (ambienceEl.src !== src) ambienceEl.src = src;
-  if (ambienceEl.paused && !ambienceEl.error) void ambienceEl.play().catch(() => {});
+  const el = ambienceEl;
+  el.loop = true;
+  if (el.src !== src) el.src = src;
+  const fadingOut = loopFade?.el === el && loopFade.to === 0;
+  if (el.paused && !el.error) {
+    // A loop starts quiet and fades in. The browser may refuse until a tap; the next sync tries again.
+    el.volume = 0;
+    void el.play().catch(() => {});
+    fadeLoop(el, settings.volume);
+  } else if (fadingOut) {
+    fadeLoop(el, settings.volume);
+  } else if (loopFade?.el !== el) {
+    el.volume = settings.volume;
+  }
 }
 
 /** One visit's sound (a pigeon, a plane), under the Ambience switch and the sound button. Returns how to cut it short. */
 function ambientClip(name: string) {
   const c = context();
   if (!c || c.state !== "running" || !ambienceOn() || document.hidden) return;
+  // Each visit is a little different: level, pitch and side.
+  const { volume, rate, pan } = ambientVariation(Math.random);
+  const level = settings.volume * volume;
   const abort = new AbortController();
   const gain = c.createGain();
-  gain.gain.value = settings.volume;
-  gain.connect(c.destination);
+  gain.gain.value = 0;
+  let tail: AudioNode = gain;
+  if (c.createStereoPanner) {
+    const p = c.createStereoPanner();
+    p.pan.value = pan;
+    gain.connect(p);
+    tail = p;
+  }
+  tail.connect(c.destination);
   let source: AudioBufferSourceNode | undefined;
-  const stop = () => {
-    if (abort.signal.aborted) return;
-    abort.abort();
+  let over = false;
+  const release = () => {
     listeners.delete(adjust);
     document.removeEventListener("visibilitychange", stop);
-    source?.stop();
+    tail.disconnect();
     gain.disconnect();
   };
+  // Fades the clip out over `fade` seconds and stops it. Before it has started, it just goes.
+  const end = (fade: number) => {
+    if (over) return;
+    over = true;
+    abort.abort();
+    if (!source) return release();
+    const t = c.currentTime;
+    gain.gain.cancelScheduledValues(t);
+    gain.gain.setValueAtTime(gain.gain.value, t);
+    gain.gain.linearRampToValueAtTime(0, t + fade);
+    source.stop(t + fade);
+  };
+  const stop = () => end(CLIP_FADE_OUT);
+  // The Ambience switch mutes at once.
   const adjust = () => {
-    if (!ambienceOn()) stop();
-    else gain.gain.value = settings.volume;
+    if (!ambienceOn()) end(0);
+    else gain.gain.setTargetAtTime(level, c.currentTime, 0.05);
   };
   listeners.add(adjust);
   document.addEventListener("visibilitychange", stop);
   void fetch(file(name), { signal: abort.signal })
     .then(r => r.arrayBuffer()).then(bytes => c.decodeAudioData(bytes))
     .then(buffer => {
-      if (abort.signal.aborted) return;
+      if (over) return;
       source = c.createBufferSource();
       source.buffer = buffer;
+      source.playbackRate.value = rate;
       source.connect(gain);
-      source.onended = stop;
+      source.onended = release;
+      gain.gain.setValueAtTime(0, c.currentTime);
+      gain.gain.linearRampToValueAtTime(level, c.currentTime + CLIP_FADE_IN);
       source.start();
     }).catch(e => {
-      if (!abort.signal.aborted) console.warn("Ambience unavailable", e);
-      stop();
+      if (!over) console.warn("Ambience unavailable", e);
+      end(0);
     });
   return stop;
 }
