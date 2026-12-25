@@ -25,8 +25,8 @@ export const basics: Topic = {
     "When you're ready to work, open Timer and start a Focus, or join a friend's. Things stay quiet until the time is up, and then your Break begins.",
     "On a Break you're free to wander. Tap the floor to walk there, and tap something, like the Couch or the Arcade, to use it.",
     "Tap a friend to send them a Heart, a Hug or a fresh drink.",
-    "The two buttons in the corner of the Room are for your ears only. The notes play or pause the music, and the speaker turns the other sounds of the Room on or off.",
-    "On a phone, tap the open tab or its arrow to tuck the panel away and see more of the Room.",
+    "The two sound buttons on the Room screen are for your ears only. The notes play or pause the music, and the speaker turns the other sounds of the Room on or off.",
+    "On a phone, tap the open tab or its arrow to tuck the panel away.",
   ],
 };
 
@@ -73,7 +73,7 @@ export const quests: Topic[] = [
     title: "Games table",
     about: "Leave a game out in your Room, and play a turn whenever you pass by.",
     points: [
-      "Tap the little table, or pick Games table under \"Go to\", and choose Othello or Drop four. The game starts as soon as a friend sits down, and you don't need to be on a Break.",
+      "Tap the little table and choose Othello or Drop four. The game starts as soon as a friend sits down, and you don't need to be on a Break.",
       "You don't have to be there together. Make your move and get on with your day, and a mark over the table will let your friend know it's their turn.",
       "In Othello, tap a dot to trap your friend's pieces between yours and turn them over, and try to finish with the most. In Drop four, tap a column and be the first to line up four.",
       "Whoever went second gets to start the next game.",

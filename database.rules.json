@@ -151,7 +151,7 @@
               ".validate": "newData.isString() && newData.val().matches(/^[0-3]$/) && (!data.exists() || newData.val() == data.val())"
             },
             "joinedAt": {
-              ".validate": "newData.isNumber()"
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= now"
             },
             "joinKey": {
               ".validate": "newData.isString()"

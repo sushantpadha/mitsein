@@ -78,7 +78,9 @@ const earliest = (found: Record<string, Found>, kinds: string[]) => kinds.filter
 
 export function moments(room: Kept, name: (uid: string) => string, now: number): Moment[] {
   const out: Moment[] = [];
-  const on = (at: number) => dateText(dayOf(at, room.tz));
+  // A time no calendar holds would throw when formatted, and a Member or find can be written with one.
+  const dated = (at: number) => Math.abs(at) <= 8.64e15;
+  const on = (at: number) => (dated(at) ? dateText(dayOf(at, room.tz)) : "");
   const pairs = pairDays(room.together, room.focusSpans, now)
     .map((p) => ({ ...p, total: [...p.days.values()].reduce((sum, m) => sum + m, 0), who: `${name(p.a)} and ${name(p.b)}`.replace(/^./, (c) => c.toUpperCase()) }))
     .sort((a, b) => b.total - a.total);
@@ -87,11 +89,11 @@ export function moments(room: Kept, name: (uid: string) => string, now: number):
   if (longest)
     out.push({ id: "longest", icon: "longest", title: "Your longest day", lines: [`${minutesText(longest.m)} together`, dateText(new Date(longest.d * DAY).toISOString().slice(0, 10)) + (pairs.length > 1 ? `, ${longest.who}` : "")] });
 
-  if (room.createdAt !== undefined) {
+  if (room.createdAt !== undefined && dated(room.createdAt)) {
     const day = dayOf(room.createdAt, room.tz);
     out.push({ id: "opened", icon: "home", title: "The Room opened", lines: [dateText(day), since(day, room.day)] });
   }
-  for (const m of [...room.members].sort((a, b) => a.joinedAt - b.joinedAt)) {
+  for (const m of room.members.filter((m) => dated(m.joinedAt)).sort((a, b) => a.joinedAt - b.joinedAt)) {
     // Whoever opened the Room joined as it opened.
     if (room.createdAt !== undefined && Math.abs(m.joinedAt - room.createdAt) < 60_000) continue;
     const day = dayOf(m.joinedAt, room.tz);

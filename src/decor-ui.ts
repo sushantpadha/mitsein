@@ -89,6 +89,8 @@ export function decorUi(o: DecorUiOptions) {
           const pressed = kind ?? "take-down";
           const refused = (why: string) => {
             note = why;
+            // The same refusal twice draws nothing new, so free the buttons here.
+            for (const b of mine.content.querySelectorAll("button")) b.disabled = false;
             mine.redraw();
             const now = mine.content.ownerDocument.activeElement;
             // Disabling the buttons dropped the keyboard.

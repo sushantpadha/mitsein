@@ -722,7 +722,8 @@ export function roomClient(auth: SignedIn, raw: Store, zone: () => string | unde
           await store.onDisconnect(conn).remove();
           await store.onDisconnect(lastSeen, member).set(serverTimestamp());
           // disconnect() may have run while we awaited; don't re-announce.
-          if (!stopped) await announce(await wasAway().catch(() => true));
+          const away = await wasAway().catch(() => true);
+          if (!stopped) await announce(away);
         } catch {
           // Not a Member any more; nothing to announce.
         }
@@ -732,7 +733,8 @@ export function roomClient(auth: SignedIn, raw: Store, zone: () => string | unde
         markActive() {
           const before = settled.get(roomId) ?? Promise.resolve();
           const done = before.catch(() => {}).then(async () => {
-            if (!stopped) await announce(await wasAway().catch(() => false));
+            const away = await wasAway().catch(() => false);
+            if (!stopped) await announce(away);
           });
           settled.set(roomId, done);
           return done;
