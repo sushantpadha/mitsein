@@ -8,6 +8,7 @@ All notable changes to Mitsein are recorded here. The format follows [Keep a Cha
 
 - The signed-out home page has a Sign in button under the logo, and "What you can do here" is readable again.
 - A failed or blocked sign-in now says what happened and lets you try again.
+- **Join Alice's Break** no longer shows when your Break already ends at the same time as theirs.
 
 ## [v0.3.1] - 2026-12-25
 
