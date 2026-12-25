@@ -15,6 +15,7 @@ All notable changes to Mitsein are recorded here. The format follows [Keep a Cha
 
 ### Changed
 
+- On a phone, or any screen taller than it is wide, the Room stays one size. The Member boxes, cards and popups sit in a drawer under it, and **Room**, **Garden** and **Farm** sit above it beside the sound buttons. On its side, the Room fills the height with everything else beside it.
 - Two people who press Start Focus within a minute of each other share one Focus. Joining a Focus shares its Break length too, and leaves your own lengths as they were.
 - The Tower gets harder as it grows past 18 layers, and fills a phone's screen.
 - The Arcade's Football is now called Table Football. Its rules and Pool's are three short lines each.

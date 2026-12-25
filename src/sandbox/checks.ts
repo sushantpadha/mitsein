@@ -41,7 +41,8 @@ function popupsOffScreen() {
   return [...document.querySelectorAll(".popup")].flatMap((el) => {
     const r = el.getBoundingClientRect();
     const scroll = el.querySelector(".popup-scroll")!;
-    const out = r.left < 0 || r.top < 0 || r.right > w || r.bottom > h;
+    // A card in the drawer scrolls with it, so only its sides can be off.
+    const out = r.left < 0 || r.right > w || (!el.closest(".docked .drawer") && (r.top < 0 || r.bottom > h));
     return [
       ...(out ? [`popup off screen: ${el.getAttribute("aria-label")}`] : []),
       ...(scroll.scrollWidth > scroll.clientWidth ? [`popup content cut off: ${el.getAttribute("aria-label")}`] : []),

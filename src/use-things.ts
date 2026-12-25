@@ -87,8 +87,13 @@ export function thingUser(o: {
   function go(id: GoId) {
     if (id !== "door" && id !== "gate") return use(id);
     const me = o.view()?.members.find((m) => m.isMe);
+    if (me) toScene(leadsTo(id, o.scene?.() ?? me.where.scene));
+  }
+
+  /** Off to a scene, by its Doors and Gates: the "Go to" list and the Room · Garden · Farm row. */
+  function toScene(to: SceneId) {
+    const me = o.view()?.members.find((m) => m.isMe);
     if (!me || canUse("walk", me.timer.phase) === "no") return;
-    const to = leadsTo(id, o.scene?.() ?? me.where.scene);
     o.onuse();
     if (me.where.scene !== to) void client.walkTo(o.roomId, { scene: to, ...arrival(me.where.scene, to) }).catch(warn);
   }
@@ -119,5 +124,5 @@ export function thingUser(o: {
     return to && { mark: to, run: () => void client.walkTo(o.roomId, to).catch(warn) };
   }
 
-  return { use, go, tap, place };
+  return { use, go, toScene, tap, place };
 }

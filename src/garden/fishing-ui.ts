@@ -1,5 +1,6 @@
 // The line: while I fish and have reached my spot, a small panel in the Garden with the game, the catch card and a wide
 // Pull button. Tap that, the scene, Space or Enter. Its own chunk: import it with `import()`.
+import { shapeOf } from "../screen-shape";
 import { client } from "../client";
 import { fish, type FishKind } from "../content/fish";
 import { fishArt } from "../content/fish-art";
@@ -338,7 +339,7 @@ export function fishingUi(o: FishingOptions) {
     time.setAttribute("aria-valuenow", String(secs));
   }
 
-  const narrow = () => (o.stage.ownerDocument.defaultView?.innerWidth ?? 0) < 600;
+  const narrow = () => shapeOf(o.stage.ownerDocument.defaultView ?? window) !== "wide";
   /** A strip of its own under the scene on a phone, so it covers nothing; in the scene on a wide screen. */
   function mount() {
     if (narrow()) {

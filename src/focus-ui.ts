@@ -9,15 +9,13 @@ import type { EndCard } from "./focus-end";
 import type { Sign } from "./focus-sign";
 import { TAP_GUARD_MS } from "./seat-cards";
 
-/** Where the sign hangs is set in one place: `.focus-sign` in style.css. */
-export function focusSignView(o: { end(): void }) {
+/** Where the sign goes: `arrange` in room-screen.ts, and `.focus-sign` in style.css. */
+export function focusSignView() {
   const time = h("p", { class: "focus-sign-time" });
   const fill = h("i");
   const other = h("p", { class: "focus-sign-other" });
-  // Shown by the stylesheet, on a phone with the panel folded.
-  const end = h("button", { class: "btn small end-early", type: "button", "aria-label": "End Focus early", onclick: () => o.end() }, "End Focus");
   // A timer is not read out as it changes.
-  const el = h("div", { class: "focus-sign", role: "timer", "aria-label": "Your Focus" }, time, h("div", { class: "focus-sign-bar", "aria-hidden": "true" }, fill), other, end);
+  const el = h("div", { class: "focus-sign", role: "timer", "aria-label": "Your Focus" }, time, h("div", { class: "focus-sign-bar", "aria-hidden": "true" }, fill), other);
   el.hidden = true;
   return {
     el,
