@@ -195,7 +195,7 @@ _Avoid_: Event (that is a stored Action), holiday, season (that is the whole wee
 ## Focus and breaks
 
 **Focus**:
-A stretch of work time on a Member's own timer. Another Member may join it, sharing its end time; when it ends, each rolls into their own Break.
+A stretch of work time on a Member's own timer. Another Member may join it, sharing its end time; when it ends, each rolls into their own Break, as long as the starter's. A Focus with **no end** counts up until its Member takes a Break or stops, or for three hours.
 _Avoid_: Session, pomodoro, work block
 
 **Break**:
@@ -230,11 +230,11 @@ Where a Member last sent their Character, in the Room, the Garden or the Farm, b
 _Avoid_: Position, location, waypoint
 
 **Football**:
-The one ball in the Room, near the Couch, that Members on a Break can kick around. It is not the Football match: that is the Arcade's minigame of the same name, with its own ball, pitch and players, and the two share nothing.
+The one ball in the Room, near the Couch, that Members on a Break can kick around. It is not the Football match: that is the Arcade's Table Football, with its own ball, pitch and players, and the two share nothing.
 _Avoid_: Ball, soccer ball, toy
 
 **Football match**:
-A flicking minigame between two Teams, called "Football" in the Arcade's list (`flick` in code and data, to keep it apart from the Football in the Room). The pitch has its four corners cut off at a steep 60 degrees, so a ball banked off one rarely goes straight in, a bulge pushing in from the middle of each long side, and a goal in the middle of each short side. Each Team has 3 round players and there is one smaller, lighter ball. The Teams take one flick each, always: the Member whose turn it is picks any of their Team's three players, pulls back from it and lets go, and it goes the opposite way, harder the further they pull. Letting go close to the player cancels. A ball fully over a goal line scores for the Team attacking that goal, own goals included; then everything returns to the kick-off layout and the Team that conceded flicks first. The first Team to 3 goals wins; after 120 flicks the Team ahead wins, and if level the next goal does. At 200 flicks it is called off with no winner. Members rotate within a Team, and one who isn't At the table is skipped. The flicker's screen works out the roll and stores where everything ended; goals, turns and the winner come from the stored flicks. With a whole Team away the match waits, and only "End the match" ends it with no winner. Members who aren't playing can watch.
+A flicking minigame between two Teams, called "Table Football" in the Arcade's list (`flick` in code and data, to keep it apart from the Football in the Room). The pitch has its four corners cut off at a steep 60 degrees, so a ball banked off one rarely goes straight in, a bulge pushing in from the middle of each long side, and a goal in the middle of each short side. Each Team has 3 round players and there is one smaller, lighter ball. The Teams take one flick each, always: the Member whose turn it is picks any of their Team's three players, pulls back from it and lets go, and it goes the opposite way, harder the further they pull. Letting go close to the player cancels. A ball fully over a goal line scores for the Team attacking that goal, own goals included; then everything returns to the kick-off layout and the Team that conceded flicks first. The first Team to 3 goals wins; after 120 flicks the Team ahead wins, and if level the next goal does. At 200 flicks it is called off with no winner. Members rotate within a Team, and one who isn't At the table is skipped. The flicker's screen works out the roll and stores where everything ended; goals, turns and the winner come from the stored flicks. With a whole Team away the match waits, and only "End the match" ends it with no winner. Members who aren't playing can watch.
 _Avoid_: Shootout, Penalty game, Flick game (as a name players see), Football (alone: that is the ball in the Room)
 
 **Team**:

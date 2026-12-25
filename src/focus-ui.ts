@@ -24,9 +24,9 @@ export function focusSignView(o: { end(): void }) {
     update(sign: Sign | null) {
       el.hidden = !sign;
       if (!sign) return;
-      const text = `${sign.min} min`;
-      if (time.textContent !== text) time.textContent = text;
-      fill.style.width = `${(sign.left * 100).toFixed(1)}%`;
+      if (time.textContent !== sign.text) time.textContent = sign.text;
+      el.classList.toggle("counting", sign.left === undefined);
+      fill.style.width = `${((sign.left ?? 0) * 100).toFixed(1)}%`;
       if (other.textContent !== (sign.other ?? "")) other.textContent = sign.other ?? "";
       other.hidden = !sign.other;
     },
@@ -35,7 +35,7 @@ export function focusSignView(o: { end(): void }) {
 
 const art = (kind: string) => produce[kind as CropKind] ?? goodsArt[kind as GoodKind];
 
-export function endCardView(o: { close(): void }) {
+export function endCardView(o: { close(): void; /** Adds 10 minutes to my Break. */ longer(): Promise<void> }) {
   const el = h("div", { class: "seat-cards end-cards", role: "group", "aria-label": "Your Focus is done" });
   el.hidden = true;
   let end: number | undefined;
@@ -49,15 +49,21 @@ export function endCardView(o: { close(): void }) {
       drawnAt = performance.now();
       if (!card) return el.replaceChildren();
       const icons = card.items.filter(art);
+      const guarded = (f: () => void) => () => void (performance.now() - drawnAt >= TAP_GUARD_MS && f());
+      const add = h("button", { class: "btn", type: "button", onclick: guarded(() => {
+        add.disabled = true;
+        o.longer().then(() => (add.textContent = "10 minutes added"), (e) => (console.warn("Break not made longer:", e), (add.disabled = false)));
+      }) }, "Add 10 minutes");
       el.replaceChildren(
         h(
           "div",
-          { class: "seat-card end-card frame" },
+          { class: `seat-card end-card frame${card.longer ? " longer" : ""}` },
           h("p", {}, card.sentence),
           icons.length ? h("div", { class: "end-card-items", "aria-hidden": "true" }, ...icons.map((k) => svg(art(k)))) : null,
           card.grew ? h("p", {}, card.grew) : null,
+          card.longer ? h("p", {}, card.longer) : null,
           // Buttons for what to do next go in this row.
-          h("div", { class: "seat-card-row" }, h("button", { class: "btn", type: "button", onclick: () => performance.now() - drawnAt >= TAP_GUARD_MS && o.close() }, "Close")),
+          h("div", { class: "seat-card-row" }, card.longer ? add : null, h("button", { class: "btn", type: "button", onclick: guarded(() => o.close()) }, "Close")),
         ),
       );
     },

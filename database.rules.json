@@ -424,6 +424,12 @@
             "joinedFocusOf": {
               ".validate": "newData.isString() && newData.parent().child('phase').val() == 'focus' && newData.parent().parent().parent().child('members').child(newData.val()).exists()"
             },
+            "open": {
+              ".validate": "newData.val() == true && newData.parent().child('phase').val() == 'focus' && newData.parent().child('endsAt').val() - newData.parent().child('startedAt').val() <= 10800000"
+            },
+            "roundBreak": {
+              ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 60 && newData.parent().child('phase').val() == 'focus'"
+            },
             "changedAt": {
               ".validate": "newData.isNumber() && newData.val() <= now + 60000"
             },

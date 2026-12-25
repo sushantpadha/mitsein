@@ -26,7 +26,7 @@ To start, open [Mitsein](https://sushantpadha.github.io/mitsein/), sign in with 
 
 **Take a Break**
 
-- **Play at the Arcade.** Build the Tower, run Desk Hop, or split into two teams for Pool or Football.
+- **Play at the Arcade.** Build the Tower, run Desk Hop, or split into two teams for Pool or Table Football.
 - **Go outside.** Grow crops in the Garden, fish in the Pond, cook over the Campfire, and look after hens, cows and sheep on the Farm. Nothing wilts or goes hungry.
 - **Find things.** Fill the Collection, trade with the snail who visits midweek, and celebrate a festival every weekend. The tome that holds the Collection has a secret too.
 

@@ -7,6 +7,8 @@ import type { Popup, Popups } from "./popup";
 import type { SceneId } from "./layout-registry";
 import type { BreakActivity, Timer } from "./timers";
 import { controls, type Control, type TourTarget } from "./content/tour";
+import type { Look } from "./look";
+import type { Character } from "./room-client";
 import { allThings } from "./things";
 import { wayOut } from "./ways";
 
@@ -63,7 +65,7 @@ export const cues: Record<string, (h: Here) => boolean> = {
 export const due = (seen: Seen | undefined, h: Here, order: string[]) =>
   seen?.mode === "guided" && h.phase !== "focus" ? order.find((t) => !seen.done.includes(t) && cues[t]?.(h)) : undefined;
 
-/** Whether the menu of activities, asked for by the welcome or the basics ending, may show now: not in a Focus, and over nothing else. */
+/** Whether the menu of activities, asked for at the end of the basics, may show now: not in a Focus, and over nothing else. */
 export const menuDue = (o: { waiting: boolean; phase?: Timer["phase"]; calm: boolean }) => o.waiting && o.phase !== "focus" && o.calm;
 
 /** The Room screen's hooks. */
@@ -80,6 +82,8 @@ export interface TourOptions {
   here(): Here | null | undefined;
   /** The element to point at, or null if it isn't there. */
   target(id: TourTarget): HTMLElement | null;
+  /** The look to pick before the welcome, if my Character is still the one everybody gets. */
+  look?(): (Look & { wear(c: Character): void }) | undefined;
   /** Nobody else is in the Room. */
   alone(): boolean;
   closed(): boolean;
@@ -96,7 +100,7 @@ export function createTour(o: TourOptions) {
   let ticks = 0;
   let shownThisVisit = false;
   let loading = false;
-  /** The welcome or the basics are over, and the menu waits for a calm moment. */
+  /** The basics ended with "What else is there?", and the menu waits for a calm moment. */
   let menuWaits = false;
   /** The tour's popup, and whether it was asked for in a Focus. */
   let up: Popup | undefined, inFocus = false;
@@ -153,7 +157,7 @@ export function createTour(o: TourOptions) {
           shownThisVisit = true;
           // Recorded as shown at once: closing it any way means "I'll look around myself".
           save({ mode: "self", done: [] });
-          m.welcome(ctl());
+          m.welcome({ ...ctl(), look: o.look?.() });
         });
       }
       if (seen?.mode !== "guided") return;

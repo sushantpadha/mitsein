@@ -78,7 +78,7 @@ export function createStrip(el: HTMLElement, onSelect: (uid: string) => void, ti
         c.device.title = m.device && m.presence !== "offline" ? `On ${m.device}` : "";
         const timer = timerText(m, now);
         // The square's colour says which timer it is, and the dot and the greying whether they're here; the label says it all in words.
-        c.timer.textContent = timer.replace(/^(Focus|Break) /, "");
+        c.timer.textContent = timer.replace(/^(Focus|Break) | and counting$/g, "");
         const gone = m.presence === "offline" && m.lastSeen ? ago(now - m.lastSeen) : "";
         c.note.textContent = [gone, outside.replace(/^, (in|at) the /, ""), m.workingOn].filter(Boolean).join(" · ");
         const mug = m.mug.cooled ? "Mug cooled" : `Mug of ${drinkInfo[m.mug.drink].label} ${Math.round(m.mug.level * 100)}% full`;

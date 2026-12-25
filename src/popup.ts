@@ -53,6 +53,8 @@ export interface Popup {
   /** The popup's box. */
   el: HTMLElement;
   close(): void;
+  /** Changes its title, as its content turns to something else. */
+  rename(title: string): void;
 }
 interface Common {
   content: HTMLElement;
@@ -122,6 +124,10 @@ export function createPopups(root: HTMLElement, o: { scene: HTMLElement; area: H
 
     const popup: Popup = {
       el: null!,
+      rename(next) {
+        box.setAttribute("aria-label", next);
+        box.querySelector(".popup-title")!.textContent = next;
+      },
       close: () => (open?.popup === popup ? open : card?.popup === popup ? card : undefined)?.dispose(true),
     };
     const x = h("button", { class: "btn small popup-close", "aria-label": "Close", onclick: () => popup.close() }, "✕");

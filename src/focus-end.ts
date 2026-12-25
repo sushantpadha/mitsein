@@ -6,7 +6,8 @@ import { goods } from "./content/goods";
 import { raise, type RawAnimal } from "./farm/growth";
 import { growCrop, type PlotView, type Sky } from "./garden/growth";
 import type { RawRoom } from "./room-client";
-import { DEFAULT_BREAK_MIN, type RawTimer } from "./timers";
+import { inARow, rowWords } from "./rounds";
+import { DEFAULT_BREAK_MIN, roundBreakOf, type RawTimer } from "./timers";
 import { focusMinutes, runFrom, togetherTime, type FocusLog } from "./together";
 import type { RoomView } from "./view-model";
 
@@ -27,6 +28,8 @@ export interface EndCard {
   grew: string;
   /** The Pantry kinds to draw over `grew`. */
   items: string[];
+  /** Offers a longer Break after enough Focus in a row, or "". */
+  longer: string;
 }
 
 /** The last entry of a Focus of mine: where its log entry starts, when it was to end, and the Break after it. */
@@ -34,6 +37,8 @@ export interface Run {
   s: number;
   e: number;
   breakMin: number;
+  /** It had no end set, so it is done whenever it is stopped. */
+  open?: true;
 }
 
 /**
@@ -42,7 +47,9 @@ export interface Run {
  * (when others' Focuses end or ended).
  */
 export function finishedRun(raw: RawTimer | undefined, log: FocusLog | undefined, seen: Run | undefined, now: number, theirEnds: number[] = []): Run | null {
-  if (raw?.phase === "focus") return raw.endsAt! <= now ? { s: raw.startedAt!, e: raw.endsAt!, breakMin: raw.breakMin } : null;
+  if (raw?.phase === "focus") return raw.endsAt! <= now ? { s: raw.startedAt!, e: raw.endsAt!, breakMin: roundBreakOf(raw) } : null;
+  const stopped = seen?.open && log?.[`f${seen.s}`];
+  if (stopped) return { s: seen.s, e: stopped.e, breakMin: seen.breakMin };
   const rolled = raw?.phase === "break" ? Object.values(log ?? {}).find((x) => x.e === raw.startedAt) : undefined;
   if (rolled) return { s: rolled.s, e: rolled.e, breakMin: raw!.breakMin ?? DEFAULT_BREAK_MIN };
   // A Break joined or started since. My last entry ran out if it lasted the whole Length, or ended just when another's
@@ -134,7 +141,7 @@ export function focusEnd(me: string, storage: { get(k: string): string | null; s
     see({ view, room, now, walking }: { view: RoomView; room: RawRoom; now: number; walking: boolean }): EndState {
       load();
       const raw = room.timers?.[me], log = room.focusLog?.[me];
-      if (raw?.phase === "focus") save({ ...memo, seen: { s: raw.startedAt!, e: raw.endsAt!, breakMin: raw.breakMin } });
+      if (raw?.phase === "focus") save({ ...memo, seen: { s: raw.startedAt!, e: raw.endsAt!, breakMin: roundBreakOf(raw), ...(raw.open ? { open: true as const } : {}) } });
       const theirEnds = [
         ...Object.entries(room.focusLog ?? {}).flatMap(([uid, l]) => (uid === me ? [] : Object.values(l).map((x) => x.e))),
         ...Object.entries(room.timers ?? {}).flatMap(([uid, t]) => (uid === me || t.phase !== "focus" ? [] : [t.endsAt!])),
@@ -178,7 +185,7 @@ export function focusEnd(me: string, storage: { get(k: string): string | null; s
         me,
         name: (uid) => view.members.find((m) => m.uid === uid)?.name,
       });
-      shown = { end: run.e, minutes, sentence: focusSentence(minutes, companions, Math.round(together.total / MIN)), ...grown };
+      shown = { end: run.e, minutes, sentence: focusSentence(minutes, companions, Math.round(together.total / MIN)), ...grown, longer: view.members.find((m) => m.isMe)?.timer.phase === "break" ? rowWords(inARow(view.focusSpans[me] ?? [], run.e)) : "" };
       return { pending: true, card: shown, fresh: true };
     },
     close() {

@@ -655,6 +655,11 @@ export const icons = {
   notesFail: pix(["............", "............", "............", "............", "............", ".....rr.....", ".....rr.....", ".....rr.....", ".....rr.....", "............", ".....rr.....", ".....rr.....", "............", "............", "............"], { r: "#e5484d" }),
   // The sound button's speaker, on the notes' grid.
   speaker: pix(["............", "............", ".....b......", "....bb...b..", "...bbb....b.", "bbbbbb.b..b.", "bbbbbb..b.b.", "bbbbbb..b.b.", "bbbbbb..b.b.", "bbbbbb.b..b.", "...bbb....b.", "....bb...b..", ".....b......", "............", "............"]),
+  // The game bar's speech bubble, 16x14.
+  chat: pix([
+    "..oooooooooooo..", ".owwwwwwwwwwwwo.", "owwwwwwwwwwwwwwo", "owwwwwwwwwwwwwwo", "owwwoowwoowwoowo", "owwwoowwoowwoowo", "owwwwwwwwwwwwwwo", "owwwwwwwwwwwwwwo",
+    ".owwwwwwwwwwwwo.", "..ooowwwoooooo..", "....owwo........", "....owo.........", "....oo..........", "................",
+  ]),
   // A small phone, 4x6: screen and a chin.
   phone: pix(["oooo", "osso", "osso", "osso", "oooo", "oooo"], { s: "#8fd3ff" }),
   // A desktop, 11x7: monitor on a stand, and a CPU tower with a power light.

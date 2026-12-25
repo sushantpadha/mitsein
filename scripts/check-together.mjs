@@ -63,10 +63,10 @@ const sign = (page) => page.getByRole("timer", { name: "Your Focus" });
 const goTo = (page, name) => button(page.getByRole("group", { name: "Go to" }), name).click();
 const dialog = (page, name) => page.getByRole("dialog", { name, exact: true });
 
-/** The first-time welcome, and the menu of activities after it. */
+/** A newcomer picks a look, in the popup that then becomes the welcome. */
 async function settle(page) {
+  await button(page, "That's me").click();
   await button(page, "I'll look around myself").click();
-  await button(page, "Later").click();
 }
 const inRoom = (page) => page.waitForURL(/#\/r\//);
 const roomIdOf = (page) => page.url().match(/#\/r\/([^/?]+)/)[1];
@@ -162,7 +162,8 @@ async function startBreak(p) {
 }
 async function joinFocus(p, host) {
   await tab(p.page, "Timer");
-  await button(p.page, `Focus with ${host.name}`).click();
+  // The card over the Room offers the same.
+  await button(p.page.locator("#room-panel"), `Focus with ${host.name}`).click();
   await running(p, "focus");
 }
 const titleMin = async (page) => Number((await page.title()).match(/^(\d+) min · Check /)?.[1]);
@@ -241,6 +242,8 @@ const CHECKS = {
     // A different Length, so that taking Bob's end would show.
     await db.patch(`rooms/${bob.id}/timers/${bob.uid}`, { phase: "none", focusMin: 50, breakMin: 5 });
     await startFocus(alice);
+    // Begun over a minute ago, or Bob's Start would share it.
+    await db.patch(`rooms/${alice.id}/timers/${alice.uid}`, { startedAt: Date.now() - 2 * MIN });
     const before = await timerOf(alice);
     await tab(alice.page, "Send");
     await button(alice.page.getByRole("list", { name: "Members" }), new RegExp(`^${bob.name}:`)).click();
@@ -385,6 +388,8 @@ const CHECKS = {
     const [alice, bob] = await t.both();
     await startBreak(bob);
     await arcade(bob, /Desk Hop/);
+    // The controls come first on a new device.
+    await button(bob.page, "I'm ready").click();
     const waiting = dialog(bob.page, "Desk Hop").getByText(`Waiting for ${alice.name}.`);
     await seen(waiting, "Bob waiting for Alice");
     await sleep(3000);

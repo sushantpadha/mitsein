@@ -76,7 +76,7 @@ vi.stubGlobal("location", { search: "" });
 const closed = vi.hoisted(() => ({ times: 0, menus: 0 }));
 vi.mock("../src/tour-ui", () => ({
   walk: (c: { opened(p: { close(): void }): void }) => c.opened({ close: () => void closed.times++ }),
-  // The welcome closed at once, any way: the menu is due.
+  // Stands in for a tour whose last button asked what else there is.
   welcome: (c: { later(): void }) => c.later(),
   menu: () => void closed.menus++,
 }));
@@ -130,7 +130,7 @@ describe("the menu of activities", () => {
     const tick = async () => (tour.see(), await new Promise((r) => setTimeout(r, 0)));
     return { here, tour, tick };
   };
-  it("follows the welcome once, when calm, and not in a Focus", async () => {
+  it("comes once, when calm, and not in a Focus", async () => {
     const { here, tick } = newcomer();
     await tick();
     await tick();

@@ -68,7 +68,8 @@ describe("Breaks together", () => {
     await carol.client.setTimerLengths(roomId, 25, 10);
     await alice.client.startFocus(roomId);
     await bob.client.joinFocus(roomId, alice.uid);
-    await carol.client.joinFocus(roomId, alice.uid);
+    // Carol's own, a few seconds after: a joined one would share Alice's Break too.
+    await carol.client.startFocus(roomId);
     const v = await alice.see(roomId, (v) => [bob, carol].every((p) => timerOf(v, p.uid).phase === "focus"));
     const later = () => timerOf(v, alice.uid).endsAt! + 1000;
     const hosts = async (p: typeof alice) => (await p.see(roomId, (v) => timerOf(v, p.uid).phase === "break", later)).invitations.map((i) => i.host).sort();

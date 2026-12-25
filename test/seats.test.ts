@@ -28,7 +28,7 @@ describe("the card", () => {
     const again = look([alice(), bob()], first.answers);
     expect(texts(again)).toEqual(texts(first));
     expect(again.fresh).toEqual([]);
-    expect(texts(look([alice({ at: { flick: ["a2"] } }), bob()]))).toEqual(["Alice saved you a seat at the Football table."]);
+    expect(texts(look([alice({ at: { flick: ["a2"] } }), bob()]))).toEqual(["Alice saved you a seat at Table Football."]);
     expect(texts(look([alice({ at: { hop: ["a3"] } }), bob()]))).toEqual(["Alice saved you a spot in Desk Hop."]);
   });
 
@@ -45,7 +45,7 @@ describe("the card", () => {
     expect(first.fresh).toEqual(first.cards);
     expect(first.answers.c1).toBeUndefined();
     const next = look([alice(), cara, bob()], decline(first.answers, first.cards[0]).answers);
-    expect(texts(next)).toEqual(["Cara saved you a seat at the Football table."]);
+    expect(texts(next)).toEqual(["Cara saved you a seat at Table Football."]);
     expect(next.fresh).toEqual(next.cards);
     // One already up isn't pushed off by a table that fills later.
     const later = look([cara, bob()]);
@@ -146,7 +146,7 @@ describe("the card", () => {
   it("reaches both of us when we each open a different game at the same moment", () => {
     const a = m("alice", { at: { pool: ["a1"] }, isMe: false }), b = m("bob", { at: { flick: ["b1"] }, isMe: true });
     expect(texts(look([a, b]))).toEqual(["Alice saved you a seat at the Pool table."]);
-    expect(texts(look([{ ...a, isMe: true }, { ...b, isMe: false }]))).toEqual(["Bob saved you a seat at the Football table."]);
+    expect(texts(look([{ ...a, isMe: true }, { ...b, isMe: false }]))).toEqual(["Bob saved you a seat at Table Football."]);
   });
 
   it("isn't shown to either of us when we both open the same game at once", () => {

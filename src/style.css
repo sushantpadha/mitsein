@@ -767,9 +767,17 @@ html.page-hidden .wx-cloud { animation: none; }
 .stage.short .end-card > .end-card-items { grid-area: 3 / 1; }
 .stage.short .end-card > .seat-card-row { grid-area: 3 / 2; }
 .stage.short .end-card-items svg { height: 24px; }
+/* With a longer Break to offer, its line comes before the button. */
+.stage.short .end-card.longer > .end-card-items { grid-area: auto; }
+.stage.short .end-card.longer > .seat-card-row { grid-area: auto / 1 / auto / -1; }
+.stage.short .end-card.longer > .end-card-items { grid-column: 1 / -1; }
 /* The sign over the Room during my Focus. Its place is set here and nowhere else: at the top of the stage, between the
    Door and the tome. Taps go through it, all but to its button. */
 .focus-sign { position: absolute; top: 2px; left: 50%; translate: -50% 0; z-index: 4; box-sizing: border-box; width: max-content; min-width: 140px; max-width: min(260px, 100% - 16px); display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 3px 10px; padding: 2px 6px; text-align: center; color: var(--on-dark); border: calc(3 * var(--px)) solid transparent; border-image: var(--pf-wood) 3 fill / calc(3 * var(--px)) stretch; pointer-events: none; }
+.focus-sign.counting .focus-sign-bar { display: none; }
+.focus-sign.counting .focus-sign-time { font-size: var(--fs); }
+.panel-section .row.row.row.row.focus-lengths { grid-template-columns: repeat(4, 1fr); }
+.focus-lengths .btn { min-width: 0; min-height: 44px; padding-inline: 2px; text-transform: none; white-space: nowrap; }
 .focus-sign[hidden] { display: none; }
 .focus-sign p { margin: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* So a long name clips beside the time and never wraps under it. */
@@ -789,6 +797,8 @@ html.page-hidden .wx-cloud { animation: none; }
 /* A short stage (the panel open on a phone): small enough to stay above the Characters. */
 .stage.short .focus-sign { width: min(132px, 100% - 16px); min-width: 0; gap: 1px; padding: 0 4px; }
 .stage.short .focus-sign-time { font-size: calc(1.4 * var(--fs)); }
+.stage.short .focus-sign.counting { width: max-content; }
+.stage.short .focus-sign.counting .focus-sign-time { font-size: calc(0.75 * var(--fs)); line-height: 1.4; }
 .stage.short .focus-sign-bar { height: 4px; }
 .stage.short .focus-sign-other { flex: none; order: 2; width: 100%; font-size: calc(0.75 * var(--fs)); line-height: 1.1; }
 .seat-card { width: min(100%, 360px); display: grid; gap: 6px; color: var(--ink); pointer-events: auto; }
@@ -824,22 +834,45 @@ html.page-hidden .wx-cloud { animation: none; }
 .game-player-art .character { position: absolute; inset: 0; }
 .game-body { position: relative; flex: 1; min-height: 0; }
 
+/* The bar under a game. Only a phone has it: on a wide screen the panels are beside the game, and just the line shows. */
+.game-foot { position: relative; z-index: 40; flex: none; }
+.game-bar { display: none; }
+.game-says { position: absolute; left: 50%; bottom: calc(100% + 8px); translate: -50% 0; box-sizing: border-box; width: max-content; max-width: calc(100% - 16px); margin: 0; padding: 4px 8px; display: flex; align-items: center; gap: 6px; background: var(--paper-hi); color: var(--ink); border: var(--px) solid var(--frame); pointer-events: none; }
+.game-says span:last-child { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+.game-says .icon { flex: none; }
+.game-chat { display: none; }
+@media (max-width: 599.98px) {
+  .game-bar { display: flex; align-items: center; justify-content: space-between; gap: 6px; box-sizing: border-box; min-height: calc(56px + env(safe-area-inset-bottom)); padding: 4px 6px calc(4px + env(safe-area-inset-bottom)); color: var(--on-dark); border-top: var(--px) solid var(--frame); }
+  .game-bar-time { min-width: 0; line-height: 1.1; }
+  .game-bar-buttons { display: flex; gap: 6px; }
+  .game-bar .btn { position: relative; width: 46px; height: 46px; padding: 0; display: grid; place-items: center; }
+  .game-bar-chat svg { width: 24px; height: auto; image-rendering: pixelated; }
+  .game-chat { position: absolute; left: 0; right: 0; bottom: 0; box-sizing: border-box; height: 50dvh; margin: 0; padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 6px; }
+  .game-chat-head { display: flex; align-items: center; justify-content: space-between; }
+  .game-chat-head h2 { margin: 0; }
+  .game-chat-head .btn { min-width: 44px; min-height: 44px; }
+  .game-chat-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  .game-chat .chat-panel { flex: 1; min-height: 0; display: flex; flex-direction: column; margin: 0; }
+  .game-chat .chat, .game-chat .chat-list { flex: 1; min-height: 0; max-height: none; }
+  .game-chat .chat-form > * { min-height: 44px; }
+}
+
 /* The Tower Room: its own little room, the Tower huge in the middle, players around it, the selector bar below. */
 .tower-room { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 6px; padding: 6px; outline: none; }
 .tr-stage { flex: 1; min-height: 0; display: grid; place-items: center; overflow: hidden; }
 .tr-room-box { position: relative; overflow: hidden; }
-.tr-room { position: absolute; left: 0; top: 0; width: 176px; height: 144px; transform-origin: 0 0; image-rendering: pixelated; overflow: hidden;
+.tr-room { position: absolute; left: 0; top: 0; width: 176px; height: var(--tr-h, 144px); transform-origin: 0 0; image-rendering: pixelated; overflow: hidden;
   background: repeating-linear-gradient(0deg, #6b4630 0 7px, #5c3c29 7px 8px); }
-.tr-wall { position: absolute; left: 0; right: 0; top: 0; height: 58px; background: #3a2f52; border-bottom: 3px solid #2a2240; }
+.tr-wall { position: absolute; left: 0; right: 0; top: 0; height: calc(100% - 86px); background: #3a2f52; border-bottom: 3px solid #2a2240; }
 .tr-wall::after { content: ""; position: absolute; left: 66px; top: 12px; width: 44px; height: 26px; background: #22304f; border: 2px solid #1d1a2b; box-shadow: inset 0 0 0 1px #6f8fc8; }
-.tr-rug { position: absolute; left: 40px; top: 108px; width: 96px; height: 32px; border-radius: 50%; background: #7c4f7a; box-shadow: inset 0 0 0 2px #9b6697; }
+.tr-rug { position: absolute; left: 28px; bottom: 4px; width: 120px; height: 32px; border-radius: 50%; background: #7c4f7a; box-shadow: inset 0 0 0 2px #9b6697; }
 .tr-tower { position: absolute; z-index: 134; line-height: 0; }
 .tr-tower svg { display: block; transform-origin: 50% 100%; }
 .tr-tower.wobble svg { animation: tower-wobble 0.6s steps(6); }
 .tr-hit { position: absolute; z-index: 200; padding: 0; border: 0; background: transparent; cursor: pointer; }
 .tr-hit:disabled { cursor: default; }
 .tr-hit:focus-visible { outline: 1px solid var(--accent); }
-.tr-pick { position: absolute; z-index: 201; outline: 1px solid var(--accent); background: rgba(255, 255, 255, 0.25); transform: translateX(3px); pointer-events: none; }
+.tr-pick { position: absolute; z-index: 201; outline: 1px solid var(--accent); background: rgba(255, 255, 255, 0.25); pointer-events: none; }
 .tr-rubble { position: absolute; inset: 0; z-index: 140; pointer-events: none; }
 .tr-block { position: absolute; line-height: 0; }
 .tr-people { position: absolute; inset: 0; }
@@ -947,6 +980,13 @@ html.page-hidden .wx-cloud { animation: none; }
   .merchant-trail { transition: opacity 1s; }
 }
 @media (prefers-reduced-motion: reduce) { .merchant-eyes { animation: none; } }
+.offers { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.offer { display: flex; align-items: flex-start; gap: 8px; }
+.offer > .item-art { width: 48px; height: 48px; }
+.offer > div { flex: 1; min-width: 0; }
+.offer p { margin: 4px 0 0; }
+.offer .offer-actions { margin-top: 4px; }
+.offer .offer-actions .btn { min-height: 44px; min-width: 44px; }
 .offer-actions { display: flex; flex-wrap: wrap; gap: 4px; }
 
 /* A popup read like a book (book.ts): a leather cover, one page of paper (two facing pages, with a spine, where the popup layer is wide: `.wide`), and the arrows at its foot. */
@@ -1074,7 +1114,11 @@ html.page-hidden .wx-cloud { animation: none; }
 /* A long name wraps. */
 .item-list li > span:last-child, .item-list .item > span:last-child, .plot-head > span:last-child { min-width: 0; overflow-wrap: anywhere; }
 .item-list .item { width: 100%; }
-.item-list .item[aria-pressed="true"] { outline: 2px solid var(--accent); }
+.item-list .item.chosen { outline: 2px solid var(--accent); }
+.item-list .item { min-height: 44px; }
+.item-list .item-n { margin-left: auto; min-width: 2ch; text-align: right; font-weight: bold; }
+.item-list .item-less { flex: none; width: 44px; min-height: 44px; }
+.item-list .item-less[aria-disabled="true"] { opacity: 0.4; }
 
 /* The Pond and its sign are buttons; an angler's rod, float and catch hang off their Character. */
 .pond-thing, .pond-sign-thing { position: absolute; margin: 0; padding: 0; border: 0; border-radius: 45%; background: none; box-shadow: none; line-height: 0; cursor: pointer; }
@@ -1179,8 +1223,6 @@ html.page-hidden .wx-cloud { animation: none; }
 /* "While you were away" keeps out of a fight with a fish. */
 .stage.reeling .popup-quiet { visibility: hidden; }
 .stage.reeling, .stage.reeling *, .fishing-panel.reeling, .fishing-panel.reeling * { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
-/* In reach however long the Pantry is. */
-.festival-give { position: sticky; top: 0; z-index: 1; }
 /* Over everything: a part of the app didn't load. */
 .reload-note { position: fixed; z-index: 70; left: 8px; right: 8px; bottom: 8px; margin: 0 auto; max-width: 40ch; display: flex; align-items: center; gap: 8px; }
 .reload-note p { margin: 0; flex: 1; }
@@ -1269,6 +1311,17 @@ html.page-hidden .wx-cloud { animation: none; }
 /* That one is about me, not them; the Send tab has it. */
 .send-menu [data-serve="self"] { display: none; }
 
+/* Picking a look, before the welcome. */
+.look-animals { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.look-animal { display: grid; justify-items: center; align-content: start; gap: 4px; min-height: 44px; padding: 8px 4px; }
+.look-animal small { color: var(--ink-soft); overflow-wrap: anywhere; }
+.look-art { position: relative; width: 64px; height: 64px; }
+.look-art .character { position: absolute; left: 0; top: 0; width: 16px; height: 16px; transform: scale(4); transform-origin: 0 0; }
+.look-colours { display: grid; grid-template-columns: repeat(auto-fill, 44px); justify-content: center; gap: 6px; margin: 10px 0; }
+.look-colour { width: 44px; height: 44px; padding: 0; display: grid; place-items: center; }
+.look-colour .swatch { width: 24px; height: 24px; }
+.look-animal[aria-pressed="true"], .look-colour[aria-pressed="true"] { outline: 2px solid var(--accent); }
+.tour-look .btn.primary { min-height: 44px; }
 /* The menu after the tour, and its demos (tour-demos.ts): a 128x56 scene, drawn at twice its size on a phone and three times on a wide screen. */
 .tour-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(116px, 1fr)); gap: 6px; margin-bottom: 10px; }
 .tour-tile { display: grid; justify-items: center; align-content: center; gap: 6px; min-height: 76px; }

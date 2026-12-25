@@ -91,7 +91,11 @@ export function poolScreen(o: { me: string; actions: PoolActions }): PoolScreen 
   const lobbyCard = teamLobby({
     game: "pool",
     title: "Pool",
-    rules: "It's a game of eight ball. The first ball anyone pots after the break decides who has the solids and who has the stripes. Pot one of your own and you shoot again. Clear them all, then pot the 8 ball to win. If you hit the wrong ball first or pot the white, the other team can put the white ball wherever they like. To shoot, point to aim, hold the strength slider, and let go at just the right moment.",
+    rules: [
+      ["Point to aim, hold the strength slider, and let go at the right moment to shoot."],
+      ["The first ball potted after the break makes you solids ", pip(3, false), " or stripes ", pip(11, false), ". Pot your own and you shoot again."],
+      ["Clear yours, then pot the 8 ball ", pip(8, false), " to win. Pot the white or hit a wrong ball first, and the other team places the white ball."],
+    ],
     actions: { join: (team) => void actions.join(team), start: () => void actions.start() },
   });
   const overCard = teamOver({ actions: { again: () => void actions.again(), back: () => actions.back() } });
@@ -203,12 +207,14 @@ export function poolScreen(o: { me: string; actions: PoolActions }): PoolScreen 
     }
     c.globalAlpha = 1;
   }
-  /** The aim: a short line of fixed length from the white ball. It is the same wherever it points. */
+  /** The aim: a short line of fixed length from the white ball. It is the same wherever it points, up to the cushion. */
   function drawAim(cue: Ball, ang: number) {
     const d = dirOf(ang);
+    lc.fillStyle = "rgba(255,255,255,0.9)";
     for (let i = 0; i < TUNING.aimLen; i += 2) {
-      lc.fillStyle = "rgba(255,255,255,0.9)";
-      lc.fillRect(Math.round(RAIL + cue.x + d.x * (5 + i)), Math.round(RAIL + cue.y + d.y * (5 + i)), 1, 1);
+      const x = cue.x + d.x * (5 + i), y = cue.y + d.y * (5 + i);
+      if (x < 0 || y < 0 || x > TUNING.table.w || y > TUNING.table.h) break;
+      lc.fillRect(Math.round(RAIL + x), Math.round(RAIL + y), 1, 1);
     }
     for (let i = 0; i < 12; i++) {
       lc.fillStyle = i % 4 < 2 ? "#e8c98a" : "#8a5a34";

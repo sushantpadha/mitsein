@@ -31,7 +31,7 @@ const GOLD = "#ffe08a";
 const DIGITS: Record<number, string[]> = { 1: [".#.", "##.", ".#.", ".#.", "###"], 2: ["###", "..#", "###", "#..", "###"], 3: ["###", "..#", "###", "..#", "###"] };
 
 /** What a screen reader hears of the pitch. It says nothing of where a flick will land. */
-export const pitchWords = (score: Record<Team, number>) => `Football pitch. Red ${score.red}, Blue ${score.blue}.`;
+export const pitchWords = (score: Record<Team, number>) => `Table Football pitch. Red ${score.red}, Blue ${score.blue}.`;
 
 export interface FlickActions {
   join(team: Team | null): Promise<void>;
@@ -87,13 +87,16 @@ export function flickScreen(o: { me: string; actions: FlickActions }): FlickScre
   const board = h("div", { class: "tm-board fl-board" });
   const lobbyCard = teamLobby({
     game: "flick",
-    title: "Football",
-    rules:
-      "Red and Blue each have three players and share one ball, and the teams take one flick each, in turn. On your flick, pick one of your players, pull back from it and let go: it shoots off the opposite way, harder the further you pull. The walls bounce, so the corners are good for bank shots. The first team to three goals wins, and after 120 flicks the team ahead does.",
+    title: "Table Football",
+    rules: [
+      ["The teams take turns. On yours, pull back from one of your three players and let go."],
+      ["It shoots off the other way, harder the further you pull, and everything bounces off the walls."],
+      ["The first team to three goals wins, or whoever is ahead after 120 flicks."],
+    ],
     actions: { join: (team) => void actions.join(team), start: () => void actions.start() },
   });
   const overCard = teamOver({ actions: { again: () => void actions.again(), back: () => actions.back() } });
-  const canvas = h("canvas", { class: "fl-pitch", width: String(W), height: String(H), "aria-label": "Football pitch", role: "img" });
+  const canvas = h("canvas", { class: "fl-pitch", width: String(W), height: String(H), "aria-label": "Table Football pitch", role: "img" });
   const ctx = canvas.getContext("2d")!;
   const goalBanner = h("div", { class: "fl-goal", "aria-hidden": "true", hidden: true }, "Goal!");
   const box = h("div", { class: "fl-box" }, canvas, goalBanner);
@@ -123,7 +126,7 @@ export function flickScreen(o: { me: string; actions: FlickActions }): FlickScre
   const keys = h("p", { class: "fl-keys" }, "Keys: 1 2 3 pick a player, ◀ ▶ turn, ▲ ▼ strength, Enter flicks.");
   const strip = matchStrip({ over: "Your Break is over. Finish the match, or pause it for later.", addTime: () => actions.addTime(), pause: () => actions.back(), end: () => void actions.end() });
   const bar = h("div", { class: "tm-bar frame fl-bar" }, h("div", { class: "fl-row" }, status, meter), h("div", { class: "fl-row" }, keys, stop));
-  const el = h("div", { class: "flick tm-root", role: "group", "aria-label": "Football", tabindex: -1, onkeydown: key }, strip.el, board, h("div", { class: "tm-main" }, lobbyCard.el, stage, overCard.el), bar);
+  const el = h("div", { class: "flick tm-root", role: "group", "aria-label": "Table Football", tabindex: -1, onkeydown: key }, strip.el, board, h("div", { class: "tm-main" }, lobbyCard.el, stage, overCard.el), bar);
 
   const name = (uid: string) => view?.members.find((m) => m.uid === uid)?.name ?? "Someone";
   const nameOf = (uid: string) => (uid === o.me ? "You" : name(uid));

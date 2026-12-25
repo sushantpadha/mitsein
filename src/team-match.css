@@ -16,6 +16,8 @@
 .tm-round small { font-size: 0.7em; }
 .tm-card { overflow: auto; padding: 10px; display: grid; gap: 8px; align-content: start; }
 .tm-card > * { margin: 0; }
+.tm-rules { padding-left: 1.2em; display: grid; gap: 4px; }
+.tm-rules .pl-pip { vertical-align: middle; }
 .tm-title { margin: 0; }
 .tm-teams { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .tm-team { display: grid; gap: 6px; align-content: start; padding: 6px; border: 1px solid var(--ink-dark); }

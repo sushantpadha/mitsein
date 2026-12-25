@@ -6,7 +6,7 @@ import { cleanWorkingOn } from "./working-on";
 import type { RawParty } from "./party-start";
 import { endingFocus, focusMinutes, focusSpans, grownDays, LOG_KEEP, type DayFigure, type FocusLog, type Together } from "./together";
 import type { RawRadio } from "./radio";
-import { breakStart, deriveTimer, timerChangedAt, type BreakActivity, type RawTimer } from "./timers";
+import { breakStart, deriveTimer, OPEN_MAX, timerChangedAt, type BreakActivity, type RawTimer } from "./timers";
 import { AWAY_AFTER, PLACE_MAX, type Place } from "./places";
 import { drinkOf, type DrinkKind } from "./drinks";
 import { basketFor } from "./garden/basket";
@@ -588,12 +588,12 @@ export function roomClient(auth: SignedIn, raw: Store, zone: () => string | unde
       await store.update(within(`rooms/${roomId}`, { [`timers/${uid()}`]: next, ...entry }));
     },
     /**
-     * "Add 5 minutes", to my timer alone: a running Break ends 5 minutes later, and one that has run out starts again for
-     * 5, at `activity`. Either way it is the same Break (`breakStart`). Does nothing on a Focus.
+     * "Add 5 minutes" (or `minutes`), to my timer alone: a running Break ends that much later, and one that has run out starts
+     * again for it, at `activity`. Either way it is the same Break (`breakStart`). Does nothing on a Focus.
      */
-    async addBreakTime(roomId: string, activity: BreakActivity): Promise<void> {
+    async addBreakTime(roomId: string, activity: BreakActivity, minutes = 5): Promise<void> {
       const path = `rooms/${roomId}/timers/${uid()}`;
-      const t = now(), more = 5 * 60_000;
+      const t = now(), more = minutes * 60_000;
       const raw: RawTimer | undefined = (await store.get(path)) ?? undefined;
       const phase = deriveTimer(raw, t).phase;
       if (phase === "focus") return;
@@ -842,17 +842,18 @@ export function roomClient(auth: SignedIn, raw: Store, zone: () => string | unde
       if (t?.phase === "focus" && t.endsAt! <= now() && t.endsAt! > now() - LOG_KEEP) await myTimer(roomId);
     },
 
-    async startFocus(roomId: string) {
+    /** Starts my own Focus, of my own Length or with no end. */
+    async startFocus(roomId: string, noEnd = false) {
       const { focusMin, breakMin } = await myTimer(roomId);
       const t = now();
-      await store.set(`rooms/${roomId}/timers/${uid()}`, { phase: "focus", startedAt: t, endsAt: t + focusMin * 60_000, focusMin, breakMin, changedAt: serverTimestamp() });
+      await store.set(`rooms/${roomId}/timers/${uid()}`, { phase: "focus", startedAt: t, endsAt: t + (noEnd ? OPEN_MAX : focusMin * 60_000), ...(noEnd ? { open: true } : {}), focusMin, breakMin, changedAt: serverTimestamp() });
     },
 
-    /** Starts my own Break now, which invites the Room. Also ends a Focus early. */
+    /** Starts my own Break now, which invites the Room. Also ends a running Focus, and then lasts as long as that round's Break. */
     async startBreak(roomId: string, activity?: BreakActivity) {
-      const { focusMin, breakMin } = await myTimer(roomId);
+      const { focusMin, breakMin, endsAt, roundBreak } = await myTimer(roomId);
       const t = now();
-      const timer = { phase: "break", startedAt: t, endsAt: t + breakMin * 60_000, focusMin, breakMin, changedAt: serverTimestamp(), ...(activity ? { activity } : {}) };
+      const timer = { phase: "break", startedAt: t, endsAt: t + ((endsAt! > t && roundBreak) || breakMin) * 60_000, focusMin, breakMin, changedAt: serverTimestamp(), ...(activity ? { activity } : {}) };
       const entry = await spotEntry(roomId, activity);
       if (!entry) return store.set(`rooms/${roomId}/timers/${uid()}`, timer);
       await store.update(within(`rooms/${roomId}`, { [`timers/${uid()}`]: timer, ...entry }));
@@ -867,7 +868,7 @@ export function roomClient(auth: SignedIn, raw: Store, zone: () => string | unde
       await store.set(`rooms/${roomId}/timers/${uid()}`, { phase: "break", startedAt: t, endsAt: hostTimer.endsAt, focusMin, breakMin, joinedBreakOf: host, changedAt: serverTimestamp(), ...(activity ? { activity } : {}) });
     },
 
-    /** Joins another Member's Focus, sharing its end time. Joining a joined Focus joins its host. */
+    /** Joins another Member's Focus, sharing its end time and the length of the Break after it. Joining a joined Focus joins its host. */
     async joinFocus(roomId: string, host: string) {
       const t = now();
       const hostTimer = deriveTimer((await store.get(`rooms/${roomId}/timers/${host}`)) ?? undefined, t);
@@ -875,7 +876,9 @@ export function roomClient(auth: SignedIn, raw: Store, zone: () => string | unde
       const { focusMin, breakMin } = await myTimer(roomId);
       // The rules only accept a host who is still a Member.
       const root = hostTimer.joinedFocusOf && (await store.get(`rooms/${roomId}/members/${hostTimer.joinedFocusOf}`)) !== null ? hostTimer.joinedFocusOf : host;
-      await store.set(`rooms/${roomId}/timers/${uid()}`, { phase: "focus", startedAt: t, endsAt: hostTimer.endsAt, focusMin, breakMin, joinedFocusOf: root, changedAt: serverTimestamp() });
+      const rest = hostTimer.roundBreak ?? hostTimer.breakMin;
+      const round = { ...(hostTimer.openMs !== undefined ? { open: true } : {}), ...(rest !== breakMin ? { roundBreak: rest } : {}) };
+      await store.set(`rooms/${roomId}/timers/${uid()}`, { phase: "focus", startedAt: t, endsAt: hostTimer.endsAt, focusMin, breakMin, ...round, joinedFocusOf: root, changedAt: serverTimestamp() });
     },
 
     async stopTimer(roomId: string) {
@@ -899,7 +902,8 @@ export function roomClient(auth: SignedIn, raw: Store, zone: () => string | unde
       // The same Break goes on, so its Activity does too.
       const activity = t.phase === "break" && raw?.phase === "break" && raw.activity ? { activity: raw.activity } : {};
       const startedAt = (t.phase === "break" && breakStart(raw ?? undefined)) || at;
-      const running = t.phase === "none" ? {} : { startedAt, endsAt: t.endsAt, ...host, ...activity };
+      const round = t.phase === "focus" ? { ...(raw?.open ? { open: true } : {}), ...(raw?.roundBreak ? { roundBreak: raw.roundBreak } : {}) } : {};
+      const running = t.phase === "none" ? {} : { startedAt, endsAt: t.endsAt, ...round, ...host, ...activity };
       // New lengths are not a start or a stop, so they send nobody home.
       const changedAt = timerChangedAt(raw ?? undefined, at);
       await store.set(`rooms/${roomId}/timers/${uid()}`, { phase: t.phase, ...running, focusMin, breakMin, ...(changedAt ? { changedAt } : {}) });

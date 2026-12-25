@@ -8,7 +8,7 @@ import type { Popup, Popups } from "../popup";
 import type { RoomView } from "../view-model";
 import { cookable, dropped, goesIn, makeFrom, POT_MAX, POT_MIN, prune } from "./cooking";
 import { namer } from "./names";
-import { itemList } from "./ui";
+import { itemPicker } from "./ui";
 import { untilThere } from "../walk-end";
 
 export interface CookingUiOptions {
@@ -119,7 +119,7 @@ export function cookingUi(o: CookingUiOptions) {
       const go = button("cook", busy ? "Cooking…" : "Cook", "btn primary cook-go", cook);
       go.disabled = busy || picked.length < POT_MIN;
       return [
-        h("div", { class: "cook-pick" }, items.length ? itemList(items, { view, name, pick }) : h("p", {}, "Nothing to cook with yet. Harvest a crop or catch a fish.")),
+        h("div", { class: "cook-pick" }, items.length ? itemPicker(items, pick) : h("p", {}, "Nothing to cook with yet. Harvest a crop or catch a fish.")),
         h("p", { role: "status" }, busy ? "Cooking…" : note || (picked.length ? `In the pot: ${picked.map((x) => itemOf(x.kind, x.size).name).join(", ")}${picked.length === POT_MAX ? " (full)" : ""}` : "Pick two or three.")),
         go,
         ...recipes(view, items),

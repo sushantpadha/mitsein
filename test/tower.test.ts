@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { FRESH_TOWER } from "../src/room-client";
-import { canPull, finalRisk, myTurn, pull, pullRisk, stack, zoneAt } from "../src/tower";
+import { canPull, finalRisk, myTurn, greenHalf, pull, pullRisk, stack, zoneAt } from "../src/tower";
 
 describe("Tower rules (pure)", () => {
   it("a block comes out only below the top two layers, and never a layer's last block", () => {
@@ -30,8 +30,16 @@ describe("Tower rules (pure)", () => {
   it("the meter's green zone cuts the risk and red raises it", () => {
     expect(finalRisk(0.2, "green")).toBeLessThan(0.2);
     expect(finalRisk(0.2, "red")).toBeGreaterThan(0.2);
-    expect(zoneAt(0.5, 0.1)).toBe("green");
-    expect(zoneAt(0, 0.1)).toBe("red");
+    expect(zoneAt(0.5, 0.1, 18)).toBe("green");
+    expect(zoneAt(0, 0.1, 18)).toBe("red");
+  });
+
+  it("the green zone narrows as the Tower grows, and never closes", () => {
+    expect(greenHalf(0.02, 18)).toBeCloseTo(0.156);
+    expect(greenHalf(0.02, 22)).toBeCloseTo(0.108);
+    expect(zoneAt(0.6, 0.02, 18)).toBe("green");
+    expect(zoneAt(0.6, 0.02, 26)).toBe("amber");
+    expect(greenHalf(0.9, 60)).toBe(0.03);
   });
 
   it("falls when the roll is under the risk, and moves the block to the top either way", () => {

@@ -4,6 +4,24 @@ All notable changes to Mitsein are recorded here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Added
+
+- When your Break is over, a card asks whether you're ready for another Focus. When a friend starts one, you can join them from a card, even in a game.
+- **25 / 5**, **50 / 10**, **No end** and **Custom** above Start Focus. Custom opens your own Lengths. A Focus with no end counts up until you press **Take a Break** or **Stop**.
+- After 100 minutes of Focus in a row, the card at the end offers **Add 10 minutes** to your Break.
+- On a phone, a bar under a game shows the time left and sends a Heart, Smile, Hug or Kiss, and opens Chat without leaving. On any screen, what friends send shows over the game.
+- A newcomer picks their look first: an animal nobody has yet, and a colour.
+- Desk Hop shows its controls before your first run, and says what knocked you over.
+
+### Changed
+
+- Two people who press Start Focus within a minute of each other share one Focus. Joining a Focus shares its Break length too, and leaves your own lengths as they were.
+- The Tower gets harder as it grows past 18 layers, and fills a phone's screen.
+- The Arcade's Football is now called Table Football. Its rules and Pool's are three short lines each.
+- Pickers for cooking, letters, festivals and trades show each kind once with a count, and the Merchant's offers each have their own **Trade** button, with the items picked for you.
+- **Walk over** labels the Kiss and Hug where your Character goes to a friend.
+- The welcome shows its menu of things to see only when you ask for it.
+
 ## [v0.4.0] - 2026-12-26
 
 It's easier to invite a friend, stay in a game together and see a Focus through to the end.

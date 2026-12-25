@@ -8,6 +8,7 @@ import type { SoundId } from "../sound-policy";
 import type { RoomView } from "../view-model";
 import { openGameFrame, type GameFrame } from "../game-frame";
 import { openHopGame, type HopGame } from "./game";
+import { hopBrief, hopSeen, setHopSeen } from "./brief";
 import { liveRun } from "./live";
 
 export interface HopLauncher {
@@ -20,6 +21,8 @@ export interface HopLauncher {
   close(): void;
   /** True while the game screen is open, waiting or playing. */
   isOpen(): boolean;
+  /** A run is on my screen and not over: taps are hops. */
+  running(): boolean;
   /** The live run's seed, if one is on. */
   liveSeed(): number | null;
   /** Each Member's best score, by uid. */
@@ -45,6 +48,9 @@ export function createHopLauncher(o: LauncherOpts): HopLauncher {
   let starting = false;
   /** The wait for a partner, on screen before a run. */
   let waiting: { frame: GameFrame; since: number; stand(): Promise<void>; text: HTMLElement; onBreak: boolean } | null = null;
+  /** The controls, on screen before my first run on this device. It holds no seat, so nobody waits on a reader unawares. */
+  let brief: GameFrame | null = null;
+  let briefOnBreak = false;
   let disposed = false;
   /** Set while the Room closes the game itself, so that close isn't counted as the Member leaving. */
   let quiet = false;
@@ -131,6 +137,25 @@ export function createHopLauncher(o: LauncherOpts): HopLauncher {
     if (waiting.text.textContent !== text) waiting.text.textContent = text;
   }
 
+  function closeBrief() {
+    brief?.close();
+    brief = null;
+    briefOnBreak = false;
+  }
+  function openBrief() {
+    const host = o.host();
+    const touch = !!(host.ownerDocument.defaultView ?? window).matchMedia("(pointer: coarse)").matches;
+    brief = openGameFrame(host, { title: "Desk Hop", game: "hop", onBack: () => (closeBrief(), o.onLeave()) });
+    const card = hopBrief(touch, () => {
+      setHopSeen();
+      closeBrief();
+      play();
+    });
+    brief.body.append(card);
+    brief.update(view!);
+    card.querySelector("button")!.focus({ preventScroll: true });
+  }
+
   function wait() {
     const frame = openGameFrame(o.host(), { title: "Desk Hop", game: "hop", onBack: () => (stopWaiting(), o.onLeave()) });
     const text = h("p", { role: "status" });
@@ -150,12 +175,13 @@ export function createHopLauncher(o: LauncherOpts): HopLauncher {
   }
 
   function play() {
-    if (waiting || starting || !view) return;
+    if (waiting || starting || brief || !view) return;
     if (game) {
       // A run that is over gives way to the next one.
       if (!game.done()) return;
       closeQuietly();
     }
+    if (!hopSeen()) return openBrief();
     const live = liveRun(hop, client.now());
     if (live) return open(live.run);
     if (hopWait(view.members, 0) === "start") return start();
@@ -180,7 +206,7 @@ export function createHopLauncher(o: LauncherOpts): HopLauncher {
 
   return {
     label() {
-      if (game || waiting) return { text: "Playing Desk Hop", join: false, disabled: true };
+      if (game || waiting || brief) return { text: "Playing Desk Hop", join: false, disabled: true };
       const live = liveRun(hop, client.now());
       return live && live.by !== o.me ? { text: `Join ${nameOf(live.by)}'s run`, join: true, disabled: false } : { text: "Play Desk Hop", join: false, disabled: false };
     },
@@ -191,18 +217,28 @@ export function createHopLauncher(o: LauncherOpts): HopLauncher {
       game?.update(hop, next);
       frame?.update(next);
       waiting?.frame.update(next);
+      brief?.update(next);
+      // As with the wait, it goes with my Break.
+      if (brief) {
+        const phase = next.members.find((m) => m.isMe)?.timer.phase;
+        if (phase === "break") briefOnBreak = true;
+        else if (briefOnBreak || phase === "focus") closeBrief();
+      }
       check();
     },
     close: () => {
+      closeBrief();
       stopWaiting();
       closeQuietly();
     },
-    isOpen: () => !!game || !!waiting,
+    isOpen: () => !!game || !!waiting || !!brief,
+    running: () => !!game && !game.done(),
     liveSeed: () => liveRun(hop, client.now())?.run.seed ?? null,
     best: () => hop.best ?? {},
     dispose() {
       disposed = true;
       stop();
+      closeBrief();
       stopWaiting();
       quiet = true;
       game?.close();

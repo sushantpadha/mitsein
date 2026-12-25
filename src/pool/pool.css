@@ -19,9 +19,9 @@
 .pl-rig.upright .pl-fill { transform: scaleY(0); transform-origin: center bottom; }
 .pl-slider-label { position: relative; padding: 0 6px; color: #fff; text-shadow: 1px 1px 0 #2e222f; }
 .pl-rig.upright .pl-slider-label { writing-mode: vertical-rl; transform: rotate(180deg); }
-/* The bar is one row, so the table gets the height: what's happening, then the buttons. */
+/* Low, so the table gets the height: what's happening, then the keys and buttons in one row. */
 .pool .tm-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 2px 12px; padding: 0 6px; }
-.pool .tm-status { flex: 1; min-width: 0; }
+.pool .tm-status { flex: 1 0 100%; }
 .pool .pl-why { flex: 1 0 100%; order: -1; }
 .pl-why { margin: 0; text-align: center; color: var(--ink-soft); min-height: 1.2em; }
 .pl-why:empty { display: none; }

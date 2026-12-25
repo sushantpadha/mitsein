@@ -3,6 +3,8 @@
 export const DEFAULT_FOCUS_MIN = 25;
 export const DEFAULT_BREAK_MIN = 5;
 const MIN = 60_000;
+/** The longest a Focus with no end runs: the longest the Focus log can hold. */
+export const OPEN_MAX = 180 * MIN;
 
 export interface RawTimer {
   phase: "none" | "focus" | "break";
@@ -14,6 +16,10 @@ export interface RawTimer {
   joinedBreakOf?: string;
   /** The host's uid, if this Focus was joined. */
   joinedFocusOf?: string;
+  /** A Focus with no end set: `endsAt` is only when it stops by itself, `OPEN_MAX` after it started, and no Break follows. */
+  open?: true;
+  /** A joined Focus's Break lasts as long as the starter's, in minutes. Absent, `breakMin` does. */
+  roundBreak?: number;
   /** What the Character does during this Break. Absent means "couch". Cleared by every new timer write. */
   activity?: BreakActivity;
   /** When I last started or stopped a timer (server time). Absent on a timer written before Places: then `startedAt`. */
@@ -32,7 +38,14 @@ export interface Timer {
   breakMin: number;
   joinedBreakOf?: string;
   joinedFocusOf?: string;
+  /** Only in a Focus with no end: how long it has run. */
+  openMs?: number;
+  /** In a Focus: the Break after it, where that isn't `breakMin`. */
+  roundBreak?: number;
 }
+
+/** The minutes of the Break after the Focus in `raw`. */
+export const roundBreakOf = (raw: Pick<RawTimer, "breakMin" | "roundBreak">) => raw.roundBreak ?? raw.breakMin ?? DEFAULT_BREAK_MIN;
 
 export function deriveTimer(raw: RawTimer | undefined, now: number): Timer {
   const focusMin = raw?.focusMin ?? DEFAULT_FOCUS_MIN;
@@ -43,12 +56,16 @@ export function deriveTimer(raw: RawTimer | undefined, now: number): Timer {
     now < endsAt ? { phase, endsAt, leftMs: endsAt - now, focusMin, breakMin, ...joined } : none;
   if (raw.phase === "break") return running("break", raw.endsAt, raw.joinedBreakOf ? { joinedBreakOf: raw.joinedBreakOf } : {});
   // A Focus that has ended, joined or not, rolls into the owner's own Break.
-  if (now < raw.endsAt) return running("focus", raw.endsAt, raw.joinedFocusOf ? { joinedFocusOf: raw.joinedFocusOf } : {});
-  return running("break", raw.endsAt + breakMin * MIN);
+  if (now < raw.endsAt) return running("focus", raw.endsAt, {
+      ...(raw.joinedFocusOf ? { joinedFocusOf: raw.joinedFocusOf } : {}),
+      ...(raw.open ? { openMs: Math.max(0, now - (raw.startedAt ?? now)) } : {}),
+      ...(raw.roundBreak ? { roundBreak: raw.roundBreak } : {}),
+    });
+  return raw.open ? none : running("break", raw.endsAt + roundBreakOf(raw) * MIN);
 }
 
 /** When the Break in `raw` began, which says which Break it is: time added to it keeps this. */
-export const breakStart = (raw: RawTimer | undefined) => (raw?.phase === "focus" ? raw.endsAt : raw?.phase === "break" ? raw.startedAt : undefined);
+export const breakStart = (raw: RawTimer | undefined) => (raw?.phase === "focus" ? (raw.open ? undefined : raw.endsAt) : raw?.phase === "break" ? raw.startedAt : undefined);
 
 /**
  * The last time my timer changed, at or before `now`: a start, a stop, or a Focus or Break running out. A Place sent
@@ -58,6 +75,6 @@ export function timerChangedAt(raw: RawTimer | undefined, now: number): number {
   if (!raw) return 0;
   const changed = raw.changedAt ?? raw.startedAt ?? 0;
   if (raw.phase === "none" || raw.endsAt === undefined) return changed;
-  const runOuts = raw.phase === "focus" ? [raw.endsAt, raw.endsAt + raw.breakMin * MIN] : [raw.endsAt];
+  const runOuts = raw.phase === "focus" ? [raw.endsAt, ...(raw.open ? [] : [raw.endsAt + roundBreakOf(raw) * MIN])] : [raw.endsAt];
   return Math.max(changed, ...runOuts.filter((t) => t <= now));
 }

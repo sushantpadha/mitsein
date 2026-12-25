@@ -1,12 +1,15 @@
 // The welcome (a modal) and the walkthroughs (attached bubbles), drawn with the popups every other card uses. Its own chunk.
 // It only points and explains: nothing here moves a Character, starts a timer, or sends or spends anything.
 import { activities, menu as menuWords, type Activity } from "./content/activities";
-import { furniture } from "./assets";
+import { baseNames, furniture, tints } from "./assets";
 import { basics } from "./content/guide";
-import { basicsSteps, walkthroughs, welcome as words, type Step } from "./content/tour";
+import { basicsSteps, look as lookWords, walkthroughs, welcome as words, type Step } from "./content/tour";
 import { h, svg } from "./dom";
 import { demo, demos } from "./tour-demos";
+import type { Look } from "./look";
 import type { Popup, Popups } from "./popup";
+import type { Character } from "./room-client";
+import { characterSprite } from "./room-scene";
 import type { TourTarget } from "./content/tour";
 
 interface Ctl {
@@ -19,34 +22,73 @@ interface Ctl {
   done(title: string): void;
   /** The popup now up, so that a Focus can close it. */
   opened(p: Popup): void;
-  /** The welcome or the basics are over: the menu comes when nothing else is up. */
+  /** Who I am and who the others are, if I should pick a look first; `wear` saves one. */
+  look?: Look & { wear(c: Character): void };
+  /** They asked what else there is: the menu comes when nothing else is up. */
   later(): void;
   /** "Try it out": starts the activity, or the game (by its own `id`) in the Arcade. */
   tryIt(id: string): void;
 }
 
-/** The welcome, once. "Show me around" goes on to the basics; closing it any other way leaves the person to look around, and on to the menu. */
+/** The animals and the colours. Each press is saved at once, so closing the popup keeps what is chosen. */
+function picker({ character, others, wear }: NonNullable<Ctl["look"]>, done: () => void) {
+  let mine = character;
+  const animals = baseNames.map((base) => {
+    const names = others.filter((x) => x.base === base).map((x) => x.name).join(", ");
+    const art = h("span", { class: "look-art" });
+    const el = h("button", { class: "btn look-animal", type: "button", onclick: () => choose({ base }) }, art, h("span", {}, base[0].toUpperCase() + base.slice(1)), names ? h("small", {}, names) : null);
+    return { base, art, el };
+  });
+  const colours = tints.map((tint, i) => ({ tint, el: h("button", { class: "btn look-colour", type: "button", "aria-label": `Colour ${i + 1}`, onclick: () => choose({ tint }) }, h("span", { class: "swatch", style: { background: tint } })) }));
+  function draw() {
+    for (const { base, art, el } of animals) (el.setAttribute("aria-pressed", String(base === mine.base)), art.replaceChildren(characterSprite({ ...mine, base })));
+    for (const { tint, el } of colours) el.setAttribute("aria-pressed", String(tint === mine.tint));
+  }
+  function choose(patch: Partial<Character>) {
+    wear((mine = { ...mine, ...patch }));
+    draw();
+  }
+  draw();
+  wear(mine);
+  const go = h("button", { class: "btn primary", type: "button", onclick: done }, lookWords.done);
+  const el = h(
+    "div",
+    { class: "tour-look" },
+    h("p", {}, lookWords.text),
+    h("div", { class: "look-animals", role: "group", "aria-label": "Animal" }, ...animals.map((a) => a.el)),
+    h("div", { class: "look-colours", role: "group", "aria-label": "Colour" }, ...colours.map((c) => c.el)),
+    h("div", { class: "row" }, go),
+    h("p", { class: "muted" }, lookWords.later),
+  );
+  return { el, go };
+}
+
+/** The welcome, once, after picking a look where one is due. "Show me around" goes on to the basics. */
 export function welcome(c: Ctl) {
-  let guided = false;
   const pick = (go: boolean) => () => {
-    guided = go;
     popup.close();
     if (!go) return;
     c.guided();
     walk(c, basics.title);
   };
   const first = h("button", { class: "btn primary", type: "button", onclick: pick(true) }, words.show);
-  const content = h(
+  const text = h(
     "div",
     { class: "tour-welcome" },
     ...words.lines.map((l) => h("p", {}, l)),
     h("div", { class: "row" }, first, h("button", { class: "btn", type: "button", onclick: pick(false) }, words.alone)),
   );
-  const popup: Popup = c.popups.modal({ title: words.title, content, focus: first, onclose: () => guided || c.later() });
+  const look = c.look && picker(c.look, () => {
+    content.replaceChildren(text);
+    popup.rename(words.title);
+    first.focus({ preventScroll: true });
+  });
+  const content = h("div", {}, look ? look.el : text);
+  const popup: Popup = c.popups.modal({ title: look ? lookWords.title : words.title, content, focus: look ? look.go : first });
   c.opened(popup);
 }
 
-/** After the welcome: the optional activities, each opening a short animation with a way back to the list (at `back`). */
+/** What else there is to do: the optional activities, each opening a short animation with a way back to the list (at `back`). */
 export function menu(c: Ctl, back?: string) {
   const tiles = activities.map((a) =>
     h("button", { class: "btn tour-tile", type: "button", "data-activity": a.id, onclick: () => (popup.close(), show(c, a)) }, h("span", { class: "tour-icon" }, svg(a.id === "arcade" ? furniture.arcade : demos[a.id].icon)), a.name),
@@ -81,13 +123,15 @@ function show(c: Ctl, a: Activity) {
   c.opened(popup);
 }
 
-/** The steps of one guide section, one bubble at a time. The basics, however they end, go on to the menu. */
+/** The steps of one guide section, one bubble at a time. The last of the basics offers the menu. */
 export function walk(c: Ctl, title: string) {
   const steps = title === basics.title ? basicsSteps : walkthroughs[title];
   if (!steps?.length) return;
   const name = title === basics.title ? "The basics" : title;
   let at = 0;
   let moving = false;
+  /** "What else is there?" was pressed. */
+  let more = false;
   let current: Popup | undefined;
   const show = (): void => {
     const step = steps[at];
@@ -102,7 +146,7 @@ export function walk(c: Ctl, title: string) {
     const last = at === steps.length - 1;
     const go = (to: number) => () => ((at = to), (moving = true), show());
     const text = h("p", { id: `tour-text-${at}`, class: "tour-text" }, where.text);
-    const next = h("button", { class: "btn primary", type: "button", "aria-describedby": text.id, onclick: last ? () => popup.close() : go(at + 1) }, last ? (title === basics.title ? "What else is there?" : "Done") : "Next");
+    const next = h("button", { class: "btn primary", type: "button", "aria-describedby": text.id, onclick: last ? () => ((more = true), popup.close()) : go(at + 1) }, last ? (title === basics.title ? "What else is there?" : "Done") : "Next");
     const content = h(
       "div",
       { class: "tour" },
@@ -129,7 +173,7 @@ export function walk(c: Ctl, title: string) {
   };
   const finish = () => {
     c.done(title);
-    if (title === basics.title) c.later();
+    if (more && title === basics.title) c.later();
   };
   show();
 }

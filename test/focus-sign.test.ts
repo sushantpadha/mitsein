@@ -25,7 +25,7 @@ describe("whole minutes during a Focus", () => {
 
 describe("the sign", () => {
   it("shows my minutes and how much is left to drain", () => {
-    expect(signOf([member("Alice", 20 * MIN + 1, { isMe: true })])).toEqual({ min: 21, left: (20 * MIN + 1) / (25 * MIN), other: undefined });
+    expect(signOf([member("Alice", 20 * MIN + 1, { isMe: true })])).toEqual({ text: "21 min", left: (20 * MIN + 1) / (25 * MIN), other: undefined });
   });
 
   it("is not there without a Focus of mine", () => {
@@ -39,6 +39,15 @@ describe("the sign", () => {
     // A few seconds apart would otherwise come and go once a minute.
     expect(signOf([me, member("Bob", 21 * MIN + 5000)])?.other).toBeUndefined();
     expect(signOf([me, member("Bob", 4 * MIN, { phase: "break" })])?.other).toBeUndefined();
+  });
+
+  it("counts up in a Focus with no end, with nothing to drain", () => {
+    const open = { ...member("Alice", 100 * MIN, { isMe: true }) };
+    const counting = { ...open, timer: { ...open.timer, openMs: 38 * MIN + 5 } };
+    expect(signOf([counting])).toEqual({ text: "38 min and counting", other: undefined });
+    expect(timerText(counting.timer)).toBe("Focus 38 min and counting");
+    expect(tabTitle("Our Room", counting.timer, false)).toBe("38 min · Our Room");
+    expect(askWords([counting])).toBeNull();
   });
 
   it("leaves the others to their cards with three or four people", () => {

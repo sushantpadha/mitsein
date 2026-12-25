@@ -300,6 +300,8 @@ export function roomView(state: RoomState, me: string, now: number): RoomView {
     .sort((a, b) => a.desk - b.desk);
   const spots = deskLayout(members.length);
   members.forEach((m, i) => (m.spot = spots[i]));
+  // Saving new Lengths starts a new log entry; the Focus goes on from where it began.
+  for (const m of members) if (m.timer.openMs !== undefined && m.focusSince !== undefined) m.timer.openMs = Math.max(0, now - m.focusSince);
   const wheres = whereAll(members, room.football ?? FOOTBALL_HOME, room.meta.theme ?? "lofi");
   members.forEach((m, i) => (m.where = wheres[i]));
   const stands = herd(roomId, members, now);

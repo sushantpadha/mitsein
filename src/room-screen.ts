@@ -3,6 +3,7 @@
 // the strip and panels. CSS does the switch; this file wires the parts.
 import type { User } from "firebase/auth";
 import { h, svg } from "./dom";
+import { firstLook, isDefault } from "./look";
 import { createPopups, type Popup } from "./popup";
 import { client } from "./client";
 import { inboxCard, physicalSentence, reactionPopover, sentAnnounce, sentCard } from "./inbox";
@@ -29,7 +30,10 @@ import { awakeOn, canWake, wakeKeeper } from "./wake-lock";
 import { actionArt, gameBadges, icons } from "./assets";
 import { chatPanel } from "./chat-panel";
 import { towerRoom, type TowerRoom } from "./tower-room";
-import { openGameFrame, type GameFrame } from "./game-frame";
+import { barTargets, barTime, gameBar } from "./game-bar";
+import { GAME_SCREEN, openGameFrame, type GameFrame } from "./game-frame";
+import { noEndOn, roundCardView } from "./round-cards";
+import { crossedStart, roundCard, startToShare, type RoundCard } from "./rounds";
 import { sayNotNow, seatCardsView, takeBreak } from "./seat-cards";
 import { decline, nameList, seatCards, sitAnswer, waitingAt, type Answers, type SeatCard } from "./seats";
 import type { TableGame } from "./team-match";
@@ -156,6 +160,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
       followRetryAt = 0;
       refresh();
     },
+    startFocus: () => void beginFocus().catch((e) => console.warn("Focus not started:", e)),
     roomId,
     // Not the profile's name, which falls back to the email's first half.
     shareLink: (joinKey: string) => shareLink(joinKey, me.displayName),
@@ -182,7 +187,16 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
       else pickDrink((d) => send(d), same);
     },
   };
-  const chat = chatPanel(roomId, me.uid, inviteCard(ctx.shareLink), (on) => tabButtons.find((b) => b.dataset.tab === "chat")?.classList.toggle("unread", on), (from) => hear("chat", from));
+  const chat = chatPanel(roomId, me.uid, inviteCard(ctx.shareLink), (on) => {
+    tabButtons.find((b) => b.dataset.tab === "chat")?.classList.toggle("unread", on);
+    bar.unread(on);
+  }, (from, text, seen) => {
+    hear("chat", from);
+    if (seen || from === me.uid || !stage.querySelector(".game-frame")) return;
+    const line = `${view?.members.find((m) => m.uid === from)?.name ?? "Someone"}: ${text}`;
+    bar.say(line);
+    sentSays.replaceChildren(h("p", {}, line));
+  }, () => phone() && !!stage.querySelector(".game-frame") && !bar.chatOpen());
   const timer = timerPanel(ctx);
   const panels: Record<Tab, Panel> = {
     actions: actionsPanel(ctx),
@@ -217,6 +231,8 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
       p.catch((e) => ((followRetryAt = Date.now() + 5000), console.warn("Not followed, trying again:", e))).finally(() => (followBusy = false));
     };
     if (step && "join" in step) return done(client.joinBreak(roomId, step.join, step.at));
+    // Never out of a match: the strip over it asks instead, and this waits for the match to be left.
+    if (step && "joinFocus" in step && inGame()) return;
     if (step && "joinFocus" in step) return done(client.joinFocus(roomId, step.joinFocus));
     if (step && "walk" in step) return done(client.walkTo(roomId, step.walk));
     if (step) return done(client.setBreakActivity(roomId, step.activity));
@@ -549,8 +565,6 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     store.set(TARGET_KEY, uid);
     const name = view.members.find((m) => m.uid === uid)?.name ?? "them";
     const menu = sendPanel(ctx);
-    // Kiss and Hug are in both groups, and the panel's own divider is hidden here.
-    menu.el.querySelector('[aria-label="Physical"]')?.before(h("p", { class: "muted" }, "Or walk over:"));
     const content = h("div", { class: "send-menu" }, menu.el);
     // A send that finishes there closes the menu; one that asks for more (a Dish, a Drink) keeps or replaces it.
     content.addEventListener("click", (e) => {
@@ -920,6 +934,100 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
       remember(Object.fromEntries(Object.entries(answers()).filter(([k]) => !card.keys.includes(k))));
     }
   }
+  /** A game's screen is up. */
+  const inGame = () => !!tower || hopLauncher.isOpen() || flick.isOpen() || pool.isOpen();
+  // The bar under a game (game-bar.ts), moved into whichever game screen is up. Its Chat is the Chat tab's own panel, lent.
+  const gameOn = () => (tower ? "tower" : hopLauncher.isOpen() ? "hop" : flick.isOpen() ? "flick" : pool.isOpen() ? "pool" : undefined);
+  const sendsTo = () => (view ? barTargets(view.members, gameOn(), target(view)) : []);
+  const bar = gameBar({
+    send: (kind) => {
+      const to = sendsTo();
+      Promise.all(to.map((m) => client.sendAction(roomId, m.uid, kind))).then(
+        () => bar.say(`Sent to ${nameList(to.map((m) => m.name))}`, kind),
+        (e) => (console.warn("Not sent:", e), bar.say("That didn't send. Please try again.")),
+      );
+    },
+    chat: (open) => {
+      if (open) bar.holder.replaceChildren(chat.el);
+      else if (tab === "chat") panel.replaceChildren(chat.el);
+      else bar.holder.replaceChildren();
+      if (view) chat.update(view);
+    },
+  });
+  function drawBar() {
+    const game = stage.querySelector(".game-frame");
+    if (!game || !phone()) bar.closeChat();
+    if (!game || !view) return void (bar.hush(), bar.el.remove());
+    if (bar.el.parentElement !== game) (bar.hush(), game.append(bar.el));
+    bar.update({ time: barTime(view.members.find((m) => m.isMe)?.timer), to: sendsTo().map((m) => m.name), alone: view.members.length < 2, running: hopLauncher.running() });
+  }
+  // After the game that opened or closed has settled.
+  stage.addEventListener(GAME_SCREEN, () => queueMicrotask(() => !closed && drawBar()));
+  /** Starts my Focus, or joins one that began under a minute ago: two people pressing Start share it. */
+  async function beginFocus() {
+    const host = view && startToShare(view.members, client.now());
+    if (host) {
+      try {
+        return await client.joinFocus(roomId, host);
+      } catch {}
+    }
+    await client.startFocus(roomId, noEndOn());
+  }
+  /** The start of a Focus of mine that crossed another on its way, and so was moved to it. */
+  let crossed: number | undefined;
+  function shareCrossed(v: RoomView, now: number) {
+    const host = crossedStart(v.members, now), since = v.members.find((m) => m.isMe)?.focusSince;
+    if (!host || crossed === since) return;
+    crossed = since;
+    client.joinFocus(roomId, host).catch((e) => console.warn("Focus not shared:", e));
+  }
+  // The next round (rounds.ts): my Break is over, or a friend has started a Focus. In the seat cards' place, after them.
+  const ROUNDS_KEY = `mitsein:rounds:${me.uid}:${roomId}`;
+  const roundAnswers = (): string[] => {
+    try {
+      const v = JSON.parse(store.get(ROUNDS_KEY) ?? "[]");
+      return Array.isArray(v) ? v : [];
+    } catch {
+      return [];
+    }
+  };
+  /** Answers given where storage is blocked. */
+  let roundsHere: string[] = [];
+  function answerRound(card: RoundCard) {
+    roundsHere = [...new Set([...roundAnswers(), ...roundsHere, ...card.ids])].slice(-20);
+    store.set(ROUNDS_KEY, JSON.stringify(roundsHere));
+    if (rounds.el.contains(rounds.el.ownerDocument.activeElement)) tabButtons.find((b) => b.dataset.tab === tab)?.focus();
+  }
+  const rounds = roundCardView({
+    yes: (card) => {
+      const go = card.host ? client.joinFocus(roomId, card.host) : beginFocus();
+      go.then(
+        () => {
+          answerRound(card);
+          // The match screens stay for a Break that ran out, but not for a Focus I chose.
+          closeTower();
+          for (const game of [hopLauncher, flick, pool]) game.close();
+          refresh();
+        },
+        (e) => console.warn("Focus not started:", e),
+      );
+    },
+    no: (card) => (answerRound(card), refresh()),
+    custom: () => {
+      setFold(false);
+      selectTab("timer");
+      timer.lengths();
+    },
+  });
+  /** Draws it. A Break to join is offered at the foot of the scene, so the two can both be up. */
+  function drawRound(v: RoomView, home: Element, held: boolean) {
+    const card = held ? undefined : roundCard({ members: v.members, raw: state?.room?.timers?.[me.uid], now: client.now(), answered: [...roundAnswers(), ...roundsHere], following, playing: inGame(), noEnd: noEndOn() });
+    if (rounds.update(card)) {
+      seatSays.replaceChildren(h("p", {}, card!.text));
+      if (!card!.host) notifier.system(card!.text);
+    }
+    if (rounds.el.parentElement !== home) home.insertBefore(rounds.el, home.querySelector(":scope > .game-body"));
+  }
   /** My Character is on its way somewhere I can see. */
   const walkingHome = () => (!document.hidden || !!pip) && scene.walking(me.uid);
   /** The card, and the Break offers where there is none. */
@@ -945,6 +1053,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     const game = stage.querySelector(".game-frame");
     const home = game ?? stage;
     if (seatEl.parentElement !== home) home.insertBefore(seatEl, game?.querySelector(".game-body") ?? null);
+    drawRound(v, home, cardFirst() || seats.cards.length > 0);
     const offers = seats.cards.length ? [] : v.invitations.filter((i) => !seats.held.has(i.host));
     const inv = JSON.stringify(offers.map((i) => i.host));
     if (inv !== bannerKey) {
@@ -974,6 +1083,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
       ending = { pending: false };
       refresh();
     },
+    longer: () => client.addBreakTime(roomId, view?.members.find((m) => m.isMe)?.activity ?? "couch", 10),
   });
   const endSays = h("div", { class: "sr-only", role: "status" });
   const wake = wakeKeeper();
@@ -991,7 +1101,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     });
   }
   const music = playButton(), sound = soundButton();
-  stage.append(h("div", { class: "scene-scroll" }, sceneBox), sign.el, endCard.el, seatEl, banner, sound, music);
+  stage.append(h("div", { class: "scene-scroll" }, sceneBox), sign.el, endCard.el, seatEl, rounds.el, banner, sound, music);
   const screen = h(
     "div",
     { class: "room-screen" },
@@ -1054,6 +1164,15 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
       return view && m && { scene: scene.shown(), phase: m.timer.phase, activity: m.timer.phase === "break" ? m.activity : undefined, others: view.members.length - 1, merchant: view.merchant.here, festival: !!view.festival, found: Object.keys(view.found).length > 0 };
     },
     alone: () => !view?.members.some((m) => !m.isMe),
+    look: () => {
+      const others = view?.members.filter((m) => !m.isMe) ?? [];
+      if (!isDefault(view?.members.find((m) => m.isMe)?.character)) return;
+      return {
+        character: firstLook(others.map((m) => ({ base: m.character?.base ?? "cat", tint: m.character?.tint }))),
+        others: others.map((m) => ({ name: m.name, base: m.character?.base ?? "cat" })),
+        wear: (c) => void client.setCharacter(c).catch((e) => console.warn("Look not saved:", e)),
+      };
+    },
     target: (id) =>
       pointAt(scene.el, scene.shown(), { "tab-timer": tabButtons[1], "tab-send": tabButtons[0], strip: stripEl, music, help, bell, gear }, id),
     closed: () => closed,
@@ -1142,6 +1261,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     if (import.meta.env.DEV) (view.merchant = shown.merchant), (view.festival = shown.festival);
     scene.update(shown, sel, now);
     logEnded(now);
+    shareCrossed(view, now);
     const mineNow = view.members.find((m) => m.isMe);
     ending = state.room ? endings.see({ view, room: state.room, now, walking: walkingHome() }) : { pending: false };
     sign.update(signOf(view.members));
@@ -1203,6 +1323,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     } else if (arcadeAsked && (arcadeReached || (atArcade(playing) && playing !== arcadeFrom))) arcadeAsked = false;
     // Last, once the game screens above are as they'll stay.
     drawOffers(view);
+    drawBar();
   }
   const tick = setInterval(refresh, 1000);
   // When my walk ends, what waits for it (the Arcade's list, the fishing line) shows at once, not at the next second.
@@ -1242,6 +1363,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
           // Only the dot, and in a Focus not even a word to a screen reader.
           if (e.from !== me.uid && sent.add(item, { focus: view.members.find((m) => m.isMe)?.timer.phase === "focus" })) sentSays.replaceChildren(h("p", {}, sentAnnounce(item)));
           drawBell();
+          if (e.from !== me.uid && stage.querySelector(".game-frame")) bar.say(e.type === "physical" ? physicalSentence(from, e.kind, e.drink, e.dish) : `${from} ${e.type === "reaction" ? "reacted" : "sent you this"}`, e.type === "physical" ? undefined : e.kind);
           notifier.notify(e.type === "physical" ? physicalSentence(from, e.kind, e.drink, e.dish) : `${from}: ${actionArt[e.kind]?.label ?? e.kind}`);
         }
       }

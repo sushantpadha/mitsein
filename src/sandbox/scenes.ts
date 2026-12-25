@@ -15,7 +15,7 @@ import { animals, type AnimalId } from "../content/animals";
 import { FARM_GATE_PORCH, STANDS } from "../farm/layout";
 import { GARDEN_DOOR_SPOT, MAILBOX_SPOT, MERCHANT_SPOT, plotSpot, PLOTS } from "../garden/layout";
 import { memoryServer } from "../memory-store";
-import { roomClient, type Character, type Presence, type RoomTheme } from "../room-client";
+import { defaultCharacter, roomClient, type Character, type Presence, type RoomTheme } from "../room-client";
 import type { BreakActivity } from "../timers";
 import type { ForcedFish } from "../garden/fishing-ui";
 import { bothPlay as flickBothPlay, playOut as flickPlayOut, playUntil as flickPlayUntil, redScores } from "../flick/sim";
@@ -55,12 +55,16 @@ export interface Scene {
   after?(stage: Stage): Promise<void>;
   /** CSS selectors the page clicks in turn once the Room shows, to open something. */
   clicks?: string[];
+  /** Runs once the clicks are done and a game screen is up. */
+  late?(stage: Stage): Promise<void>;
   /** Keys pressed on whatever has the focus once the clicks are done, as a keyboard player would. */
   keys?: string[];
   /** Ms the clock moves on once the clicks are done, for what a Break's end does to an open screen. */
   later?: number;
   /** The "Highlight things you can use" switch is on. */
   glow?: true;
+  /** Desk Hop has never been played on this device, so its controls show first. */
+  firstHop?: true;
   /** The Room keeps its welcome basket, as a new one does (an ordinary scene starts empty). */
   basket?: true;
   /** The first-time welcome and walkthroughs are on, from a clean device (an ordinary scene never shows them). */
@@ -467,7 +471,7 @@ const breaks: Record<BreakActivity, { title: string; build?: Scene["build"]; cli
   radio: { title: "at the Radio", build: (s) => s.people.alice.client.setRadio(s.roomId, 1) },
   arcade: { title: "at the Arcade", clicks: ARCADE_GAME },
   pool: { title: "playing Pool", clicks: POOL_GO },
-  flick: { title: "playing Football", clicks: FLICK_GO },
+  flick: { title: "playing Table Football", clicks: FLICK_GO },
   tower: { title: "playing the Tower", clicks: [...ARCADE_GAME, ".arcade-game:nth-of-type(1)"] },
   hop: {
     title: "playing Desk Hop",
@@ -577,15 +581,14 @@ export const scenes: Scene[] = [
   { name: "invite-settings", title: "Settings with a friend in and room for two more", people: ["alice", "bob"], clicks: ['[aria-label="Settings"]'] },
   // The first-time welcome and walkthroughs (#89): the welcome as a newcomer gets it, a step of the basics, one feature.
   { name: "tour-welcome", title: "The welcome, for someone new", people: ["alice"], tour: true },
+  { name: "tour-look", title: "Picking a look before the welcome, with two friends in", people: ["alice", "bob", "cara"], tour: true, build: ({ people }) => people.alice.client.setCharacter(defaultCharacter) },
+  { name: "tour-look-done", title: "The same popup, turned into the welcome", people: ["alice", "bob"], tour: true, build: ({ people }) => people.alice.client.setCharacter(defaultCharacter), clicks: [".tour-look .btn.primary"] },
   { name: "tour-basics", title: "The basics, from the first step (with a friend)", people: ["alice", "bob"], tour: true, clicks: [HELP, TOUR(basics.title)] },
   { name: "tour-basics-alone", title: "The basics, from the first step (alone)", people: ["alice"], tour: true, clicks: [HELP, TOUR(basics.title)] },
   { name: "tour-menu", title: "The menu of activities after the basics", people: ["alice", "bob"], tour: true, clicks: [HELP, TOUR(basics.title), ...Array(5).fill(".tour .btn.primary")] },
-  // The menu follows the welcome whichever way it ends: the basics skipped, or "I'll look around myself".
-  { name: "tour-menu-skipped", title: "The menu, after the basics were skipped", people: ["alice", "bob"], tour: true, clicks: [HELP, TOUR(basics.title), ".tour .row > .btn:last-child"] },
-  { name: "tour-menu-alone", title: "The menu, after \"I'll look around myself\"", people: ["alice"], tour: true, clicks: [".tour-welcome .row > .btn:not(.primary)"] },
   // "Try it out": a Break is offered where one is needed, by the Door for the Garden's things and at the Arcade for a game.
-  { name: "tour-try-fishing", title: "The menu's Try it out for Fishing, with no Break running", people: ["alice", "bob"], tour: true, clicks: [".tour-welcome .row > .btn:not(.primary)", '[data-activity="fishing"]', ".tour-show .row > .btn.primary"] },
-  { name: "tour-try-pool", title: "The menu's Try it out for Pool, with no Break running", people: ["alice", "bob"], tour: true, clicks: [".tour-welcome .row > .btn:not(.primary)", '[data-activity="arcade"]', '[data-game="pool"]', ".tour-show .row > .btn.primary"] },
+  { name: "tour-try-fishing", title: "The menu's Try it out for Fishing, with no Break running", people: ["alice", "bob"], tour: true, clicks: [HELP, "[data-things]", '[data-activity="fishing"]', ".tour-show .row > .btn.primary"] },
+  { name: "tour-try-pool", title: "The menu's Try it out for Pool, with no Break running", people: ["alice", "bob"], tour: true, clicks: [HELP, "[data-things]", '[data-activity="arcade"]', '[data-game="pool"]', ".tour-show .row > .btn.primary"] },
   // One scene for each demo in the menu.
   ...activities.map((a): Scene => ({ name: `tour-${a.id}`, title: `The menu's ${a.name} demo`, people: ["alice", "bob"], tour: true, clicks: [HELP, TOUR(basics.title), ...Array(5).fill(".tour .btn.primary"), `[data-activity="${a.id}"]`] })),
   { name: "tour-breaks", title: "A feature's walkthrough: Breaks and minigames", people: ["alice", "bob"], tour: true, clicks: [HELP, TOUR("Breaks and minigames")], build: (s) => onBreak(s, "couch") },
@@ -637,6 +640,64 @@ export const scenes: Scene[] = [
       });
       // Bob's screen isn't this one.
       await bob.client.logFocus(roomId);
+      await keepOnline();
+    },
+  },
+  // The next round (#127).
+  {
+    name: "round-next",
+    title: "My Break is over: ready for another 25 minutes?",
+    people: ["alice", "bob"],
+    async build({ roomId, ago, keepOnline, people: { alice } }) {
+      await ago(6 * MIN, () => alice.client.startBreak(roomId));
+      await keepOnline();
+    },
+  },
+  {
+    name: "round-custom",
+    title: "Custom on the Break-over card: my Lengths, open to type in",
+    people: ["alice", "bob"],
+    async build({ roomId, ago, keepOnline, people: { alice } }) {
+      await ago(6 * MIN, () => alice.client.startBreak(roomId));
+      await keepOnline();
+    },
+    clicks: ["#tab-timer", ".focus-lengths .btn:last-child"],
+  },
+  {
+    name: "round-friend",
+    title: "Bob started a Focus: join it, or not now",
+    people: ["alice", "bob"],
+    build: ({ roomId, ago, people: { bob } }) => ago(MIN, () => bob.client.startFocus(roomId)),
+  },
+  {
+    name: "round-match",
+    title: "Bob started a Focus while we play Pool: Join, or Play on",
+    people: ["alice", "cara", "bob"],
+    async build(s) {
+      await poolTeams(s, ["alice"], ["cara"]);
+      await s.people.alice.client.startPool(s.roomId, allHere);
+      await s.people.bob.client.startFocus(s.roomId);
+    },
+    clicks: POOL_GO,
+  },
+  {
+    name: "round-open",
+    title: "A Focus with no end, counting up, and Bob in it too",
+    people: ["alice", "bob"],
+    async build({ roomId, ago, people: { alice, bob } }) {
+      await ago(38 * MIN, async () => {
+        await alice.client.startFocus(roomId, true);
+        await bob.client.joinFocus(roomId, alice.uid);
+      });
+    },
+    clicks: ["#tab-timer"],
+  },
+  {
+    name: "round-four",
+    title: "Four Focuses in a row: the end card offers 10 minutes more",
+    people: ["alice", "bob"],
+    async build({ roomId, ago, keepOnline, people: { alice } }) {
+      for (const n of [4, 3, 2, 1]) await ago((30 * n - 4) * MIN, () => alice.client.startFocus(roomId));
       await keepOnline();
     },
   },
@@ -827,12 +888,10 @@ export const scenes: Scene[] = [
   farm("farm-pet", "A paw stroking a calf's head, as the bubble's Pet is pressed (attached bubble)", { at: STANDS["cow-1"].spot, clicks: animalOpen("cow-1", "pet") }),
   farm("farm-fetch", "A calf running after a thrown ball, as Play is pressed; Pet and Play wait (attached bubble)", { at: STANDS["cow-1"].spot, clicks: animalOpen("cow-1", "play") }),
   farm("farm-winter", "The Farm under snow", { season: "winter", weather: "snow" }),
-  market("merchant-wool", "What the Merchant makes of wool, last in its shop (detached modal)", farmGoods, ['[data-thing="merchant"]', '[data-act="open-desk-yarn"]', '[data-act^="trade-desk-yarn"]']),
+  market("merchant-wool", "What the Merchant makes of wool, last in its shop (detached modal)", farmGoods, ['[data-thing="merchant"]', '[data-act^="trade-desk-yarn"]']),
   market("merchant-visiting", "The Merchant in the Garden", async () => {}),
   market("merchant-offers", "The Merchant's offers, with a stocked Pantry (detached modal)", stocked, ['[data-thing="merchant"]', ".popup-modal"]),
-  market("merchant-spread", "The Merchant's book turned past its first spread (detached modal)", stocked, ['[data-thing="merchant"]', '[aria-label="Next page"]', '[aria-label="Next page"]']),
-  market("merchant-offer", "One of the Merchant's offers, on its own page (detached modal)", stocked, ['[data-thing="merchant"]', '[aria-label="Next page"]']),
-  market("merchant-choose", "Choosing what to give the Merchant (detached modal)", stocked, ['[data-thing="merchant"]', '[data-act^="open-"]', '.book-page.on [data-act^="choose-"]']),
+  market("merchant-choose", "Choosing what to give the Merchant (detached modal)", stocked, ['[data-thing="merchant"]', '[data-act^="choose-"]']),
   market(
     "merchant-bought",
     "One offer traded for already",
@@ -1006,10 +1065,10 @@ export const scenes: Scene[] = [
     clicks: [".fishing-panel"],
     fire: { kind: "pike" },
   },
-  { name: "flick-lobby", title: "Football: the lobby, Red and Blue with one watching", people: ["alice", "bob", "cara", "dev"], build: (s) => flickTeams(s, ["alice", "cara"], ["bob"]), clicks: FLICK_GO },
+  { name: "flick-lobby", title: "Table Football: the lobby, Red and Blue with one watching", people: ["alice", "bob", "cara", "dev"], build: (s) => flickTeams(s, ["alice", "cara"], ["bob"]), clicks: FLICK_GO },
   {
     name: "flick-aim",
-    title: "Football: your flick, a player picked by key and aimed with the arrow keys; the line is a short fixed length",
+    title: "Table Football: your flick, a player picked by key and aimed with the arrow keys; the line is a short fixed length",
     people: ["alice", "bob", "cara"],
     async build(s) {
       await flickTeams(s, ["alice", "cara"], ["bob"]);
@@ -1020,7 +1079,7 @@ export const scenes: Scene[] = [
   },
   {
     name: "flick-mid",
-    title: "Football: a few flicks in, with a goal on the board",
+    title: "Table Football: a few flicks in, with a goal on the board",
     people: ["alice", "bob", "cara"],
     async build(s) {
       await flickTeams(s, ["alice", "cara"], ["bob"]);
@@ -1031,7 +1090,7 @@ export const scenes: Scene[] = [
   },
   {
     name: "flick-winner",
-    title: "Football: the winner screen, Red over Blue",
+    title: "Table Football: the winner screen, Red over Blue",
     people: ["alice", "bob", "cara"],
     async build(s) {
       await flickTeams(s, ["alice", "cara"], ["bob"]);
@@ -1073,6 +1132,14 @@ export const scenes: Scene[] = [
     clicks: POOL_GO,
   },
   {
+    name: "hop-first",
+    title: "Desk Hop's controls, before the first run on a device",
+    people: ["alice"],
+    build: ({ roomId, people: { alice } }) => alice.client.startBreak(roomId, "arcade"),
+    clicks: [...ARCADE_GAME, ".arcade-game:nth-of-type(2)"],
+    firstHop: true,
+  },
+  {
     name: "hop-wait",
     title: "Desk Hop waits a little for Bob, with Start alone",
     people: ["alice", "bob"],
@@ -1089,6 +1156,37 @@ export const scenes: Scene[] = [
     },
     clicks: POOL_GO,
     keys: ["ArrowRight", "ArrowRight", "ArrowUp", "ArrowUp"],
+  },
+  {
+    name: "pool-sent",
+    title: "Pool: what Bob sends shows over the game, just above a phone's bar",
+    people: ["alice", "bob"],
+    async build(s) {
+      await poolTeams(s, ["alice"], ["bob"]);
+      await s.people.alice.client.startPool(s.roomId, allHere);
+    },
+    clicks: POOL_GO,
+    async late({ roomId, people: { alice, bob } }) {
+      await bob.client.sendAction(roomId, alice.uid, "heart");
+    },
+  },
+  {
+    name: "pool-chat",
+    title: "Pool: Chat over the lower half of the game on a phone, or in the side panel",
+    people: ["alice", "bob"],
+    async build(s) {
+      const { alice, bob } = s.people;
+      await poolTeams(s, ["alice"], ["bob"]);
+      await alice.client.startPool(s.roomId, allHere);
+      await bob.client.sendChat(s.roomId, "group", "You'll never get that one in the corner.");
+    },
+    clicks: POOL_GO,
+    late: async () => {
+      // The bar's button waits out the tap guard; a laptop has the tab.
+      await new Promise((r) => setTimeout(r, 600));
+      const button = document.querySelector<HTMLElement>(".game-bar-chat");
+      (button?.getClientRects().length ? button : document.querySelector<HTMLElement>("#tab-chat"))?.click();
+    },
   },
   ...(
     [
@@ -1171,7 +1269,7 @@ export const scenes: Scene[] = [
   },
   // The picks: a carrot and the tomato.
   atCampfire("cook-farm", "Eggs and milk to cook with, and no wool (detached modal)", [".popup-modal"], farmGoods),
-  atCampfire("cooking-choosing", "At the Campfire, picking what goes in (detached modal)", [".cook-pick ul:nth-of-type(1) li:first-child button", ".cook-pick ul:nth-of-type(5) li:first-child button"]),
+  atCampfire("cooking-choosing", "At the Campfire, picking what goes in (detached modal)", ['[data-act="item-carrot"]', '[data-act="item-tomato"]']),
   {
     name: "cooking-two",
     title: "Two people cooking at the Campfire",
@@ -1182,8 +1280,8 @@ export const scenes: Scene[] = [
     },
   },
   atCampfire("cooking-dish", "A Dish just cooked, for the first time (detached modal)", [
-    ".cook-pick ul:nth-of-type(1) li:first-child button",
-    ".cook-pick ul:nth-of-type(5) li:first-child button",
+    '[data-act="item-carrot"]',
+    '[data-act="item-tomato"]',
     '[data-act="cook"]',
     ".cook-result",
   ]),

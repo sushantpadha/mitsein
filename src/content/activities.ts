@@ -25,7 +25,7 @@ export const activities: Activity[] = [
       { id: "tower", name: "Tower", text: "Tap the Arcade in the Room on your Break and pick the Tower. Play it with friends, or see how steady your own hands are." },
       { id: "hop", name: "Desk Hop", text: "Race across the office on your own, or bring your friends and help each other along." },
       { id: "pool", name: "Pool", text: "It's a game of eight ball, Red against Blue. Anyone who isn't playing can watch." },
-      { id: "football", name: "Football", text: "Two teams take turns to flick one player each. The first to three goals wins." },
+      { id: "football", name: "Table Football", text: "Two teams take turns to flick one player each. The first to three goals wins." },
     ],
   },
   { id: "garden", name: "Garden", text: "Step through the Door and you'll find six Plots waiting for something to grow. There's a different season every week, each with its own seeds." },

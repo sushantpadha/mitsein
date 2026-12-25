@@ -72,7 +72,7 @@ describe("Focus together", () => {
     await carol.client.joinFocus(roomId, bob.uid);
     const c = await alice.see(roomId, (v) => timerOf(v, carol.uid).phase === "focus");
     expect(timerOf(c, carol.uid).joinedFocusOf).toBe(alice.uid);
-    // When it ends, each rolls into their own Break.
+    // When it ends, each rolls into a Break of the starter's length.
     const end = timerOf(v, alice.uid).endsAt!;
     const after = await alice.see(roomId, () => true, () => end + 1000);
     expect(timerOf(after, bob.uid)).toMatchObject({ phase: "break", endsAt: end + 5 * MIN });
@@ -86,5 +86,28 @@ describe("Focus together", () => {
     await expect(set(mine, { phase: "break", startedAt: t, endsAt: t + MIN, focusMin: 25, breakMin: 5, joinedFocusOf: alice.uid })).rejects.toThrow(/permission/i);
     await expect(set(mine, { phase: "focus", startedAt: t, endsAt: t + MIN, focusMin: 25, breakMin: 5, joinedFocusOf: "nobody" })).rejects.toThrow(/permission/i);
     await set(mine, { phase: "focus", startedAt: t, endsAt: t + MIN, focusMin: 25, breakMin: 5, joinedFocusOf: alice.uid });
+  });
+
+  it("a Focus with no end can be started, and joined with the starter's Break", async () => {
+    const { roomId, people } = await roomWith("alice", "bob");
+    const [alice, bob] = people;
+    await alice.client.setTimerLengths(roomId, 50, 10);
+    await alice.client.startFocus(roomId, true);
+    await bob.client.joinFocus(roomId, alice.uid);
+    const v = await alice.see(roomId, (v) => timerOf(v, bob.uid).phase === "focus");
+    expect(timerOf(v, bob.uid)).toMatchObject({ openMs: expect.any(Number), roundBreak: 10, breakMin: 5 });
+    await bob.client.startBreak(roomId);
+    await alice.see(roomId, (v) => timerOf(v, bob.uid).phase === "break");
+  });
+
+  it("the rules refuse a Focus with no end that runs past three hours, either field on a Break, and an odd Break length", async () => {
+    const { roomId, people } = await roomWith("alice", "bob");
+    const [, bob] = people;
+    const t = Date.now();
+    const mine = ref(bob.db, `rooms/${roomId}/timers/${bob.uid}`);
+    const base = { phase: "focus", startedAt: t, endsAt: t + 180 * MIN, focusMin: 25, breakMin: 5 };
+    for (const bad of [{ endsAt: t + 181 * MIN, open: true }, { open: "yes" }, { phase: "break", endsAt: t + MIN, open: true }, { phase: "break", endsAt: t + MIN, roundBreak: 5 }, { roundBreak: 0 }, { roundBreak: 61 }])
+      await expect(set(mine, { ...base, ...bad }), JSON.stringify(bad)).rejects.toThrow(/permission/i);
+    await set(mine, { ...base, open: true, roundBreak: 10 });
   });
 });
