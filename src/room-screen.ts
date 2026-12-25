@@ -26,9 +26,10 @@ import { actionArt, gameBadges, icons } from "./assets";
 import { chatPanel } from "./chat-panel";
 import { towerRoom, type TowerRoom } from "./tower-room";
 import { openGameFrame, type GameFrame } from "./game-frame";
+import { sayNotNow, seatCardsView, takeBreak } from "./seat-cards";
 import { decline, nameList, seatCards, sitAnswer, waitingAt, type Answers, type SeatCard } from "./seats";
 import type { TableGame } from "./team-match";
-import { pairId, RITUAL_WINDOW, type ReactionKind, type RoomState, type Vessel } from "./room-client";
+import { RITUAL_WINDOW, type ReactionKind, type RoomState, type Vessel } from "./room-client";
 import { drinkGroups, drinkInfo, drinkName, type DrinkKind } from "./drinks";
 import { createScene, fitScale, ROOM_H, ROOM_W } from "./room-scene";
 import { atArcade } from "./timers";
@@ -214,7 +215,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     // Same Break and Activity: step into their game too. One held at a table past their Break has nothing to follow.
     if (them.timer.phase !== "break") return;
     if (them.activity === "tower") openTower();
-    else if (them.activity === "hop" && (hopLauncher.liveSeed() !== null || them.sittings.hop) && !hopLauncher.isOpen()) hopLauncher.play();
+    else if (them.activity === "hop" && (hopLauncher.liveSeed() !== null || them.sittings.hop)) hopLauncher.play();
     else if (them.activity === "pool") pool.open();
     else if (them.activity === "flick") flick.open();
   }
@@ -838,10 +839,10 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
   const banner = h("div", { class: "break-banner", role: "group", "aria-label": "Break invitations" });
   let bannerKey = "";
   // A seat saved for me at a game's table (seats.ts). It takes the Break offers' place.
-  const seatEl = h("div", { class: "seat-cards", role: "group", "aria-label": "Game invitations", hidden: true });
+  const seatView = seatCardsView({ sit: (card) => void sitDown(card), no: notNow });
+  const seatEl = seatView.el;
   /** Tells a screen reader of a new card, once. */
   const seatSays = h("div", { class: "sr-only", role: "status" });
-  let seatKey = "[]";
   /** What I've answered, kept on this device so a reload doesn't ask again; read each time, as another tab may answer. */
   const SEATS_KEY = `mitsein:seats:${me.uid}:${roomId}`;
   let answered = "{}";
@@ -861,7 +862,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
   function notNow(card: SeatCard) {
     const { answers: next, tell } = decline(answers(), card);
     remember(next);
-    for (const uid of tell) client.sendChat(roomId, pairId(me.uid, uid), "Not now, maybe later.").catch((e) => console.warn("Not now not sent:", e));
+    for (const uid of tell) sayNotNow(client, roomId, me.uid, uid, card.by[uid]).catch((e) => console.warn("Not now not sent:", e));
     leaveCard();
     refresh();
   }
@@ -874,7 +875,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     refresh();
     try {
       if (mine.timer.phase === "break") await client.setBreakActivity(roomId, card.game);
-      else await joinThem(card);
+      else await takeBreak(client, roomId, view.members, card);
       if (closed) return;
       closeTower();
       if (card.game === "hop") hopLauncher.play();
@@ -885,23 +886,15 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
       remember(Object.fromEntries(Object.entries(answers()).filter(([k]) => !card.keys.includes(k))));
     }
   }
-  async function joinThem(card: SeatCard) {
-    const hosts = view!.members.filter((m) => card.from.includes(m.uid) && m.timer.phase === "break").sort((a, b) => b.timer.endsAt! - a.timer.endsAt!);
-    for (const m of hosts) {
-      try {
-        return await client.joinBreak(roomId, m.timer.joinedBreakOf ?? m.uid, card.game);
-      } catch {}
-    }
-    // Nothing to join (their host has left, or the match outlasted their Break): a Break of my own.
-    await client.startBreak(roomId, card.game);
-  }
-  /** The cards, and the Break offers where there is none. */
+  /** The card, and the Break offers where there is none. */
   function drawOffers(v: RoomView) {
     const seats = seatCards({
       members: v.members,
       seat: seatOf,
       following,
       playing: pool.playing() || flick.playing() || (hopLauncher.isOpen() && hopLauncher.liveSeed() !== null),
+      // Unseen, a walk is slow to end and there is nothing to wait for.
+      walking: (!document.hidden || !!pip) && scene.walking(me.uid),
       answers: answers(),
     });
     remember(seats.answers);
@@ -910,25 +903,11 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
       notifier.notify(card.text, loadAlertPrefs().invite);
     }
     if (seats.fresh.length) seatSays.replaceChildren(h("p", {}, seats.fresh.map((c) => c.text).join(" ")));
-    const key = JSON.stringify(seats.cards);
-    if (key !== seatKey) {
-      seatKey = key;
-      seatEl.replaceChildren(
-        ...seats.cards.map((card) =>
-          h(
-            "div",
-            { class: "seat-card frame" },
-            h("p", {}, card.text),
-            h("div", { class: "seat-card-row" }, h("button", { class: "btn primary", type: "button", onclick: () => void sitDown(card) }, "Sit down"), h("button", { class: "btn", type: "button", onclick: () => notNow(card) }, "Not now")),
-          ),
-        ),
-      );
-    }
+    seatView.update(seats.cards);
     // Over the scene, or under a game screen's header, where it covers nothing.
     const game = stage.querySelector(".game-frame");
     const home = game ?? stage;
     if (seatEl.parentElement !== home) home.insertBefore(seatEl, game?.querySelector(".game-body") ?? null);
-    seatEl.hidden = !seats.cards.length;
     const offers = seats.cards.length ? [] : v.invitations.filter((i) => !seats.held.has(i.host));
     const inv = JSON.stringify(offers.map((i) => i.host));
     if (inv !== bannerKey) {

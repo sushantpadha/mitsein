@@ -35,6 +35,8 @@ export interface HopGameOpts {
 export interface HopGame {
   seed: number;
   update(hop: RawHop, view: RoomView): void;
+  /** The run is over for everyone: the results are up. */
+  done(): boolean;
   /** Leaves the run (if still in it) and removes the overlay. */
   close(): void;
 }
@@ -278,6 +280,8 @@ export function openHopGame(o: HopGameOpts): HopGame {
     }
   }
 
+  const done = () => sim.state === "out" && worldT() >= 0 && others().every(([, p]) => finished(p));
+
   function tick(t: number) {
     if (t < 0) {
       count.textContent = String(Math.ceil(-t));
@@ -427,7 +431,7 @@ export function openHopGame(o: HopGameOpts): HopGame {
     tick(t);
     draw(t, dt);
     hudText();
-    if (sim.state === "out" && t >= 0 && others().every(([, p]) => finished(p))) {
+    if (done()) {
       if (!showingResults) {
         showingResults = true;
         box.append(results);
@@ -461,6 +465,7 @@ export function openHopGame(o: HopGameOpts): HopGame {
 
   return {
     seed,
+    done,
     update(nextHop, nextView) {
       hop = nextHop;
       view = nextView;

@@ -8,7 +8,7 @@ export interface Seatable {
   name: string;
   isMe: boolean;
   presence: string;
-  timer: { phase: string; leftMs: number };
+  timer: { phase: string; leftMs: number; endsAt?: number; joinedBreakOf?: string };
   /** The keys of their entries at each table: one per screen, new each time a game is opened. */
   sittings: Partial<Record<TableGame, string[]>>;
 }
@@ -25,8 +25,11 @@ export interface SeatCard {
   game: TableGame;
   /** Who is at the table. */
   from: string[];
-  text: string;
+  /** Each one's sitting. */
+  by: Record<string, string[]>;
+  /** All of those. */
   keys: string[];
+  text: string;
 }
 
 /** "Alice", "Alice and Cara", "Alice, Bob and Cara". */
@@ -52,8 +55,8 @@ const mark = (answers: Answers, keys: string[], as: Answers[string]): Answers =>
 };
 
 /**
- * The cards to show me, one a table; `fresh` are those I hadn't heard of, and `held` whose Break mustn't be offered
- * beside or in place of them. Returns what to remember.
+ * The card to show me, one at a time and one a table (`cards` holds it, or nothing); `fresh` has it if I hadn't heard of
+ * it, and `held` whose Break mustn't be offered beside or in place of it. Returns what to remember.
  */
 export function seatCards(o: {
   members: Seatable[];
@@ -62,10 +65,13 @@ export function seatCards(o: {
   following: string | null;
   /** A match or run of mine is on screen, which nothing covers. */
   playing: boolean;
+  /** My Character is on its way somewhere: a card I haven't heard of waits until it arrives. */
+  walking?: boolean;
   answers: Answers;
 }) {
   const me = o.members.find((m) => m.isMe);
   let answers = o.answers;
+  const asking: { card: SeatCard; news: boolean }[] = [];
   const cards: SeatCard[] = [], fresh: SeatCard[] = [], held = new Set<string>();
   if (!me) return { cards, fresh, held, answers };
   // A Focus took me from any table, so what I sat down to may ask again after it. "Not now" holds.
@@ -73,7 +79,6 @@ export function seatCards(o: {
   for (const game of TABLE_GAMES) {
     const there = waitingAt(o.members, game, o.seat(game));
     if (!there.length) continue;
-    const keys = there.flatMap((m) => m.sittings[game]!);
     const sitting = !!me.sittings[game]?.length;
     let asks = false, news = false;
     for (const m of there) {
@@ -89,12 +94,17 @@ export function seatCards(o: {
       if (!is) news = true;
     }
     if (!asks || o.playing) continue;
-    const card = { game, from: there.map((m) => m.uid), text: words(game, there.map((m) => m.name)), keys };
-    cards.push(card);
+    const by = Object.fromEntries(there.map((m) => [m.uid, m.sittings[game]!]));
+    asking.push({ card: { game, from: there.map((m) => m.uid), by, keys: Object.values(by).flat(), text: words(game, there.map((m) => m.name)) }, news });
     for (const m of there) held.add(m.uid);
-    if (news) {
-      fresh.push(card);
-      answers = mark(answers, keys.filter((k) => !answers[k]), "seen");
+  }
+  // One already up stays; the others wait behind it, unheard.
+  const next = asking.find((a) => !a.news) ?? (o.walking ? undefined : asking[0]);
+  if (next) {
+    cards.push(next.card);
+    if (next.news) {
+      fresh.push(next.card);
+      answers = mark(answers, next.card.keys.filter((k) => !answers[k]), "seen");
     }
   }
   return { cards, fresh, held, answers };
@@ -103,10 +113,32 @@ export function seatCards(o: {
 /** "Sit down": the card goes at once. */
 export const sitAnswer = (answers: Answers, card: SeatCard) => mark(answers, card.keys, "sat");
 
-/** "Not now": the card goes, and `tell` is who to say so to, empty if I already have. */
+/** "Not now": the card goes, and `tell` is who to say so to: those who haven't had it for this sitting. */
 export function decline(answers: Answers, card: SeatCard) {
-  const told = card.keys.every((k) => answers[k] === "no");
-  return { answers: mark(answers, card.keys, "no"), tell: told ? [] : card.from };
+  return { answers: mark(answers, card.keys, "no"), tell: card.from.filter((uid) => !card.by[uid].some((k) => answers[k] === "no")) };
+}
+
+/** The Pair Chat line "Not now" sends. */
+export const NOT_NOW = "Not now, maybe later.";
+
+/** When a table entry was made, which its push key starts with. */
+const sittingBegan = (key: string) => [...key.slice(0, 8)].reduce((t, c) => t * 64 + "-0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz".indexOf(c), 0);
+
+/** Whether that Pair Chat already has my "Not now" for this `sitting`, from any device. */
+export function saidNotNow(messages: { from: string; text: string; at: number }[], me: string, sitting: string[]) {
+  const since = sittingBegan([...sitting].sort()[0]);
+  return messages.some((m) => m.from === me && m.text === NOT_NOW && m.at >= since);
+}
+
+/** A Break with no more than this left isn't joined: the game would close almost at once. */
+export const JOIN_LEFT_MS = 60_000;
+
+/** Whose Break "Sit down" tries to join, the longest first. */
+export function breaksToJoin(members: Seatable[], card: SeatCard) {
+  return members
+    .filter((m) => card.from.includes(m.uid) && m.timer.phase === "break" && m.timer.leftMs > JOIN_LEFT_MS)
+    .sort((a, b) => b.timer.endsAt! - a.timer.endsAt!)
+    .map((m) => m.timer.joinedBreakOf ?? m.uid);
 }
 
 /** Who my lobby saves a seat for, and a note for each of them in a Focus. */

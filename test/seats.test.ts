@@ -35,8 +35,38 @@ describe("the card", () => {
   it("is one per table, with everyone there on it", () => {
     const cara = m("cara", { at: { pool: ["c1"] } });
     expect(texts(look([alice(), cara, bob()]))).toEqual(["Alice and Cara are at the Pool table."]);
-    const two = look([alice(), m("cara", { at: { flick: ["c1"] } }), bob()]);
-    expect(texts(two)).toEqual(["Alice saved you a seat at the Pool table.", "Cara saved you a seat at the Football table."]);
+  });
+
+  it("comes one at a time: the next once the first is answered", () => {
+    const cara = m("cara", { at: { flick: ["c1"] } });
+    const first = look([alice(), cara, bob()]);
+    expect(texts(first)).toEqual(["Alice saved you a seat at the Pool table."]);
+    // The hidden one is neither heard nor read out, and its Break isn't offered beside the card.
+    expect(first.fresh).toEqual(first.cards);
+    expect(first.answers.c1).toBeUndefined();
+    const next = look([alice(), cara, bob()], decline(first.answers, first.cards[0]).answers);
+    expect(texts(next)).toEqual(["Cara saved you a seat at the Football table."]);
+    expect(next.fresh).toEqual(next.cards);
+    // One already up isn't pushed off by a table that fills later.
+    const later = look([cara, bob()]);
+    expect(texts(look([alice(), cara, bob()], later.answers))).toEqual(texts(later));
+  });
+
+  it("waits for my walk to end, unless it is already up", () => {
+    const walking = look([alice(), bob()], {}, { walking: true });
+    expect(walking.cards).toEqual([]);
+    expect(walking.fresh).toEqual([]);
+    const up = look([alice(), bob()], walking.answers);
+    expect(up.fresh).toHaveLength(1);
+    expect(look([alice(), bob()], up.answers, { walking: true }).cards).toHaveLength(1);
+  });
+
+  it("says Not now only to those who haven't had it for this sitting", () => {
+    const first = look([alice(), bob()]);
+    const said = decline(first.answers, first.cards[0]).answers;
+    const joined = look([alice(), m("cara", { at: { pool: ["c1"] } }), bob()], said);
+    expect(texts(joined)).toEqual(["Alice and Cara are at the Pool table."]);
+    expect(decline(joined.answers, joined.cards[0]).tell).toEqual(["cara"]);
   });
 
   it("waits out my Focus, and comes when it ends if they're still there", () => {

@@ -82,9 +82,7 @@ export function createHopLauncher(o: LauncherOpts): HopLauncher {
       play: (s) => o.hear(s, o.me),
       again: () => againLabel(),
       onAgain: () => {
-        quiet = true;
-        game?.close();
-        quiet = false;
+        closeQuietly();
         play();
       },
       onClose: () => {
@@ -144,8 +142,20 @@ export function createHopLauncher(o: LauncherOpts): HopLauncher {
     check();
   }
 
+  /** Closes the game without counting it as the Member leaving. */
+  function closeQuietly() {
+    quiet = true;
+    game?.close();
+    quiet = false;
+  }
+
   function play() {
-    if (game || waiting || starting || !view) return;
+    if (waiting || starting || !view) return;
+    if (game) {
+      // A run that is over gives way to the next one.
+      if (!game.done()) return;
+      closeQuietly();
+    }
     const live = liveRun(hop, client.now());
     if (live) return open(live.run);
     if (hopWait(view.members, 0) === "start") return start();
@@ -185,9 +195,7 @@ export function createHopLauncher(o: LauncherOpts): HopLauncher {
     },
     close: () => {
       stopWaiting();
-      quiet = true;
-      game?.close();
-      quiet = false;
+      closeQuietly();
     },
     isOpen: () => !!game || !!waiting,
     liveSeed: () => liveRun(hop, client.now())?.run.seed ?? null,
