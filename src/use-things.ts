@@ -27,6 +27,8 @@ export function thingUser(o: {
   garden?(thing: Thing): void;
   /** The Collection's book: walk there and open it. */
   book?(thing: Thing): void;
+  /** The Games table: walk there and open the board. */
+  table?(): void;
   /** The Decorations: the list of every place, or the picker of one (walking there first). */
   decorate?(place?: string): void;
   /** The Pond, already fishing: to the line. */
@@ -59,6 +61,7 @@ export function thingUser(o: {
     }
     if (row.refill) return o.refill[row.refill]();
     if (row.id === "book") return o.book?.(row);
+    if (row.id === "table") return o.table?.();
     if (row.id === "radio" && phase !== "break") return o.radio();
     if (can === "offer") return offer(row);
     // With no timer only the Desk is left: a Place is all that keeps me from it.

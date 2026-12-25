@@ -111,6 +111,9 @@ export const RADIO: Pt = { x: 130, y: 138 };
 /** The Collection's tome, floating on the back wall right of the window: the foot of its rune circle, and where a Character stands to read it. Tunable. */
 export const BOOK: Pt = { x: 141, y: 30 };
 export const BOOK_SPOT: Pt = { x: 144, y: 52 };
+/** The Games table's feet (bottom-centre), on the right floor between the Desks and the Football, and where a Character stands to play. Tunable. */
+export const GAMES_TABLE: Pt = { x: 165, y: 104 };
+export const GAMES_TABLE_SPOT: Pt = { x: 141, y: 90 };
 /** Fixed furniture feet, and where a Character stands to use the machines. */
 export const REFILL_MACHINE = { x: 13, y: 46 };
 export const WATER_STATION = { x: 163, y: 46 };

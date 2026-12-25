@@ -4,7 +4,7 @@ import { furniture, spriteSize } from "./assets";
 import { CAMPFIRE, CAMPFIRE_SPOTS, FESTIVAL, FESTIVAL_SPOTS, FISHING_SPOTS, GARDEN_DOOR, GARDEN_DOOR_SPOT, MAILBOX, MAILBOX_SPOT, MERCHANT, MERCHANT_SPOT, PANTRY, PANTRY_SPOT, plotBox, plotSpot, PLOTS, POND, SIGN, SIGN_SPOT, ROOM_DOOR, ROOM_DOOR_SPOT } from "./garden/layout";
 import { animals, fullName, species, type AnimalId } from "./content/animals";
 import { FARM_GATE, FARM_GATE_SPOT, GARDEN_GATE, GARDEN_GATE_SPOT, STANDS } from "./farm/layout";
-import { ARCADE, arcadeSpot, BOOK, BOOK_SPOT, COUCH, couchSpot, DESK_H, deskLayout, DESK_W, footballSpot, RADIO, REFILL_MACHINE, REFILL_SPOT, WATER_SPOT, WATER_STATION, type Box, type DeskSpot } from "./desk-layout";
+import { ARCADE, arcadeSpot, BOOK, BOOK_SPOT, COUCH, couchSpot, DESK_H, deskLayout, DESK_W, footballSpot, GAMES_TABLE, GAMES_TABLE_SPOT, RADIO, REFILL_MACHINE, REFILL_SPOT, WATER_SPOT, WATER_STATION, type Box, type DeskSpot } from "./desk-layout";
 import { register, type SceneId } from "./layout-registry";
 import type { Vessel } from "./room-client";
 import type { BreakActivity, Timer } from "./timers";
@@ -28,7 +28,7 @@ export interface ThingCtx {
   ball: Pt;
   animals?: Partial<Record<AnimalId, Pt>>;
 }
-export type ThingId = "campfire" | "couch" | "football" | "radio" | "arcade" | "refill" | "water" | "desk" | "book" | "door" | "garden-door" | "farm-gate" | "garden-gate" | "pantry" | "mailbox" | "merchant" | "festival" | "pond" | "sign" | `plot-${number}` | `animal-${AnimalId}`;
+export type ThingId = "campfire" | "couch" | "football" | "radio" | "arcade" | "table" | "refill" | "water" | "desk" | "book" | "door" | "garden-door" | "farm-gate" | "garden-gate" | "pantry" | "mailbox" | "merchant" | "festival" | "pond" | "sign" | `plot-${number}` | `animal-${AnimalId}`;
 export interface Thing {
   id: ThingId;
   scene: SceneId;
@@ -67,6 +67,8 @@ export const roomThings: Thing[] = [
   // Music any time; on a Break its listeners sit on the Couch and hear the same track.
   { id: "radio", scene: "room", label: "Radio", when: "always", activity: "radio", box: () => onFeet(furniture.radio, RADIO), spots: couchSeat },
   { id: "arcade", scene: "room", label: "Arcade", when: "break", activity: "arcade", box: () => onFeet(furniture.arcade, ARCADE), spots: () => [arcadeSpot(0)] },
+  // A board left out between Breaks: passed by like the tome, with no need of a Break.
+  { id: "table", scene: "room", label: "Games table", when: "walk", box: () => onFeet(furniture.gamesTable, GAMES_TABLE), spots: () => [GAMES_TABLE_SPOT] },
   { id: "refill", scene: "room", label: "Refill Machine", when: "always", refill: "mug", box: () => onFeet(furniture.refillMachine, REFILL_MACHINE), spots: () => [REFILL_SPOT] },
   { id: "water", scene: "room", label: "Water Station", when: "always", refill: "bottle", box: () => onFeet(furniture.waterStation, WATER_STATION), spots: () => [WATER_SPOT] },
   {
@@ -117,7 +119,7 @@ export const allThings = () => Object.values(sceneThings).flat();
  */
 export type GoId = ThingId | "stand" | "decorate" | "gate";
 export const goTo: { id: GoId; label: string; when: When; /** Listed only in this scene. */ only?: SceneId }[] = [
-  ...(["couch", "football", "stand", "radio", "arcade", "refill", "water", "desk", "book", "door"] as const).map((id) =>
+  ...(["couch", "football", "stand", "radio", "arcade", "table", "refill", "water", "desk", "book", "door"] as const).map((id) =>
     id === "door" ? { id, label: "Garden", when: "walk" as const } : (roomThings.find((t) => t.id === id) ?? { id: "stand" as const, label: "Stand", when: "walk" as const }),
   ),
   { id: "gate", label: "Farm", when: "walk" },

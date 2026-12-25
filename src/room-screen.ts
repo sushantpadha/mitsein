@@ -695,7 +695,18 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
   let collection: import("./collection-ui").CollectionUi | undefined;
   /** Bumped when something else is used meanwhile. */
   let bookAsk = 0;
-  const cancelBook = () => (bookAsk++, collection?.cancel());
+  // The Games table's board is a chunk of its own as well. Using something else calls off the walk to it, as to the tome.
+  let gamesTable: import("./table/ui").TableUi | undefined;
+  let tableAsk = 0;
+  function useTable() {
+    const ask = ++tableAsk;
+    void import("./table/ui").then((m) => {
+      if (closed || ask !== tableAsk) return;
+      gamesTable ??= m.tableUi({ roomId, popups, view: () => onScreen, walking: (uid) => scene.walking(uid), hear: (s) => !closed && hear(s, me.uid), table: () => scene.el.querySelector<HTMLElement>('[data-thing="table"]') });
+      gamesTable.use();
+    }, (e) => console.warn("The Games table didn't load:", e));
+  }
+  const cancelBook = () => (bookAsk++, collection?.cancel(), tableAsk++, gamesTable?.cancel());
   const withCollection = (f: (c: import("./collection-ui").CollectionUi) => void) =>
     void import("./collection-ui").then((m) => {
       if (closed) return;
@@ -713,7 +724,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
   }
   /** What waits until I am in the Garden: the Merchant's trail, or a word about the festival. */
   let inGarden: (() => void) | undefined;
-  const tryThing: Record<string, ThingId> = { garden: "door", farm: "farm-gate", fishing: "pond", cooking: "campfire", letters: "mailbox", merchant: "merchant", festivals: "festival" };
+  const tryThing: Record<string, ThingId> = { garden: "door", farm: "farm-gate", fishing: "pond", cooking: "campfire", letters: "mailbox", merchant: "merchant", festivals: "festival", "games-table": "table" };
   /** The menu's "Try it out": walks to it and uses it, as a tap would, offering a Break first where it needs one. */
   function tryOut(id: string) {
     const game = ({ tower: "tower", hop: "hop", pool: "pool", football: "flick" } as const)[id as "tower"];
@@ -832,6 +843,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     kick: () => scene.kick(),
     garden: useGarden,
     book: useBook,
+    table: useTable,
     decorate: useDecor,
     fish: () => angler?.focus(),
     cook: useCampfire,
@@ -1372,6 +1384,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     // In a Focus nothing asks for attention: it waits for the Focus to end. A card already open just takes it in.
     if (news.length && (mine?.timer.phase !== "focus" || inboxKey !== null)) (news.forEach((l) => mail.add(l.id)), showInbox());
     collection?.update();
+    gamesTable?.update();
     decorating?.update();
     fishingUp();
     joinParty(view, now);
@@ -1551,6 +1564,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     garden?.dispose();
     cooking?.dispose();
     collection?.dispose();
+    gamesTable?.cancel();
     decorating?.dispose();
     angler?.dispose();
     popups.dispose();

@@ -50,6 +50,15 @@ Tap something in the Room to spend your Break there. Your friends can come and j
 - Table Football is two teams of three flicking one ball round a pitch with its corners cut off. On your turn, pull back from one of your players with the mouse or a finger and let go, and it shoots the other way, harder the further you pull. The number keys, arrows and Enter work too.
 - Bank the ball off a corner to get round the other team. The first side to three goals wins, and anyone else on a Break can pick Table Football to watch.
 
+### Games table
+
+Leave a game out in your Room, and play a turn whenever you pass by.
+
+- Tap the little table, or pick Games table under "Go to", and choose Othello or Drop four. The game starts as soon as a friend sits down, and you don't need to be on a Break.
+- You don't have to be there together. Make your move and get on with your day, and a mark over the table will let your friend know it's their turn.
+- In Othello, tap a dot to trap your friend's pieces between yours and turn them over, and try to finish with the most. In Drop four, tap a column and be the first to line up four.
+- Whoever went second gets to start the next game.
+
 ### Growing
 
 Step through the Door and you'll find a Garden, with six Plots waiting for something to grow.

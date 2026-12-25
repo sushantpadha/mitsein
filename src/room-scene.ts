@@ -13,13 +13,14 @@ import { machinePlan, motions, nextMotion, startsNow, TOP_UP_MS, WALK_STEP, type
 import { afterWalk, walkEnded } from "./walk-end";
 import {
   besideSpot, type Box, COUCH, DESK_H, DESK_W, footballFloor, iso, kickTarget, propPlaces, REFILL_CUP, REFILL_MACHINE, REFILL_SPOT, ROOM_H, ROOM_W, roll, route, ARCADE,
-  WALL, WATER_CUP, WATER_SPOT, WATER_STATION, characterZ, floorZ, footballZ, lowRoute, machineSpot, sweep, DESK_SIGN, RADIO, BOOK, GIFTS, TALL_PLANT_LEFT, TALL_PLANT_RIGHT, XMAS_TREE,
+  WALL, WATER_CUP, WATER_SPOT, WATER_STATION, characterZ, floorZ, footballZ, GAMES_TABLE, lowRoute, machineSpot, sweep, DESK_SIGN, RADIO, BOOK, GIFTS, TALL_PLANT_LEFT, TALL_PLANT_RIGHT, XMAS_TREE,
 } from "./desk-layout";
 import { signText } from "./working-on";
 import { glowCopies } from "./glow-copy";
 import { glowOn, glows, onGlow, vivid } from "./things-look";
 import { h, svg } from "./dom";
 import { atArcade } from "./timers";
+import { tableMark } from "./table/mark";
 import { radioFor, trackLabel } from "./radio";
 import { lightPhase } from "./lighting";
 import { rooftop, rooftopVisits } from "./rooftop";
@@ -524,6 +525,7 @@ export function createScene(handlers: SceneHandlers) {
   );
   place(book, BOOK.x - 11, BOOK.y - 24, floorZ(BOOK.y));
   const arcade = named(usable(stand(furniture.arcade, ARCADE.x, ARCADE.y), "arcade", "Arcade", use("arcade")), "arcade");
+  const table = named(usable(stand(furniture.gamesTable, GAMES_TABLE.x, GAMES_TABLE.y), "table", "Games table", use("table")), "games table");
   // Day and night: one tint over the whole stage from my own clock, swapped only when the phase changes.
   const light = h("div", { class: "light", "data-in": "both", "aria-hidden": "true" });
   // The Door: on the Room's back wall, with who is outside over it, and in the Garden's house wall.
@@ -574,6 +576,7 @@ export function createScene(handlers: SceneHandlers) {
     ball,
     arcade,
     radio,
+    table,
     book,
     door,
     doorSign,
@@ -1498,6 +1501,7 @@ export function createScene(handlers: SceneHandlers) {
       garden?.update(view);
       farm?.update(view);
       paintWeather(el, view);
+      tableMark(table, view);
       const seen = new Set<string>();
       for (const m of view.members) {
         seen.add(m.uid);

@@ -29,6 +29,8 @@ import { decorClient } from "./decor-client";
 import { poolClient } from "./pool/client";
 import { flickClient } from "./flick/client";
 import { tableClient } from "./team-match-client";
+import { gamesTableClient } from "./table/client";
+import type { RawTable } from "./table/game";
 import { TABLE_GAMES, type TableGame } from "./team-match";
 
 export type Base = "cat" | "dog" | "octopus";
@@ -92,6 +94,8 @@ export interface RawRoom {
   football?: { x: number; y: number; by: string; at: number; via?: { x: number; y: number }[] };
   /** The Tower: absent until its first pull, which reads as a fresh Tower. */
   tower?: RawTower;
+  /** The game out on the Games table. */
+  gamesTable?: RawTable;
   events?: Record<string, RawEvent>;
   timers?: Record<string, RawTimer>;
   /** Each Member's birthday in this Room, "MM-DD". Only Members can read it. */
@@ -349,6 +353,7 @@ export function roomClient(auth: SignedIn, raw: Store, zone: () => string | unde
     ...lettersClient(store, uid),
     ...fishing,
     ...cooking,
+    ...gamesTableClient(store, uid),
     findPending,
     saveTogether,
     ...collectionClient(store, uid),

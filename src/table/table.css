@@ -1,0 +1,59 @@
+/* The Games table: the mark over it in the Room, and its popup (ui.ts). */
+.table-mark { position: absolute; left: 6px; top: -13px; animation: table-mark 1.2s steps(2) infinite; }
+@keyframes table-mark { 50% { translate: 0 -2px; } }
+
+.gt { display: flex; flex-direction: column; align-items: stretch; gap: 8px; width: min(364px, 100vw - 48px); text-align: center; }
+.gt p, .gt h3 { margin: 0; }
+.gt:focus-visible { outline: none; }
+.gt-name { font-size: var(--fs); }
+.gt-rule, .gt-past, .gt-again { color: var(--ink-soft); }
+
+.gt-players { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.gt-player { display: flex; align-items: center; gap: 6px; min-width: 0; padding: 4px 6px; border: 2px solid var(--paper-lo); }
+.gt-player.up, .gt-player.won { border-color: var(--frame); background: var(--paper-hi); box-shadow: inset 0 -4px var(--accent); }
+.gt-player .gt-piece { --size: 28px; --zoom: 1.25; flex: none; }
+.gt-who { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
+
+/* A piece is a disc in its Member's colour with their Character on it. */
+.gt-piece { --size: calc(var(--cell) - 6px); --zoom: 2; display: grid; place-items: center; width: var(--size); height: var(--size); border-radius: 50%; border: 2px solid var(--frame); background: var(--member, var(--paper-lo)); box-shadow: inset 0 0 0 2px #ffffff73; }
+.gt-piece .character { zoom: var(--zoom); image-rendering: pixelated; }
+.gt-empty { border-style: dashed; box-shadow: none; background: none; }
+.gt-seats { display: flex; justify-content: center; gap: 16px; --cell: 52px; }
+
+.gt-board { --cell: clamp(30px, min((100vw - 66px) / var(--cols), (100dvh - 330px) / var(--rows)), 52px); position: relative; align-self: center; display: grid; grid-template-columns: repeat(var(--cols), var(--cell)); grid-auto-rows: var(--cell); border: 3px solid var(--frame); }
+.gt-cell { display: grid; place-items: center; box-sizing: border-box; padding: 0; margin: 0; font: inherit; border: 0; border-radius: 0; }
+/* Othello's felt. */
+.gt-othello .gt-cell { background: #3f9b6a; box-shadow: inset 0 0 0 1px #245c40; }
+.gt-othello .gt-cell.line, .gt-othello .gt-cell.last { box-shadow: inset 0 0 0 3px #ffd34d; }
+.gt-othello .gt-cell.turned { box-shadow: inset 0 0 0 2px #ffd34d80; }
+button.gt-cell { cursor: pointer; }
+button.gt-cell::after { content: ""; width: 12px; height: 12px; border-radius: 50%; background: #fff6e0; border: 2px solid #245c40; }
+button.gt-cell:hover { background: #55b581; }
+/* Drop four's holes in a wooden frame. */
+.gt-four .gt-cell { background: radial-gradient(circle, var(--paper) 0 calc(var(--cell) / 2 - 3px), var(--frame) 0 calc(var(--cell) / 2 - 1px), var(--wood) 0); }
+.gt-four .gt-cell.open::after { content: ""; width: 12px; height: 12px; border-radius: 50%; background: var(--ink-soft); }
+.gt-four .gt-cell.last .gt-piece { border-color: #ffd34d; border-width: 3px; }
+.gt-four .gt-cell.line .gt-piece { border-color: #ffd34d; border-width: 3px; box-shadow: 0 0 0 2px var(--frame), 0 0 8px 3px #ffd34d; }
+.gt-column { position: absolute; top: 0; bottom: 0; left: calc(var(--col) * var(--cell)); width: var(--cell); padding: 0; border: 0; background: transparent; cursor: pointer; }
+.gt-column:hover { background: #ffffff33; }
+
+/* A move that arrives while I watch: the piece lands, and what it trapped turns over. */
+.gt-othello .fresh .gt-piece { animation: gt-turn 0.4s ease-out; }
+.gt-four .fresh .gt-piece { animation: gt-drop 0.35s ease-in; }
+@keyframes gt-turn { from { transform: scaleX(0.05); } }
+@keyframes gt-drop { from { transform: translateY(-200%); } }
+
+.gt-games { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.gt-game { display: flex; flex-direction: column; justify-content: flex-start; gap: 2px; white-space: normal; }
+.gt-game small { color: var(--ink-soft); }
+.gt-actions { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .table-mark, .gt .fresh .gt-piece { animation: none; }
+}
+
+/* The menu's demo (tour-demos.ts). */
+.demo-games-table { background: #5b3d33; }
+.demo-cell { display: block; width: 18px; height: 18px; box-sizing: border-box; background: #3f9b6a; border: 1px solid #245c40; }
+.demo-dot { display: block; width: 6px; height: 6px; border-radius: 50%; background: #fff6e0; }
+.demo-mark { display: block; width: 9px; height: 11px; font: bold 9px/10px sans-serif; text-align: center; color: #3a2418; background: #ffd34d; border: 1px solid #2e222f; }

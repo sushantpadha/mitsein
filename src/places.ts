@@ -2,7 +2,7 @@
 // Member's Character is right now, so every client draws the same thing.
 import { furniture, gifts, spriteSize, xmasTree } from "./assets";
 import {
-  arcadeSpot, ARCADE, bodyAt, COUCH_BLOCK, couchSpot, deskLayout, footballSpot, GIFTS, RADIO, REFILL_MACHINE, ROOM_H, ROOM_W,
+  arcadeSpot, ARCADE, bodyAt, COUCH_BLOCK, couchSpot, deskLayout, footballSpot, GAMES_TABLE, GIFTS, RADIO, REFILL_MACHINE, ROOM_H, ROOM_W,
   standSpot, TALL_PLANT_LEFT, TALL_PLANT_RIGHT, WATER_STATION, XMAS_TREE, type Box,
 } from "./desk-layout";
 import { spotFrom } from "./garden/fishing-client";
@@ -62,7 +62,8 @@ export function roomFloor(count: number, theme: RoomTheme): Floor {
     footing(furniture.radio, RADIO),
     ...corners,
   ];
-  return floor(desks, boxes, [{ ...COUCH_BLOCK }]);
+  // The Games table stands in the only way past four Desks, so like the Couch it can be passed behind.
+  return floor(desks, boxes, [{ ...COUCH_BLOCK }, footing(furniture.gamesTable, GAMES_TABLE)]);
 }
 
 /** The solid map of any scene; `count` Desks and `theme` are the Room's. */
