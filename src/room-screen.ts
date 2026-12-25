@@ -355,13 +355,18 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
   let arcadeAsked = false;
   /** Set once my Activity shows the Arcade after I asked; leaving it after that drops the ask. */
   let arcadeReached = false;
+  /** The Activity I asked from, which is no new pick while the "arcade" write is still landing. */
+  let arcadeFrom: import("./timers").BreakActivity | undefined;
   /** "Play minigames": walks me to the Arcade unless I'm there, then pops the list. */
   function openArcade() {
     const mine = view?.members.find((m) => m.isMe);
     if (mine?.timer.phase !== "break") return;
+    // Playing already. After a reload my Activity can be a game with no screen open: then I go back to the list.
+    if (mine.activity !== "arcade" && atArcade(mine.activity) && (tower || hopLauncher.isOpen() || flick.isOpen() || pool.isOpen())) return;
     arcadeAsked = true;
     arcadeReached = false;
-    if (!atArcade(mine.activity)) client.setBreakActivity(roomId, "arcade").catch((e) => ((arcadeAsked = false), console.warn("Activity not set:", e)));
+    arcadeFrom = mine.activity;
+    if (mine.activity !== "arcade") client.setBreakActivity(roomId, "arcade").catch((e) => ((arcadeAsked = false), console.warn("Activity not set:", e)));
     else refresh();
   }
   const arcadeScores = () =>
@@ -1195,7 +1200,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     else if (arcadeAsked && playing === "arcade") {
       arcadeReached = true;
       if (!scene.walking(me.uid)) ((arcadeAsked = false), popArcade());
-    } else if (arcadeAsked && (arcadeReached || atArcade(playing))) arcadeAsked = false;
+    } else if (arcadeAsked && (arcadeReached || (atArcade(playing) && playing !== arcadeFrom))) arcadeAsked = false;
     // Last, once the game screens above are as they'll stay.
     drawOffers(view);
   }
