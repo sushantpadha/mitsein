@@ -32,6 +32,8 @@ export interface PantryItem {
   from?: string;
   /** In cm. Only a fish has one. */
   size?: number;
+  /** From the welcome basket: nobody grew it, though `by` names the Room's creator. */
+  gift?: true;
 }
 
 /** Minutes of growth added by a watering (own crop, someone else's) and by a day of rain. The rules hold waterings to 20 and 30. */

@@ -17,7 +17,7 @@ import { festivalPanel, gave } from "./festival-ui";
 import { merchantShop } from "./merchant-ui";
 import { visitDay } from "../merchant";
 import { namer, signText } from "./names";
-import { PANTRY_CAP, plotName, STAGES, type PantryItem, type PlotView } from "./growth";
+import { boosts, PANTRY_CAP, plotName, STAGES, type PantryItem, type PlotView } from "./growth";
 import { untilThere } from "../walk-end";
 
 export interface GardenUiOptions {
@@ -68,13 +68,14 @@ export function itemList(
     const mine = items.filter((x) => `${x.kind} ${x.size === undefined}` === key);
     list.append(h("h3", {}, `${name} ×${mine.length}`));
     const rows = h("ul", {});
-    const row = (item: PantryItem, count = 1) => [pic(art), h("span", {}, h("b", {}, count > 1 ? `${name} ×${count},` : name), item.size === undefined ? ` ${isDish(item.kind) ? "cooked" : goodOf(item.kind) ? "collected" : "grown"} by ${o.name(item.by)}, ${when(item.at, o.view)}` : `, ${item.size} cm, caught by ${o.name(item.by)}, ${when(item.at, o.view)}`)];
+    const origin = (item: PantryItem) => (item.gift ? "from the welcome basket" : `${isDish(item.kind) ? "cooked" : goodOf(item.kind) ? "collected" : "grown"} by ${o.name(item.by)}`);
+    const row = (item: PantryItem, count = 1) => [pic(art), h("span", {}, h("b", {}, count > 1 ? `${name} ×${count},` : name), item.size === undefined ? ` ${origin(item)}, ${when(item.at, o.view)}` : `, ${item.size} cm, caught by ${o.name(item.by)}, ${when(item.at, o.view)}`)];
     const pick = o.pick;
     if (!pick) {
       // Alike items, one grower's on one day, share a row.
       const alike = new Map<string, PantryItem[]>();
       for (const item of mine) {
-        const key = `${item.by} ${dayOf(item.at, o.view.tz)}`;
+        const key = `${item.by} ${!!item.gift} ${dayOf(item.at, o.view.tz)}`;
         alike.set(key, [...(alike.get(key) ?? []), item]);
       }
       for (const same of alike.values()) rows.append(h("li", {}, ...row(same[0], same.length)));
@@ -194,7 +195,8 @@ export function gardenUi(o: GardenUiOptions) {
       const water = button("water", p.watered === "rain" ? "The rain watered it" : p.watered ? "Watered today" : "Water", () => act(client.water(o.roomId, i, p.id), "watered"), true);
       water.disabled = !!p.watered;
       const ask = () => ((sure = p.id), (asked = performance.now()), draw(true), refocus(body, "keep"));
-      const togo = kind ? `About ${p.left} min of Focus to go.` : "This version doesn't know this crop. Reload to see how it grows.";
+      // Only the welcome basket plants below nothing. Once watered, or further off, it reads like any crop.
+      const togo = p.focus < 0 && !p.watered && p.left <= boosts.other ? "One watering from a friend and this one is ready to pick." : kind ? `About ${p.left} min of Focus to go.` : "This version doesn't know this crop. Reload to see how it grows.";
       return [head, h("p", {}, togo), water, button("clear", "Clear", ask), ...said];
     };
     const draw = live(body, () => {
@@ -218,6 +220,8 @@ export function gardenUi(o: GardenUiOptions) {
       const view = o.view()!, items = view.pantry;
       return [
         h("p", {}, `${items.length} of ${PANTRY_CAP}`),
+        // While there is still a carrot of the basket's to take to Clover.
+        ...(items.some((x) => x.gift && x.kind === "carrot") ? [h("p", {}, "A little basket to start you off. Cook something together, or take a carrot to Clover at the Farm.")] : []),
         items.length ? itemList(items, { view, name }) : h("p", {}, "Nothing yet. Harvest a ripe crop to fill it."),
       ];
     });

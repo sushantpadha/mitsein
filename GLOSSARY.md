@@ -122,7 +122,7 @@ One of the Garden's six patches of soil. It is empty or holds one Crop.
 _Avoid_: Field, bed, tile
 
 **Pond**:
-The water in the Garden, where Members fish on a Break. Cast, wait for a bite, tap to hook it, then tap each time the fish swims over the net until it is pulled in; losing one costs nothing. A catch can be kept in the Pantry or let go. The Pond's sign shows the biggest catch and who made it. Easy catch, a setting on each device, makes it gentler for the same fish.
+The water in the Garden, where Members fish on a Break. Cast, wait for a bite, tap to hook it, then tap each time the fish swims over the net until it is pulled in; losing one costs nothing. Until a Member has landed their first fish it is far gentler, and only minnows and perch bite. A catch can be kept in the Pantry or let go. The Pond's sign shows the biggest catch and who made it. Easy catch, a setting on each device, makes it gentler for the same fish.
 _Avoid_: Lake, fishing game (as a name); it is not an Arcade minigame
 
 **Crop**:
@@ -160,6 +160,10 @@ _Avoid_: Serve (that is a Dish, to a Member)
 **Pet** and **Play**:
 What a Member does with a Farm Animal at any time they can walk there, whether it is young, fed or ready. There is no limit and no reward, and others at the Farm see it.
 _Avoid_: Action (that is a gesture sent to another Member)
+
+**Welcome basket**:
+What a new Room starts with: three carrots and two tomatoes in the Pantry, and a sunflower in a Plot that one watering from a friend finishes. The carrots and tomatoes are nobody's find for the Collection.
+_Avoid_: Starter pack, gift
 
 **Pantry**:
 The Room's shared store of what has been gathered and cooked, crops, fish, Dishes and Farm Goods, up to 60 items, each showing who grew, caught, cooked or collected it and when (and a fish's size). Its crate stands by the house wall in the Garden.

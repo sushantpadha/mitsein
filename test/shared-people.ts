@@ -48,7 +48,7 @@ export function waitFor<T>(client: RoomClient, roomId: string, pick: (s: RoomSta
 export async function roomOf<P extends { client: RoomClient }>(signInAs: (name: string) => Promise<P>, names: string[]) {
   const people = await Promise.all(names.map(signInAs));
   const [owner, ...rest] = people;
-  const { roomId, joinKey } = await owner.client.createRoom("Our Room");
+  const { roomId, joinKey } = await owner.client.createRoom("Our Room", false);
   for (const p of rest) await p.client.joinRoom(joinKey);
   return { roomId, joinKey, people };
 }

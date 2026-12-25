@@ -61,6 +61,8 @@ export interface Scene {
   later?: number;
   /** The "Highlight things you can use" switch is on. */
   glow?: true;
+  /** The Room keeps its welcome basket, as a new one does (an ordinary scene starts empty). */
+  basket?: true;
   /** The first-time welcome and walkthroughs are on, from a clean device (an ordinary scene never shows them). */
   tour?: true;
   /** A game at the Pond forced after the clicks, as `?edit` does. */
@@ -86,7 +88,7 @@ export async function openScene(scene: Scene, clock: Clock = createClock()) {
   };
   const people = {} as Record<Name, Awaited<ReturnType<typeof signIn>>>;
   for (const name of scene.people) people[name] = await signIn(name);
-  const { roomId, joinKey } = await people[scene.people[0]].client.createRoom(scene.name === "iron-court" ? scene.title : "Our Room");
+  const { roomId, joinKey } = await people[scene.people[0]].client.createRoom(scene.name === "iron-court" ? scene.title : "Our Room", !!scene.basket);
   for (const name of scene.people) {
     if (name !== scene.people[0]) await people[name].client.joinRoom(joinKey);
     const presence = people[name].client.connect(roomId, "desktop");
@@ -853,6 +855,9 @@ export const scenes: Scene[] = [
   festival("festival-bringing", "Choosing what to bring to the picnic (detached modal)", "spring", ["alice", "bob"], [], { clicks: ['[data-thing="festival"]', ".popup-modal"] }),
   festival("festival-room", "The Room dressed for Lantern Night", "summer", ["alice", "bob"], [["bob", { wish: "Sunshine" }]], { indoors: true }),
   festival("festival-room-office", "The office dressed for the Harvest Feast", "autumn", ["alice", "bob"], [], { indoors: true, theme: "office" }),
+  { ...plots("welcome-pantry", "A new Room's Pantry, with the welcome basket (detached modal)", async () => {}, ['[data-thing="pantry"]', ".popup-modal"]), basket: true },
+  // &as=bob is the friend's side.
+  { ...plots("welcome-plot", "The welcome basket's sunflower, one watering short (attached bubble)", async () => {}, ['[data-thing="plot-1"]', ".popup-bubble"]), basket: true },
   plots("garden-empty", "Six empty Plots, and the seeds (attached bubble)", async () => {}, ['[data-thing="plot-2"]', ".popup-bubble"]),
   plots("garden-stages", "A crop at every stage, and a growing one's bubble", everyStage, ['[data-thing="plot-2"]', ".popup-bubble"]),
   plots("garden-ripe", "Ripe crops, and the Harvest bubble", ripe, ['[data-thing="plot-2"]', ".popup-bubble"]),
