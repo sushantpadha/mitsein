@@ -704,6 +704,45 @@ const CHECKS = {
     await seen(board(bob).getByText("Your turn. Tap a dot."), "Bob's turn in Othello");
   },
 
+  async "snowman"(t) {
+    const [alice, bob] = await t.both();
+    // On a winter weekend the keepsake is won at the snowman; on any other day it is put in the Room by hand.
+    await tab(alice.page, "Timer");
+    await travel(alice.page, "garden");
+    await use(alice.page, "festival");
+    const today = new Date(), snowDay = [11, 0, 1].includes(today.getMonth()) && [0, 6].includes(today.getDay());
+    if (snowDay) {
+      // The walk from indoors to the snowman goes through the Door and takes about 10 s.
+      await alice.page.getByRole("button", { name: /^Add / }).first().click({ timeout: 25_000 });
+      await seen(alice.page.getByText("The Room has a new Decoration: Tiny snowman."), "the keepsake", 15_000);
+      await button(alice.page, "Decorate").last().click();
+    } else {
+      await db.put(`rooms/${alice.id}/decorations/desk-snowman`, { at: Date.now(), by: alice.uid });
+      await button(alice.page, "Decorate").click();
+    }
+    await travel(alice.page, "room");
+    // On Alice's desktop and on Bob's phone: tap my Desk, pick the snowman, and both see it there.
+    const desks = (page) => page.locator('.scene .decor-desk[data-kind="desk-snowman"]');
+    const putUp = async (p) => {
+      await p.page.locator('[data-mark="desk"]').click();
+      await button(p.page, "Tiny snowman").click();
+      await until(async () => (await db.get(`rooms/${p.id}/deskDecor/${p.uid}`)) === "desk-snowman", `${p.name}'s Desk wasn't saved`);
+      await button(p.page, "Done").click();
+    };
+    await putUp(alice);
+    await until(async () => (await desks(bob.page).count()) === 1, "Bob doesn't see Alice's snowman");
+    await tab(bob.page, "Timer");
+    await button(bob.page, "Decorate").click();
+    await putUp(bob);
+    await until(async () => (await desks(alice.page).count()) === 2 && (await desks(bob.page).count()) === 2, "both Desks don't show a snowman");
+    // Taking it down leaves the Room its piece.
+    await button(alice.page, "Decorate").click();
+    await alice.page.locator('[data-mark="desk"]').click();
+    await button(alice.page, "Take down").click();
+    await until(async () => (await desks(bob.page).count()) === 1, "Alice's snowman is still up");
+    assert(await db.get(`rooms/${alice.id}/decorations/desk-snowman`), "taking it down lost the piece");
+  },
+
   async "old-room"(t) {
     // Sign both in first, for their uids.
     const people = {};
