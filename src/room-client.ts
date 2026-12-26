@@ -2,12 +2,13 @@
 import { jamUrl } from "./jam";
 import { validBirthday } from "./birthdays";
 import { deviceZone, isZone } from "./calendar";
-import { EXISTS, increment, serverTimestamp, type Expect, type Store } from "./store";
+import { EXISTS, serverTimestamp, type Expect, type Store } from "./store";
 import { cleanWorkingOn } from "./working-on";
+import { myTimer } from "./my-timer";
 import type { RawParty } from "./party-start";
-import { endingFocus, focusMinutes, focusSpans, grownDays, LOG_KEEP, type DayFigure, type FocusLog, type Together, type Span } from "./together";
+import type { FocusLog, Together } from "./together";
 import type { RawRadio } from "./radio";
-import { breakStart, deriveTimer, OPEN_MAX, timerChangedAt, type BreakActivity, type RawTimer, endedWithHost, timersNow } from "./timers";
+import type { RawTimer } from "./timers";
 import { AWAY_AFTER, PLACE_MAX, type Place } from "./places";
 import { drinkOf, type DrinkKind } from "./drinks";
 import { basketFor } from "./garden/basket";
@@ -295,95 +296,10 @@ export function roomClient(auth: SignedIn, raw: Store, zone: () => string | unde
   /** `changes` with their paths under `base`. */
   const within = (base: string, changes: Record<string, unknown>) => Object.fromEntries(Object.entries(changes).map(([k, v]) => [`${base}/${k}`, v]));
 
-  /**
-   * Keeps what I focused together with each other Member, per day, from the days both Focus logs still hold.
-   * Only a figure that grew is written, so running it again, or on two devices, changes nothing.
-   */
-  const saveTogether = async (roomId: string) => {
-    const at = `rooms/${roomId}`;
-    const [members, logs, timers, kept] = await Promise.all(["members", "focusLog", "timers", "together"].map((part) => store.get(`${at}/${part}`)));
-    const stand = timersNow(timers ?? {}, logs ?? {});
-    const spans = Object.fromEntries(Object.keys(members ?? {}).map((u) => [u, focusSpans(logs?.[u], stand[u], now())]));
-    const grown = grownDays(kept ?? undefined, spans, uid(), now());
-    await Promise.allSettled(grown.map(({ a, b, d, m }) => store.transaction(`${at}/together/${a}/${b}/d${d}`, (old: DayFigure | null) => ((old?.m ?? 0) < m ? { d, m } : undefined))));
-  };
-
-  /** `who`'s timer as it stands: a Focus with no end that they joined is over when the host's is. */
-  const timerOf = async (roomId: string, who: string): Promise<RawTimer | undefined> => {
-    const raw: RawTimer | undefined = (await store.get(`rooms/${roomId}/timers/${who}`)) ?? undefined;
-    const host = raw?.open && raw.joinedFocusOf;
-    if (!raw || !host) return raw;
-    const [theirs, log] = await Promise.all([store.get(`rooms/${roomId}/timers/${host}`), store.get(`rooms/${roomId}/focusLog/${host}`)]);
-    return endedWithHost(raw, theirs ?? undefined, log ?? undefined);
-  };
-
-  /**
-   * Logs a Focus of mine and adds it to the Room's total in one write, so it is never logged but not counted. The entry
-   * is keyed by its start and written once, so two devices ending one Focus count it once.
-   */
-  const logSpan = async (roomId: string, span: Span) => {
-    const entry = `rooms/${roomId}/focusLog/${uid()}/f${span.s}`;
-    if ((await store.get(entry)) !== null) return;
-    const minutes = focusMinutes(span);
-    try {
-      await store.update({ [entry]: span, ...(minutes ? { [`rooms/${roomId}/focusTotal`]: increment(minutes) } : {}) }, { [entry]: null });
-    } catch (e) {
-      // Another device's entry landed first, and counted it.
-      if ((await store.get(entry)) === null) throw e;
-      return;
-    }
-    // Not awaited: the timer write shouldn't wait for it, and opening the Room saves it again.
-    void saveTogether(roomId).catch(() => {});
-  };
-
-  /** Logs the Focus my next timer write ends, if any, and returns my timer's lengths. Call it before every write to my timer. `at` is when it ends, else now. */
-  const myTimer = async (roomId: string, at?: number) => {
-    const raw = await timerOf(roomId, uid());
-    const span = endingFocus(raw, at ?? now());
-    if (span) await logSpan(roomId, span);
-    return deriveTimer(raw, 0);
-  };
-
-  /** By roomId: settles once the last change to my timer has sent its write. */
-  const turns = new Map<string, Promise<unknown>>();
-  /**
-   * Makes the changes to my timer one at a time, in the order they were asked for, so none writes over a later one.
-   * Each holds the next back only until its write is sent: reads see it from then, answered by the server or not.
-   */
-  const inTurn = async (roomId: string, change: () => Promise<{ sent: Promise<unknown> } | void>): Promise<void> => {
-    const turn = (turns.get(roomId) ?? Promise.resolve()).then(change);
-    turns.set(roomId, turn.catch(() => {}));
-    await (await turn)?.sent;
-  };
-
-  /**
-   * My running Break as a raw timer. A Focus that rolled into a Break is still
-   * stored as a Focus, which the rules don't count, so `rolled` says it must be
-   * written out as a Break first.
-   */
-  const myBreak = async (roomId: string) => {
-    const raw = await timerOf(roomId, uid());
-    const t = deriveTimer(raw, now());
-    if (!raw || t.phase !== "break") throw new Error("not on a Break");
-    if (raw.phase === "break") return { timer: raw, rolled: false };
-    await myTimer(roomId);
-    // It changed when the Focus ran out, not now, so a Place sent since still counts.
-    const timer: RawTimer = { phase: "break", startedAt: raw.endsAt, changedAt: raw.endsAt, endsAt: t.endsAt, focusMin: t.focusMin, breakMin: t.breakMin };
-    return { timer, rolled: true };
-  };
-
-  /** The host a timer was joined from, while they're still a Member: the rules refuse one who has left. */
-  const stillHere = async (roomId: string, t: Pick<RawTimer, "joinedBreakOf" | "joinedFocusOf">) => {
-    const host = t.joinedBreakOf ?? t.joinedFocusOf;
-    if (!host || (await store.get(`rooms/${roomId}/members/${host}`)) === null) return {};
-    return t.joinedBreakOf ? { joinedBreakOf: host } : { joinedFocusOf: host };
-  };
-
   const fishing = fishingClient(store, uid);
   const cooking = cookingClient(store, uid);
   const farm = farmClient(store, uid);
-  /** What a Break Activity with a spot of its own writes beside it. */
-  const spotEntry = async (roomId: string, activity?: BreakActivity) => (activity === "fish" ? fishing.fishingEntry(roomId) : activity === "cook" ? cooking.cookingEntry(roomId) : undefined);
+  const timer = myTimer(store, uid, async (roomId, activity) => (activity === "fish" ? fishing.fishingEntry(roomId) : activity === "cook" ? cooking.cookingEntry(roomId) : undefined));
 
   return {
     /** The server's clock, as best this client knows it. */
@@ -403,7 +319,7 @@ export function roomClient(auth: SignedIn, raw: Store, zone: () => string | unde
     ...cooking,
     ...gamesTableClient(store, uid),
     findPending,
-    saveTogether,
+    ...timer.actions,
     ...collectionClient(store, uid),
     ...decorClient(store, uid),
     ...flickClient(store, uid),
@@ -546,7 +462,7 @@ export function roomClient(auth: SignedIn, raw: Store, zone: () => string | unde
     async leaveRoom(roomId: string) {
       const me = uid();
       // My last days with the others, before my Focus log goes.
-      await saveTogether(roomId).catch(() => {});
+      await timer.actions.saveTogether(roomId).catch(() => {});
       await presences.get(roomId)?.disconnect();
       const room: RawRoom | null = await store.get(`rooms/${roomId}`);
       const changes: Record<string, null> = { [`profiles/${me}/rooms/${roomId}`]: null };
@@ -599,22 +515,9 @@ export function roomClient(auth: SignedIn, raw: Store, zone: () => string | unde
       const me = uid();
       // Coming online or back from Away forgets my Place; let that land first.
       await settled.get(roomId)?.catch(() => {});
-      return inTurn(roomId, async () => {
-      const phase = deriveTimer(await timerOf(roomId, me), now()).phase;
-      if (phase === "focus") return;
       const within16 = (n: number, max: number) => Math.min(max, Math.max(0, Math.round(n)));
       const place = { scene: to.scene, x: within16(to.x, PLACE_MAX.x), y: within16(to.y, PLACE_MAX.y), at: serverTimestamp() };
-      if (phase === "none") return { sent: store.set(`rooms/${roomId}/places/${me}`, place) };
-      const { timer, rolled } = await myBreak(roomId);
-      return {
-        sent: store.update(
-          within(`rooms/${roomId}`, {
-            ...(rolled ? { [`timers/${me}`]: { ...timer, activity: "stand" } } : { [`timers/${me}/activity`]: "stand" }),
-            [`places/${me}`]: place,
-          }),
-        ),
-      };
-      });
+      await timer.walk(roomId, { [`rooms/${roomId}/places/${me}`]: place });
     },
 
     /** Forgets my Place: back to my Desk. */
@@ -639,94 +542,37 @@ export function roomClient(auth: SignedIn, raw: Store, zone: () => string | unde
         return old > 0 ? old - 1 : undefined;
       });
     },
-    /** Sets my Break Activity. Only while I'm on a Break. */
-    setBreakActivity(roomId: string, activity: BreakActivity): Promise<void> {
-      return inTurn(roomId, async () => {
-        const { timer } = await myBreak(roomId);
-        const next = { ...timer, activity };
-        const entry = await spotEntry(roomId, activity);
-        if (!entry) return { sent: store.set(`rooms/${roomId}/timers/${uid()}`, next) };
-        return { sent: store.update(within(`rooms/${roomId}`, { [`timers/${uid()}`]: next, ...entry })) };
-      });
-    },
-    /**
-     * "Add 5 minutes" (or `minutes`), to my timer alone: a running Break ends that much later, and one that has run out starts
-     * again for it, at `activity`. Either way it is the same Break (`breakStart`). Does nothing on a Focus.
-     */
-    addBreakTime(roomId: string, activity: BreakActivity, minutes = 5): Promise<void> {
-      return inTurn(roomId, async () => {
-        const path = `rooms/${roomId}/timers/${uid()}`;
-        const t = now(), more = minutes * 60_000;
-        const raw = await timerOf(roomId, uid());
-        const phase = deriveTimer(raw, t).phase;
-        if (phase === "focus") return;
-        if (phase === "break") {
-          const { timer } = await myBreak(roomId);
-          const { joinedBreakOf, ...own } = timer;
-          return { sent: store.set(path, { ...own, ...(await stillHere(roomId, { joinedBreakOf })), endsAt: timer.endsAt! + more, activity }) };
-        }
-        const { focusMin, breakMin } = await myTimer(roomId);
-        return { sent: store.set(path, { phase: "break", startedAt: breakStart(raw) ?? t, endsAt: t + more, focusMin, breakMin, activity, changedAt: serverTimestamp() }) };
-      });
-    },
-
-    /** Moves the Football to x, y (Room px), rolling through the bounce points `via` (at most 2). Only while I'm on a Break. */
     /** Picks the track for everyone on my Radio Break. */
-    setRadio(roomId: string, track: number): Promise<void> {
-      return inTurn(roomId, async () => {
-        const { timer, rolled } = await myBreak(roomId);
-        if (rolled || timer.activity !== "radio") throw new Error("not on a Radio Break");
-        return { sent: store.set(`rooms/${roomId}/radio`, { track, by: uid(), at: serverTimestamp(), endsAt: timer.endsAt }) };
-      });
-    },
+    setRadio: (roomId: string, track: number): Promise<void> =>
+      timer.onBreak(roomId, ({ activity, endsAt }, rolled) => {
+        if (rolled || activity !== "radio") throw new Error("not on a Radio Break");
+        return { changes: { [`rooms/${roomId}/radio`]: { track, by: uid(), at: serverTimestamp(), endsAt } } };
+      }),
 
     /** My triple tap on the tome. `finishes`: it completes the group, so it also sets the marker that keeps the next show away (refused within 30 seconds of the last). */
     tapParty: (roomId: string, finishes: boolean): Promise<void> =>
       store.update(within(`rooms/${roomId}/party`, { [`taps/${uid()}`]: serverTimestamp(), ...(finishes ? { by: uid(), at: serverTimestamp() } : {}) })),
 
-    kickFootball(roomId: string, x: number, y: number, via: { x: number; y: number }[] = []): Promise<void> {
-      return inTurn(roomId, async () => {
-        const me = uid();
-        const { timer, rolled } = await myBreak(roomId);
-        return {
-          sent: store.update(
-            within(`rooms/${roomId}`, {
-              ...(rolled ? { [`timers/${me}`]: timer } : {}),
-              football: { x, y, by: me, at: serverTimestamp(), ...(via.length ? { via } : {}) },
-            }),
-          ),
-        };
-      });
-    },
+    /** Moves the Football to x, y (Room px), rolling through the bounce points `via` (at most 2). Only while I'm on a Break. */
+    kickFootball: (roomId: string, x: number, y: number, via: { x: number; y: number }[] = []): Promise<void> =>
+      timer.onBreak(roomId, () => ({ changes: { [`rooms/${roomId}/football`]: { x, y, by: uid(), at: serverTimestamp(), ...(via.length ? { via } : {}) } } })),
 
     /**
      * Writes the Tower after my pull (or a rebuild) on my Break. `seq` must be one more than the stored one,
      * so a pull that raced another is rejected; read `tower.seq` from the view and pass it plus one.
      */
-    writeTower(roomId: string, tower: Omit<RawTower, "by" | "at">): Promise<void> {
-      return inTurn(roomId, async () => {
-        const me = uid();
-        const { timer, rolled } = await myBreak(roomId);
-        return {
-          sent: store.update(
-            within(`rooms/${roomId}`, {
-              ...(rolled ? { [`timers/${me}`]: timer } : {}),
-              tower: { ...tower, by: me, at: serverTimestamp() },
-            }),
-            { [`rooms/${roomId}/tower/seq`]: tower.seq - 1 || null },
-          ),
-        };
-      });
-    },
+    writeTower: (roomId: string, tower: Omit<RawTower, "by" | "at">): Promise<void> =>
+      timer.onBreak(roomId, () => ({
+        changes: { [`rooms/${roomId}/tower`]: { ...tower, by: uid(), at: serverTimestamp() } },
+        expect: { [`rooms/${roomId}/tower/seq`]: tower.seq - 1 || null },
+      })),
 
     /** Starts a new Desk Hop run on my Break, `delayMs` from now so others can join at the start. */
     async startHop(roomId: string, seed: number, delayMs = 3000): Promise<HopRun> {
-      const me = uid();
       let run!: HopRun;
-      await inTurn(roomId, async () => {
-        const { timer, rolled } = await myBreak(roomId);
-        run = { seed, startsAt: now() + delayMs, by: me };
-        return { sent: store.update({ ...(rolled ? { [`rooms/${roomId}/timers/${me}`]: timer } : {}), [`hop/${roomId}/run`]: run }) };
+      await timer.onBreak(roomId, () => {
+        run = { seed, startsAt: now() + delayMs, by: uid() };
+        return { changes: { [`hop/${roomId}/run`]: run } };
       });
       return run;
     },
@@ -898,118 +744,15 @@ export function roomClient(auth: SignedIn, raw: Store, zone: () => string | unde
     /** Housekeeping on opening a Room: saves the hours focused together, then deletes events older than 7 days, my Focus log older than 8, and festivals older than 14. */
     async trimEvents(roomId: string) {
       // First, while my old log entries are still there.
-      await saveTogether(roomId).catch(() => {});
+      await timer.actions.saveTogether(roomId).catch(() => {});
       const old = await store.childrenUpTo(`rooms/${roomId}/events`, "at", now() - EVENT_TTL);
       // One by one, so an event the server thinks is still fresh can't block the rest.
       const deletes = Object.keys(old).map((id) => store.set(`rooms/${roomId}/events/${id}`, null));
-      const log: FocusLog | null = await store.get(`rooms/${roomId}/focusLog/${uid()}`);
-      // The Focus still on my Timer keeps its entry, or my next timer change would count it again.
-      const timer: RawTimer | null = await store.get(`rooms/${roomId}/timers/${uid()}`);
-      const current = timer?.phase === "focus" ? `f${timer.startedAt}` : undefined;
-      for (const [k, x] of Object.entries(log ?? {})) if (k !== current && x.e < now() - LOG_KEEP) deletes.push(store.set(`rooms/${roomId}/focusLog/${uid()}/${k}`, null));
+      await timer.trimLog(roomId);
       const weeks: Festivals = (await store.get(`rooms/${roomId}/festivals`)) ?? {};
       for (const [week, entries] of Object.entries(weeks))
         for (const [who, x] of Object.entries(entries)) if (x.at < now() - FESTIVAL_KEEP) deletes.push(store.set(`rooms/${roomId}/festivals/${week}/${who}`, null));
       await Promise.allSettled(deletes);
-    },
-
-    /**
-     * Logs my Focus once it has run out, so that the Room's crops and animals grow then and not at my next timer change.
-     * The Timer stays as it is. One that ended before the log's keep is left to that change: its entry may have been
-     * tidied away, and writing it again would count it twice.
-     */
-    logFocus(roomId: string): Promise<void> {
-      return inTurn(roomId, async () => {
-        const path = `rooms/${roomId}/timers/${uid()}`;
-        const t = await timerOf(roomId, uid());
-        if (t?.phase !== "focus" || t.endsAt! > now() || t.endsAt! <= now() - LOG_KEEP) return;
-        const { focusMin, breakMin } = await myTimer(roomId);
-        // One the host ended is still stored as running: write the stop, as of when theirs was.
-        const stored: number | null = await store.get(`${path}/endsAt`);
-        if (stored !== t.endsAt) return { sent: store.set(path, { phase: "none", focusMin, breakMin, changedAt: t.endsAt }) };
-      });
-    },
-
-    /** Starts my own Focus, of my own Length or with no end. */
-    startFocus(roomId: string, noEnd = false) {
-      return inTurn(roomId, async () => {
-        const { focusMin, breakMin } = await myTimer(roomId);
-        const t = now();
-        return { sent: store.set(`rooms/${roomId}/timers/${uid()}`, { phase: "focus", startedAt: t, endsAt: t + (noEnd ? OPEN_MAX : focusMin * 60_000), ...(noEnd ? { open: true } : {}), focusMin, breakMin, changedAt: serverTimestamp() }) };
-      });
-    },
-
-    /** Starts my own Break now, which invites the Room. Also ends a running Focus, and then lasts as long as that round's Break. */
-    startBreak(roomId: string, activity?: BreakActivity) {
-      return inTurn(roomId, async () => {
-        const { focusMin, breakMin, endsAt, roundBreak } = await myTimer(roomId);
-        const t = now();
-        const timer = { phase: "break", startedAt: t, endsAt: t + ((endsAt! > t && roundBreak) || breakMin) * 60_000, focusMin, breakMin, changedAt: serverTimestamp(), ...(activity ? { activity } : {}) };
-        const entry = await spotEntry(roomId, activity);
-        if (!entry) return { sent: store.set(`rooms/${roomId}/timers/${uid()}`, timer) };
-        return { sent: store.update(within(`rooms/${roomId}`, { [`timers/${uid()}`]: timer, ...entry })) };
-      });
-    },
-
-    /** Joins another Member's Break, sharing its end time, at `activity` if given. */
-    joinBreak(roomId: string, host: string, activity?: BreakActivity) {
-      return inTurn(roomId, async () => {
-        const t = now();
-        const hostTimer = deriveTimer(await timerOf(roomId, host), t);
-        if (hostTimer.phase !== "break" || hostTimer.joinedBreakOf) throw new Error("no open Break to join");
-        const { focusMin, breakMin } = await myTimer(roomId);
-        return { sent: store.set(`rooms/${roomId}/timers/${uid()}`, { phase: "break", startedAt: t, endsAt: hostTimer.endsAt, focusMin, breakMin, joinedBreakOf: host, changedAt: serverTimestamp(), ...(activity ? { activity } : {}) }) };
-      });
-    },
-
-    /** Joins another Member's Focus, sharing its end time and the length of the Break after it. Joining a joined Focus joins its host. */
-    joinFocus(roomId: string, host: string) {
-      return inTurn(roomId, async () => {
-        const t = now();
-        const hostTimer = deriveTimer(await timerOf(roomId, host), t);
-        if (hostTimer.phase !== "focus") throw new Error("no Focus to join");
-        const { focusMin, breakMin } = await myTimer(roomId);
-        // The rules only accept a host who is still a Member.
-        const root = hostTimer.joinedFocusOf && (await store.get(`rooms/${roomId}/members/${hostTimer.joinedFocusOf}`)) !== null ? hostTimer.joinedFocusOf : host;
-        const rest = hostTimer.roundBreak ?? hostTimer.breakMin;
-        // The rules cap a Focus with no end at OPEN_MAX from its start, and my clock may be a little behind the host's.
-        const startedAt = hostTimer.openMs !== undefined ? Math.max(t, hostTimer.endsAt! - OPEN_MAX) : t;
-        // Kept even where it matches my own, so that changing my Lengths leaves the Break we share alone.
-        const round = { ...(hostTimer.openMs !== undefined ? { open: true } : {}), roundBreak: rest };
-        return { sent: store.set(`rooms/${roomId}/timers/${uid()}`, { phase: "focus", startedAt, endsAt: hostTimer.endsAt, focusMin, breakMin, ...round, joinedFocusOf: root, changedAt: serverTimestamp() }) };
-      });
-    },
-
-    stopTimer(roomId: string) {
-      return inTurn(roomId, async () => {
-        const { focusMin, breakMin } = await myTimer(roomId);
-        return { sent: store.set(`rooms/${roomId}/timers/${uid()}`, { phase: "none", focusMin, breakMin, changedAt: serverTimestamp() }) };
-      });
-    },
-
-    /**
-     * Changes my Focus and Break lengths. A running timer keeps its end time:
-     * the current phase is written out as derived, so a Focus that already
-     * rolled into a Break doesn't move that Break's end (others may have joined it).
-     */
-    setTimerLengths(roomId: string, focusMin: number, breakMin: number) {
-      return inTurn(roomId, async () => {
-        // A running Focus restarts from now, so what ran so far is logged. One moment ends that entry and starts the next,
-        // or a slow connection would leave a gap and the two would count as two Focuses.
-        const at = now();
-        await myTimer(roomId, at);
-        const raw = await timerOf(roomId, uid());
-        const t = deriveTimer(raw, at);
-        const host = await stillHere(roomId, t);
-        // The same Break goes on, so its Activity does too.
-        const activity = t.phase === "break" && raw?.phase === "break" && raw.activity ? { activity: raw.activity } : {};
-        const startedAt = (t.phase === "break" && breakStart(raw)) || at;
-        const round = t.phase === "focus" ? { ...(raw?.open ? { open: true } : {}), ...(raw?.roundBreak ? { roundBreak: raw.roundBreak } : {}) } : {};
-        const running = t.phase === "none" ? {} : { startedAt, endsAt: t.endsAt, ...round, ...host, ...activity };
-        // New lengths are not a start or a stop, so they send nobody home.
-        const changedAt = timerChangedAt(raw, at);
-        return { sent: store.set(`rooms/${roomId}/timers/${uid()}`, { phase: t.phase, ...running, focusMin, breakMin, ...(changedAt ? { changedAt } : {}) }) };
-      });
     },
 
     /** Streams the raw Room state plus every Member's profile. Returns unsubscribe. */
