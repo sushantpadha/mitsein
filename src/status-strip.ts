@@ -1,5 +1,6 @@
 // One party-frame chip per Member, two lines at most: a presence dot, name and device, then the timer and what they're
 // working on. Its label says the rest. Tapping a chip selects that Member.
+// On a phone held upright (and not short) the chips are a ledger instead (#169): one row each, and the tapped row opens to show the rest.
 import { icons } from "./assets";
 import { h, svg } from "./dom";
 import { invitePlaces } from "./invite";
@@ -18,15 +19,33 @@ interface Chip {
   device: HTMLElement;
   timer: HTMLElement;
   note: HTMLElement;
+  /** The ledger's word for the timer's place, and what its opened row adds. */
+  state: HTMLElement;
+  work: HTMLElement;
+  here: HTMLElement;
   key: string;
 }
 
 /** Extra text for a Member's timer slot; filled in by the timer feature. */
 export type TimerText = (m: MemberView, now: number) => string;
 
+/** What a ledger row says beside the timer. Offline always says how long; otherwise a timer says enough. */
+export const rowState = (presence: MemberView["presence"], gone: string, timer: string) =>
+  presence === "offline" ? (gone ? `Last seen ${gone}` : "Offline") : timer ? "" : presence === "away" ? "Away" : "Here";
+
 export function createStrip(el: HTMLElement, onSelect: (uid: string) => void, timerText: TimerText = () => "", onAway: (away: boolean) => void = () => {}, onInvite: () => void = () => {}) {
   const chips = new Map<string, Chip>();
   let away = false;
+  /** The ledger row that is open. */
+  let open: string | null = null;
+  const ledger = () => !!el.closest(".docked:not(.sideways, .short)");
+  const showOpen = () => {
+    for (const [uid, c] of chips) {
+      c.el.classList.toggle("open", open === uid);
+      if (ledger()) c.select.setAttribute("aria-expanded", String(open === uid));
+      else c.select.removeAttribute("aria-expanded");
+    }
+  };
   const awayBtn = h("button", { class: "away-toggle", title: "Appear Away", onclick: () => onAway(!away) }, "💤");
 
   // Where the friend's chip will be, while I'm alone.
@@ -40,15 +59,25 @@ export function createStrip(el: HTMLElement, onSelect: (uid: string) => void, ti
     const device = h("span", { class: "chip-device" });
     const timer = h("span", { class: "chip-timer" });
     const note = h("span", { class: "chip-note" });
+    const state = h("span", { class: "chip-state" });
+    const work = h("span", {});
+    const here = h("span", {});
     const select = h(
       "button",
-      { class: "chip-select", onclick: () => onSelect(m.uid) },
+      {
+        class: "chip-select",
+        onclick: () => {
+          open = open === m.uid ? null : m.uid;
+          showOpen();
+          onSelect(m.uid);
+        },
+      },
       portrait,
-      h("span", { class: "chip-body" }, h("span", { class: "chip-top" }, name, device), h("span", { class: "chip-line" }, timer, note)),
+      h("span", { class: "chip-body" }, h("span", { class: "chip-top" }, name, device), h("span", { class: "chip-line" }, timer, note, state)),
     );
-    const el = h("div", { class: "chip", role: "listitem" }, select);
+    const el = h("div", { class: "chip", role: "listitem" }, select, h("div", { class: "chip-detail" }, work, here));
     el.style.setProperty("--member", memberColor(m.desk));
-    c = { el, select, portrait, name, device, timer, note, key: "" };
+    c = { el, select, portrait, name, device, timer, note, state, work, here, key: "" };
     chips.set(m.uid, c);
     return c;
   }
@@ -63,7 +92,7 @@ export function createStrip(el: HTMLElement, onSelect: (uid: string) => void, ti
           away = !!m.manualAway;
           awayBtn.setAttribute("aria-pressed", String(away));
           awayBtn.setAttribute("aria-label", away ? "Appearing Away, tap to appear Online" : "Appear Away");
-          if (awayBtn.parentElement !== c.el) c.el.append(awayBtn);
+          if (awayBtn.parentElement !== c.el) c.select.after(awayBtn);
         }
         const key = JSON.stringify(m.character);
         if (key !== c.key) {
@@ -81,6 +110,10 @@ export function createStrip(el: HTMLElement, onSelect: (uid: string) => void, ti
         c.timer.textContent = timer.replace(/^(Focus|Break) | and counting$/g, "");
         const gone = m.presence === "offline" && m.lastSeen ? ago(now - m.lastSeen) : "";
         c.note.textContent = [gone, outside.replace(/^, (in|at) the /, ""), m.workingOn].filter(Boolean).join(" · ");
+        c.state.textContent = rowState(m.presence, gone, timer);
+        c.work.replaceChildren(...(m.workingOn ? ["Working on: ", h("b", {}, m.workingOn)] : []));
+        const at = outside.replace(/^, /, "");
+        c.here.textContent = [{ online: "Online", away: "Away", offline: "Offline" }[m.presence], c.device.title.replace(/^On/, "on"), at].filter(Boolean).join(" · ");
         const mug = m.mug.cooled ? "Mug cooled" : `Mug of ${drinkInfo[m.mug.drink].label} ${Math.round(m.mug.level * 100)}% full`;
         const device = m.device && m.presence !== "offline" ? `, on ${m.device}` : "";
         const words = `${m.name}${m.isMe ? " (you)" : ""}: ${presence}${outside}${device}${timer ? `, ${timer}` : ""}${m.workingOn ? `, working on ${m.workingOn}` : ""}, ${mug}, Water Bottle ${Math.round(m.bottle.level * 100)}% full`;
@@ -92,6 +125,7 @@ export function createStrip(el: HTMLElement, onSelect: (uid: string) => void, ti
       else invite.remove();
       for (const [uid, c] of chips) if (!view.members.some((m) => m.uid === uid)) (c.el.remove(), chips.delete(uid));
       if (order.some((e, i) => el.children[i] !== e)) el.replaceChildren(...order);
+      showOpen();
     },
   };
 }

@@ -4,6 +4,10 @@ All notable changes to Mitsein are recorded here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Changed
+
+- **A tidier list of friends on phones.** Held upright, your phone now shows one row for each of you, with "Last seen" for anyone offline. Tap a row to see what they're working on, their device and where they are.
+
 ## [v0.6.1] - 2026-12-26
 
 ### Changed

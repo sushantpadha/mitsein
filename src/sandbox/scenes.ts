@@ -681,6 +681,7 @@ export const scenes: Scene[] = [
   outside("eclipse", "summer", "clear", "The Eclipse Observatory", "eclipse"),
   { name: "iron-court", title: "Doom Castle", people: ["alice", "cara"], build: ({ people, roomId }) => people.alice.client.setTheme(roomId, "court") },
   { name: "new-room", title: "A new Room, just you", people: ["alice"] },
+  { name: "member-open", title: "A friend's row opened in the list of Members", people: ["alice", "bob", "cara"], clicks: [".chip:not(.me) .chip-select"] },
   { name: "invite-popup", title: "Alone, with the invite from the strip open", people: ["alice"], clicks: [".invite-chip .btn"] },
   { name: "invite-settings", title: "Settings with a friend in and room for two more", people: ["alice", "bob"], clicks: ['[aria-label="Settings"]'] },
   { name: "settings-sound", title: "Settings, the Sound tab", people: ["alice", "bob"], clicks: ['[aria-label="Settings"]', "#set-tab-sound"] },
