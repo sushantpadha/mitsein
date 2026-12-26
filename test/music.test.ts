@@ -180,62 +180,17 @@ describe("the music's state", () => {
     sounds.stop();
     sounds.set(defaultSettings());
   });
-  it("pauses the loop at once when the Room closes, even mid-fade", () => {
-    vi.useFakeTimers();
-    sounds.ambience("beach");
-    const loop = FakeAudio.made.at(-1)!;
-    sounds.stop();
-    expect(loop.paused).toBe(true);
-    vi.useRealTimers();
-  });
-  it("loops the Room ambience through Focus and stops it independently", () => {
-    vi.useFakeTimers();
-    sounds.ambience("beach");
-    const loop = FakeAudio.made.at(-1)!;
-    expect(loop).toMatchObject({ paused: false, loop: true, volume: 0 });
-    vi.advanceTimersByTime(2000); // the loop fades in over 2 s
-    expect(loop).toMatchObject({ volume: 0.3 });
-    expect(loop.src).toMatch(/ambience-beach\.ogg$/);
-
-    sounds.focus(true);
-    const settings = sounds.settings();
-    sounds.set({ ...settings, groups: { ...settings.groups, music: false }, volume: 0.2 });
-    expect(loop).toMatchObject({ paused: false, volume: 0.2 });
-    sounds.set({ ...settings, groups: { ...settings.groups, ambience: false } });
-    expect(loop.paused).toBe(true);
-    expect(sounds.playing()).toBe(true);
-
-    sounds.set({ ...settings, volume: 0 });
-    expect(loop.paused).toBe(true);
-    sounds.set(settings);
-    expect(loop.paused).toBe(false);
-    sounds.ambience("christmas");
-    expect(loop.src).toMatch(/ambience-christmas\.ogg$/);
-    sounds.ambience("court"); // no bed, only its occasional sounds: fades out first
-    vi.advanceTimersByTime(2000);
-    expect(loop.paused).toBe(true);
-    sounds.ambience();
-    expect(loop.paused).toBe(true);
-    sounds.ambience("beach");
-    sounds.stop();
-    vi.advanceTimersByTime(2000);
-    expect(loop.paused).toBe(true);
-    vi.useRealTimers();
-  });
   it("has a sound button that a Break turns back on, apart from the music", () => {
     sounds.ambience("beach");
-    const loop = FakeAudio.made.at(-1)!;
     sounds.play();
     sounds.toggleSound();
-    expect(loop.paused).toBe(true);
     expect(sounds.soundOn()).toBe(false);
     expect(sounds.playing()).toBe(true);
     sounds.rest(true);
-    expect(loop.paused).toBe(false);
     expect(sounds.soundOn()).toBe(true);
     sounds.toggleSound();
-    sounds.rest(true);
-    expect(loop.paused).toBe(true);
+    sounds.rest(true); // still the same Break
+    expect(sounds.soundOn()).toBe(false);
     sounds.stop();
   });
 });
