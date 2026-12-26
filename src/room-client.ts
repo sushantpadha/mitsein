@@ -461,8 +461,11 @@ export function roomClient(auth: SignedIn, raw: Store, zone: () => string | unde
     /** Leaves the Room, freeing my Desk. The last Member out deletes the Room. */
     async leaveRoom(roomId: string) {
       const me = uid();
-      // My last days with the others, before my Focus log goes.
-      await timer.actions.saveTogether(roomId).catch(() => {});
+      // My last days with the others, before my Focus log goes. Unsaved, the log stays, for me to save if I come back.
+      const saved = await timer.actions.saveTogether(roomId).then(
+        () => true,
+        (e) => (console.warn("Together not saved, keeping my Focus log:", e), false),
+      );
       await presences.get(roomId)?.disconnect();
       const room: RawRoom | null = await store.get(`rooms/${roomId}`);
       const changes: Record<string, null> = { [`profiles/${me}/rooms/${roomId}`]: null };
@@ -481,7 +484,7 @@ export function roomClient(auth: SignedIn, raw: Store, zone: () => string | unde
           // Someone who just joined keeps the Room.
           for (let desk = 0; desk < 4; desk++) if (String(desk) !== mine.desk) expect[`rooms/${roomId}/desks/${desk}`] = null;
         } else {
-          for (const part of memberParts) changes[`rooms/${roomId}/${part}/${me}`] = null;
+          for (const part of memberParts) if (saved || part !== "focusLog") changes[`rooms/${roomId}/${part}/${me}`] = null;
           changes[`rooms/${roomId}/desks/${mine.desk}`] = null;
           // Letters to me go; the ones I sent are the readers'.
           changes[`letters/${roomId}/${me}`] = null;
