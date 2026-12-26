@@ -19,7 +19,7 @@ State these, and the week's usage so far, in one line at the grilling. The human
 
 1. Run `scripts/factory/lock.sh take <thread id>` on entry, every wake and before each spawn, merge, push or demo. Stop unless it prints `OK`.
 2. Find the open tracking issue labelled `factory`. Read its sub-issues and ledger. On resume, keep the original start time, including its UTC offset, and wake count.
-3. For a new batch, fetch origin and fast-forward the clean factory branch to `origin/main`. Resolve any divergence before starting. Grill, then file the tracking issue.
+3. For a new batch, fetch origin. If the factory checkout was retired, run `git worktree add -b factory ~/.t3/worktrees/mitsein/factory origin/main`. Otherwise fast-forward the clean factory branch to `origin/main`. Resolve any divergence before starting. Grill, then file the tracking issue.
 4. On resume, abort an unfinished factory merge and repeat its gate. Verify each done SHA is on the factory branch. Preserve partial worker edits for the next worker.
 5. Give workers the absolute path to the factory worktree's `.factory/<batch number>/` directory. Create it once. Reports there survive worker cleanup and stay out of Git.
 
