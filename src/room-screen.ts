@@ -1,6 +1,7 @@
 // The Room screen. Compact (phones, narrow windows): header, status strip,
 // Room, panel, tab bar. Wide (>= 600px): Room in the centre, sidebar with
 // the strip and panels. CSS does the switch; this file wires the parts.
+import { ambienceEnv } from "./ambience-schedule";
 import type { User } from "firebase/auth";
 import { h, svg } from "./dom";
 import { firstLook, isDefault } from "./look";
@@ -58,6 +59,7 @@ import { floorTaps } from "./floor-tap";
 import { thingUser } from "./use-things";
 import { allThings, type Thing, type ThingId } from "./things";
 import { sceneNames, wayOut } from "./ways";
+import type { SceneId } from "./layout-registry";
 import { onWalkEnd } from "./walk-end";
 import { roomUpkeep } from "./upkeep";
 import { createTour, pointAt } from "./tour";
@@ -473,7 +475,8 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     // A bubble points at something in the scene just left. A tap not yet sent was meant for it too.
     onView: (s) => {
       queueMicrotask(() => view && drawDrawer(view));
-      if (!closed) sounds.ambience(s === "room" ? view?.theme : undefined);
+      const seen = onScreen ?? view;
+      if (!closed && seen) ambience(s, seen);
       (s === "farm" && !closed ? calls.start : calls.stop)();
       popups.close();
       taps.cancel();
@@ -491,6 +494,11 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     onKick: (path) => client.kickFootball(roomId, path[path.length - 1].x, path[path.length - 1].y, path.slice(0, -1)).catch((e) => console.warn("Kick not sent:", e)),
     onCharacter: (uid, from) => openSend(uid, from),
   });
+  /** The sound of the scene on screen: the Room's theme, the Garden or the Farm. */
+  function ambience(s: SceneId, v: RoomView) {
+    const cooking = s === "garden" && v.members.some((m) => m.where.pose === "cook");
+    sounds.ambience(s === "room" ? v.theme : s, ambienceEnv(v, client.now(), cooking));
+  }
   /** The Reaction popover for a waiting Bundle, pointing at my Character. */
   function openReaction(g: Bundle) {
     const mine = scene.el.querySelector<HTMLElement>(".character-btn.me")!;
@@ -1279,7 +1287,8 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     notifier.setTitle(tabTitle(view.name, mineNow?.timer, ending.pending));
     wake.want(mineNow?.timer.phase === "focus" && awakeOn() && canWake());
     if (inboxHeld && endPlaceNow().inboxDue) ((inboxHeld = false), showInbox());
-    sounds.ambience(mine && scene.shown() === "room" ? shown.theme : undefined);
+    if (mine) ambience(scene.shown(), shown);
+    else sounds.ambience();
     strip.update(view, sel, now);
     drawInvite(view);
     arcade.update(view);

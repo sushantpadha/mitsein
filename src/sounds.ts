@@ -1,6 +1,8 @@
 // WebAudio synth for every Room sound, plus the per-device settings.
 // Nothing here decides *whether* a sound plays: that is sound-policy.ts.
-import { ambientEvents, ambientVariation } from "./ambient-events";
+import { ambiencePlayer } from "./ambience";
+import type { Env } from "./ambience-schedule";
+import { ambientVariation } from "./ambient-events";
 import { now } from "./clock";
 import { defaultSettings, groups, musicPlays, musicState, soundIds, soundPolicy, type SoundEvent, type SoundId, type SoundSettings } from "./sound-policy";
 
@@ -203,6 +205,7 @@ let noiseBuf: AudioBuffer | null = null;
 
 function context(): AudioContext | null {
   if (ctx) return ctx;
+  if (typeof window === "undefined") return null;
   const AC = window.AudioContext ?? (window as any).webkitAudioContext;
   if (!AC) return null;
   try {
@@ -414,79 +417,26 @@ function bed() {
   }
 }
 
-/** The faint looping beds, for the themes that have one. */
-const ambienceTracks = new Map([
-  ["beach", "ambience-beach"],
-  ["christmas", "ambience-christmas"],
-]);
 /** The sound button was pressed off: no ambience, and no effects but my timer's. A Break starting turns it back on. */
 let quiet = false;
 let resting = false;
-let ambienceTheme: string | undefined;
-let ambienceEl: HTMLAudioElement | undefined;
+/** The scene whose ambience sounds: a Room theme, "garden" or "farm"; and the conditions there. */
+let place: string | undefined;
+let conditions: Env = { time: "day", weather: "clear", cooking: false };
 
 const ambienceOn = () => !quiet && !inRitual && settings.groups.ambience && settings.volume > 0;
 
-const events = ambientEvents((name) => ambientClip(name));
-// The events stop in a hidden tab; the bed plays on.
+const player = ambiencePlayer({ context, url: file, volume: () => settings.volume });
+// The effects stop in a hidden tab; the beds play on.
 addEventListener("visibilitychange", () => syncAmbience());
 
-/** How long a loop takes to fade in or out. */
-const LOOP_FADE_MS = 2000;
 /** The fade in and out of one visit's sound, in seconds. */
 const CLIP_FADE_IN = 0.2;
 const CLIP_FADE_OUT = 0.5;
-/** The loop's fade under way: its element, where it is going (0 when out) and its timer. */
-let loopFade: { el: HTMLAudioElement; to: number; timer: ReturnType<typeof setInterval> } | undefined;
-
-/** Moves a loop's volume to `to` over LOOP_FADE_MS, then runs `then`. A fade already under way to the same place stays. */
-function fadeLoop(el: HTMLAudioElement, to: number, then?: () => void) {
-  if (loopFade?.el === el && loopFade.to === to) return;
-  clearInterval(loopFade?.timer);
-  loopFade = undefined;
-  const from = el.volume;
-  if (from === to) return then?.();
-  const steps = 20;
-  let i = 0;
-  const timer = setInterval(() => {
-    el.volume = from + ((to - from) * ++i) / steps;
-    if (i < steps) return;
-    clearInterval(timer);
-    loopFade = undefined;
-    then?.();
-  }, LOOP_FADE_MS / steps);
-  loopFade = { el, to, timer };
-}
 
 function syncAmbience() {
-  events(ambienceOn() && !(typeof document !== "undefined" && document.hidden) ? ambienceTheme : undefined);
-  const ambienceTrack = ambienceTracks.get(ambienceTheme!);
-  if (!ambienceTrack || !ambienceOn()) {
-    if (!ambienceEl) return;
-    // The Ambience switch mutes at once; a theme with no bed fades the loop out first.
-    if (!ambienceOn()) {
-      clearInterval(loopFade?.timer);
-      loopFade = undefined;
-      ambienceEl.volume = 0;
-      ambienceEl.pause();
-    } else fadeLoop(ambienceEl, 0, () => ambienceEl?.pause());
-    return;
-  }
-
-  const src = new URL(file(ambienceTrack), location.href).href;
-  ambienceEl ??= new Audio();
-  const el = ambienceEl;
-  el.loop = true;
-  if (el.src !== src) el.src = src;
-  if (el.paused && !el.error) {
-    // A loop starts quiet and fades in. The browser may refuse until a tap; the next sync tries again.
-    el.volume = 0;
-    void el.play().catch(() => {});
-    fadeLoop(el, settings.volume);
-  } else if (loopFade?.el === el) {
-    // A fade out turns back, and a fade in follows the slider.
-    fadeLoop(el, settings.volume);
-  } else el.volume = settings.volume;
+  if (!ambienceOn()) player.mute();
+  else player.play(place, conditions);
 }
 
 /** One visit's sound (a pigeon, a plane), under the Ambience switch and the sound button. Returns how to cut it short. */
@@ -559,9 +509,11 @@ export const sounds = {
   ambientClip,
   /** The tome's show is over early: a Focus began, or its Room is no longer on screen. */
   endShow,
-  ambience(theme?: string) {
-    if (theme === ambienceTheme) return;
-    ambienceTheme = theme;
+  /** Tell the audio which scene I see and its conditions; called every tick. */
+  ambience(next?: string, env: Env = conditions) {
+    if (next === place && JSON.stringify(env) === JSON.stringify(conditions)) return;
+    place = next;
+    conditions = env;
     syncAmbience();
   },
   unlock,
@@ -630,11 +582,7 @@ export const sounds = {
   /** The Room has closed: everything stops, and the next one starts afresh. */
   stop() {
     endShow();
-    // No fade here: a Room opened next would take over the timer and leave this loop playing.
-    clearInterval(loopFade?.timer);
-    loopFade = undefined;
-    ambienceEl?.pause();
-    ambienceEl = undefined;
+    player.mute();
     sounds.ambience();
     wanted = radio = null;
     focusing = quiet = resting = false;
