@@ -31,6 +31,8 @@ export const TUNING = {
   maxSteps: 3600,
   /** The aim line: a short fixed length from the cue ball (px), whatever is in the way. It says nothing about contact. */
   aimLen: 22,
+  /** The aim line's length on Easy mode, on my screen only. */
+  easyAimLen: 55,
   /** The pointer must be this far (px) from the cue ball to aim at it. */
   aimMin: 5,
   /**
@@ -98,6 +100,17 @@ export const angleOf = (ang: number) => (ang / 3600) * 2 * Math.PI;
 /** The aim as a unit vector. */
 export const dirOf = (ang: number) => ({ x: Math.cos(angleOf(ang)), y: Math.sin(angleOf(ang)) });
 export const speedOf = (pw: number) => TUNING.minSpeed + ((TUNING.maxSpeed - TUNING.minSpeed) * (Math.min(100, Math.max(1, pw)) - 1)) / 99;
+/** The aim line's dots from the cue ball, stopping at the cushion. */
+export function aimDots(cue: { x: number; y: number }, ang: number, easy = false): { x: number; y: number }[] {
+  const d = dirOf(ang), dots: { x: number; y: number }[] = [];
+  for (let i = 0; i < (easy ? TUNING.easyAimLen : TUNING.aimLen); i += 2) {
+    const x = cue.x + d.x * (5 + i), y = cue.y + d.y * (5 + i);
+    if (x < 0 || y < 0 || x > TUNING.table.w || y > TUNING.table.h) break;
+    dots.push({ x, y });
+  }
+  return dots;
+}
+
 /** The aim from the cue ball at `from` toward the point `to`, or null when `to` is too near to say. */
 export function aimToward(from: { x: number; y: number }, to: { x: number; y: number }): number | null {
   const dx = to.x - from.x, dy = to.y - from.y;

@@ -42,6 +42,13 @@ describe("Tower rules (pure)", () => {
     expect(greenHalf(0.9, 60)).toBe(0.03);
   });
 
+  it("has a wider green zone on Easy mode", () => {
+    expect(greenHalf(0.02, 18, true)).toBeGreaterThan(greenHalf(0.02, 18));
+    expect(greenHalf(0.9, 60, true)).toBeGreaterThan(greenHalf(0.9, 60));
+    expect(zoneAt(0.7, 0.02, 18)).toBe("amber");
+    expect(zoneAt(0.7, 0.02, 18, true)).toBe("green");
+  });
+
   it("falls when the roll is under the risk, and moves the block to the top either way", () => {
     const held = pull(FRESH_TOWER, 3, 1, 0.99, "amber");
     expect(held.fell).toBe(false);

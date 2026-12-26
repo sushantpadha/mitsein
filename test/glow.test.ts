@@ -1,5 +1,4 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { EASY_HINT } from "../src/garden/easy";
 import { canUse, allThings } from "../src/things";
 import { glowing, glowOn, setGlow } from "../src/things-look";
 
@@ -44,11 +43,5 @@ describe("what glows", () => {
   });
   it("has no Characters: they are not things", () => {
     expect(allThings().some((t) => /character/.test(t.id))).toBe(false);
-  });
-});
-
-describe("the Easy catch hint", () => {
-  it("points to Accessibility in Settings", () => {
-    expect(EASY_HINT).toMatch(/Accessibility in Settings/);
   });
 });

@@ -12,7 +12,8 @@ import type { SoundId } from "../sound-policy";
 import { paused, shotNews, teamName, type Available, type Team } from "../team-match";
 import { endButton, matchStrip, stripShow, teamLobby, teamOver } from "../team-match-ui";
 import type { RoomView } from "../view-model";
-import { aimToward, ballsOf, dirOf, FRAME_EVERY, placeCue, POCKETS, roll, sweepPower, TUNING, type Aim, type Ball, type Group, type Rolled } from "./physics";
+import { aimDots, aimToward, ballsOf, dirOf, FRAME_EVERY, placeCue, POCKETS, roll, sweepPower, TUNING, type Aim, type Ball, type Group, type Rolled } from "./physics";
+import { easyMode } from "../easy";
 import { poolView, pottedOf, shotsOf, type PoolView, type RawPool, type RawShot } from "./play";
 import "./pool.css";
 
@@ -211,11 +212,7 @@ export function poolScreen(o: { me: string; actions: PoolActions }): PoolScreen 
   function drawAim(cue: Ball, ang: number) {
     const d = dirOf(ang);
     lc.fillStyle = "rgba(255,255,255,0.9)";
-    for (let i = 0; i < TUNING.aimLen; i += 2) {
-      const x = cue.x + d.x * (5 + i), y = cue.y + d.y * (5 + i);
-      if (x < 0 || y < 0 || x > TUNING.table.w || y > TUNING.table.h) break;
-      lc.fillRect(Math.round(RAIL + x), Math.round(RAIL + y), 1, 1);
-    }
+    for (const { x, y } of aimDots(cue, ang, easyMode())) lc.fillRect(Math.round(RAIL + x), Math.round(RAIL + y), 1, 1);
     for (let i = 0; i < 12; i++) {
       lc.fillStyle = i % 4 < 2 ? "#e8c98a" : "#8a5a34";
       lc.fillRect(Math.round(RAIL + cue.x - d.x * (5 + i)), Math.round(RAIL + cue.y - d.y * (5 + i)), 1, 1);

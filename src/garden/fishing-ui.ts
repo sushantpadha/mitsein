@@ -9,7 +9,7 @@ import type { SceneId } from "../layout-registry";
 import { lightPhase } from "../lighting";
 import type { SoundId } from "../sound-policy";
 import type { RoomView } from "../view-model";
-import { EASY_HINT, easyCatch } from "./easy";
+import { EASY_HINT, easyMode } from "../easy";
 import { cast, MISS_COST, modeOf, overNet, PERFECT, step, type Game } from "./fishing";
 import type { FishingPose } from "./fishing-client";
 import { PANTRY_CAP } from "./growth";
@@ -368,7 +368,7 @@ export function fishingUi(o: FishingOptions) {
     held = undefined;
     rehearsal = forced ? { pose: "wait" } : undefined;
     const water = { season: view.season, weather: view.weather, phase: view.light ?? lightPhase(new Date(client.now())) };
-    game = cast(crypto.getRandomValues(new Uint32Array(1))[0], water, easyCatch(), forced?.kind);
+    game = cast(crypto.getRandomValues(new Uint32Array(1))[0], water, easyMode(), forced?.kind);
     if (forced?.size) {
       game.phase = "caught";
       land(forced.kind, forced.size);

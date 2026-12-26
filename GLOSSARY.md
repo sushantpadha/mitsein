@@ -122,7 +122,7 @@ One of the Garden's six patches of soil. It is empty or holds one Crop.
 _Avoid_: Field, bed, tile
 
 **Pond**:
-The water in the Garden, where Members fish on a Break. Cast, wait for a bite, tap to hook it, then tap each time the fish swims over the net until it is pulled in; losing one costs nothing. A catch can be kept in the Pantry or let go. The Pond's sign shows the biggest catch and who made it. Easy catch, a setting on each device, makes it gentler for the same fish.
+The water in the Garden, where Members fish on a Break. Cast, wait for a bite, tap to hook it, then tap each time the fish swims over the net until it is pulled in; losing one costs nothing. A catch can be kept in the Pantry or let go. The Pond's sign shows the biggest catch and who made it. Easy mode, a setting on each device, makes it gentler for the same fish (and eases the Tower, Desk Hop and Pool for that player).
 _Avoid_: Lake, fishing game (as a name); it is not an Arcade minigame
 
 **Crop**:

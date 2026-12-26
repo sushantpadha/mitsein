@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aimToward, ballsOf, cleared, dirOf, fromStored, groupOf, OBJECTS, placeCue, POCKETS, rack, respot, respotEight, roll, speedOf, sweepPower, toStored, TUNING, type Aim, type Ball } from "../src/pool/physics";
+import { aimDots, aimToward, ballsOf, cleared, dirOf, fromStored, groupOf, OBJECTS, placeCue, POCKETS, rack, respot, respotEight, roll, speedOf, sweepPower, toStored, TUNING, type Aim, type Ball } from "../src/pool/physics";
 
 const R = TUNING.ball;
 const { w: W, h: H } = TUNING.table;
@@ -176,5 +176,17 @@ describe("the white ball in hand", () => {
     expect(spot).toEqual(respotEight([]));
     const moved = respotEight([{ id: 2, ...spot }]);
     expect(Math.hypot(moved.x - spot.x, moved.y - spot.y)).toBeGreaterThanOrEqual(2 * R);
+  });
+});
+
+describe("the aim line", () => {
+  it("is longer on Easy mode, and starts the same", () => {
+    const cue = { x: 60, y: 60 };
+    const dots = aimDots(cue, 0), easy = aimDots(cue, 0, true);
+    expect(easy.length).toBeGreaterThan(dots.length);
+    expect(easy.slice(0, dots.length)).toEqual(dots);
+  });
+  it("stops at the cushion", () => {
+    expect(aimDots({ x: W - 20, y: 60 }, 0, true).every((p) => p.x <= W)).toBe(true);
   });
 });

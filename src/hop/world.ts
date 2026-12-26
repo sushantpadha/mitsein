@@ -15,6 +15,8 @@ export const RING_SPILL = COLS + 6;
 export const PLANE_WARN_S = 0.8;
 /** Half the width of a Character's hitbox, in tiles. Forgiving: the sprite is a full tile. */
 export const HITBOX = 0.3;
+/** The same on Easy mode, for my own Character only. Tunable. */
+export const EASY_HITBOX = 0.18;
 
 export type LaneKind = "carpet" | "chairs" | "planes" | "spill";
 export type PickupKind = "marshmallow" | "bubble";
@@ -206,12 +208,12 @@ export const driftOf = (lane: Lane) => (lane.kind === "spill" ? lane.dir * lane.
 export type Hit = "chair" | "plane";
 
 /** What knocks a Character standing at centre `cx` in this lane at `t`, if anything. Chairs and planes only; the spill is `itemUnder`. */
-export function hitAt(lane: Lane, t: number, cx: number): Hit | null {
+export function hitAt(lane: Lane, t: number, cx: number, half = HITBOX): Hit | null {
   if (lane.kind !== "chairs" && lane.kind !== "planes") return null;
   for (const o of objectsAt(lane, t)) {
     // Trim the sprites a little: chairs 0.7 wide, planes 1.1.
     const [a, b] = lane.kind === "chairs" ? [o.x + 0.15, o.x + 0.85] : [o.x + 0.2, o.x + 1.3];
-    if (cx + HITBOX > a && cx - HITBOX < b) return lane.kind === "chairs" ? "chair" : "plane";
+    if (cx + half > a && cx - half < b) return lane.kind === "chairs" ? "chair" : "plane";
   }
   return null;
 }

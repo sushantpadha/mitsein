@@ -94,7 +94,7 @@ Spend a quiet Break at the Pond in the Garden and see what's swimming around tod
 - Tap whenever the fish swims over the light patch to pull it in. The gold middle counts as two pulls.
 - Most fish take three pulls, and a strong one takes four. If it gets away, you can always cast again.
 - There are 16 kinds of fish to find. Come back in a different season, in the rain or after dark to meet new ones.
-- If you'd like it gentler, turn on Easy catch under Accessibility in Settings.
+- If you'd like it gentler, turn on Easy mode under Accessibility in Settings. It also gives you a hand in the Tower, Desk Hop and Pool.
 
 ### Cooking
 

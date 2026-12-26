@@ -11,6 +11,7 @@ import { createHopView, type ActorFrame, type RopeFrame } from "./view";
 import { CHAIN_COLORS, COLS, driftOf, gateOpens, gateRowOf, isGateRow, laneAt, roombaFront, ropeLimit, ROPE_MAX, runChains, TILE, VISIBLE_ROWS } from "./world";
 import { LIVE_MS } from "./live";
 import { endedBy, knockedBy } from "./brief";
+import { easyMode } from "../easy";
 import "./hop.css";
 
 const HEARTBEAT_MS = 8000;
@@ -60,7 +61,7 @@ export function openHopGame(o: HopGameOpts): HopGame {
   const worldT = () => (client.now() - o.run.startsAt) / 1000;
   /** Joined after the countdown: I play as a Chain of one so the Chains already formed stay as they are. */
   const late = client.now() > o.run.startsAt;
-  const sim = newSim(seed, Math.max(0, worldT()), 4 + (hashOf(o.me) % 3));
+  const sim = newSim(seed, Math.max(0, worldT()), 4 + (hashOf(o.me) % 3), easyMode());
 
   // ---- DOM
   const picture = createHopView();

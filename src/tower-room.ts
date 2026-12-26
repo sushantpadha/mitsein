@@ -7,6 +7,7 @@ import { FRESH_TOWER } from "./room-client";
 import { characterSprite, fitScale } from "./room-scene";
 import { matchStrip } from "./team-match-ui";
 import { amberHalf, canPull, greenHalf, myTurn, pull, pullRisk, sweepMs, zoneAt } from "./tower";
+import { easyMode } from "./easy";
 import type { MemberView, RoomView } from "./view-model";
 
 /** The Tower Room's logical size, like the Room's. On a tall screen it gets taller, up to `MAX_H`. */
@@ -219,8 +220,8 @@ export function towerRoom(opts: {
     picked = p;
     message = "";
     const t = view!.tower, risk = pullRisk(t.layers, p.layer, p.slot);
-    bar.style.setProperty("--green", `${greenHalf(risk, t.layers.length) * 200}%`);
-    bar.style.setProperty("--amber", `${amberHalf(risk, t.layers.length) * 200}%`);
+    bar.style.setProperty("--green", `${greenHalf(risk, t.layers.length, easyMode()) * 200}%`);
+    bar.style.setProperty("--amber", `${amberHalf(risk, t.layers.length, easyMode()) * 200}%`);
     start = performance.now();
     cancelAnimationFrame(raf);
     const period = sweepMs(t.layers);
@@ -262,7 +263,7 @@ export function towerRoom(opts: {
     if (!picked || !view || sending) return;
     cancelAnimationFrame(raf);
     const t = view.tower;
-    const zone = zoneAt(pos(performance.now(), sweepMs(t.layers)), pullRisk(t.layers, picked.layer, picked.slot), t.layers.length);
+    const zone = zoneAt(pos(performance.now(), sweepMs(t.layers)), pullRisk(t.layers, picked.layer, picked.slot), t.layers.length, easyMode());
     const r = pull(t.layers, picked.layer, picked.slot, Math.random(), zone);
     const p = picked;
     picked = null;

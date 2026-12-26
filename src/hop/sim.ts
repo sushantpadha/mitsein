@@ -1,6 +1,6 @@
 // One player's Desk Hop rules: hopping, the Leap, riding floats, getting knocked,
 // going down and the Roomba. Pure: the caller feeds in world time `t` (seconds).
-import { COLS, ROOMBA_KILL, gateIndexOf, hitAt, isGateRow, isBlocked, itemUnder, laneAt, objectsAt, pickupAt, roombaFront, scoreOf, type PickupKind } from "./world";
+import { COLS, EASY_HITBOX, HITBOX, ROOMBA_KILL, gateIndexOf, hitAt, isGateRow, isBlocked, itemUnder, laneAt, objectsAt, pickupAt, roombaFront, scoreOf, type PickupKind } from "./world";
 
 export const HOP_S = 0.12;
 export const LEAP_S = 0.24;
@@ -50,6 +50,8 @@ export interface Sim {
   /** The furthest row the rope lets me hop to (set by the caller from my Chain mates). */
   ropeMax: number;
   cause?: Cause;
+  /** Half my hitbox's width. Only I check my knocks, so it can differ from other screens'. */
+  hitbox: number;
 }
 
 export type SimEvent =
@@ -62,8 +64,8 @@ export type SimEvent =
   | { type: "revive" }
   | { type: "out"; cause: Cause };
 
-export function newSim(seed: number, t: number, col = 5): Sim {
-  return { seed, t0: t, row: 0, cx: col + 0.5, furthest: 0, marsh: 0, bubble: false, state: "play", hop: null, buffered: null, ride: null, invulnUntil: 0, leapReadyAt: 0, downAt: 0, collected: new Set(), gates: 0, ropeMax: Infinity };
+export function newSim(seed: number, t: number, col = 5, easy = false): Sim {
+  return { seed, t0: t, row: 0, cx: col + 0.5, furthest: 0, marsh: 0, bubble: false, state: "play", hop: null, buffered: null, ride: null, invulnUntil: 0, leapReadyAt: 0, downAt: 0, collected: new Set(), gates: 0, ropeMax: Infinity, hitbox: easy ? EASY_HITBOX : HITBOX };
 }
 
 export const scoreNow = (s: Sim) => scoreOf(s.furthest, s.marsh, s.gates);
@@ -260,7 +262,7 @@ export function step(s: Sim, t: number, hasMate: boolean): SimEvent[] {
       if (s.cx < -0.15 || s.cx > COLS + 0.15) knock(s, t, "edge", hasMate, ev);
     }
   } else if (t >= s.invulnUntil) {
-    const hit = hitAt(lane, t, s.cx);
+    const hit = hitAt(lane, t, s.cx, s.hitbox);
     if (hit) knock(s, t, hit, hasMate, ev);
   }
   return ev;

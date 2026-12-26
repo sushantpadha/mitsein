@@ -232,6 +232,14 @@ describe("playing", () => {
     expect([s.state, s.bubble]).toEqual(["play", false]);
     expect(step(s, 2.5, false)).toEqual([]); // and a second of safety
   });
+  it("Easy mode shrinks my hitbox: a near miss that knocks others passes me by", () => {
+    const seed = 7;
+    const row = findRow(seed, "chairs");
+    // Just clipping the chair's left side.
+    const cx = objectsAt(laneAt(seed, row), 2)[0].x + 0.15 - 0.25;
+    expect(step(standOn(newSim(seed, 0), row, cx), 2, false).map((e) => e.type)).toContain("knock");
+    expect(step(standOn(newSim(seed, 0, 5, true), row, cx), 2, false)).toEqual([]);
+  });
   it("the water takes anyone with no float under them, and a float carries you until the edge", () => {
     const seed = 5;
     const row = findRow(seed, "spill", 10);

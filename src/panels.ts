@@ -18,7 +18,7 @@ import type { DrinkKind } from "./drinks";
 import { actionKinds, BOTTLE_FULL, physicalKinds, type Character, type Vessel } from "./room-client";
 import { serveControls } from "./serve-ui";
 import { groups, soundIds, soundLabels, type SoundGroup } from "./sound-policy";
-import { easyCatch, setEasyCatch } from "./garden/easy";
+import { easyMode, setEasyMode } from "./easy";
 import { glowOn, setGlow } from "./things-look";
 import { sounds } from "./sounds";
 import { TAP_GUARD_MS } from "./seat-cards";
@@ -258,19 +258,19 @@ function inviteSection(ctx: RoomContext): Panel {
   return { el, update: (v) => (card.update(v), void (el.hidden = card.el.hidden)) };
 }
 
-/** Accessibility: Easy catch and the glow on what can be used. Both saved on this device. */
+/** Accessibility: Easy mode and the glow on what can be used. Both saved on this device. */
 function accessibilitySection(): Panel {
-  const easy = h("input", { type: "checkbox", checked: easyCatch(), onchange: () => setEasyCatch(easy.checked) });
+  const easy = h("input", { type: "checkbox", checked: easyMode(), onchange: () => setEasyMode(easy.checked) });
   const glow = h("input", { type: "checkbox", checked: glowOn(), onchange: () => setGlow(glow.checked) });
   return {
     el: section(
       "Accessibility",
       h("label", { class: "check" }, glow, " Highlight things you can use"),
       h("p", { class: "muted" }, "Adds a soft, slow glow to everything you can use right now. This setting stays on this device."),
-      h("label", { class: "check" }, easy, " Easy catch"),
-      h("p", { class: "muted" }, "Gives you a wider net, slower fish and more time. You can still catch all the same fish. This setting stays on this device."),
+      h("label", { class: "check" }, easy, " Easy mode"),
+      h("p", { class: "muted" }, "Makes some games gentler for you: easier fishing, a wider green zone in the Tower, more room to dodge in Desk Hop and a longer aim line in Pool. This setting stays on this device."),
     ),
-    update: () => void ((easy.checked = easyCatch()), (glow.checked = glowOn())),
+    update: () => void ((easy.checked = easyMode()), (glow.checked = glowOn())),
   };
 }
 

@@ -93,7 +93,7 @@ describe("Fishing", () => {
     expect(ms).toBeLessThan(MODES.normal.time);
   });
 
-  it("gives 12 s to land a fish, 28 on Easy catch", () => {
+  it("gives 12 s to land a fish, 28 on Easy mode", () => {
     for (const [easy, time] of [[false, 12_000], [true, 28_000]] as const) {
       let g = cast(3, water, easy);
       while (g.phase !== "reel") g = step(g, g.phase === "bite", STEP);
@@ -103,7 +103,7 @@ describe("Fishing", () => {
     }
   });
 
-  it("speeds up with each pull, half as much on Easy catch, and is at one pace in between", () => {
+  it("speeds up with each pull, half as much on Easy mode, and is at one pace in between", () => {
     for (const easy of [false, true]) {
       const pace = (pulls: number) => {
         const g = { ...cast(3, water, easy, "minnow"), phase: "reel" as const, fish: 0.3, left: 1e6, pulls };
@@ -141,7 +141,7 @@ describe("Fishing", () => {
     expect(Math.max(...at) + MODES.normal.net).toBeCloseTo(0.95);
   });
 
-  it("is easier on Easy catch, for the same fish", () => {
+  it("is easier on Easy mode, for the same fish", () => {
     // Half a second behind.
     expect(rate(() => slow(30), true)).toBeGreaterThan(rate(() => slow(30)) + 0.1);
     for (const seed of seeds) {
