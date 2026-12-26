@@ -782,44 +782,40 @@ html.page-hidden .wx-cloud { animation: none; }
 .sideways > .fishing-panel { grid-area: fish; }
 .sideways .side { grid-area: side; border-left: var(--px) solid var(--frame); }
 /* The column is narrow: small portraits, no device marks. */
-.sideways .strip { gap: 4px; padding-inline: 4px; }
-.sideways .chip { flex-basis: 140px; gap: 4px; }
-.sideways .chip-select { gap: 4px; }
-.sideways .portrait { width: 16px; height: 16px; }
-.sideways .portrait .character { transform: none; }
-.sideways :is(.chip-device, .invite-plus) { display: none; }
+.sideways .invite-plus { display: none; }
 .sideways .focus-sign-time { font-size: calc(1.4 * var(--fs)); }
 .sideways .focus-sign .focus-sign-other { white-space: normal; line-height: 1.1; }
 
-/* A phone held upright: the Members are one ledger, a row each, and the tapped row opens in place (#169). A short or
-   sideways one keeps the chips, as a ledger would leave the panel no room. The frame is drawn over the padding, so the
+/* A phone: the Members are one ledger, a row each, and the tapped row opens in place (#169). The frame is drawn over the padding, so the
    first and last rows' tap areas aren't clipped. */
-.docked:not(.sideways, .short) .side > .strip { flex: 0 1 auto; min-height: 0; flex-direction: column; gap: 0; overflow: hidden auto; margin: 6px 8px 0; padding: calc((var(--panel-slice) - 1) * var(--px)) calc((var(--panel-slice) - 1) * var(--px)); border: var(--px) solid transparent; border-image: var(--pf-panel) var(--panel-slice) fill / calc(var(--panel-slice) * var(--px)) stretch; }
-.docked:not(.sideways, .short) .side > .strip:empty { display: none; }
-.docked:not(.sideways, .short) .strip > .chip { flex: none; flex-wrap: wrap; gap: 0 6px; padding: 0 4px; border: 0; }
-.docked:not(.sideways, .short) .strip > .chip + .chip { box-shadow: inset 0 1px color-mix(in srgb, var(--ink) 12%, transparent); }
-.docked:not(.sideways, .short) .strip > .chip:is(.selected, .open) { outline: 0; background: color-mix(in srgb, var(--accent) 20%, transparent); }
+.docked .side > .strip { flex: 0 1 auto; min-height: 0; flex-direction: column; gap: 0; overflow: hidden auto; margin: 6px 8px 0; padding: calc((var(--panel-slice) - 1) * var(--px)) calc((var(--panel-slice) - 1) * var(--px)); border: var(--px) solid transparent; border-image: var(--pf-panel) var(--panel-slice) fill / calc(var(--panel-slice) * var(--px)) stretch; }
+.docked .side > .strip:empty { display: none; }
+/* Short or sideways: about two rows, scrolling in place, so the panel keeps its height. */
+.docked:is(.short, .sideways) .side > .strip { flex: none; max-height: 84px; }
+.docked .strip > .chip { flex: none; flex-wrap: wrap; gap: 0 6px; padding: 0 4px; border: 0; }
+.docked .strip > .chip + .chip { box-shadow: inset 0 1px color-mix(in srgb, var(--ink) 12%, transparent); }
+.docked .strip > .chip:is(.selected, .open) { outline: 0; background: color-mix(in srgb, var(--accent) 20%, transparent); }
 /* The row looks 36px tall; what takes the tap reaches 44px. */
-.docked:not(.sideways, .short) .chip-select { position: relative; height: 36px; }
-.docked:not(.sideways, .short) .chip-select::after { content: ""; position: absolute; inset: -4px 0; }
-.docked:not(.sideways, .short) .chip-select:focus-visible { outline-offset: -2px; }
-.docked:not(.sideways, .short) .portrait { width: 16px; height: 16px; }
-.docked:not(.sideways, .short) .portrait .character { transform: none; }
-.docked:not(.sideways, .short) .chip-body { display: flex; gap: 8px; align-items: center; }
-.docked:not(.sideways, .short) .chip-top { flex: 1; min-width: 0; }
-.docked:not(.sideways, .short) .chip-top::before { width: 12px; }
-.docked:not(.sideways, .short) .chip-line { display: flex; flex: none; }
-.docked:not(.sideways, .short) :is(.chip-device, .chip-note) { display: none; }
-.docked:not(.sideways, .short) .chip-state { display: inline; color: var(--ink-soft); }
-.docked:not(.sideways, .short) .chip-state:empty { display: none; }
-.docked:not(.sideways, .short) .chip.open .chip-name { white-space: normal; overflow-wrap: anywhere; }
-.docked:not(.sideways, .short) .chip.open .chip-detail { display: grid; flex-basis: 100%; padding: 2px 0 6px 34px; color: var(--ink-soft); line-height: 18px; overflow-wrap: anywhere; }
+.docked .chip-select { position: relative; height: 36px; }
+.docked .chip-select::after { content: ""; position: absolute; inset: -4px 0; }
+.docked .chip-select:focus-visible { outline-offset: -2px; }
+.docked .portrait { width: 16px; height: 16px; }
+.docked .portrait .character { transform: none; }
+.docked .chip-body { display: flex; gap: 8px; align-items: center; }
+.docked .chip-top { flex: 1; min-width: 0; }
+.docked .chip-top::before { width: 12px; }
+.docked .chip-line { display: flex; flex: none; }
+.docked :is(.chip-device, .chip-note) { display: none; }
+.docked .chip-state { display: inline; color: var(--ink-soft); }
+.docked .chip-state:empty { display: none; }
+.docked .chip.open .chip-name { white-space: normal; overflow-wrap: anywhere; }
+.docked .chip.open .chip-detail { display: grid; flex-basis: 100%; padding: 2px 0 6px 34px; color: var(--ink-soft); line-height: 18px; overflow-wrap: anywhere; }
 .chip-detail > :empty { display: none; }
 .chip-detail b { color: var(--ink); font-weight: normal; }
 /* Appear Away: a small box on my row that takes a 44px tap. */
-.docked:not(.sideways, .short) .away-toggle { position: relative; z-index: 1; width: 32px; height: 26px; padding: 0; border-width: var(--px) var(--px) calc(2 * var(--px)); line-height: 16px; }
-.docked:not(.sideways, .short) .away-toggle::after { content: ""; position: absolute; inset: -11px -8px -13px; }
-.docked:not(.sideways, .short) .invite-chip { min-height: 44px; }
+.docked .away-toggle { position: relative; z-index: 1; width: 32px; height: 26px; padding: 0; border-width: var(--px) var(--px) calc(2 * var(--px)); line-height: 16px; }
+.docked .away-toggle::after { content: ""; position: absolute; inset: -11px -8px -13px; }
+.docked .invite-chip { min-height: 44px; }
 
 .divider { border: 0; border-top: var(--px) solid var(--paper-lo); margin: 10px 0; }
 .advanced > summary { cursor: pointer; color: var(--ink-soft); margin: 4px 0 8px; }

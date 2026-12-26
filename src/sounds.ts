@@ -422,7 +422,7 @@ let quiet = false;
 let resting = false;
 /** The scene whose ambience sounds: a Room theme, "garden" or "farm"; and the conditions there. */
 let place: string | undefined;
-let conditions: Env = { time: "day", weather: "clear", cooking: false };
+let conditions: Env = { time: "day", weather: "clear", cooking: false, forenoon: false };
 
 const ambienceOn = () => !quiet && !inRitual && settings.groups.ambience && settings.volume > 0;
 
