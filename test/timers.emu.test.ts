@@ -100,6 +100,14 @@ describe("Focus together", () => {
     await alice.see(roomId, (v) => timerOf(v, bob.uid).phase === "break");
   });
 
+  it("a Focus with no end can be joined by someone whose clock is a little behind the starter's", async () => {
+    const { roomId, people } = await roomWith("alice", "bob");
+    const [alice, bob] = people;
+    const t = Date.now() + 2000; // as alice's clock would have it, 2 s ahead of bob's
+    await set(ref(alice.db, `rooms/${roomId}/timers/${alice.uid}`), { phase: "focus", startedAt: t, endsAt: t + 180 * MIN, open: true, focusMin: 25, breakMin: 5 });
+    await bob.client.joinFocus(roomId, alice.uid);
+  });
+
   it("the rules refuse a Focus with no end that runs past three hours, either field on a Break, and an odd Break length", async () => {
     const { roomId, people } = await roomWith("alice", "bob");
     const [, bob] = people;

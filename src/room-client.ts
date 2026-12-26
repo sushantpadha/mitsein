@@ -908,8 +908,10 @@ export function roomClient(auth: SignedIn, raw: Store, zone: () => string | unde
       // The rules only accept a host who is still a Member.
       const root = hostTimer.joinedFocusOf && (await store.get(`rooms/${roomId}/members/${hostTimer.joinedFocusOf}`)) !== null ? hostTimer.joinedFocusOf : host;
       const rest = hostTimer.roundBreak ?? hostTimer.breakMin;
+      // The rules cap a Focus with no end at OPEN_MAX from its start, and my clock may be a little behind the host's.
+      const startedAt = hostTimer.openMs !== undefined ? Math.max(t, hostTimer.endsAt! - OPEN_MAX) : t;
       const round = { ...(hostTimer.openMs !== undefined ? { open: true } : {}), ...(rest !== breakMin ? { roundBreak: rest } : {}) };
-      await store.set(`rooms/${roomId}/timers/${uid()}`, { phase: "focus", startedAt: t, endsAt: hostTimer.endsAt, focusMin, breakMin, ...round, joinedFocusOf: root, changedAt: serverTimestamp() });
+      await store.set(`rooms/${roomId}/timers/${uid()}`, { phase: "focus", startedAt, endsAt: hostTimer.endsAt, focusMin, breakMin, ...round, joinedFocusOf: root, changedAt: serverTimestamp() });
     },
 
     async stopTimer(roomId: string) {
