@@ -150,6 +150,21 @@ describe("the hours a pair focused together", () => {
     expect(inAllWith(v.together, v.focusSpans, alice.uid, now())).toEqual({ [bob.uid]: 60, [cara.uid]: 20 });
   });
 
+  it("can still be saved after a Member left while saving failed", async () => {
+    const { roomId, joinKey, alice, bob } = await pair();
+    const t = midnight();
+    await log(roomId, alice, t, 0, 30);
+    await log(roomId, bob, t, 0, 30);
+    const failing = await signInVia("bob", (s) => ({ ...s, transaction: (p, next) => (p.includes("/together/") ? Promise.reject(new Error("offline")) : s.transaction(p, next)) }));
+    await failing.client.leaveRoom(roomId);
+    expect((await alice.see(roomId, (v) => v.members.length === 1)).members.map((m) => m.uid)).toEqual([alice.uid]);
+    expect(Object.keys((await alice.store.get(`rooms/${roomId}/focusLog/${bob.uid}`)) ?? {})).toEqual([`f${t}`]);
+    // Back again, opening the Room saves what was owed.
+    await bob.client.joinRoom(joinKey);
+    await bob.client.trimEvents(roomId);
+    expect(await figures(roomId, alice, bob)).toEqual([[Math.floor(t / DAY), 30]]);
+  });
+
   it("are saved by a Member who leaves, and stay with the others", async () => {
     const { roomId, joinKey, alice, bob } = await pair();
     const t = midnight();
