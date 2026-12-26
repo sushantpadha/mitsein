@@ -88,10 +88,12 @@ export function createHopLauncher(o: LauncherOpts): HopLauncher {
   }
 
   function stopWaiting() {
-    if (!waiting) return;
-    void waiting.stand();
-    waiting.frame.close();
+    const was = waiting;
+    if (!was) return;
+    // Cleared first: standing up is a write, whose local listeners call back in here before it returns.
     waiting = null;
+    void was.stand();
+    was.frame.close();
   }
 
   /** Starts a new run, unless the screen I waited on has been left meanwhile. */

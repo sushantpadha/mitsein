@@ -999,6 +999,36 @@ export default {
     },
   },
 
+  "phone-list": {
+    title: "See a friend on the phone's list",
+    async run({ step, alice, bob }) {
+      const a = await alice();
+      const b = await bob(a);
+      const members = b.page.getByRole("list", { name: "Members" });
+      const row = button(members, /^Alice:/);
+      await step("Alice says what she is working on", async () => {
+        await tab(a.page, "Timer");
+        await a.page.getByRole("textbox", { name: "Working on" }).fill("Thesis chapter 2, the part about methods");
+        await a.page.getByRole("textbox", { name: "Working on" }).press("Enter");
+        await startFocus(a);
+        await seen(row.getByText("25 min"), "Alice's timer on her row");
+      });
+      await step("Bob taps her row and reads it", async () => {
+        await row.click();
+        await seen(members.getByText("Working on: Thesis chapter 2, the part about methods"), "what she is working on");
+        await seen(members.getByText("Online · on desktop"), "where she is");
+      });
+      await step("He taps it again to close it", async () => {
+        await row.click();
+        await gone(members.getByText("Online · on desktop"), "the opened row");
+      });
+      await step("Alice leaves, and her row says when she was last seen", async () => {
+        await a.page.goto("about:blank");
+        await seen(row.getByText(/^Last seen/), "Last seen", 15_000);
+      });
+    },
+  },
+
   "tome-secrets": {
     title: "Find the tome's secret",
     async run({ step, alice, bob }) {

@@ -8,6 +8,10 @@ All notable changes to Mitsein are recorded here. The format follows [Keep a Cha
 
 - **A tidier list of friends on phones.** Held upright, your phone now shows one row for each of you, with "Last seen" for anyone offline. Tap a row to see what they're working on, their device and where they are.
 
+### Fixed
+
+- Desk Hop no longer hits an error when your friend joins you while you're waiting for them.
+
 ## [v0.6.1] - 2026-12-26
 
 ### Changed
