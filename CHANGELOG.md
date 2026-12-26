@@ -4,7 +4,7 @@ All notable changes to Mitsein are recorded here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
-## [v0.5.0] - TBD
+## [v0.5.0] - 2026-12-26
 
 The Room fits your phone, and there's more to do together in it.
 
