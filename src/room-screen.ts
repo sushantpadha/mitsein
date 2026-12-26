@@ -1414,6 +1414,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     newInCollection(view, now);
     void client.backfillFinds(roomId, view.pantry, view.found);
     void client.countGoals(roomId, view);
+    if (view.cuddleOver) void client.setCuddle(roomId, null).catch((e) => console.warn("Couch pick not cleared:", e));
     // A bubble follows a Character that has moved.
     popups.place();
     tour.see();

@@ -14,6 +14,9 @@ export interface RawCuddle {
 export const onCouch = (members: readonly MemberView[]) =>
   members.filter((m) => m.where.scene === "room" && m.where.pose === "couch").sort((a, b) => a.where.at.x - b.where.at.x);
 
+/** Whether a stored pick has outlived its sitting. Any screen seeing this removes it, so it can't come back. */
+export const cuddleOver = (raw: RawCuddle | undefined, members: readonly MemberView[]) => !!raw && onCouch(members).length < 2;
+
 /** The pick in force: it takes two who were on this Break when it was made, so an old one never comes back. */
 export function cuddleOn(raw: RawCuddle | undefined, members: readonly MemberView[]): CuddleKind | null {
   if (!raw || !Object.hasOwn(cuddles, raw.kind)) return null;
