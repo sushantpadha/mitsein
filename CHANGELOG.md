@@ -4,6 +4,10 @@ All notable changes to Mitsein are recorded here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+## [v0.6.0] - TBD
+
+Easy mode for the games, and a round of fixes.
+
 ### Changed
 
 - **Easy catch is now Easy mode**, under Accessibility in Settings. Besides easier fishing, it gives you a wider green zone in the Tower, more room to dodge in Desk Hop and a longer aim line in Pool. It stays on if you had it on.
