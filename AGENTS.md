@@ -40,6 +40,7 @@ Before a release, `npm run check:together` (two-player checks against a running 
 
 ## Docs
 
+- Before reading a large file, find the lines: `npm run outline -- <file>` or `grep -n`, then read that range.
 - `docs/agents/factory.md`: read to run or resume a batch of tickets as orchestrator.
 - `docs/agents/playtest.md`: read before adding or running a playtest.
 - `docs/agents/codebase.md`: code layout, testing conventions and traps. Read before changing code.

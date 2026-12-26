@@ -53,3 +53,19 @@ The batch in hand comes first. A bug or small tweak to it: fix it now. Anything 
 3. Check every requirement in the tickets against the code. Tell the human: done, not done, what nothing has checked, playtest links, choices with alternatives (from `.factory/N.md`), tokens used.
 4. After they approve: merge to `main`, push, close tickets, `lock.sh release <thread id>`. Deploy only if they ask.
 5. Clean up: worker worktrees and branches, the batch's build and test output, then `git gc`. Read `docs/agents/keep.md` first.
+
+## Improving the workflow
+
+Keep this list current when a part is added.
+
+| What | Where |
+|---|---|
+| Why the factory works this way | `docs/adr/0006-one-orchestrator-factory.md` |
+| Measured batches | `docs/research/` |
+| Where a batch's tokens went | `scripts/factory/spend.py <thread id>` or `--all` |
+| Batch token total, plan usage, lock, merge gate | `scripts/factory/`: `tokens.py`, `usage.sh`, `lock.sh`, `gate.sh` |
+| How agents test | `docs/agents/playtest.md` |
+| Reading less: outline and the read hook | `scripts/outline.mjs`, `scripts/hooks/read-guard.py`, `.claude/settings.json` |
+| Open work | #174 (factory), #173 (spend), #177 (large reads), #178 (refactoring) |
+
+After a batch, run `spend.py`, add a dated note to `docs/research/`, and change this file for what failed.
