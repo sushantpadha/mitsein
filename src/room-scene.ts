@@ -488,7 +488,7 @@ export function createScene(handlers: SceneHandlers) {
   }
 
   // Bursts: paused paws hold their pose, so the next burst picks up mid-bob.
-  window.setInterval(() => {
+  const pawBursts = window.setInterval(() => {
     for (const p of parts.values()) p.paws.classList.toggle("rest", Math.random() >= PAW_BURST);
   }, PAW_SLOT_MS);
 
@@ -703,8 +703,7 @@ export function createScene(handlers: SceneHandlers) {
         p.character.remove();
         p.paws.remove();
         p.held.remove();
-        p.walkTimer?.();
-        p.motionTimer?.();
+        p.stop();
         p.trip?.();
         parts.delete(uid);
       }
@@ -767,8 +766,10 @@ export function createScene(handlers: SceneHandlers) {
       if (light.className !== phase) light.className = phase;
       applyLighting(lit);
     },
-    /** Stops listening for the glow switch; the scene is going. */
+    /** The scene is going: stops its timers and stops listening for the glow switch. */
     dispose() {
+      clearInterval(pawBursts);
+      for (const p of parts.values()) p.stop();
       ritual?.dispose();
       stopVisits?.();
       stopGlow();

@@ -18,16 +18,27 @@ import { walkEnded } from "../walk-end";
 export type Pt = { x: number; y: number };
 export type Cancel = () => void;
 
-/** Timers that belong together. Each call returns what cancels it. */
+/** Timers that end together. Each call returns what cancels that one; after `stop`, nothing more is scheduled. */
 function timerSet() {
+  const live = new Set<Cancel>();
+  let stopped = false;
+  const keep = (cancel: Cancel) => (live.add(cancel), cancel);
   return {
     after(ms: number, f: () => void): Cancel {
-      const t = setTimeout(f, ms);
-      return () => clearTimeout(t);
+      if (stopped) return () => {};
+      const t = setTimeout(() => (live.delete(cancel), f()), ms);
+      const cancel = keep(() => (clearTimeout(t), void live.delete(cancel)));
+      return cancel;
     },
     every(ms: number, f: () => void): Cancel {
+      if (stopped) return () => {};
       const t = setInterval(f, ms);
-      return () => clearInterval(t);
+      const cancel = keep(() => (clearInterval(t), void live.delete(cancel)));
+      return cancel;
+    },
+    stop() {
+      stopped = true;
+      for (const cancel of [...live]) cancel();
     },
   };
 }
@@ -144,6 +155,8 @@ export interface Stage {
 export interface Runner extends Parts {
   after(ms: number, f: () => void): Cancel;
   every(ms: number, f: () => void): Cancel;
+  /** Its Member has left, or the scene is going: cancels all its timers, for good. */
+  stop(): void;
   paint(): void;
   put(at: Pt): void;
   setScene(scene: SceneId): void;
@@ -181,6 +194,12 @@ export function memberRunner(stage: Stage, parts: Parts): Runner {
     ...parts,
     after: timers.after,
     every: timers.every,
+    stop() {
+      timers.stop();
+      // Whoever waits for the walk to end is let go.
+      p.walkTimer = p.motionTimer = undefined;
+      p.walking = false;
+    },
     paint() {
       const pose = p.walking ? "walk" : p.pose;
       p.character.className = `character-btn pose-${pose} face-${p.face}${p.fading ? " fading" : ""} ${p.state} ${p.act}`;

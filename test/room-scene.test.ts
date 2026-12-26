@@ -1,6 +1,6 @@
 // The Room scene's choreography, at createScene's interface on a stand-in DOM and a fake clock.
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { installDom, removeDom } from "./fake-scene-dom";
+import { installDom, reduceMotion, removeDom } from "./fake-scene-dom";
 import { sceneRoom, START, type Who } from "./scene-room";
 
 beforeEach(() => {
@@ -93,4 +93,39 @@ test("a Kiss walks up, ends 6.5 s after it was sent and walks the giver home", a
   expect([onGestureEnd.mock.calls, is(r, "bo", "blushing"), is(r, "ana", "blushing")]).toEqual([[["bo", "kiss"]], true, true]);
   await r.run(10_000);
   expect([at(r, "bo"), r.scene.occupied("bo"), is(r, "ana", "blushing")]).toEqual([desk, false, false]);
+});
+
+describe("dispose leaves no timer running", () => {
+  test.each<[string, (r: Room) => Promise<void> | void]>([
+    ["at rest, with working motions and paw bursts", () => {}],
+    ["mid walk", (r) => r.onBreak("bo", "couch")],
+    ["mid walk with reduced motion", (r) => (reduceMotion(true), r.onBreak("bo", "couch"))],
+    ["at the machine on a refill", async (r) => (r.refill("bo", "mugs"), await r.run(5000))],
+    ["waiting for the Fill after an ask", async (r) => (r.scene.startAsk("ana", "bo", () => {}), await r.run(15_000), r.scene.endAsk("ana"))],
+    ["mid Kiss", async (r) => (r.send("bo", "ana", "kiss"), await r.run(3000))],
+    ["mid Fill", async (r) => (r.send("bo", "ana", "fill-mug"), await r.run(3000))],
+    ["mid serve", async (r) => (r.send("bo", "ana", "serve", { dish: "soup" }), await r.run(1000))],
+    ["after a giver left mid Fill", async (r) => {
+      r.send("bo", "ana", "fill-mug");
+      await r.run(3000);
+      delete r.room.members.bo;
+      delete (r.room.desks as Record<string, string>)[1];
+      r.update();
+    }],
+  ])("%s", async (_, get) => {
+    const r = sceneRoom();
+    await get(r);
+    r.scene.dispose();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  test("nor does a trip cancelled after it", async () => {
+    let cancel = () => {};
+    const r = sceneRoom({ handlers: { onChoose: (c) => (cancel = c) } });
+    r.scene.startRefill("ana");
+    await r.run(8000);
+    r.scene.dispose();
+    cancel();
+    expect(vi.getTimerCount()).toBe(0);
+  });
 });
