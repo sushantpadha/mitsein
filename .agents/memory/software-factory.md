@@ -5,6 +5,6 @@ metadata:
   type: project
 ---
 
-Tracking #162. v1 is built and pushed: `docs/agents/factory.md`, decisions in `docs/adr/0006-one-orchestrator-factory.md`. Deploy still only when asked. Open: the first real batch, demo Room data, unattended restart.
+First batch #172 built 2026-12-26 and released as v0.7.0, not yet deployed; leftovers in #179. Design: `docs/adr/0006-one-orchestrator-factory.md`; protocol: `docs/agents/factory.md`; analysis: `docs/research/2026-12-26-factory-batch-1.md`. Open work: #174 (factory) and #173 (token spend, fixes to be explored in a later session). #162-#168 are closed, numbers are on #167. Deploy still only when asked.
 
 The human's requirements (2026-12-26): one orchestrator at a time in one reused worktree, subagents branch off it, the demo is merged there; they appear for the opening grilling and final demo, and may drop feedback at any time. Stay on the batch in hand and park the rest as stubs.

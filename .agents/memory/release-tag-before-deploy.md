@@ -13,3 +13,5 @@ The human wants each deploy tied to a new release tag. See `docs/release.md` for
 **Why:** the human asked (2026-12-15) to be reminded at deploy time so releases stay traceable.
 
 **How to apply:** when the human mentions deploying, or work wraps up and a deploy is next, remind them to cut the tag and move the changelog entries first. Add each user-visible change to `[Unreleased]` as it lands.
+
+2026-12-26: v0.7.0 is tagged and on `main` but not deployed; the human holds the deploy until #175 and #176 (phone player list and UI size) are fixed. Those fixes need a new tag before that deploy.

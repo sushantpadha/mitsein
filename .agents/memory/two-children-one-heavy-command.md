@@ -1,16 +1,14 @@
 ---
 name: two-children-one-heavy-command
-description: Run at most two delegated children at a time, and one heavy command at a time across them, because the laptop runs out of memory
+description: No fixed child limit; stay within ~60% CPU and ~8 GB RAM, ramp up slowly, one heavy command at a time, cheap models
 metadata:
   type: feedback
 ---
 
-Run at most two delegated children at a time, never editing the same file, and one heavy command at a time across both (npm ci, check:sandbox, build, full tests, dev:emu).
+Run as many subagents as fit within about 60% CPU and 8 GB RAM. Ramp up slowly, like TCP slow start: start one or two, check `free -h` and `uptime`, then add more. Use cheap models as much as possible.
 
-**Why:** on 2026-12-25 three children in parallel took the laptop to load 50 and filled RAM and swap (14 GB + 8 GB). The human then asked for at most two.
+**Why:** on 2026-12-25 three children in parallel filled RAM and swap. On 2026-12-26 the human replaced the old two-child limit with this resource cap.
 
 **How to apply:**
-- Before starting a child, check `free -h` and `uptime`, and wait if less than about 4 GB is available.
-- Have children wrap every heavy command in `flock /tmp/mitsein-heavy.lock <command>`, so they queue for each other.
-- Say in each brief: no parallel checks, `check:sandbox -- <name>` while working, one full run before the PR.
+- Every brief: wrap heavy commands in `flock /tmp/mitsein-heavy.lock <command>`, never edit the same files as a sibling.
 - Stop only processes the children own, by process id. No pkill. Leave the user's Chrome alone.

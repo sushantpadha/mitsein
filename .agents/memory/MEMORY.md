@@ -1,3 +1,5 @@
 - [Release tag before deploy](release-tag-before-deploy.md) — remind to tag and update CHANGELOG.md before every deploy
-- [Two children, one heavy command](two-children-one-heavy-command.md) — laptop runs out of memory; use the shared flock
-- [Software factory](software-factory.md) — #162 tracks it; the human appears only at grilling and demo
+- [Children by resource cap](two-children-one-heavy-command.md) — ~60% CPU, ~8 GB RAM, slow start, cheap models, shared flock
+- [Software factory](software-factory.md) — open work in #173 (spend) and #174; the human appears only at grilling and demo
+- [Keep plan headroom](keep-plan-headroom.md) — weekly and 5-hour limits; check `claude -p /usage`
+- [Headless PASS/FAIL checks](headless-pass-fail-checks.md) — no screenshots for agent verification; images are for the human
