@@ -1,8 +1,9 @@
 #!/usr/bin/env node
-// Loads every `?sandbox` scene, at desktop and phone size, on a dev server of its own, and fails on console
+// Loads every `?sandbox` scene, at the three layouts in SIZES, on a dev server of its own, and fails on console
 // errors and warnings, uncaught exceptions, requests to anything but that server, and whatever src/sandbox/checks.ts
-// finds in the page. `npm run check:sandbox -- <scene>...` checks only those.
-import { mkdtempSync, realpathSync, rmSync } from "node:fs";
+// finds in the page. `npm run check:sandbox -- <scene>...` checks only those. Each problem is one line, the first
+// ten of them; `-- details` prints every one from the last run.
+import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { createServer as netServer } from "node:net";
 import { availableParallelism, tmpdir } from "node:os";
 import { join } from "node:path";
@@ -11,11 +12,17 @@ import { createServer } from "vite";
 import { launch } from "./browser.mjs";
 
 const SIZES = {
-  desktop: { viewport: { width: 1440, height: 900 } },
+  fullscreen: { viewport: { width: 1920, height: 1080 } },
+  "small-desktop": { viewport: { width: 1280, height: 720 } },
   phone: { viewport: { width: 360, height: 740 }, hasTouch: true, isMobile: true },
 };
 const started = Date.now();
 const root = fileURLToPath(new URL("..", import.meta.url));
+const DETAILS = join(tmpdir(), "mitsein-sandbox-failures.txt");
+if (process.argv[2] === "details") {
+  console.log(readFileSync(DETAILS, "utf8"));
+  process.exit(0);
+}
 
 const freePort = () =>
   new Promise((resolve) => {
@@ -74,7 +81,7 @@ try {
     return context.newPage();
   };
 
-  const first = await open("desktop");
+  const first = await open("fullscreen");
   const listed = await load(first, `${base}?sandbox`);
   const all = await first.$$eval("[data-scene]", (links) => links.map((a) => a.dataset.scene));
   await first.context().close();
@@ -97,8 +104,15 @@ try {
     }),
   );
 
-  for (const f of failures.sort()) console.log(`FAIL  ${f}`);
-  console.log(`${failures.length ? "FAIL" : "OK"}  ${names.length} scenes at ${Object.keys(SIZES).join(" and ")}, ${failures.length} problems, ${((Date.now() - started) / 1000).toFixed(1)}s`);
+  writeFileSync(DETAILS, failures.sort().join("\n"));
+  // The same problem in many scenes is one line.
+  const found = new Map();
+  for (const f of failures) {
+    const [, where, what] = f.match(/^(.*? \(.*?\)|scene list): (.*)$/s) ?? [, "", f];
+    found.set(what, [...(found.get(what) ?? []), where]);
+  }
+  for (const [what, where] of [...found].slice(0, 10)) console.log(`FAIL  ${what.slice(0, 160)} [${where[0]}${where.length > 1 ? ` and ${where.length - 1} more` : ""}]`);
+  console.log(`${failures.length ? "FAIL" : "OK"}  ${names.length} scenes at ${Object.keys(SIZES).join(", ")}, ${failures.length} problems, ${((Date.now() - started) / 1000).toFixed(1)}s`);
   process.exitCode = failures.length ? 1 : 0;
 } catch (e) {
   console.error(`FAIL  ${e.message}`);

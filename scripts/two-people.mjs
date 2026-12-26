@@ -1,6 +1,10 @@
 // What `check-together.mjs` and `playthrough.mjs` share: the two screen sizes, the database emulator and the moves
 // people make in the real UI. A person is `{ page, id, uid, name }`, `id` being their Room's.
+import { readFileSync } from "node:fs";
+
 export const MIN = 60_000;
+/** Cards ignore a tap for their first moments, so that one meant for something else lands on nothing. */
+export const TAP_GUARD_MS = Number(readFileSync(new URL("../src/seat-cards.ts", import.meta.url), "utf8").match(/TAP_GUARD_MS = (\d+)/)[1]);
 export const SIZES = {
   desktop: { viewport: { width: 1440, height: 900 } },
   phone: { viewport: { width: 360, height: 740 }, hasTouch: true, isMobile: true },
@@ -85,4 +89,11 @@ export async function joinFocus(p, host) {
   // The card over the Room offers the same.
   await button(p.page.locator("#room-panel"), `Focus with ${host.name}`).click();
   await running(p, "focus");
+}
+
+/** Taps a button on a card that has just appeared, once the card listens. */
+export async function tapCard(locator, what, ms) {
+  await seen(locator, what, ms);
+  await sleep(TAP_GUARD_MS + 50);
+  await locator.click();
 }

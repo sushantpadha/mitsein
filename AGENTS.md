@@ -41,6 +41,7 @@ Before a release, `npm run check:together` (two-player checks against a running 
 ## Docs
 
 - `docs/agents/factory.md`: read to run or resume a batch of tickets as orchestrator.
+- `docs/agents/playtest.md`: read before adding or running a playtest.
 - `docs/agents/codebase.md`: code layout, testing conventions and traps. Read before changing code.
 - Read `docs/ui-polish.md` to set up browser checks or apply a Layout Editor "Copy for Agent" block, which names each file to change.
 - `docs/agents/player-text.md`: voice, length and demos for any text players read. Read before writing or changing app text, a guide section or a new activity.

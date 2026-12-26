@@ -1,11 +1,11 @@
 #!/usr/bin/env node
-// Plays through features in the real UI, Alice on a desktop and Bob on a phone, and prints PASS or FAIL. A failure
-// also prints what each screen showed, as text. `npm run play -- <name>...` runs only those. For people to look at,
+// Plays a few journeys in the real UI, Alice on a desktop and Bob on a phone, and prints PASS or FAIL, one line each.
+// `npm run play -- details <name>` prints what a failed one showed. `npm run play -- <name>...` runs only those. For people to look at,
 // `--page` also writes both screens at each step to playthrough-out/index.html, and `--video` records them too. It
 // starts its own emulators and dev server on free ports, so it runs beside `dev:emu`. The playthroughs, and how to add
 // one, are in playthroughs.mjs.
 import { spawn } from "node:child_process";
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { createServer as netServer } from "node:net";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
@@ -17,6 +17,10 @@ import { button, db, inRoom, roomIdOf, settle, SIZES, sleep, until, useDatabase 
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const OUT = join(root, "playthrough-out");
+if (process.argv[2] === "details") {
+  console.log(readFileSync(join(OUT, `${process.argv[3]}.txt`), "utf8"));
+  process.exit(0);
+}
 const video = process.argv.includes("--video");
 const page = video || process.argv.includes("--page");
 const wanted = process.argv.slice(2).filter((a) => !a.startsWith("--"));
@@ -116,8 +120,6 @@ async function play(browser, base, name, timezoneId) {
     result.steps.push(s);
     await f();
     if (page) await shoot(s, String(result.steps.length));
-    // Cards ignore a tap for their first half second.
-    else await sleep(600);
   };
 
   const alice = async ({ welcome = true } = {}) => {
@@ -162,7 +164,7 @@ async function play(browser, base, name, timezoneId) {
     result.error = `in step "${result.steps.at(-1)?.name ?? "setup"}": ${result.error}`;
     for (const { page: p, size } of screens) {
       const text = await p.locator("body").ariaSnapshot().catch(() => "(nothing)");
-      onScreen += `\n--- ${size}\n${text.split("\n").slice(0, 40).join("\n")}`;
+      onScreen += `\n--- ${size}\n${text}`;
     }
     if (page) {
       const last = { name: "Where it stopped" };
@@ -216,7 +218,11 @@ async function playAll() {
       const result = await play(browser, `http://${host}:${port}/`, name, timezoneId);
       results.push(result);
       const took = `${((Date.now() - from) / 1000).toFixed(1)}s`;
-      if (result.error) console.log(`FAIL  ${name} (${took}): ${result.error}${result.onScreen}`);
+      if (result.error) {
+        mkdirSync(OUT, { recursive: true });
+        writeFileSync(join(OUT, `${name}.txt`), `${result.error}${result.onScreen}\n`);
+        console.log(`FAIL  ${name} (${took}): ${result.error.split("\n")[0].slice(0, 200)}`);
+      }
     }
   } finally {
     await browser?.close();

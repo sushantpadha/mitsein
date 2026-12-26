@@ -35,6 +35,12 @@ function unlabelled() {
     .map((el) => `unlabelled control: ${el.outerHTML.slice(0, 120)}`);
 }
 
+/** The page never scrolls sideways. */
+function scrollsSideways() {
+  const { scrollWidth, clientWidth } = document.documentElement;
+  return scrollWidth > clientWidth ? [`page scrolls sideways by ${scrollWidth - clientWidth}px`] : [];
+}
+
 /** A popup stays on the screen, with nothing in it cut off sideways. */
 function popupsOffScreen() {
   const { clientWidth: w, clientHeight: h } = document.documentElement;
@@ -177,4 +183,4 @@ function signClear() {
   });
 }
 
-export const pageChecks: (() => string[])[] = [unlabelled, popupsOffScreen, things, decorations, outlines, characterTaps, signClear];
+export const pageChecks: (() => string[])[] = [unlabelled, scrollsSideways, popupsOffScreen, things, decorations, outlines, characterTaps, signClear];
