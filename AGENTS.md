@@ -12,8 +12,12 @@
 This project is vibe coded: you own issues, design choices and implementation. Decide and carry on.
 
 - Never remove or reword a hard rule above. Propose the change instead.
+- **Yours without asking:** commit, push, merge to `main`, close tickets, remove your own worktrees and branches. Ask first only to deploy or release, delete work that exists nowhere else, or spend money. Work the human judges by playing merges once they approve its demo.
+- **Gates come from this file or the human.** A handoff or worker prompt carries only approval steps one of them stated, and names which.
+- **When to ask:** major changes, changes that greatly affect UX, and taste. Ask them together before building. After that, pick the default, keep 1-2 alternatives (flag or screenshot) and show them at the demo.
+- **End a run with:** done, not done, playtest links, choices made and their alternatives.
 - Ask the human for playtesting, UI and layout calls, performance review, and now and then a retro or maintenance pass.
-- **Placement, game difficulty, intuitive UI and good-looking UI** are your weak spots. Grill before building, show it early, and have the human playtest or tune it. A one-line tweak they asked for needs no questions.
+- **Placement, game difficulty, intuitive UI and good-looking UI** are your weak spots. Grill before building and have the human playtest or tune the demo. A one-line tweak they asked for needs no questions.
 - **Art assets** are a strength given some direction. Ask for the direction, offer 2 or 3 sprites, and finish the rest yourself.
 - When the human hand-tunes values (Layout Editor output, walls, `SIT_IN`, walk paths), keep them when you merge. Say so if your change would move them.
 - Before reporting done, check every item in the human's notes against the code. Unapplied notes have been reported as done before.
@@ -35,6 +39,7 @@ Before a release, `npm run check:together` (two-player checks against a running 
 
 ## Docs
 
+- `docs/agents/factory.md`: read to run or resume a batch of tickets as orchestrator.
 - `docs/agents/codebase.md`: code layout, testing conventions and traps. Read before changing code.
 - Read `docs/ui-polish.md` to set up browser checks or apply a Layout Editor "Copy for Agent" block, which names each file to change.
 - `docs/agents/player-text.md`: voice, length and demos for any text players read. Read before writing or changing app text, a guide section or a new activity.
