@@ -10,9 +10,9 @@
 //     },
 //   }
 //
-// Each `step` is one named moment: it runs, the screens settle, and both are photographed. Drive the UI by role and
+// Each `step` is one named moment (`--page` photographs both screens after it). Drive the UI by role and
 // name, as `two-people.mjs` does, and end a step by waiting for what the user sees (`seen`, `gone`, `until`).
-// Never wait for real minutes: move the clock with `setTimers`. Where a user would have to wait for something else (a
+// To find a control, read the FAIL output, which lists what was on screen. Never wait for real minutes: move the clock with `setTimers`. Where a user would have to wait for something else (a
 // crop, a Letter, an animal), set it up with the helpers below. Each playthrough starts with an empty database.
 import { button, db, dialog, gone, joinFocus, MIN, running, seen, setTimers, sign, signMin, sleep, startBreak, startFocus, tab, timerOf, travel, until, use } from "./two-people.mjs";
 

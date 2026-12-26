@@ -132,4 +132,4 @@ Test through the Room client and view model, in three layers:
 - Assert on what another Member observes. Pass `now` instead of using fake timers.
 - The scene's choreography is the exception: `test/room-scene.test.ts` runs `createScene` on a stand-in DOM (`fake-scene-dom.ts`, a Room from `scene-room.ts`) under Vitest's fake timers. There is no layout or CSS there, so assert on classes, styles and handler calls.
 - Tests share the emulator database during a run. Assert on the Room created by your test.
-- **Playthroughs:** `npm run play` (`-- <name>`, `--video`) writes a page of both screens at each step to `playthrough-out/index.html`, on emulators and a server of its own. `scripts/playthroughs.mjs` says how to add one.
+- **Playthroughs:** `npm run play -- <name>...` prints PASS or FAIL, with what was on screen as text when one fails. Agents check this way, running only the playthroughs they touch until the last full run, and read no screenshots. `--page` and `--video` write `playthrough-out/index.html` for the human. `scripts/playthroughs.mjs` says how to add one.

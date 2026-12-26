@@ -1,8 +1,9 @@
 #!/usr/bin/env node
-// Plays through features in the real UI, Alice on a desktop and Bob on a phone, and writes a page of their screens to
-// playthrough-out/index.html. `npm run play -- <name>...` runs only those; `--video` records both screens too.
-// It starts its own emulators and dev server on free ports, so it runs beside `dev:emu`. The playthroughs, and how to
-// add one, are in playthroughs.mjs.
+// Plays through features in the real UI, Alice on a desktop and Bob on a phone, and prints PASS or FAIL. A failure
+// also prints what each screen showed, as text. `npm run play -- <name>...` runs only those. For people to look at,
+// `--page` also writes both screens at each step to playthrough-out/index.html, and `--video` records them too. It
+// starts its own emulators and dev server on free ports, so it runs beside `dev:emu`. The playthroughs, and how to add
+// one, are in playthroughs.mjs.
 import { spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { createServer as netServer } from "node:net";
@@ -17,6 +18,7 @@ import { button, db, inRoom, roomIdOf, settle, SIZES, sleep, until, useDatabase 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const OUT = join(root, "playthrough-out");
 const video = process.argv.includes("--video");
+const page = video || process.argv.includes("--page");
 const wanted = process.argv.slice(2).filter((a) => !a.startsWith("--"));
 const names = wanted.length ? wanted : Object.keys(playthroughs);
 const unknown = names.filter((n) => !playthroughs[n]);
@@ -82,8 +84,9 @@ function seedRandom(seed) {
 async function play(browser, base, name, timezoneId) {
   const { title, run } = playthroughs[name];
   const dir = join(OUT, name);
-  mkdirSync(dir, { recursive: true });
+  if (page) mkdirSync(dir, { recursive: true });
   const result = { name, title, steps: [] };
+  let onScreen = "";
   const problems = [];
   const open = async (who, size) => {
     const context = await browser.newContext({ ...SIZES[size], timezoneId, locale: "en-GB", ...(video ? { recordVideo: { dir, size: SIZES[size].viewport } } : {}) });
@@ -112,7 +115,9 @@ async function play(browser, base, name, timezoneId) {
     const s = { name: what };
     result.steps.push(s);
     await f();
-    await shoot(s, String(result.steps.length));
+    if (page) await shoot(s, String(result.steps.length));
+    // Cards ignore a tap for their first half second.
+    else await sleep(600);
   };
 
   const alice = async ({ welcome = true } = {}) => {
@@ -154,9 +159,16 @@ async function play(browser, base, name, timezoneId) {
     await run({ step, alice, bob, carol });
   } catch (e) {
     result.error = e.message.split("\n").slice(0, 3).join(" ").slice(0, 400);
-    const last = { name: "Where it stopped" };
-    result.steps.push(last);
-    await shoot(last, "stopped").catch(() => {});
+    result.error = `in step "${result.steps.at(-1)?.name ?? "setup"}": ${result.error}`;
+    for (const { page: p, size } of screens) {
+      const text = await p.locator("body").ariaSnapshot().catch(() => "(nothing)");
+      onScreen += `\n--- ${size}\n${text.split("\n").slice(0, 40).join("\n")}`;
+    }
+    if (page) {
+      const last = { name: "Where it stopped" };
+      result.steps.push(last);
+      await shoot(last, "stopped").catch(() => {});
+    }
   }
   if (problems.length) result.error = [result.error, ...new Set(problems)].filter(Boolean).join("\n");
   // Together, so that the two videos end at one time, which is what the page lines them up by.
@@ -168,6 +180,7 @@ async function play(browser, base, name, timezoneId) {
       (result.videos ??= {})[size] = `${name}/${size}.webm`;
     }
   }
+  result.onScreen = onScreen;
   return result;
 }
 
@@ -203,16 +216,16 @@ async function playAll() {
       const result = await play(browser, `http://${host}:${port}/`, name, timezoneId);
       results.push(result);
       const took = `${((Date.now() - from) / 1000).toFixed(1)}s`;
-      console.log(result.error ? `FAIL  ${name} (${took}): ${result.error}` : `PASS  ${name} (${took})`);
+      if (result.error) console.log(`FAIL  ${name} (${took}): ${result.error}${result.onScreen}`);
     }
   } finally {
     await browser?.close();
     await server?.close();
     rmSync(scratch, { recursive: true, force: true });
-    if (results.length) writeFileSync(join(OUT, "index.html"), report(results));
+    if (page && results.length) writeFileSync(join(OUT, "index.html"), report(results));
   }
   const failed = results.filter((r) => r.error).length;
-  console.log(`${failed ? "FAIL" : "OK"}  ${results.length - failed} of ${results.length} playthroughs passed. Open ${join(OUT, "index.html")}`);
+  console.log(`${failed ? "FAIL" : "OK"}  ${results.length - failed} of ${results.length} playthroughs passed.${page ? ` Open ${join(OUT, "index.html")}` : ""}`);
   process.exitCode = failed ? 1 : 0;
 }
 
