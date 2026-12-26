@@ -32,6 +32,8 @@ export function ambiencePlayer({ context, url, volume, random = Math.random }: O
     timer: ReturnType<typeof setInterval>;
   }
   let run: Run | undefined;
+  /** Ended scenes still fading out, for mute to cut. */
+  const fading = new Set<Run>();
   const hidden = () => typeof document !== "undefined" && document.hidden;
 
   function buffer(r: Run, file: string) {
@@ -53,7 +55,10 @@ export function ambiencePlayer({ context, url, volume, random = Math.random }: O
     src.connect(gain).connect(to);
     const node = { src, gain, effect };
     r.nodes.add(node);
-    src.onended = () => r.nodes.delete(node);
+    src.onended = () => {
+      r.nodes.delete(node);
+      if (!r.nodes.size) fading.delete(r);
+    };
     return node;
   }
 
@@ -130,6 +135,7 @@ export function ambiencePlayer({ context, url, volume, random = Math.random }: O
       src.stop(r.c.currentTime + (fade ? 1 : 0));
     }
     if (!fade) r.out.disconnect();
+    else if (r.nodes.size) fading.add(r);
   }
 
   return {
@@ -163,6 +169,10 @@ export function ambiencePlayer({ context, url, volume, random = Math.random }: O
       if (changed) tick(run);
     },
     /** Silence at once: the Ambience switch, the sound button, the ritual and a closed Room. */
-    mute: () => end(false),
+    mute() {
+      end(false);
+      for (const r of fading) r.out.disconnect();
+      fading.clear();
+    },
   };
 }
