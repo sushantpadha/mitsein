@@ -1,14 +1,10 @@
-// PROTOTYPE, dev only: three masked-tyrant themes to choose between. Open `?sandbox=proto-eclipse`, `proto-moth`
-// or `proto-stormglass`. Nothing here is saved or in the wardrobe; the winner becomes a real theme and the rest goes.
+// Source art for the Doomsday Room design follow-up.
 import { anchors, pix, scenic, type BaseName } from "./assets";
 import { COUCH, ROOM_H, ROOM_W, WALL } from "./desk-layout";
 import { h } from "./dom";
 import { weatherSlot } from "./weather-view";
 
 export type Proto = "eclipse" | "moth" | "stormglass";
-const kinds: Proto[] = ["eclipse", "moth", "stormglass"];
-/** The prototype the page asks for, if any. */
-export const proto = (): Proto | undefined => kinds.find((k) => new URLSearchParams(globalThis.location?.search).get("sandbox") === `proto-${k}`);
 
 const pad = (top: number, rows: string[]) => [...Array(top).fill("................"), ...rows];
 const collar = (c: string, C: string, g: string) =>

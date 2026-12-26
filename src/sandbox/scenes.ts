@@ -660,10 +660,6 @@ export const scenes: Scene[] = [
   { name: "scrapbook", title: "The scrapbook after a year (detached modal)", people: ["alice", "bob"], build: aYear, clicks: ['[data-thing="book"]', '[data-act="scrapbook"]'] },
   { name: "scrapbook-marks", title: "The scrapbook's Season marks (detached modal)", people: ["alice", "bob"], build: aYear, clicks: ['[data-thing="book"]', '[data-act="scrapbook"]', '[aria-label="Next page"]', '[aria-label="Next page"]'] },
   { name: "scrapbook-new", title: "The scrapbook of a new Room (detached modal)", people: ["alice"], clicks: ['[data-thing="book"]', '[data-act="scrapbook"]'] },
-  // The masked-tyrant prototypes (regent-prototype.ts), which draw themselves from the scene's name.
-  { name: "proto-eclipse", title: "Prototype: the Eclipse Observatory", people: ["alice", "bob", "cara", "dev"] },
-  { name: "proto-moth", title: "Prototype: the Moth Archive", people: ["alice", "bob", "cara", "dev"] },
-  { name: "proto-stormglass", title: "Prototype: the Stormglass Court", people: ["alice", "bob", "cara", "dev"] },
   outside("lofi", "spring", "rain", "Spring rain, Lofi night", "weather-rain"),
   outside("christmas", "winter", "snow", "Snow, Cold Christmas", "weather-snow"),
   outside("office", "autumn", "wind", "Autumn wind, the office", "weather-wind"),

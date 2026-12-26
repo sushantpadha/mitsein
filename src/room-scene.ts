@@ -7,7 +7,6 @@
 import { cookSounds } from "./garden/chores";
 import type { SoundId } from "./sound-policy";
 import { deskParty } from "./birthday-view";
-import { proto, protoBackdrops, protoOutfit, protoProps } from "./regent-prototype";
 import { backdrops } from "./backdrops";
 import { onCouch } from "./couch";
 import { cuddleEls } from "./couch-art";
@@ -20,7 +19,7 @@ import { bite, play, rest, sip } from "./member/motions";
 import { goalKey, memberRunner, type Pt, type Runner, type Stage } from "./member/runner";
 import { endAsk, refillTrip, startAsk, startRefill } from "./member/trips";
 import { actionIcon, bottleSprite, mugSprite, named, place, reducedMotion, replay, setBottle, setMug, sprite, stand } from "./scene-sprites";
-import { COUCH, DESK_H, DESK_W, footballFloor, iso, kickTarget, propPlaces, REFILL_MACHINE, ROOM_H, ROOM_W, roll, ARCADE, WATER_STATION, floorZ, footballZ, GAMES_TABLE, DESK_SIGN, RADIO, BOOK, TALL_PLANT_LEFT, TALL_PLANT_RIGHT } from "./desk-layout";
+import { COUCH, DESK_H, DESK_W, footballFloor, iso, kickTarget, propPlaces, REFILL_MACHINE, ROOM_H, ROOM_W, roll, ARCADE, WATER_STATION, floorZ, footballZ, GAMES_TABLE, DESK_SIGN, RADIO, BOOK } from "./desk-layout";
 import { signText } from "./working-on";
 import { glowCopies } from "./glow-copy";
 import { glowOn, glows, onGlow, vivid } from "./things-look";
@@ -75,10 +74,7 @@ export function characterSprite(c: Character | undefined, mask?: "iron" | "gold"
     if (item.at[0] || item.at[1]) (o as SVGElement).style.translate = `${item.at[0]}px ${item.at[1]}px`;
     body.append(o);
   };
-  const regent = import.meta.env.DEV ? proto() : undefined;
-  if (regent) {
-    for (const item of protoOutfit(regent, base)) wear(item);
-  } else if (mask) layer("visor", mask === "gold" ? gild(visor(base)) : visor(base));
+  if (mask) layer("visor", mask === "gold" ? gild(visor(base)) : visor(base));
   else for (const place of places) wear(c && accessoryArt(place, c[place], base));
   // The same Accessories side-on, shown only on the giver's profile (see style.css).
   if (mask) layer("side-acc", mask === "gold" ? gild(visor(base, true)) : visor(base, true));
@@ -171,17 +167,6 @@ const usable = (el: HTMLElement, id: ThingId, label: string, use: (() => void) |
   return tappable(el, label, () => use?.());
 };
 const fishingWords = { idle: "fishing", wait: "fishing, waiting for a bite", bite: "fishing, a bite", catch: "holding up a catch" };
-
-function backdropOf(theme: RoomTheme) {
-  const regent = import.meta.env.DEV ? proto() : undefined;
-  if (!regent) return backdrops[theme]();
-  const [left, right] = protoProps[regent];
-  return [
-    ...protoBackdrops[regent](),
-    named(stand(left.svg, TALL_PLANT_LEFT.x, TALL_PLANT_LEFT.y), left.name),
-    named(stand(right.svg, TALL_PLANT_RIGHT.x, TALL_PLANT_RIGHT.y), right.name),
-  ];
-}
 
 export function createScene(handlers: SceneHandlers) {
   const el = h("div", { class: `scene${vivid() ? " vivid" : ""}${glowOn() ? " glow" : ""}`, role: "group" });
@@ -293,7 +278,7 @@ export function createScene(handlers: SceneHandlers) {
   let partyKey = "";
   let golden = false;
   let stopVisits: (() => void) | undefined;
-  let bgEls = backdropOf(theme);
+  let bgEls = backdrops[theme]();
   el.append(
     ...bgEls,
     named(usable(stand(furniture.refillMachine, REFILL_MACHINE.x, REFILL_MACHINE.y), "refill", "Refill my Mug", use("refill")), "refill machine"),
@@ -573,7 +558,7 @@ export function createScene(handlers: SceneHandlers) {
         golden = won;
         theme = view.theme;
         bgEls.forEach((b) => b.remove());
-        bgEls = backdropOf(theme);
+        bgEls = backdrops[theme]();
         if (theme === "court") bgEls[0].append(svg(court(golden)));
         couch.replaceChildren(svg(theme === "court" ? golden ? gild(throne) : throne : furniture.couch));
         couch.setAttribute("aria-label", theme === "court" ? "Throne" : "Couch");
