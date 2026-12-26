@@ -1,5 +1,6 @@
 // Timers store only start and end times; the phase right now is derived
 // from `now`, so every client agrees and nothing writes on a schedule.
+import type { FocusLog } from "./together";
 export const DEFAULT_FOCUS_MIN = 25;
 export const DEFAULT_BREAK_MIN = 5;
 const MIN = 60_000;
@@ -43,6 +44,27 @@ export interface Timer {
   /** In a Focus: the Break after it, where that isn't `breakMin`. */
   roundBreak?: number;
 }
+
+/**
+ * `raw` as it stands, given the timer and Focus log of the host it was joined from: a Focus with no end stops when the
+ * host's did. The host can't write my timer, so this is worked out from theirs.
+ */
+export function endedWithHost(raw: RawTimer, host: RawTimer | undefined, log: FocusLog | undefined): RawTimer {
+  // A host who has left has no timer or log to tell by.
+  if (raw.phase !== "focus" || !raw.open || !raw.joinedFocusOf || !host) return raw;
+  // Theirs goes on: one Focus keeps its end time.
+  if (host.phase === "focus" && host.endsAt === raw.endsAt) return raw;
+  // Its log starts where they did, `OPEN_MAX` before its end. A host who had joined it themself started later.
+  let run = log?.[`f${raw.endsAt! - OPEN_MAX}`] ?? Object.values(log ?? {}).filter((x) => x.e > raw.startedAt!).sort((a, b) => a.s - b.s)[0];
+  // New Lengths start a new entry where the last one ended.
+  while (run && log![`f${run.e}`]) run = log![`f${run.e}`]!;
+  const end = run?.e ?? host.changedAt;
+  return end === undefined || end >= raw.endsAt! ? raw : { ...raw, endsAt: end };
+}
+
+/** Every timer in a Room as it stands (`endedWithHost`). */
+export const timersNow = (timers: Record<string, RawTimer> = {}, logs: Record<string, FocusLog> = {}): Record<string, RawTimer> =>
+  Object.fromEntries(Object.entries(timers).map(([uid, t]) => [uid, endedWithHost(t, timers[t.joinedFocusOf ?? ""], logs[t.joinedFocusOf ?? ""])]));
 
 /** The minutes of the Break after the Focus in `raw`. */
 export const roundBreakOf = (raw: Pick<RawTimer, "breakMin" | "roundBreak">) => raw.roundBreak ?? raw.breakMin ?? DEFAULT_BREAK_MIN;

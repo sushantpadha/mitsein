@@ -827,7 +827,7 @@
           "$uid": {
             ".write": "auth != null && auth.uid == $uid && root.child('rooms').child($roomId).child('members').child(auth.uid).exists()",
             "$id": {
-              ".validate": "newData.hasChildren(['s', 'e']) && newData.child('s').isNumber() && newData.child('e').isNumber() && $id == 'f' + newData.child('s').val() && newData.child('e').val() > newData.child('s').val() && newData.child('e').val() <= now + 60000 && newData.child('e').val() - newData.child('s').val() <= 10800000",
+              ".validate": "newData.hasChildren(['s', 'e']) && newData.child('s').isNumber() && newData.child('e').isNumber() && $id == 'f' + newData.child('s').val() && newData.child('e').val() > newData.child('s').val() && newData.child('e').val() <= now + 60000 && newData.child('e').val() - newData.child('s').val() <= 10800000 && !data.exists()",
               "s": {
                 ".validate": true
               },

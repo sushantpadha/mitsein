@@ -207,7 +207,7 @@ _Avoid_: Event (that is a stored Action), holiday, season (that is the whole wee
 ## Focus and breaks
 
 **Focus**:
-A stretch of work time on a Member's own timer. Another Member may join it, sharing its end time; when it ends, each rolls into their own Break, as long as the starter's. A Focus with **no end** counts up until its Member takes a Break or stops, or for three hours.
+A stretch of work time on a Member's own timer. Another Member may join it, sharing its end time; when it ends, each rolls into their own Break, as long as the starter's. A Focus with **no end** counts up until its Member takes a Break or stops, or for three hours. A joined Focus with no end also ends when its host's does.
 _Avoid_: Session, pomodoro, work block
 
 **Break**:
