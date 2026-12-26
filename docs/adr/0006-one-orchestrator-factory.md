@@ -11,6 +11,11 @@ The human should steer what gets built, not how. So one orchestrator takes a bat
 - **The human's defaults:** merge and push once a demo is approved, deploy only when asked, 40M tokens a batch, one Codex Sol review a batch, demos on the laptop and over Wi-Fi.
 - **Keep the batch in hand first.** Feedback outside it becomes a stub issue.
 
+## Changed after the first batch started (2026-12-26)
+
+- **Laptop share replaces the two-worker cap.** The human asked for about 60% CPU and 8 GB RAM with a slow start.
+- **Sample picks are part of the grilling.** Sounds and layouts need a pick before building, a third visit the first design left out.
+
 ## Evidence and its limits
 
 #163 is the audit of why agents pulled the human in: merge gates agents invented for each other, skills that quiz, permissions kept in gitignored memory, fragile demos, no end-of-run report. #165 holds the replay numbers: one run per method, on three small tickets.
