@@ -1,5 +1,6 @@
 // The Room client's fishing writes: what others see of an angler, the catch, and the Room's record of what was ever
 // found. What can bite and how the game goes are not here (fishing.ts).
+import { goalEntry } from "../goals-client";
 import { serverTimestamp, type Store } from "../store";
 import { deriveTimer } from "../timers";
 import { PANTRY_CAP } from "./growth";
@@ -99,7 +100,8 @@ export function fishingClient(store: Store, uid: () => string) {
       const items = (await store.get(pantry)) ?? {};
       if (items[id]) return "kept";
       if (Object.keys(items).length >= PANTRY_CAP) return "full";
-      await store.set(`${pantry}/${id}`, { kind, by: uid(), at: serverTimestamp(), size });
+      const goal = await goalEntry(store, roomId, id, kind, size);
+      await store.update({ ...goal, [`${pantry}/${id}`]: { kind, by: uid(), at: serverTimestamp(), size } });
       return "kept";
     },
     newItemId: (roomId: string) => store.newKey(`${room(roomId)}/pantry`),

@@ -22,6 +22,15 @@ describe("Season goal rules", () => {
     await expect(set(ref(alice.db, `rooms/${roomId}/goals`), null)).rejects.toThrow(denied);
   });
 
+  it("take a catch's credit in the write that puts it in the Pantry", async () => {
+    const { roomId, people: [alice] } = await roomWith("alice");
+    const id = alice.client.newItemId(roomId);
+    await alice.client.keepFish(roomId, id, "perch", 20);
+    await alice.client.consume(roomId, [id]);
+    const goals: Record<string, Record<string, string>> = await alice.store.get(`rooms/${roomId}/goals`);
+    expect(Object.values(goals)).toEqual([{ [id]: "perch" }]);
+  });
+
   it("refuse the welcome basket", async () => {
     const alice = (await roomWith("alice")).people[0];
     const { roomId } = await alice.client.createRoom("Basket", true);

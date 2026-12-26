@@ -1,5 +1,6 @@
 // The Room client's Garden writes. Each is one update or transaction, guarded so that of two racing the same crop or
 // item one lands whole and the other does nothing; the loser gets an answer, not an error.
+import { goalEntry } from "../goals-client";
 import { dayOf, seasonOf, zoneOr } from "../calendar";
 import { findFromPantry } from "../collection-client";
 import { cropOf } from "../content/crops";
@@ -66,7 +67,8 @@ export function gardenClient(store: Store, uid: () => string) {
       const pantry = `${room(roomId)}/pantry`;
       if (Object.keys((await store.get(pantry)) ?? {}).length >= PANTRY_CAP) return "full";
       const path = plotPath(roomId, i), item = `${pantry}/${id}`;
-      const ok = await raced(store.update({ [path]: null, [item]: { kind: crop.kind, by: crop.by, at: serverTimestamp() } }, { [`${path}/id`]: id, [item]: null }));
+      const goal = await goalEntry(store, roomId, id, crop.kind);
+      const ok = await raced(store.update({ ...goal, [path]: null, [item]: { kind: crop.kind, by: crop.by, at: serverTimestamp() } }, { [`${path}/id`]: id, [item]: null }));
       // After the harvest, never with it: a find that is refused mustn't lose the crop.
       if (ok) await findFromPantry(store, roomId, id);
       return ok ? "harvested" : "gone";

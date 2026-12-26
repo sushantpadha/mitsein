@@ -1,5 +1,6 @@
 // The Room client's cooking write: the ingredients leave the Pantry and the Dish enters it in one update, with the
 // Dish's first find. Of two racing for one item, one lands whole and the other does nothing.
+import { goalEntry } from "../goals-client";
 import type { DishKind } from "../content/recipes";
 import { EXISTS, serverTimestamp, type Expect, type Store } from "../store";
 import { deriveTimer } from "../timers";
@@ -39,6 +40,7 @@ export function cookingClient(store: Store, uid: () => string) {
         const kind = cooked(kinds);
         const found = `${room}/found/${kind}`, first = (await store.get(found)) === null;
         const changes: Record<string, unknown> = {
+          ...(await goalEntry(store, roomId, id, kind)),
           // The ids of what went in, which the rules check left the Pantry in this write.
           [`${pantry}/${id}`]: { kind, by: uid(), at: serverTimestamp(), ...Object.fromEntries(ids.map((x, i) => [`used${i + 1}`, x])) },
           ...(first ? { [found]: { by: uid(), at: serverTimestamp() } } : {}),

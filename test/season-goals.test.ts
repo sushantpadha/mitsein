@@ -65,4 +65,14 @@ describe("Season goals", () => {
     const after = await alice.see(roomId, (v) => !v.pantry.length);
     expect(after.goals).toEqual({ [WEEK]: { [id]: "perch" } });
   });
+
+  it("count an item used at once, before any screen has noted it", async () => {
+    advance(at - now());
+    const { roomId, people: [alice] } = await roomWith("alice");
+    const id = alice.client.newItemId(roomId);
+    await alice.client.keepFish(roomId, id, "perch", 20);
+    await alice.client.consume(roomId, [id]);
+    const after = await alice.see(roomId, (v) => !v.pantry.length);
+    expect(after.goals).toEqual({ [WEEK]: { [id]: "perch" } });
+  });
 });
