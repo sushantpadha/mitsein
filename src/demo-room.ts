@@ -64,6 +64,7 @@ export function demoRoom() {
     el: box,
     stop() {
       clearInterval(tick);
+      scene.dispose();
       ro.disconnect();
     },
   };

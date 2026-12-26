@@ -18,6 +18,7 @@ All notable changes to Mitsein are recorded here. The format follows [Keep a Cha
 - A Focus with no end that you joined now stops when your friend stops theirs or takes a Break.
 - A Season goal, a first find or your hours together that fail to save are now tried again, and old Focus time is only tidied away once your hours together are saved.
 - Leaving a Room no longer throws away Focus time whose hours together haven't saved. Join again within a week and they're saved.
+- Leaving a Room no longer leaves its Characters' animations running in the background and slowing Mitsein down.
 
 ## [v0.5.0] - 2026-12-26
 

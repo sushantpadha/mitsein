@@ -103,7 +103,7 @@ If you tweaked things and closed the chat, the agent can still read the saved st
 
 Room placements mostly live in `src/desk-layout.ts`. The Garden and Farm register placements in `src/garden/layout.ts` and `src/farm/layout.ts`. "Copy for Agent" names the file for each edit. The editor only shows `WALL`, the back wall's height; walks and the Football use it too.
 
-The art itself is in `src/assets.ts`, and `src/room-scene.ts` draws the Room and handles stacking (everything on the floor gets `z-index` equal to its feet's `y`). Items the editor can note carry a `data-name` attribute there, and Desk props also carry `data-prop`.
+The art itself is in `src/assets.ts`, `src/backdrops.ts` draws each theme's backdrop, and `src/room-scene.ts` draws the rest of the Room and handles stacking (everything on the floor gets `z-index` equal to its feet's `y`). Items the editor can note carry a `data-name` attribute there, and Desk props also carry `data-prop`.
 
 ## Explore a new look
 
