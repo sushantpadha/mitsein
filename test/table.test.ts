@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { advance, roomWith, signInAs, type Person } from "./memory-people";
-import { CELLS, free, replay, STALE, tableCall, type GameKind, type RawTable } from "../src/table/game";
+import { CELLS, free, replay, resultDue, gameSig, STALE, tableCall, type GameKind, type RawTable } from "../src/table/game";
 
 const at = (col: number, row: number, cols = 6) => row * cols + col;
 const log = (...cells: number[]) => cells.map((c) => CELLS[c]).join("");
@@ -159,5 +159,16 @@ describe("the Games table", () => {
     await bob.client.sitAtGame(roomId);
     const cara = await signInAs("cara");
     expect(tableCall(await table(alice, roomId), cara.uid, new Set([alice.uid, bob.uid, cara.uid]), 0)).toBeUndefined();
+  });
+});
+
+describe("the last game's result", () => {
+  const last = { game: "four" as const, first: "a", other: "b", log: "0101010" };
+  it("waits for each of its players to see it, however far the rematch has got", () => {
+    expect(resultDue(last, "b", "")).toBe(true);
+    expect(resultDue(last, "b", gameSig(last))).toBe(false);
+    expect(resultDue({ ...last, log: "1010101" }, "b", gameSig(last))).toBe(true);
+    expect(resultDue(last, "c", "")).toBe(false);
+    expect(resultDue(undefined, "a", "")).toBe(false);
   });
 });

@@ -8,8 +8,8 @@ import type { SoundId } from "../sound-policy";
 import { memberColor } from "../theme";
 import type { MemberView, RoomView } from "../view-model";
 import { untilThere } from "../walk-end";
-import { free, games, gone, otherPlayer, plays, replay, STALE, type GameKind, type PastGame, type Position, type RawTable, type Side } from "./game";
-import { sawGame, tableMark } from "./mark";
+import { free, games, gameSig, gone, otherPlayer, plays, replay, resultDue, STALE, type GameKind, type PastGame, type Position, type RawTable, type Side } from "./game";
+import { sawGame, sawResult, seenResult, tableMark } from "./mark";
 
 export interface TableUiOptions {
   roomId: string;
@@ -41,6 +41,8 @@ export function tableUi(o: TableUiOptions) {
   let asking = false;
   let busy = false;
   let failed = false;
+  /** The last result first shown in this popup, which stays for as long as it is open. */
+  let showing: string | undefined;
   /** The game and move count last drawn: only a move that arrives while I watch is animated and heard. */
   let drawn: { n: number; moves: number } | undefined;
 
@@ -89,10 +91,12 @@ export function tableUi(o: TableUiOptions) {
     };
     const status = (text: string) => h("p", { class: "gt-status", role: "status" }, failed ? "That didn't go through. Please try again." : text);
     const line = (cls: string, text: string) => h("p", { class: cls }, text);
-    const past = (p: PastGame | undefined) => {
-      if (!p) return [];
+    /** How the game before went: always if `early`, and otherwise until each of its players has seen it. */
+    const past = (p: PastGame | undefined, early = true) => {
+      if (!p || !(early || showing === gameSig(p) || resultDue(p, me.uid, seenResult(o.roomId, me.uid)))) return [];
       const end = replay(p.game, p.log);
       if (!end.over) return [];
+      if (p.first === me.uid || p.other === me.uid) (sawResult(o.roomId, me.uid, gameSig(p)), (showing = gameSig(p)));
       return [line("gt-past", `Last time: ${result(end, p.game, p.first, p.other)}`)];
     };
     /** "Bob won at Othello, 20 to 16." */
@@ -181,6 +185,8 @@ export function tableUi(o: TableUiOptions) {
     const board = h("div", { class: `gt-board gt-${t.game}${myTurn ? " mine" : ""}`, role: "group", "aria-label": `${g.name} board`, style: `--cols: ${g.cols}; --rows: ${g.rows}` }, ...cells, ...columns);
 
     const other = name(otherPlayer(t, me.uid) ?? players[1]);
+    // Seen as it ended, so a rematch needn't say it again.
+    if (end.over && mine) sawResult(o.roomId, me.uid, gameSig({ game: t.game, first: players[0], other: players[1], log: t.log ?? "" }));
     let text: string;
     if (end.over) {
       if (!mine) text = result(end, t.game, players[0], players[1]);
@@ -212,7 +218,7 @@ export function tableUi(o: TableUiOptions) {
       h("div", { class: "gt-players" }, chip(0), chip(1)),
       status(text),
       // The other may have set the next game out before I saw how the last one ended.
-      ...(!end.over && end.moves < 2 ? past(t.last) : []),
+      ...(!end.over ? past(t.last, end.moves < 2) : []),
       board,
       ...(end.over ? [h("p", { class: "gt-again" }, mine ? "Play again? Whoever went second starts." : "The table is free."), offer()] : [line("gt-rule", rules[t.game])]),
       ...(actions.length ? [h("div", { class: "gt-actions" }, ...actions)] : []),
@@ -223,7 +229,7 @@ export function tableUi(o: TableUiOptions) {
     const body = h("div", { class: "gt", tabindex: -1, role: "group", "aria-label": "Board" });
     shown = "";
     asking = failed = false;
-    drawn = undefined;
+    drawn = showing = undefined;
     const p = o.popups.modal({ title: "Games table", content: body, focus: body, onclose: () => open?.popup === p && (open = undefined) });
     open = { popup: p, body };
     update();

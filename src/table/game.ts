@@ -168,6 +168,11 @@ export function firstMover(host: string, guest: string, last?: PastGame) {
   return last?.first === host ? guest : last?.first === guest ? host : guest;
 }
 
+/** Which finished game this was, for a device to remember having shown it. */
+export const gameSig = (p: PastGame) => `${p.game} ${p.first} ${p.log}`;
+/** Whether `me` played the last game and this device, which last showed `seen`, has yet to show them how it ended. */
+export const resultDue = (p: PastGame | undefined, me: string, seen: string) => !!p && (p.first === me || p.other === me) && seen !== gameSig(p);
+
 /** Why the table wants `me`: my move, a friend waiting for someone, or a game of mine that ended while I was out. */
 export type Call = "turn" | "waiting" | "over";
 export function tableCall(t: RawTable | undefined, me: string, members: ReadonlySet<string>, seen: number): Call | undefined {

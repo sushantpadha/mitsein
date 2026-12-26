@@ -21,6 +21,20 @@ export function sawGame(roomId: string, uid: string, at: number) {
   } catch {}
 }
 
+/** The `gameSig` of the last result this device has shown me. */
+export function seenResult(roomId: string, uid: string) {
+  try {
+    return localStorage.getItem(`${key(roomId, uid)}:result`) ?? "";
+  } catch {
+    return "";
+  }
+}
+export function sawResult(roomId: string, uid: string, sig: string) {
+  try {
+    localStorage.setItem(`${key(roomId, uid)}:result`, sig);
+  } catch {}
+}
+
 const BUBBLE = pix(["ooooooo", "oyyyyyo", "oyykyyo", "oyykyyo", "oyykyyo", "oyyyyyo", "oyykyyo", "oyyyyyo", "ooooooo", "..oyo..", "...o..."], { y: "#ffd34d", k: "#3a2418" });
 const says: Record<Call, string> = { turn: "your turn", waiting: "a friend is waiting to play", over: "your game has ended" };
 
