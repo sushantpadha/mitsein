@@ -4,6 +4,12 @@ All notable changes to Mitsein are recorded here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+## [v0.6.1] - TBD
+
+### Changed
+
+- The tour and guide now say how to put up a festival keepsake, and that Decorate appears once the Room has a decoration.
+
 ## [v0.6.0] - 2026-12-26
 
 Easy mode for the games, and a round of fixes.

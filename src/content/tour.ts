@@ -91,9 +91,9 @@ export const walkthroughs: Record<string, Step[]> = {
   Letters: [{ target: "mailbox", text: "Write a friend a Letter, and tuck in something from the Pantry if you like. They can open it in the morning, and only they can read it." }],
   "The Merchant and Decorations": [
     { target: "merchant", text: "The Merchant is a snail with a shop on its shell. It visits on Wednesdays and Thursdays and trades decorations for things from your Pantry." },
-    { target: "tab-timer", text: "To put your decorations up, open Timer, choose Decorate and tap a dashed place. The Room keeps every piece, so you can change your mind any time." },
+    { target: "tab-timer", text: "Once the Room has a decoration, open Timer, choose Decorate and tap a dashed place to put it up. The Room keeps every piece, so you can change your mind any time." },
   ],
-  "Seasons and festivals": [{ target: "festival", text: "There's a festival in the Garden every weekend. Come by whenever suits you and take part, and the Room gets a keepsake to remember it by." }],
+  "Seasons and festivals": [{ target: "festival", text: "There's a festival in the Garden every weekend. Come by whenever suits you and take part, and the Room gets a keepsake to remember it by. Open Timer and choose Decorate to put it up." }],
   "The Collection": [{ target: "book", text: "This tome remembers every crop, fish and Dish you've found together, and who found each one first. It has hints for the ones still out there." }],
   "Season goals and the scrapbook": [{ target: "book", text: "Open the tome to find this week's Season goals and your scrapbook. Each goal you reach together leaves a little mark to look back on." }],
   "Making it yours": [{ target: "gear", text: "Make yourself at home. In Settings you can change your Character, the Room's theme, the sounds and the text, and add your birthday." }],

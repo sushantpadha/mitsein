@@ -144,7 +144,7 @@ export const quests: Topic[] = [
     about: "Every week brings a new season, and every weekend a festival in the Garden.",
     points: [
       `${list(Object.values(festivals).map((f) => f.name))} take turns. If you miss one, it comes round again four weeks later.`,
-      "Come by whenever suits you that weekend and take part. The Room gets a keepsake the first time you celebrate each one.",
+      "Come by whenever suits you that weekend and take part. The first time you celebrate each one, the Room gets a keepsake, which you can put up with Decorate under Timer.",
       "The weather changes every day, and so do the fish. A new day starts at midnight in the Room's time zone, which you can change in Settings.",
     ],
   },
