@@ -4,6 +4,10 @@ All notable changes to Mitsein are recorded here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+## [v0.5.0] - TBD
+
+The Room fits your phone, and there's more to do together in it.
+
 ### Added
 
 - **More ways to be close.** Two on the Couch can hold hands, lean in or share a blanket, and petting an animal at the same time is shared. Name the Farm's animals, and one you've petted or played with on five days follows you
