@@ -5,7 +5,7 @@ import { ambiencePlayer } from "../src/ambience";
 import { ambienceEnv, bedLevels, nextEffect, played, type Env } from "../src/ambience-schedule";
 import { TUNING } from "../src/content/ambience";
 
-const day: Env = { time: "day", weather: "clear", cooking: false };
+const day: Env = { time: "day", weather: "clear", cooking: false, forenoon: false };
 const heard = (scene: string, env: Env, t = 0) =>
   bedLevels(TUNING.scenes[scene], env, t).filter((b) => b.level > 0.01).map((b) => `${b.layer.name} ${+b.level.toFixed(2)}`);
 
@@ -17,7 +17,7 @@ describe("the tuning", () => {
 
   it("picks the Garden's bed by time, weather and cooking", () => {
     expect(heard("garden", day)).toEqual(["garden-day-A 1", "garden-pond-B 0.5"]);
-    expect(heard("garden", { time: "night", weather: "rain", cooking: true })).toEqual(["garden-night-A 0.3", "garden-rain-B 1", "garden-fire-B 0.8"]);
+    expect(heard("garden", { time: "night", weather: "rain", cooking: true, forenoon: false })).toEqual(["garden-night-A 0.3", "garden-rain-B 1", "garden-fire-B 0.8"]);
     expect(heard("garden", { ...day, weather: "wind" })).toEqual(["garden-day-A 0.6", "garden-wind-A 0.9"]);
   });
 
@@ -37,8 +37,20 @@ describe("the tuning", () => {
   });
 
   it("reads the conditions off the Room", () => {
-    expect(ambienceEnv({ light: "dawn", weather: "wind" }, 0, false)).toEqual({ time: "morning", weather: "wind", cooking: false });
-    expect(ambienceEnv({ light: "dusk", weather: "snow" }, 0, true)).toEqual({ time: "day", weather: "clear", cooking: true });
+    expect(ambienceEnv({ light: "dawn", weather: "wind" }, 0, false)).toEqual({ time: "morning", weather: "wind", cooking: false, forenoon: true });
+    expect(ambienceEnv({ light: "dusk", weather: "snow" }, 0, true)).toEqual({ time: "night", weather: "snow", cooking: true, forenoon: false });
+  });
+
+  it("has the rooster crow from dawn until noon", () => {
+    const at = (h: number) => ambienceEnv({ weather: "clear" }, new Date(2026, 0, 1, h).getTime(), false);
+    const crows = (h: number) => "farm-rooster-B" in nextEffect(TUNING.scenes.farm, at(h), {}, 0, 0, Math.random).due;
+    expect([4, 5, 11, 12, 19].map(crows)).toEqual([false, true, true, false, false]);
+  });
+
+  it("silences the pond and wildlife in snow", () => {
+    const snow: Env = { ...day, weather: "snow" };
+    expect(heard("garden", snow)).toEqual(["garden-day-A 1"]);
+    expect(Object.keys(nextEffect(TUNING.scenes.garden, snow, {}, 0, 0, Math.random).due)).toEqual([]);
   });
 });
 

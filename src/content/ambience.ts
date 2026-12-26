@@ -6,7 +6,7 @@
 // `file` names public/audio/<file>.ogg. The scenes are the Room themes, the Garden and the Farm.
 import type { Effect, Layer, Scene, Times, Variation, Weathers } from "../ambience-schedule";
 
-const DRY: Weathers[] = ["clear", "wind"], LIGHT: Times[] = ["morning", "day"];
+const DRY: Weathers[] = ["clear", "wind"], SNOW_TOO: Weathers[] = [...DRY, "snow"], LIGHT: Times[] = ["morning", "day"];
 const bed = (name: string, volume = 1, more: Partial<Layer> = {}): Layer => ({ name, file: name, volume, ...more });
 /** `every` is given in minutes and kept in seconds. */
 const fx = (name: string, volume: number, lo: number, hi: number, more: Partial<Effect> = {}): Effect => ({ name, file: name, volume, every: [lo * 60, hi * 60], ...more });
@@ -39,7 +39,7 @@ export const TUNING: { variation: Variation; scenes: Record<string, Scene> } = {
       fx("eclipse-creak-C", 0.25, 14, 24) ] },
     beach: { minGap: 15, bed: [bed("beach-bed-C")], effects: [
       fx("beach-wave", 0.32, 0.8, 1.6),
-      fx("beach-gull-A", 0.4, 2.5, 4.5, { when: { time: LIGHT, weather: DRY } }),
+      fx("beach-gull-A", 0.4, 2.5, 4.5, { when: { time: LIGHT, weather: SNOW_TOO } }),
       fx("beach-chime-A", 0.25, 6, 10, { gapIf: { weather: { wind: 0.4 } } }) ] },
     garden: { minGap: 12,
       bed: [
@@ -51,7 +51,7 @@ export const TUNING: { variation: Variation; scenes: Record<string, Scene> } = {
         bed("garden-fire-B", 0.8, { when: { cooking: [true] } }) ],
       effects: [
         fx("garden-bird-B", 0.4, 0.9, 1.9, { when: { time: LIGHT, weather: DRY }, gapIf: { time: { morning: 0.7 } } }),
-        fx("garden-frog-A", 0.55, 1, 2.5, { when: { time: ["night", "day"] }, gapIf: { time: { day: 6 }, weather: { rain: 0.7 } } }),
+        fx("garden-frog-A", 0.55, 1, 2.5, { when: { time: ["night", "day"], weather: ["clear", "wind", "rain"] }, gapIf: { time: { day: 6 }, weather: { rain: 0.7 } } }),
         fx("garden-bee-B", 0.28, 4, 7, { when: { time: LIGHT, weather: ["clear"] } }),
         fx("garden-plop-A", 0.4, 4, 8, { when: { weather: DRY } }) ] },
     farm: { minGap: 12,
@@ -63,7 +63,7 @@ export const TUNING: { variation: Variation; scenes: Record<string, Scene> } = {
         fx("farm-hen-A", 0.45, 1, 2.2, { when: { time: LIGHT } }),
         fx("farm-sheep-B", 0.3, 3, 5.5, { gapIf: { time: { night: 4 } } }),
         fx("farm-cow-A", 0.3, 3.5, 6, { gapIf: { time: { night: 3 } } }),
-        fx("farm-rooster-B", 0.22, 5, 9, { when: { time: ["morning"] } }),
+        fx("farm-rooster-B", 0.22, 5, 9, { when: { forenoon: [true] } }),
         fx("farm-creak-B", 0.45, 12, 22) ] },
   },
 };

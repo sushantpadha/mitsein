@@ -1,6 +1,6 @@
 // One party-frame chip per Member, two lines at most: a presence dot, name and device, then the timer and what they're
 // working on. Its label says the rest. Tapping a chip selects that Member.
-// On a phone held upright (and not short) the chips are a ledger instead (#169): one row each, and the tapped row opens to show the rest.
+// On a phone the chips are a ledger instead (#169): one row each, and the tapped row opens to show the rest.
 import { icons } from "./assets";
 import { h, svg } from "./dom";
 import { invitePlaces } from "./invite";
@@ -38,7 +38,7 @@ export function createStrip(el: HTMLElement, onSelect: (uid: string) => void, ti
   let away = false;
   /** The ledger row that is open. */
   let open: string | null = null;
-  const ledger = () => !!el.closest(".docked:not(.sideways, .short)");
+  const ledger = () => !!el.closest(".docked");
   const showOpen = () => {
     for (const [uid, c] of chips) {
       c.el.classList.toggle("open", open === uid);
@@ -70,6 +70,8 @@ export function createStrip(el: HTMLElement, onSelect: (uid: string) => void, ti
           open = open === m.uid ? null : m.uid;
           showOpen();
           onSelect(m.uid);
+          // A short phone's list shows about two rows.
+          if (open === m.uid && ledger()) el.scrollTop = Math.min(c!.el.offsetTop - el.offsetTop, el.scrollTop + Math.max(0, c!.el.getBoundingClientRect().bottom - el.getBoundingClientRect().bottom));
         },
       },
       portrait,

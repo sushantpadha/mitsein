@@ -3,12 +3,14 @@ import type { Weather } from "./content/weather";
 import { lightPhase, type LightPhase } from "./lighting";
 
 export type Times = "morning" | "day" | "night";
-export type Weathers = "clear" | "wind" | "rain";
+export type Weathers = "clear" | "wind" | "rain" | "snow";
 export interface Env {
   time: Times;
   weather: Weathers;
   /** Someone is at the Campfire. */
   cooking: boolean;
+  /** From dawn until noon, for the rooster. */
+  forenoon: boolean;
 }
 type When = { [K in keyof Env]?: Env[K][] };
 type Scale = { [K in keyof Env]?: Partial<Record<string, number>> };
@@ -43,13 +45,14 @@ export interface Variation {
 /** Each effect's next time, by name: a scene's memory. */
 export type Due = Record<string, number>;
 
-/** The conditions as the app knows them: dawn is the morning, dusk still day; snow and cloud are clear. */
+/** The conditions as the app knows them: dawn is the morning, dusk is night; cloud is clear. */
 export function ambienceEnv(view: { light?: LightPhase; weather: Weather }, now: number, cooking: boolean): Env {
   const light = view.light ?? lightPhase(new Date(now));
   return {
-    time: light === "dawn" ? "morning" : light === "night" ? "night" : "day",
-    weather: view.weather === "rain" || view.weather === "wind" ? view.weather : "clear",
+    time: light === "dawn" ? "morning" : light === "night" || light === "dusk" ? "night" : "day",
+    weather: view.weather === "cloudy" ? "clear" : view.weather,
     cooking,
+    forenoon: light === "dawn" || (light === "day" && new Date(now).getHours() < 12),
   };
 }
 
