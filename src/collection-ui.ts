@@ -92,7 +92,7 @@ export function collectionUi(o: CollectionUiOptions) {
     };
     mine();
     draw = mine;
-    o.popups.modal({ title: "Collection", content: body, focus: body, onclose: () => draw === mine && (draw = undefined) });
+    o.popups.modal({ title: "Collection", content: body, focus: body, onclose: () => (pages.close(), draw === mine && (draw = undefined)) });
   }
 
   // First finds, one at a time.

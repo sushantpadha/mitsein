@@ -95,11 +95,11 @@ export function createBook(label: string, cls = "", turned?: () => void) {
 
   // Open flat when the popup layer is wide. The layer, not the window, is measured, and by the window the screen is in now:
   // Pop out moves it to another document.
-  let watching: ResizeObserver | undefined, watched: Document | undefined;
+  let watching: ResizeObserver | undefined, watched: Document | undefined, closed = false;
   function measure() {
     const layer = el.closest(".popups");
     const doc = el.ownerDocument, win = doc.defaultView;
-    if (layer && win && watched !== doc) {
+    if (layer && win && watched !== doc && !closed) {
       watching?.disconnect();
       watching = new (win as typeof window).ResizeObserver(measure);
       watching.observe(layer);
@@ -115,6 +115,8 @@ export function createBook(label: string, cls = "", turned?: () => void) {
 
   return {
     el,
+    /** Call when its popup closes: stops watching the popup layer. */
+    close: () => ((closed = true), watching?.disconnect()),
     /** Draws the pages, staying on the one being read if it is still there. */
     set(list: Page[]) {
       const here = ids[at];

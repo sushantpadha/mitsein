@@ -176,5 +176,5 @@ export function merchantShop(o: { roomId: string; view(): RoomView | null; name(
   }
 
   draw();
-  return { el, draw };
+  return { el, draw, close: book.close };
 }

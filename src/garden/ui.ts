@@ -288,7 +288,7 @@ export function gardenUi(o: GardenUiOptions) {
     const view = o.view()!;
     if (view.merchant.here) {
       const shop = merchantShop({ roomId: o.roomId, view: o.view, name, decorate: o.decorate, turned: () => o.hear("pageTurn") });
-      return show((onclose) => o.popups.modal({ title: "Merchant", content: shop.el, onclose }), shop.draw);
+      return show((onclose) => o.popups.modal({ title: "Merchant", content: shop.el, onclose: () => (shop.close(), onclose()) }), shop.draw);
     }
     const body = h("div", { class: "popup-list pond-sign", tabindex: -1, role: "group", "aria-label": "Snail's trail" });
     const text = () => (o.view()!.merchant.here ? "The Merchant has arrived." : `A snail's trail. The Merchant comes Wednesday and Thursday: next on ${visitDay(o.view()!.merchant.next, o.view()!.tz, client.now())}.`);

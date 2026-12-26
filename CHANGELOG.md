@@ -11,6 +11,7 @@ All notable changes to Mitsein are recorded here. The format follows [Keep a Cha
 - The last game at the Games table stays on the board's page until you've seen how it ended, even after a rematch is under way.
 - An update to Mitsein no longer clears the offline files of other apps on the same web address.
 - Something you were doing together on the Couch no longer comes back after one of you gets up and sits down again.
+- Opening the Collection book or the Merchant's shop over and over no longer slowly weighs Mitsein down.
 
 ## [v0.5.0] - 2026-12-26
 
