@@ -4,6 +4,10 @@ All notable changes to Mitsein are recorded here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+## [v0.7.0] - TBD
+
+Sounds for every Room, and a tidier phone.
+
 ### Added
 
 - New ambient sounds for every Room theme but the Rooftop, and for the Garden and the Farm, which follow the time of day, the weather and cooking.
