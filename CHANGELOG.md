@@ -4,7 +4,7 @@ All notable changes to Mitsein are recorded here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
-## [v0.6.0] - TBD
+## [v0.6.0] - 2026-12-26
 
 Easy mode for the games, and a round of fixes.
 
