@@ -18,6 +18,7 @@ This project is vibe coded: you own issues, design choices and implementation. D
 - **End a run with:** done, not done, playtest links, choices made and their alternatives.
 - Ask the human for playtesting, UI and layout calls, performance review, and now and then a retro or maintenance pass.
 - **Placement, game difficulty, intuitive UI and good-looking UI** are your weak spots. Grill before building and have the human playtest or tune the demo. A one-line tweak they asked for needs no questions.
+- **Immersion comes first** in UI work: keep the Room the focus, readable, with other parts easy to reach.
 - **Art assets** are a strength given some direction. Ask for the direction, offer 2 or 3 sprites, and finish the rest yourself.
 - When the human hand-tunes values (Layout Editor output, walls, `SIT_IN`, walk paths), keep them when you merge. Say so if your change would move them.
 - Before reporting done, check every item in the human's notes against the code. Unapplied notes have been reported as done before.

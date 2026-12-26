@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Total tokens a T3 thread and its child threads used, cache reads included, from Claude Code and Codex logs.
 
-tokens.py <thread id> [--since 2026-12-26T12:00:00Z]     (--since: the batch's start, in UTC)
+tokens.py <thread id> [--since 2026-12-26T18:30+05:30]     (--since: the batch's start, with its offset or Z)
 Threads with neither log (other providers) are counted as unmeasured.
 """
 import glob, json, os, sqlite3, sys
+from datetime import datetime, timezone
 
 HOME = os.path.expanduser("~")
 
@@ -16,6 +17,12 @@ def events(files):
                 yield f, json.loads(line)
             except ValueError:
                 continue
+
+
+def utc(stamp):
+    """Any ISO time as UTC in the logs' own format, so the two compare as strings."""
+    when = datetime.fromisoformat(stamp.replace("Z", "+00:00")).astimezone(timezone.utc)
+    return when.strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "Z"
 
 
 def claude_tokens(files, since):
@@ -64,7 +71,8 @@ def main(root, since):
         ids = native.get(t, [])
         claude = [f for n in ids for f in glob.glob(f"{HOME}/.claude/projects/*/{n}.jsonl")]
         claude += [s for f in list(claude) for s in glob.glob(f[:-6] + "/subagents/**/*.jsonl", recursive=True)]
-        codex = [f for n in ids for f in glob.glob(f"{HOME}/.codex/sessions/**/rollout-*-{n}.jsonl", recursive=True)]
+        # Codex moves finished sessions from sessions/ to archived_sessions/.
+        codex = [f for n in ids for f in glob.glob(f"{HOME}/.codex/*sessions/**/rollout-*-{n}.jsonl", recursive=True)]
         if not claude and not codex:
             unmeasured += 1
             continue
@@ -80,6 +88,6 @@ if __name__ == "__main__":
     if len(args) == 1:
         main(args[0], "")
     elif len(args) == 3 and args[1] == "--since":
-        main(args[0], args[2])
+        main(args[0], utc(args[2]))
     else:
         sys.exit(__doc__)
