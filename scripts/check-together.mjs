@@ -177,6 +177,15 @@ async function arcade(p, game) {
   await use(p.page, "arcade");
   await dialog(p.page, "Choose a minigame").getByRole("button", { name: game }).click();
 }
+/** Tabs to `locator`, as someone with only a keyboard would, then presses Enter on it. */
+async function keyTo(page, locator, what, press = "Enter") {
+  await seen(locator, what, 15_000);
+  for (let n = 0; n < 200; n++) {
+    if (await locator.first().evaluate((e) => e === document.activeElement)) return page.keyboard.press(press);
+    await page.keyboard.press("Tab");
+  }
+  throw new Error(`Tab never reaches ${what}`);
+}
 const pool = (page) => dialog(page, "Pool");
 const invitations = (page) => page.getByRole("group", { name: "Game invitations" });
 const match = async (p) => db.get(`pool/${p.id}/state`);
@@ -186,15 +195,33 @@ async function sit(page) {
   await sleep(600);
   await button(invitations(page), "Sit down").click();
 }
-/** A running match of Pool, Bob on Red and Alice on Blue. */
-async function poolMatch(alice, bob) {
+/** A running match of Pool or Table Football, Bob on Red and Alice on Blue. */
+async function teamMatch(alice, bob, title = "Pool", node = "pool") {
   await startBreak(bob);
-  await arcade(bob, /^Pool/);
-  await button(pool(bob.page), "Join Red").click();
+  await arcade(bob, new RegExp(`^${title}`));
+  await button(dialog(bob.page, title), "Join Red").click();
   await sit(alice.page);
-  await seen(button(pool(alice.page), "Leave Blue"), "Alice in the Blue team");
-  await button(pool(bob.page), "Start").click();
-  await until(async () => (await match(bob))?.phase === "play", "the match didn't start");
+  await seen(button(dialog(alice.page, title), "Leave Blue"), "Alice in the Blue team");
+  await button(dialog(bob.page, title), "Start").click();
+  await until(async () => (await db.get(`${node}/${bob.id}/state`))?.phase === "play", "the match didn't start");
+}
+
+/** Bob joins Alice's Focus with no end, ten minutes pass, and Alice ends it with `how`. */
+async function endOpenFocus(t, how) {
+  const [alice, bob] = await t.both();
+  await tab(alice.page, "Timer");
+  await button(alice.page, /^No end:/).click();
+  await startFocus(alice);
+  await joinFocus(bob, alice);
+  const startedAt = Date.now() - 10 * MIN, endsAt = startedAt + 180 * MIN;
+  // In one write: between two, Bob's would no longer end with hers.
+  await db.patch(`rooms/${alice.id}/timers`, Object.fromEntries([alice, bob].flatMap((p) => [[`${p.uid}/startedAt`, startedAt], [`${p.uid}/endsAt`, endsAt]])));
+  for (const p of [alice, bob]) await until(async () => (await signMin(p.page)) === 10, `${p.name}'s sign doesn't say 10 min`);
+  await button(alice.page.getByRole("tabpanel"), how).click();
+  const card = bob.page.getByRole("group", { name: "Your Focus is done" });
+  await seen(card, "Bob's end card", 15_000);
+  await seen(card.getByText(`You and ${alice.name} focused together for 10 minutes.`), `the card's sentence; it says: ${await card.innerText()}`, 1000);
+  await gone(sign(bob.page), "Bob's Focus sign");
 }
 
 const CHECKS = {
@@ -298,6 +325,156 @@ const CHECKS = {
     assert(!(await card.isVisible()), "the closed card came back after a reload");
   },
 
+  async "no-end-stop"(t) {
+    await endOpenFocus(t, "Stop");
+  },
+
+  async "no-end-break"(t) {
+    await endOpenFocus(t, "Take a Break");
+  },
+
+  async "preset-start"(t) {
+    const alice = await t.alice();
+    await tab(alice.page, "Timer");
+    await button(alice.page, "50 minutes of Focus, 10 of Break").click();
+    await startFocus(alice);
+    // Long enough for the Lengths write to land on top of the Focus.
+    await sleep(1500);
+    const now = await timerOf(alice);
+    assert(now.phase === "focus" && now.focusMin === 50 && now.endsAt - now.startedAt === 50 * MIN, `the Focus is ${JSON.stringify(now)}`);
+    await until(async () => (await signMin(alice.page)) === 50, "the sign doesn't say 50 min");
+  },
+
+  async "couch-pick"(t) {
+    const [alice, bob] = await t.both();
+    await startBreak(alice);
+    await startBreak(bob);
+    const bubble = dialog(alice.page, "Together");
+    /** Opens the Couch's bubble, which takes both of them sitting on it. */
+    const together = () =>
+      until(async () => {
+        if (await bubble.isVisible()) return true;
+        await use(alice.page, "couch");
+        await sleep(500);
+        return bubble.isVisible();
+      }, "the Couch never offered anything", 20_000);
+    const cuddle = () => db.get(`rooms/${alice.id}/cuddle`);
+    await together();
+    await button(bubble, "Hold hands").click();
+    await until(async () => (await cuddle())?.kind === "hands", "the pick wasn't stored");
+    for (const p of [alice, bob]) await seen(p.page.locator(".scene .cuddle"), `the pick on ${p.name}'s Couch`);
+    await tab(bob.page, "Timer");
+    await bob.page.locator(".stand-up").press("Enter");
+    await until(async () => !(await cuddle()), "the pick outlived Bob standing up");
+    for (const p of [alice, bob]) await gone(p.page.locator(".scene .cuddle"), `the pick on ${p.name}'s Couch`);
+    await use(bob.page, "couch");
+    await together();
+    assert((await button(bubble, "Hold hands").getAttribute("aria-pressed")) === "false", "the old pick is still pressed");
+    assert(!(await button(bubble, "Just sit").isVisible()) && !(await cuddle()), "the old pick came back");
+    assert((await alice.page.locator(".scene .cuddle").count()) + (await bob.page.locator(".scene .cuddle").count()) === 0, "the old pick is drawn again");
+    assert((await timerOf(bob)).phase === "break", "Bob's Break ended");
+  },
+
+  async "tower-leave"(t) {
+    const alice = await t.alice();
+    await startBreak(alice);
+    const tower = dialog(alice.page, "Tower");
+    await arcade(alice, /^Tower/);
+    await button(tower, "◂ Back to Room").click();
+    await gone(tower, "the Tower after Back to Room");
+    assert((await timerOf(alice)).phase === "break", "Back to Room ended the Break");
+    await arcade(alice, /^Tower/);
+    await seen(tower, "the Tower again");
+    await setTimers([alice], 5, 2000);
+    const over = tower.locator(".tm-strip.over");
+    await seen(over.getByText("Your Break is over."), "the Tower after the Break", 15_000);
+    const before = Date.now();
+    await button(over, "Add 5 minutes").click();
+    await until(async () => (await timerOf(alice)).endsAt > before + 4 * MIN, "Add 5 minutes didn't move the Break");
+    await gone(over, "the Break being over after adding time");
+    await seen(tower, "the Tower after adding time");
+  },
+
+  async "football-leave"(t) {
+    const [alice, bob] = await t.both();
+    await teamMatch(alice, bob, "Table Football", "flick");
+    const table = (p) => dialog(p.page, "Table Football");
+    const state = () => db.get(`flick/${bob.id}/state`);
+    await button(table(alice), "◂ Back to Room").click();
+    await gone(table(alice), "the table after Back to Room");
+    await sleep(1500);
+    assert((await state()).phase === "play" && (await timerOf(alice)).phase === "break", "Back to Room ended the match or the Break");
+    await arcade(alice, /Back to the match/);
+    await seen(button(table(alice), "End the match"), "Alice back in the match");
+    await setTimers([alice, bob], 5, 2000);
+    const over = table(bob).locator(".tm-strip.over");
+    await seen(over.getByText("Your Break is over."), "the match after the Break", 15_000);
+    await seen(button(table(bob), "End the match"), "the match after the Break");
+    assert((await state()).phase === "play", "the Break running out ended the match");
+    const before = Date.now();
+    await button(over, "Add 5 minutes").click();
+    await until(async () => (await timerOf(bob)).endsAt > before + 4 * MIN, "Add 5 minutes didn't move Bob's Break");
+    await gone(over, "the Break being over after adding time");
+  },
+
+  async "letter-keys"(t) {
+    const [alice, bob] = await t.both();
+    const toMailbox = async (p) => {
+      await keyTo(p.page, p.page.locator('[data-scene-to="garden"]'), "Go to the Garden");
+      await keyTo(p.page, p.page.locator('.scene [data-thing="mailbox"]'), "the Mailbox");
+    };
+    await toMailbox(alice);
+    await keyTo(alice.page, button(dialog(alice.page, "Mailbox"), "Write a Letter"), "Write a Letter");
+    const form = dialog(alice.page, "Write a Letter");
+    const words = form.getByRole("textbox", { name: "Your Letter" });
+    await until(() => words.evaluate((e) => e === document.activeElement), "the Letter's box doesn't take the keyboard");
+    await alice.page.keyboard.type("Written without a mouse.");
+    await keyTo(alice.page, button(form, "Send"), "Send");
+    await seen(alice.page.getByText(/^Sent\./), "Sent", 10_000);
+    const envelopes = `letters/${alice.id}/${bob.uid}/envelopes`;
+    const [id] = Object.keys(await until(() => db.get(envelopes), "no envelope was stored"));
+    // Rather than wait for the morning.
+    await db.patch(`${envelopes}/${id}`, { opensAt: Date.now() - 1000 });
+    await toMailbox(bob);
+    await keyTo(bob.page, button(dialog(bob.page, "Mailbox"), new RegExp(`^From ${alice.name}`)), "Alice's Letter");
+    await seen(bob.page.getByText("Written without a mouse."), "the Letter's words");
+  },
+
+  async "games-rematch"(t) {
+    const [alice, bob] = await t.both();
+    const board = (p) => dialog(p.page, "Games table");
+    const open = async (p) => {
+      await use(p.page, "table");
+      await seen(board(p), `${p.name}'s board`);
+    };
+    const drop = async (p, column, pieces) => {
+      await button(board(p), `Drop a piece in column ${column}`).click();
+      await until(async () => (await db.get(`rooms/${alice.id}/gamesTable/log`))?.length === pieces, `move ${pieces} didn't land`);
+    };
+    await open(alice);
+    await button(board(alice), /^Drop four/).click();
+    await seen(board(alice).getByText("as soon as a friend sits down"), "Alice waiting");
+    await open(bob);
+    await button(board(bob), "Sit down and start").click();
+    for (let n = 1; n <= 5; n += 2) {
+      await drop(bob, n === 3 ? 3 : 1, n);
+      await drop(alice, 2, n + 1);
+    }
+    await drop(bob, 3, 7);
+    // Bob is away for the winning move, so only Alice sees how it ends.
+    await button(board(bob), "Close").click();
+    await drop(alice, 2, 8);
+    await button(board(alice), /^Drop four/).click();
+    await seen(board(alice).getByText("Your turn. Tap a column."), "Alice starts the rematch");
+    await drop(alice, 2, 1);
+    await open(bob);
+    const last = board(bob).getByText(`Last time: ${alice.name} got four in a row.`);
+    await seen(last, "how the game before went, for Bob");
+    await drop(bob, 1, 2);
+    await seen(board(alice).getByText("Your turn. Tap a column."), "Bob's move on Alice's board");
+    await seen(last, "Last time after both have moved");
+  },
+
   async lengths(t) {
     const [alice] = await t.both();
     await tab(alice.page, "Timer");
@@ -337,7 +514,7 @@ const CHECKS = {
 
   async "pool-drop"(t) {
     const [alice, bob] = await t.both();
-    await poolMatch(alice, bob);
+    await teamMatch(alice, bob);
     await bob.page.close();
     const left = pool(alice.page).getByText(`${bob.name} left the table. The match waits here.`);
     // A dropped connection keeps its seat for 20 s.
@@ -370,7 +547,7 @@ const CHECKS = {
 
   async "pool-break-over"(t) {
     const [alice, bob] = await t.both();
-    await poolMatch(alice, bob);
+    await teamMatch(alice, bob);
     await setTimers([alice, bob], 5, 2000);
     const more = button(pool(bob.page), "Add 5 minutes");
     // The last-minute warning has the same button, so wait for the Break to be over.
