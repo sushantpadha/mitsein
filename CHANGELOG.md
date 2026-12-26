@@ -16,6 +16,7 @@ All notable changes to Mitsein are recorded here. The format follows [Keep a Cha
 - Focus time is no longer lost if your connection fails just as it's being counted.
 - If you joined a friend's Focus and then change your Lengths, you still share their Break.
 - A Focus with no end that you joined now stops when your friend stops theirs or takes a Break.
+- A Season goal, a first find or your hours together that fail to save are now tried again, and old Focus time is only tidied away once your hours together are saved.
 
 ## [v0.5.0] - 2026-12-26
 

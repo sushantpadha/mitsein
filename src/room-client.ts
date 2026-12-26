@@ -741,18 +741,17 @@ export function roomClient(auth: SignedIn, raw: Store, zone: () => string | unde
       await store.set(`rooms/${roomId}/members/${uid()}/inboxClearedAt`, serverTimestamp());
     },
 
-    /** Housekeeping on opening a Room: saves the hours focused together, then deletes events older than 7 days, my Focus log older than 8, and festivals older than 14. */
+    /** Housekeeping on opening a Room: deletes events older than 7 days and festivals older than 14, then saves the hours focused together and deletes my Focus log older than 8. */
     async trimEvents(roomId: string) {
-      // First, while my old log entries are still there.
-      await timer.actions.saveTogether(roomId).catch(() => {});
       const old = await store.childrenUpTo(`rooms/${roomId}/events`, "at", now() - EVENT_TTL);
       // One by one, so an event the server thinks is still fresh can't block the rest.
       const deletes = Object.keys(old).map((id) => store.set(`rooms/${roomId}/events/${id}`, null));
-      await timer.trimLog(roomId);
       const weeks: Festivals = (await store.get(`rooms/${roomId}/festivals`)) ?? {};
       for (const [week, entries] of Object.entries(weeks))
         for (const [who, x] of Object.entries(entries)) if (x.at < now() - FESTIVAL_KEEP) deletes.push(store.set(`rooms/${roomId}/festivals/${week}/${who}`, null));
       await Promise.allSettled(deletes);
+      // Last, so that a failure to save holds nothing else back.
+      await timer.trimLog(roomId);
     },
 
     /** Streams the raw Room state plus every Member's profile. Returns unsubscribe. */

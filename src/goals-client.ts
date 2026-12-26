@@ -27,8 +27,8 @@ export function goalsClient(store: Store) {
         try {
           await store.update({ [path]: kind }, { [path]: null });
         } catch (e) {
-          // Refused: someone else noted it, or it has left the Pantry.
-          if (!/permission/i.test(String(e))) console.warn("Goal not counted:", e);
+          // Refused because someone else noted it first is done. Anything else is a failure.
+          if ((await store.get(path)) === null) throw e;
         }
       }));
       await Promise.all(writes);

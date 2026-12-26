@@ -8,20 +8,28 @@ import type { Each } from "./upkeep";
 
 /**
  * Records Pantry item `id` as its kind's first find, if the kind has none: by whoever grew or caught it, and when it got
- * there, which the rules hold to the item. Never fails the caller: a refused write means someone else recorded it, and
- * one that didn't save is made good the next time anyone opens the Room.
+ * there, which the rules hold to the item. Rejects if it didn't save and nobody else has recorded it.
  */
+async function recordFind(store: Store, roomId: string, id: string) {
+  const item: Omit<PantryItem, "id"> | null = await store.get(`rooms/${roomId}/pantry/${id}`);
+  if (!item || item.gift) return;
+  const path = `rooms/${roomId}/found/${item.kind}`;
+  if ((await store.get(path)) !== null) return;
+  const value: Found = { by: item.by, at: item.at, from: id };
+  if (item.size !== undefined) Object.assign(value, { size: item.size, sizeBy: item.by });
+  // Counted long after it got there: not news.
+  if (store.now() - item.at > CELEBRATE_FOR) value.old = true;
+  try {
+    await store.update({ [path]: value }, { [path]: null });
+  } catch (e) {
+    if ((await store.get(path)) === null) throw e;
+  }
+}
+
+/** `recordFind` for a write that has done its own job: it never fails, as an open screen records what was missed. */
 export async function findFromPantry(store: Store, roomId: string, id: string) {
   try {
-    const item: Omit<PantryItem, "id"> | null = await store.get(`rooms/${roomId}/pantry/${id}`);
-    if (!item || item.gift) return;
-    const path = `rooms/${roomId}/found/${item.kind}`;
-    if ((await store.get(path)) !== null) return;
-    const value: Found = { by: item.by, at: item.at, from: id };
-    if (item.size !== undefined) Object.assign(value, { size: item.size, sizeBy: item.by });
-    // Counted long after it got there: not news.
-    if (store.now() - item.at > CELEBRATE_FOR) value.old = true;
-    await store.update({ [path]: value }, { [path]: null });
+    await recordFind(store, roomId, id);
   } catch (e) {
     if (!/permission/i.test(String(e))) console.warn("Find not recorded:", e);
   }
@@ -50,7 +58,7 @@ export function collectionClient(store: Store, uid: () => string) {
         const { id, kind, gift } = pantry[i];
         if (!gift && !found[kind] && !writes.has(kind)) writes.set(kind, id);
       }
-      await Promise.all([...writes].map(([kind, id]) => each(`find:${kind}`, () => findFromPantry(store, roomId, id))));
+      await Promise.all([...writes].map(([kind, id]) => each(`find:${kind}`, () => recordFind(store, roomId, id))));
     },
     /** I have been shown the first finds of `kinds`. */
     async seenFinds(roomId: string, kinds: string[]) {
