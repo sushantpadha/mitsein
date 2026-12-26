@@ -8,8 +8,9 @@ dist
 .claude/worktrees/
 .agents/memory/local/
 
-# factory run state (reports under .factory/*.md are committed)
-.factory/demo/
+# factory run state
+.factory/
+.playwright-mcp/
 .demo.firebase.json
 
 # `npm run play`

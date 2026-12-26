@@ -17,9 +17,11 @@ State these, and the week's usage so far, in one line at the grilling. The human
 
 `<thread id>` is your own T3 thread: `parentThreadId` from `orchestrator_capabilities`.
 
-1. `scripts/factory/lock.sh take <thread id>`. Run it again on every wake and before every spawn, merge, push or demo. Anything but `OK` means stop and say so.
-2. Find the batch: the open tracking issue labelled `factory`, its sub-issues and its ledger comment. No such issue means a new batch: grill, then file it.
-3. Git beats the ledger. A merge left open is unchecked: `git merge --abort`. A ticket is done only when its merge is committed on the factory branch. Uncommitted files in a worker's worktree are partial work: hand them to the next worker.
+1. Run `scripts/factory/lock.sh take <thread id>` on entry, every wake and before each spawn, merge, push or demo. Stop unless it prints `OK`.
+2. Find the open tracking issue labelled `factory`. Read its sub-issues and ledger. On resume, keep the original start time, including its UTC offset, and wake count.
+3. For a new batch, fetch origin and fast-forward the clean factory branch to `origin/main`. Resolve any divergence before starting. Grill, then file the tracking issue.
+4. On resume, abort an unfinished factory merge and repeat its gate. Verify each done SHA is on the factory branch. Preserve partial worker edits for the next worker.
+5. Give workers the absolute path to the factory worktree's `.factory/<batch number>/` directory. Create it once. Reports there survive worker cleanup and stay out of Git.
 
 ## Grill
 
@@ -31,12 +33,13 @@ Copy each requirement into its ticket in their words, including ones added mid-b
 
 ## Build
 
-One worker covers one area: split a ticket such as "every feature" by area first. Start one worker. Add the next once it is working, if `uptime` and `free -g` show room within the laptop limit and `usage.sh` says `OK`. Per ticket:
+Split broad tickets by area. Start one worker. Before adding another, check `uptime` and `free -g` against the laptop limits.
 
-1. Update the ledger (`gh issue comment <n> --edit-last --create-if-none`): the batch's start time, each ticket `todo`, `running <branch>`, `done <sha>` or `failed`, plus the next step.
-2. `delegate_task` with `isolation: "worktree"` and the worker brief, for sample and mockup workers too. Workers start from your last commit.
-3. On `PASS`: `git merge --no-ff --no-commit <branch>`, then `scripts/factory/gate.sh`; commit the merge if it passes, else `git merge --abort`. On `FAIL` or a failed gate, send one fix worker the line and the branch to start from. Before the demo, read reports, source or diffs only after a second failure.
-4. `python3 scripts/factory/tokens.py <thread id> --since <batch start>`. Write the start with its offset, such as `2026-12-26T18:30+05:30`.
+1. Before each spawn and after each merge, check usage and run `python3 scripts/factory/tokens.py <thread id> --since <batch start>`. Treat missing logs as a lower bound. Resolve `UNKNOWN` before adding work. After two waits, demo what passed.
+2. Update the same ledger comment by ID. Record the start, wakes, next step and each ticket's state: todo, running with branch and worktree, done with merge SHA, or failed with reason.
+3. Use `delegate_task` with `isolation: "worktree"` for each worker, including samples. Workers start from the latest factory commit.
+4. On PASS, verify the reported SHA matches the branch tip and the report exists. Run `git merge --no-ff --no-commit <branch>` then `scripts/factory/gate.sh`. Commit only on PASS. Abort a conflicted or failed merge.
+5. On failure, send one fix worker the error and original branch. Inspect the diff and report after a second failure. Record skipped checks and flaky reruns as they happen.
 
 ## Feedback, at any time
 
@@ -44,15 +47,16 @@ The batch in hand comes first. A bug or small tweak to it: fix it now. Anything 
 
 ## Worker brief
 
-> Implement #N. Read `docs/agents/codebase.md` first. Add or update tests. Check with `scripts/factory/gate.sh`, plus whatever "Checks" in `AGENTS.md` asks for the parts you changed (UI, rules, stores, Room client), each run under `flock /tmp/mitsein-heavy.lock`, as is anything that starts the emulators or a browser. Cap long output with `head` or `grep`, and grep a saved output file instead of reading it. Check behaviour from PASS/FAIL and text, not screenshots. Commit on your branch, never push. Write what changed, choices with alternatives, and anything unsure to `.factory/N.md`, and commit it. Reply with one line only: `N PASS <branch> <sha>` or `N FAIL <reason, under 20 words>`.
+> Implement #N. Read `docs/agents/codebase.md`. Update tests. Run `scripts/factory/gate.sh` directly. It locks both checks. Wrap each extra check required by `AGENTS.md`, emulator run or browser run in `flock /tmp/mitsein-heavy.lock`. Save long output and grep for failures. Commit on your branch without pushing. Write changes, alternatives, checks, retries and uncertainties to `<report directory>/N.md`. Reply with `N PASS <branch> <sha>` or `N FAIL <reason under 20 words>`.
 
 ## Demo
 
-1. Cross-model review of the batch's whole diff. Fix real findings.
-2. `npm run play -- --video` for their page, and `scripts/demo.sh` (`--phone` for the same Wi-Fi). The PASS/FAIL line is your check: drive no browser and read no screenshots.
-3. Check every requirement in the tickets against the code. Tell the human: done, not done, what nothing has checked, playtest links, choices with alternatives (from `.factory/N.md`), tokens used.
-4. After they approve: merge to `main`, push, file the leftovers ticket, close tickets, `lock.sh release <thread id>`. Deploy only if they ask.
-5. Clean up: worker worktrees and branches, the batch's build and test output, then `git gc`. Read `docs/agents/keep.md` first.
+1. Check usage before review. Have another model review the whole batch diff against main. Fix confirmed findings and rerun the gate.
+2. Follow `docs/agents/playtest.md`. Run `npm run play -- --video` and `scripts/demo.sh`. Use `--phone` for local Wi-Fi. Check the PASS/FAIL output.
+3. Compare each ticket requirement with the code. Read the reports. Give the human playtest links, choices and alternatives, token usage, what passed, what remains and what still needs human judgment.
+4. After approval, merge to main and push. Verify the remote SHA before closing tickets. Deploy only on request.
+5. Read `docs/agents/keep.md`. When the demo ends, run `scripts/demo.sh stop`. Trash this batch's generated files and reports after recording outstanding items. Keep requested samples and unique work. Remove clean, merged worker worktrees and branches. Keep the factory worktree.
+6. File leftovers even if the batch ended early. Release the lease last with `scripts/factory/lock.sh release <thread id>`.
 
 ## Leftovers
 
@@ -75,7 +79,7 @@ Each line outside "Tickets filed" is a checkbox that says what is open, the evid
 
 ## Improving the workflow
 
-Keep this list current when a part is added.
+Use this index for the post-batch audit.
 
 | What | Where |
 |---|---|
@@ -87,4 +91,4 @@ Keep this list current when a part is added.
 | Reading less: outline and the read hook | `scripts/outline.mjs`, `scripts/hooks/read-guard.py`, `.claude/settings.json` |
 | Open work | #174 (factory), #173 (spend), #177 (large reads), #178 (refactoring) |
 
-After a batch, run `spend.py`, add a dated note to `docs/research/`, and change this file for what failed.
+After a batch, run `scripts/factory/spend.py <thread id>`, add a dated note to `docs/research/`, and change this file for what failed.

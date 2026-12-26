@@ -65,7 +65,7 @@ def main(root, since):
     for t, p in db.execute("select thread_id, payload_json from orchestration_v2_projection_provider_threads"):
         n = (json.loads(p).get("nativeThreadRef") or {}).get("nativeId")
         if n:
-            native.setdefault(t, []).append(n)
+            native.setdefault(t, set()).add(n)
     total = own = unmeasured = 0
     for t in threads:
         ids = native.get(t, [])
@@ -80,7 +80,7 @@ def main(root, since):
         total += used
         if t == root:
             own = used
-    print(f"total {total / 1e6:.1f}M, orchestrator {own / 1e6:.1f}M, threads {len(threads)}, unmeasured {unmeasured}")
+    print(f"total {total:,}, orchestrator {own / 1e6:.1f}M, threads {len(threads)}, unmeasured {unmeasured}")
 
 
 if __name__ == "__main__":

@@ -21,9 +21,10 @@ The human should steer what gets built, not how. So one orchestrator takes a bat
 
 #163 is the audit of why agents pulled the human in: merge gates agents invented for each other, skills that quiz, permissions kept in gitignored memory, fragile demos, no end-of-run report. #165 holds the replay numbers: one run per method, on three small tickets.
 
+Batch #172 missed the spend targets in #167. See `docs/research/2026-12-26-factory-batch-1.md` for the measurements.
+
 ## Not yet proven
 
-- A whole batch run through `factory.md`, and the targets in #167.
 - Restart without a human (a T3 scheduled task with a fresh session), and pausing on usage limits.
 - The demo starts with no Room and loses data when it stops: `--export-on-exit` reads a running `dev:emu` of the same project ID.
 - `~/.claude/settings.json` `autoMode.environment` describes another repo, which may be why auto mode blocks pushes here. The human's to change.
