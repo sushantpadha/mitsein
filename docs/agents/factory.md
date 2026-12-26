@@ -19,6 +19,10 @@ Per ticket, at most two at once:
 
 Budget is 40M total tokens a batch. At 28M start no new ticket. At 36M go to the demo with what is merged.
 
+## Feedback, at any time
+
+The batch in hand comes first. A bug or small tweak to it: fix it now. Anything else: file a stub issue labelled `needs-info` with the human's words quoted, tell them its number, and carry on. Stubs are grilled when a later batch is picked.
+
 ## Worker brief
 
 > Implement #N. Read `docs/agents/codebase.md` first. Add or update tests. Check with `scripts/factory/gate.sh`, plus whatever "Checks" in `AGENTS.md` asks for the parts you changed (UI, rules, stores, Room client), each run under `flock /tmp/mitsein-heavy.lock`. Commit on your branch, never push. Write what changed, choices with alternatives, and anything unsure to `.factory/N.md`, and commit it. Reply with one line only: `N PASS <branch> <sha>` or `N FAIL <reason, under 20 words>`.
