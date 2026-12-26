@@ -12,7 +12,8 @@
     "test:fast": "vitest run --exclude '**/*.emu.test.ts' --fileParallelism",
     "test:watch": "vitest",
     "check:sandbox": "node scripts/check-sandbox.mjs",
-    "check:together": "node scripts/check-together.mjs"
+    "check:together": "node scripts/check-together.mjs",
+    "play": "node scripts/playthrough.mjs"
   },
   "dependencies": {
     "firebase": "^13.5.0"
