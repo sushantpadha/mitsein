@@ -36,7 +36,7 @@ Before a release, `npm run check:together` (two-player checks against a running 
 ## Docs
 
 - `docs/agents/codebase.md`: code layout, testing conventions and traps. Read before changing code.
-- Read `docs/ui-polish.md` to set up browser checks or apply a Layout Editor "Copy for Agent" block to `src/desk-layout.ts`.
+- Read `docs/ui-polish.md` to set up browser checks or apply a Layout Editor "Copy for Agent" block, which names each file to change.
 - `docs/agents/player-text.md`: voice, length and demos for any text players read. Read before writing or changing app text, a guide section or a new activity.
 - `docs/agents/domain.md`: how to use `GLOSSARY.md` and `docs/adr/`.
 - `docs/agents/keep.md`: read before deleting stale files or branches.

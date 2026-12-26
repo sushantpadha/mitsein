@@ -1,6 +1,6 @@
 # Debugging, fixing and polishing the UI
 
-The hard rules and the checks for a change are in [`CLAUDE.md`](../CLAUDE.md), and how to run the app is in the [README](../README.md#development). While `dev:emu` is up, run tests with `npx vitest run`: `npm test` starts its own emulators and clashes with the running ones.
+The hard rules and the checks for a change are in [`AGENTS.md`](../AGENTS.md), and how to run the app is in the [README](../README.md#development). While `dev:emu` is up, run tests with `npx vitest run`: `npm test` starts its own emulators and clashes with the running ones.
 
 ## Browsers for agents
 

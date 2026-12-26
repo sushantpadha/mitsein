@@ -163,7 +163,6 @@ What a Member does with a Farm Animal at any time they can walk there, whether i
 **Bond**:
 How many days a Member has petted or played with one Farm Animal, one a day at most, which never goes down, even after they leave the Room. From five days it follows that Member about the Farm when it can stand beside them. Any Member can rename an animal for the whole Room; an empty name brings back the old one.
 _Avoid_: Affection, friendship level, XP
-_Avoid_: Action (that is a gesture sent to another Member)
 
 **Welcome basket**:
 What a new Room starts with: three carrots and two tomatoes in the Pantry, and a sunflower in a Plot that one watering from a friend finishes. The carrots and tomatoes are nobody's find for the Collection.

@@ -20,15 +20,16 @@ To start, open [Mitsein](https://sushantpadha.github.io/mitsein/), sign in with 
 **Be together**
 
 - **See who's around.** Characters type, sip and doze at their Desks, so you know at a glance who is online, away or offline, and what they're working on.
-- **Focus side by side.** Run your own timer or join a friend's, then take your Break together. You can see how long you've focused together this week.
+- **Focus side by side.** Run your own timer or join a friend's, then take your Break together. You can see how long you've focused together, this week and in all.
 - **Send something small.** Tap a friend to send a Heart, bring them a coffee or walk over for a Hug. The bell keeps whatever they send you.
+- **Sit close.** Two on the Couch can hold hands, lean in or share a blanket.
 - **Talk when you want to.** Each pair has a private chat, and a Letter arrives the next morning.
 
 **Take a Break**
 
-- **Play at the Arcade.** Build the Tower, run Desk Hop, or split into two teams for Pool or Table Football.
-- **Go outside.** Grow crops in the Garden, fish in the Pond, cook over the Campfire, and look after hens, cows and sheep on the Farm. Nothing wilts or goes hungry.
-- **Find things.** Fill the Collection, trade with the snail who visits midweek, and celebrate a festival every weekend. The tome that holds the Collection has a secret too.
+- **Play at the Arcade.** Build the Tower, run Desk Hop, or split into two teams for Pool or Table Football. At the Games table, a game of Othello or Drop four waits for your next turn.
+- **Go outside.** Grow crops in the Garden, fish in the Pond, cook over the Campfire, and look after hens, cows and sheep on the Farm, who you can name. Nothing wilts or goes hungry.
+- **Find things.** Fill the Collection, trade with the snail who visits midweek, and celebrate a festival every weekend. The same tome keeps your Room's Scrapbook and weekly Season goals, and has a secret too.
 
 **Make it yours**
 
