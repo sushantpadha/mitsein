@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # One orchestrator at a time, across all worktrees. A lease, because a T3 thread has no process to hold a flock.
+# Exit 0 and OK only when the lease was written or removed.
 # lock.sh take|release <owner>   (take again to renew; a lease older than FACTORY_LEASE seconds is dead)
+set -euo pipefail
 [ $# = 2 ] && { [ "$1" = take ] || [ "$1" = release ]; } || { echo "usage: lock.sh take|release <owner>" >&2; exit 2; }
-f=$(git rev-parse --path-format=absolute --git-common-dir)/factory.lease || exit 1
+f=$(git rev-parse --path-format=absolute --git-common-dir)/factory.lease
 exec 9>"$f.guard"
 flock 9
 now=$(date +%s)

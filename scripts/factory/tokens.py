@@ -1,32 +1,49 @@
 #!/usr/bin/env python3
-"""Total tokens a T3 thread and its child threads used, from Claude Code session logs (cache reads included).
+"""Total tokens a T3 thread and its child threads used, cache reads included, from Claude Code and Codex logs.
 
-tokens.py <thread id>
-Threads with no Claude log (Codex and others) are counted as unmeasured.
+tokens.py <thread id> [--since 2026-12-26T12:00:00Z]     (--since: the batch's start, in UTC)
+Threads with neither log (other providers) are counted as unmeasured.
 """
 import glob, json, os, sqlite3, sys
 
 HOME = os.path.expanduser("~")
 
 
-def session_tokens(files):
-    calls = {}
+def events(files):
     for f in files:
         for line in open(f, errors="replace"):
             try:
-                d = json.loads(line)
+                yield f, json.loads(line)
             except ValueError:
                 continue
-            m = d.get("message")
-            if d.get("type") == "assistant" and isinstance(m, dict) and m.get("usage"):
-                u = m["usage"]
-                calls[(m.get("id"), d.get("requestId"))] = sum(
-                    u.get(k, 0) for k in ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens", "output_tokens")
-                )
+
+
+def claude_tokens(files, since):
+    calls = {}
+    for _, d in events(files):
+        m = d.get("message")
+        if d.get("type") == "assistant" and isinstance(m, dict) and m.get("usage") and d.get("timestamp", "") >= since:
+            u = m["usage"]
+            calls[(m.get("id"), d.get("requestId"))] = sum(
+                u.get(k, 0) for k in ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens", "output_tokens")
+            )
     return sum(calls.values())
 
 
-def main(root):
+def codex_tokens(files, since):
+    # Codex logs a running total per session, so take what it grew by after `since`.
+    before, last = {}, {}
+    for f, d in events(files):
+        p = d.get("payload") or {}
+        if p.get("type") == "token_count" and p.get("info"):
+            n = p["info"]["total_token_usage"]["total_tokens"]
+            last[f] = n
+            if d.get("timestamp", "") < since:
+                before[f] = n
+    return sum(n - before.get(f, 0) for f, n in last.items())
+
+
+def main(root, since):
     db = sqlite3.connect(f"file:{HOME}/.t3/userdata/statev2.sqlite?mode=ro", uri=True)
     parent = {
         t: json.loads(p)["lineage"].get("parentThreadId")
@@ -44,12 +61,14 @@ def main(root):
             native.setdefault(t, []).append(n)
     total = own = unmeasured = 0
     for t in threads:
-        files = [f for n in native.get(t, []) for f in glob.glob(f"{HOME}/.claude/projects/*/{n}.jsonl")]
-        if not files:
+        ids = native.get(t, [])
+        claude = [f for n in ids for f in glob.glob(f"{HOME}/.claude/projects/*/{n}.jsonl")]
+        claude += [s for f in list(claude) for s in glob.glob(f[:-6] + "/subagents/**/*.jsonl", recursive=True)]
+        codex = [f for n in ids for f in glob.glob(f"{HOME}/.codex/sessions/**/rollout-*-{n}.jsonl", recursive=True)]
+        if not claude and not codex:
             unmeasured += 1
             continue
-        files += [s for f in list(files) for s in glob.glob(f[:-6] + "/subagents/**/*.jsonl", recursive=True)]
-        used = session_tokens(files)
+        used = claude_tokens(claude, since) + codex_tokens(codex, since)
         total += used
         if t == root:
             own = used
@@ -57,6 +76,10 @@ def main(root):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 2:
+    args = sys.argv[1:]
+    if len(args) == 1:
+        main(args[0], "")
+    elif len(args) == 3 and args[1] == "--since":
+        main(args[0], args[2])
+    else:
         sys.exit(__doc__)
-    main(sys.argv[1])
