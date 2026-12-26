@@ -12,6 +12,10 @@ All notable changes to Mitsein are recorded here. The format follows [Keep a Cha
 - An update to Mitsein no longer clears the offline files of other apps on the same web address.
 - Something you were doing together on the Couch no longer comes back after one of you gets up and sits down again.
 - Opening the Collection book or the Merchant's shop over and over no longer slowly weighs Mitsein down.
+- Picking a length and pressing Start straight away no longer leaves you without a Focus.
+- Focus time is no longer lost if your connection fails just as it's being counted.
+- If you joined a friend's Focus and then change your Lengths, you still share their Break.
+- A Focus with no end that you joined now stops when your friend stops theirs or takes a Break.
 
 ## [v0.5.0] - 2026-12-26
 

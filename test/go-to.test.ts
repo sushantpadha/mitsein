@@ -14,7 +14,9 @@ async function two() {
   for (const p of people) await p.client.connect(roomId, "desktop").markActive();
   return { roomId, alice, bob };
 }
-const seen = async (viewer: Person, roomId: string, who: Person) => of(await waitFor(viewer.client, roomId, (s) => roomView(s, viewer.uid, now())), who);
+/** `who` as `viewer` sees them; with `activity`, once they're at it, as using a thing doesn't say when its write is in. */
+const seen = async (viewer: Person, roomId: string, who: Person, activity?: string) =>
+  of(await waitFor(viewer.client, roomId, (s) => ((v) => (activity && of(v, who).activity !== activity ? undefined : v))(roomView(s, viewer.uid, now()))), who);
 
 /** `who` using things, with what the screen would do (bubbles, trips) only noted. */
 async function using(who: Person, roomId: string) {
@@ -44,7 +46,7 @@ describe("Using things", () => {
     const a = await using(alice, roomId);
     await a.use("football");
     expect(a.did).toEqual([]);
-    expect((await seen(alice, roomId, alice)).activity).toBe("football");
+    expect((await seen(alice, roomId, alice, "football")).activity).toBe("football");
     await a.use("football");
     expect(a.did).toEqual(["kick"]);
   });
@@ -106,15 +108,15 @@ describe("Using things", () => {
     await alice.client.startBreak(roomId);
     await a.use("couch"); // Already there: nothing.
     await a.use("desk");
-    expect(await seen(bob, roomId, alice)).toMatchObject({ activity: "desk" });
+    expect(await seen(bob, roomId, alice, "desk")).toMatchObject({ activity: "desk" });
     await a.use("football");
-    expect(await seen(bob, roomId, alice)).toMatchObject({ activity: "football" });
+    expect(await seen(bob, roomId, alice, "football")).toMatchObject({ activity: "football" });
     await a.use("football"); // Playing: a kick.
     await a.use("radio");
     await a.use("arcade");
     expect(a.did.splice(0)).toEqual(["kick", "radio", "arcade"]);
     await a.use("stand");
-    expect(await seen(bob, roomId, alice)).toMatchObject({ activity: "stand" });
+    expect(await seen(bob, roomId, alice, "stand")).toMatchObject({ activity: "stand" });
 
     await alice.client.startFocus(roomId);
     advance(1);

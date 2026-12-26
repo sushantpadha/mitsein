@@ -8,7 +8,7 @@ import { isBirthday, validBirthday } from "./birthdays";
 import { dayOf, seasonOf, weatherOn, zoneOr, type Season, type Weather } from "./calendar";
 import type { LightPhase } from "./lighting";
 import { deskLayout, type DeskSpot } from "./desk-layout";
-import { breakStart, deriveTimer, timerChangedAt, type BreakActivity, type Timer } from "./timers";
+import { breakStart, deriveTimer, timerChangedAt, type BreakActivity, type Timer, timersNow } from "./timers";
 import { AWAY_AFTER, whereAll, type Place, type Where } from "./places";
 import { focusSpans, runFrom, type Span, type Together } from "./together";
 import type { GoalLog } from "./seasonal-goals";
@@ -226,6 +226,7 @@ export function roomView(state: RoomState, me: string, now: number): RoomView {
   const date = { roomId, tz, day, season, weather: weatherOn(roomId, day) };
   if (!room) return { ...date, name: "", theme: "lofi", joinKey: "", members: [], events: [], inbox: [], physical: [], invitations: [], ritual: null, party: null, football: FOOTBALL_HOME, tower: towerOf(undefined), lastRead: {}, focusSpans: {}, together: {}, goals: {}, focusTotal: 0, plots: Array(PLOT_COUNT).fill(undefined), animals: [], farmPlay: {}, cuddle: null, cuddleOver: false, throws: [], pantry: [], found: {}, decorations: {}, merchant: merchantOn(roomId, day, tz), festivals: {}, festival: festivalOn(day), decor: {}, deskDecor: {}, letters: [], newFinds: [] };
   const sky = { roomId, tz, day, focusTotal: room.focusTotal ?? 0 };
+  const timers = timersNow(room.timers, room.focusLog);
   const plots = Array.from({ length: PLOT_COUNT }, (_, i) => {
     const crop = (room.plots as Record<number, RawCrop> | undefined)?.[i];
     return crop ? growCrop(crop, sky) : undefined;
@@ -265,9 +266,9 @@ export function roomView(state: RoomState, me: string, now: number): RoomView {
       const p = presenceOf(room, uid, now);
       const refilledAt = room.mugs?.[uid]?.refilledAt;
       const bottleAt = room.bottles?.[uid]?.refilledAt;
-      const timer = deriveTimer(room.timers?.[uid], now);
+      const timer = deriveTimer(timers[uid], now);
       const tables = TABLE_GAMES.filter((g) => room.atTable?.[g]?.[uid]);
-      const stored = room.timers?.[uid];
+      const stored = timers[uid];
       const heldAtTable = timer.phase === "none" && stored?.phase === "break" && tables.some((g) => g === stored.activity);
       const birthday = validBirthday(room.birthdays?.[uid]) ? room.birthdays![uid] : undefined;
       return {
@@ -292,14 +293,14 @@ export function roomView(state: RoomState, me: string, now: number): RoomView {
         },
         bottle: { ...vesselLevel(room.bottles?.[uid]?.level, BOTTLE_FULL), refilledAt: bottleAt },
         timer,
-        place: (room.places?.[uid]?.at ?? 0) > timerChangedAt(room.timers?.[uid], now) ? room.places![uid] : undefined,
+        place: (room.places?.[uid]?.at ?? 0) > timerChangedAt(timers[uid], now) ? room.places![uid] : undefined,
         // Stale once they stop: from another Break, or left by someone who has gone.
         fishing:
-          timer.phase === "break" && room.timers?.[uid]?.activity === "fish" && p.presence !== "offline" && (room.fishing?.[uid]?.at ?? 0) >= timerChangedAt(room.timers?.[uid], now)
+          timer.phase === "break" && timers[uid]?.activity === "fish" && p.presence !== "offline" && (room.fishing?.[uid]?.at ?? 0) >= timerChangedAt(timers[uid], now)
             ? room.fishing![uid]
             : undefined,
         cooking:
-          timer.phase === "break" && room.timers?.[uid]?.activity === "cook" && p.presence !== "offline" && (room.cooking?.[uid]?.at ?? 0) >= timerChangedAt(room.timers?.[uid], now)
+          timer.phase === "break" && timers[uid]?.activity === "cook" && p.presence !== "offline" && (room.cooking?.[uid]?.at ?? 0) >= timerChangedAt(timers[uid], now)
             ? room.cooking![uid]
             : undefined,
         dish: room.dishes?.[uid],
@@ -340,7 +341,7 @@ export function roomView(state: RoomState, me: string, now: number): RoomView {
   const myEnd = myTimer?.phase === "break" ? myTimer.endsAt : undefined;
   // None during my Focus: nothing asks me away from it.
   const invitations = (myTimer?.phase === "focus" ? [] : members)
-    .filter((m) => !m.isMe && m.timer.phase === "break" && !room.timers?.[m.uid]?.joinedBreakOf && myTimer?.joinedBreakOf !== m.uid)
+    .filter((m) => !m.isMe && m.timer.phase === "break" && !timers[m.uid]?.joinedBreakOf && myTimer?.joinedBreakOf !== m.uid)
     .filter((m) => myEnd === undefined || Math.abs(m.timer.endsAt! - myEnd) > 1000)
     .map((m) => ({ host: m.uid, hostName: m.name, endsAt: m.timer.endsAt! }));
   // A joined Break or Focus is "with" its host only while the host is still on that same one.
@@ -353,7 +354,7 @@ export function roomView(state: RoomState, me: string, now: number): RoomView {
   const [biggest] = Object.entries(room.found ?? {})
     .flatMap(([kind, f]) => (f.size ? [{ kind, size: f.size, by: f.sizeBy!, at: f.at }] : []))
     .sort((a, b) => b.size - a.size || a.at - b.at);
-  return { ...date, ...(room.gamesTable && { gamesTable: room.gamesTable }), party: room.party ?? null, decorations: room.decorations ?? {}, merchant: merchantOn(roomId, day, tz, room.decorations), festivals: room.festivals ?? {}, festival: festivalOn(day, room.festivals), decor: shownDecor(room.decor), deskDecor: room.deskDecor ?? {}, found: room.found ?? {}, newFinds: newFinds(room.found, room.members[me]), biggest: biggest && { kind: biggest.kind, size: biggest.size, by: biggest.by }, name: room.meta.name, theme: room.meta.theme ?? "lofi", ritual: room.meta.ritual ?? null, jamLink: jamUrl(room.meta.jamLink) ?? undefined, joinKey: room.meta.joinKey, members, events, inbox, physical, invitations, football: room.football ?? FOOTBALL_HOME, tower: towerOf(room.tower), groupChat: room.chat?.group, lastRead: room.members[me]?.lastRead ?? {}, focusSpans: Object.fromEntries(members.map((m) => [m.uid, focusSpans(room.focusLog?.[m.uid], room.timers?.[m.uid], now)])), together: room.together ?? {}, createdAt: room.meta.createdAt, goals: room.goals ?? {}, focusTotal: room.focusTotal ?? 0, radio: room.radio, plots, animals: animals.map((a) => ({ ...a, name: room.petNames?.[a.id] ?? a.name, bond: room.bonds?.[me]?.[a.id]?.days ?? 0, ...stands[a.id], ...raise(a, room.farm?.[a.id], sky), fetch: fetching(state.throws ?? [], roomId, a.id, now) })), farmPlay: room.farmPlay ?? {}, cuddle: cuddleOn(room.cuddle, members), cuddleOver: cuddleOver(room.cuddle, members), throws: counting(state.throws ?? []), pantry, letters: lettersView(state.letters, state.lettersRead, (u) => state.profiles[u]?.name ?? "Someone", now, clearedAt) };
+  return { ...date, ...(room.gamesTable && { gamesTable: room.gamesTable }), party: room.party ?? null, decorations: room.decorations ?? {}, merchant: merchantOn(roomId, day, tz, room.decorations), festivals: room.festivals ?? {}, festival: festivalOn(day, room.festivals), decor: shownDecor(room.decor), deskDecor: room.deskDecor ?? {}, found: room.found ?? {}, newFinds: newFinds(room.found, room.members[me]), biggest: biggest && { kind: biggest.kind, size: biggest.size, by: biggest.by }, name: room.meta.name, theme: room.meta.theme ?? "lofi", ritual: room.meta.ritual ?? null, jamLink: jamUrl(room.meta.jamLink) ?? undefined, joinKey: room.meta.joinKey, members, events, inbox, physical, invitations, football: room.football ?? FOOTBALL_HOME, tower: towerOf(room.tower), groupChat: room.chat?.group, lastRead: room.members[me]?.lastRead ?? {}, focusSpans: Object.fromEntries(members.map((m) => [m.uid, focusSpans(room.focusLog?.[m.uid], timers[m.uid], now)])), together: room.together ?? {}, createdAt: room.meta.createdAt, goals: room.goals ?? {}, focusTotal: room.focusTotal ?? 0, radio: room.radio, plots, animals: animals.map((a) => ({ ...a, name: room.petNames?.[a.id] ?? a.name, bond: room.bonds?.[me]?.[a.id]?.days ?? 0, ...stands[a.id], ...raise(a, room.farm?.[a.id], sky), fetch: fetching(state.throws ?? [], roomId, a.id, now) })), farmPlay: room.farmPlay ?? {}, cuddle: cuddleOn(room.cuddle, members), cuddleOver: cuddleOver(room.cuddle, members), throws: counting(state.throws ?? []), pantry, letters: lettersView(state.letters, state.lettersRead, (u) => state.profiles[u]?.name ?? "Someone", now, clearedAt) };
 }
 
 /** A chat's messages, oldest first. */

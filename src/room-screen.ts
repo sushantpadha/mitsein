@@ -43,7 +43,7 @@ import type { TableGame } from "./team-match";
 import { RITUAL_WINDOW, type ReactionKind, type RoomState, type Vessel } from "./room-client";
 import { drinkGroups, drinkInfo, drinkName, type DrinkKind } from "./drinks";
 import { createScene, fitScale, ROOM_H, ROOM_W } from "./room-scene";
-import { atArcade } from "./timers";
+import { atArcade, timersNow } from "./timers";
 import { createStrip } from "./status-strip";
 import { createHopLauncher } from "./hop/launcher";
 import { createFlickLauncher } from "./flick/launcher";
@@ -1117,7 +1117,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
   let logged: number | undefined;
   let logRetryAt = 0;
   function logEnded(now: number) {
-    const t = state?.room?.timers?.[me.uid];
+    const t = timersNow(state?.room?.timers, state?.room?.focusLog)[me.uid];
     if (t?.phase !== "focus" || t.endsAt! > now || logged === t.startedAt || Date.now() < logRetryAt) return;
     logged = t.startedAt;
     client.logFocus(roomId).catch((e) => {

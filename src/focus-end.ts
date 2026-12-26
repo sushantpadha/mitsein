@@ -7,7 +7,7 @@ import { raise, type RawAnimal } from "./farm/growth";
 import { growCrop, type PlotView, type Sky } from "./garden/growth";
 import type { RawRoom } from "./room-client";
 import { inARow, rowWords } from "./rounds";
-import { DEFAULT_BREAK_MIN, roundBreakOf, type RawTimer } from "./timers";
+import { DEFAULT_BREAK_MIN, roundBreakOf, type RawTimer, timersNow } from "./timers";
 import { focusMinutes, runFrom, togetherTime, type FocusLog } from "./together";
 import type { RoomView } from "./view-model";
 
@@ -140,11 +140,12 @@ export function focusEnd(me: string, storage: { get(k: string): string | null; s
   return {
     see({ view, room, now, walking }: { view: RoomView; room: RawRoom; now: number; walking: boolean }): EndState {
       load();
-      const raw = room.timers?.[me], log = room.focusLog?.[me];
+      const timers = timersNow(room.timers, room.focusLog);
+      const raw = timers[me], log = room.focusLog?.[me];
       if (raw?.phase === "focus") save({ ...memo, seen: { s: raw.startedAt!, e: raw.endsAt!, breakMin: roundBreakOf(raw), ...(raw.open ? { open: true as const } : {}) } });
       const theirEnds = [
         ...Object.entries(room.focusLog ?? {}).flatMap(([uid, l]) => (uid === me ? [] : Object.values(l).map((x) => x.e))),
-        ...Object.entries(room.timers ?? {}).flatMap(([uid, t]) => (uid === me || t.phase !== "focus" ? [] : [t.endsAt!])),
+        ...Object.entries(timers).flatMap(([uid, t]) => (uid === me || t.phase !== "focus" ? [] : [t.endsAt!])),
       ];
       const run = finishedRun(raw, log, memo.seen, now, theirEnds);
       if (!run || memo.closed === run.e) return ((shown = undefined), { pending: false });
@@ -159,7 +160,7 @@ export function focusEnd(me: string, storage: { get(k: string): string | null; s
 
       const others = view.members.filter((m) => !m.isMe);
       const unlogged = others.some((m) => {
-        const t = room.timers?.[m.uid];
+        const t = timers[m.uid];
         return t?.phase === "focus" && Math.abs(t.endsAt! - run.e) <= MIN && !room.focusLog?.[m.uid]?.[`f${t.startedAt}`];
       });
       if (!unlogged && log?.[`f${run.s}`]?.e === run.e) since.logged ??= now;
