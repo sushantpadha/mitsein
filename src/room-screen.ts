@@ -44,7 +44,7 @@ import type { TableGame } from "./team-match";
 import { RITUAL_WINDOW, type ReactionKind, type RoomState, type Vessel } from "./room-client";
 import { drinkGroups, drinkInfo, drinkName, type DrinkKind } from "./drinks";
 import { createScene, fitScale, ROOM_H, ROOM_W } from "./room-scene";
-import { atArcade, timersNow } from "./timers";
+import { atArcade } from "./timers";
 import { createStrip } from "./status-strip";
 import { createHopLauncher } from "./hop/launcher";
 import { createFlickLauncher } from "./flick/launcher";
@@ -57,6 +57,7 @@ import { thingUser } from "./use-things";
 import { allThings, type Thing, type ThingId } from "./things";
 import { sceneNames, wayOut } from "./ways";
 import { onWalkEnd } from "./walk-end";
+import { roomUpkeep } from "./upkeep";
 import { createTour, pointAt } from "./tour";
 import { noFestival } from "./content/tour";
 import { inviteCard, inviteLink, invitePlaces } from "./invite";
@@ -1054,19 +1055,8 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
   });
   const endSays = h("div", { class: "sr-only", role: "status" });
   const wake = wakeKeeper();
-  /** The Focus of mine whose log was asked for as it ran out; after a failure the next try waits. */
-  let logged: number | undefined;
-  let logRetryAt = 0;
-  function logEnded(now: number) {
-    const t = timersNow(state?.room?.timers, state?.room?.focusLog)[me.uid];
-    if (t?.phase !== "focus" || t.endsAt! > now || logged === t.startedAt || Date.now() < logRetryAt) return;
-    logged = t.startedAt;
-    client.logFocus(roomId).catch((e) => {
-      console.warn("Focus not logged:", e);
-      logged = undefined;
-      logRetryAt = Date.now() + 30_000;
-    });
-  }
+  /** The writes the screen makes by itself. */
+  const upkeep = roomUpkeep(client, roomId);
   const music = playButton(), sound = soundButton();
   stage.append(h("div", { class: "scene-scroll" }, sceneBox));
   /** Everything that asks for an answer: over the Room on a wide screen, else in the drawer under it. */
@@ -1316,7 +1306,6 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     // So "Go to" and taps near it know a Merchant or festival `?edit` holds.
     if (import.meta.env.DEV) (view.merchant = shown.merchant), (view.festival = shown.festival);
     scene.update(shown, sel, now);
-    logEnded(now);
     shareCrossed(view, now);
     const mineNow = view.members.find((m) => m.isMe);
     ending = state.room ? endings.see({ view, room: state.room, now, walking: walkingHome() }) : { pending: false };
@@ -1353,9 +1342,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     fishingUp();
     joinParty(view, now);
     newInCollection(view, now);
-    void client.backfillFinds(roomId, view.pantry, view.found);
-    void client.countGoals(roomId, view);
-    if (view.cuddleOver) void client.setCuddle(roomId, null).catch((e) => console.warn("Couch pick not cleared:", e));
+    void upkeep.see(state, view);
     // A bubble follows a Character that has moved.
     popups.place();
     tour.see();
@@ -1469,7 +1456,6 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     if (held) inboxBody.focus();
     inboxPop ??= popups.modal({ title: "While you were away", quiet: true, content: inboxBody, onclose: () => ((inboxPop = undefined), (inboxKey = null)) });
   }
-  client.trimEvents(roomId).catch(() => {});
 
   // Presence: Online while open; activity keeps it fresh, at most once a minute.
   const presence = client.connect(roomId, matchMedia("(pointer: coarse)").matches ? "phone" : "desktop");

@@ -51,6 +51,7 @@ export function myTimer(store: Store, uid: () => string, spotEntry: (roomId: str
   /**
    * Keeps what I focused together with each other Member, per day, from the days both Focus logs still hold.
    * Only a figure that grew is written, so running it again, or on two devices, changes nothing.
+   * Rejects if a figure didn't save.
    */
   const saveTogether = async (roomId: string) => {
     const at = `rooms/${roomId}`;
@@ -58,8 +59,12 @@ export function myTimer(store: Store, uid: () => string, spotEntry: (roomId: str
     const stand = timersNow(timers ?? {}, logs ?? {});
     const spans = Object.fromEntries(Object.keys(members ?? {}).map((u) => [u, focusSpans(logs?.[u], stand[u], now())]));
     const grown = grownDays(kept ?? undefined, spans, uid(), now());
-    await Promise.allSettled(grown.map(({ a, b, d, m }) => store.transaction(`${at}/together/${a}/${b}/d${d}`, (old: DayFigure | null) => ((old?.m ?? 0) < m ? { d, m } : undefined))));
+    const saved = await Promise.allSettled(grown.map(({ a, b, d, m }) => store.transaction(`${at}/together/${a}/${b}/d${d}`, (old: DayFigure | null) => ((old?.m ?? 0) < m ? { d, m } : undefined))));
+    const failed = saved.find((r) => r.status === "rejected");
+    if (failed) throw failed.reason;
   };
+  /** By roomId: the last Focus I logged whose hours together didn't save. */
+  const owed = new Map<string, string>();
 
   /**
    * Logs a Focus of mine and adds it to the Room's total in one write, so it is never logged but not counted. The entry
@@ -76,8 +81,8 @@ export function myTimer(store: Store, uid: () => string, spotEntry: (roomId: str
       if ((await store.get(entry)) === null) throw e;
       return;
     }
-    // Not awaited: the timer write shouldn't wait for it, and opening the Room saves it again.
-    void saveTogether(roomId).catch(() => {});
+    // Not awaited: the timer write shouldn't wait for it. A failure is left for upkeep.ts to try again.
+    void saveTogether(roomId).catch(() => owed.set(roomId, `f${span.s}`));
   };
 
   /** Logs the Focus the next write ends, if any, and returns the timer as it was. Before every write of a new timer. `at` is when it ends, else now. */
@@ -111,6 +116,9 @@ export function myTimer(store: Store, uid: () => string, spotEntry: (roomId: str
 
   const actions = {
     saveTogether,
+
+    /** The Focus I logged whose hours together still need saving, if saving them failed. */
+    togetherOwed: (roomId: string) => owed.get(roomId),
 
     /**
      * Logs my Focus once it has run out, or its host has ended it, so that the Room's crops and animals grow then and
@@ -248,8 +256,9 @@ export function myTimer(store: Store, uid: () => string, spotEntry: (roomId: str
         return { changes: { ...changes, ...(rolled ? { [path(roomId)]: { ...timer, activity: "stand" } } : { [`${path(roomId)}/activity`]: "stand" }) } };
       }),
 
-    /** Deletes my Focus log entries older than the log keeps. */
+    /** Deletes my Focus log entries older than the log keeps, once the hours together in them are saved. Rejects, deleting none, if they aren't. */
     async trimLog(roomId: string) {
+      await saveTogether(roomId);
       const at = `rooms/${roomId}/focusLog/${uid()}`;
       const log: FocusLog | null = await store.get(at);
       // The Focus still on my Timer keeps its entry, or my next timer change would count it again.
