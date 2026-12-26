@@ -4,11 +4,14 @@ One orchestrator at a time, in the `factory` worktree (`~/.t3/worktrees/mitsein/
 
 ## Limits
 
-State these in one line at the grilling. The human's answer overrides them for that batch.
+State these, and the week's usage so far, in one line at the grilling. The human's answer overrides them for that batch.
 
-- Laptop: about 60% CPU and 8 GB RAM. No fixed number of workers.
-- Tokens: 40M total a batch, cache reads included. At 28M start no new ticket. At 36M go to the demo with what is merged.
-- Models: the cheapest capable. Review: one to three Codex Sol passes.
+- Laptop: up to 60% CPU, leaving 4 GB RAM available. If the human is away, 80% and 2 GB. No fixed number of workers.
+- Plan usage: the human must not run out because of a batch. Run `scripts/factory/usage.sh` before the first worker, after each merge and before the review, and do what its word says.
+  - `STOP` (week at 80%): start no new ticket. `DEMO` (85%): go to the demo with what is merged.
+  - `WAIT` (5-hour window at 85%): `schedule_task` a one-time wake of this thread just after the reset, then end the turn. At most twice a batch.
+- Tokens: 40M total a batch, cache reads included. At 28M start no new ticket. At 36M go to the demo.
+- Models: Sonnet to orchestrate and build, Haiku for mechanical work, one to three Codex Sol review passes. Opus or Gemini only if the human says.
 
 ## Start or resume
 
@@ -28,7 +31,7 @@ Copy each requirement into its ticket in their words, including ones added mid-b
 
 ## Build
 
-Start one worker. Add the next once it is working, if `uptime` and `free -g` show room within the laptop limit. Per ticket:
+Start one worker. Add the next once it is working, if `uptime` and `free -g` show room within the laptop limit and `usage.sh` says `OK`. Per ticket:
 
 1. Update the ledger (`gh issue comment <n> --edit-last --create-if-none`): the batch's start time, each ticket `todo`, `running <branch>`, `done <sha>` or `failed`, plus the next step.
 2. `delegate_task` with `isolation: "worktree"` and the worker brief, for sample and mockup workers too. Workers start from your last commit.

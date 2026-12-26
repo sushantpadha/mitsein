@@ -14,6 +14,7 @@ The human should steer what gets built, not how. So one orchestrator takes a bat
 ## Changed after the first batch started (2026-12-26)
 
 - **Laptop share replaces the two-worker cap.** The human asked for about 60% CPU and 8 GB RAM with a slow start.
+- **The weekly plan limit gates a batch, beside the 40M budget.** A token count says nothing about what is left of the week. `claude -p /usage` does.
 - **Sample picks are part of the grilling.** Sounds and layouts need a pick before building, a third visit the first design left out.
 
 ## Evidence and its limits
