@@ -159,6 +159,7 @@ _Avoid_: Serve (that is a Dish, to a Member)
 
 **Pet** and **Play**:
 What a Member does with a Farm Animal at any time they can walk there, whether it is young, fed or ready. There is no limit and no reward, and others at the Farm see it. Two who Pet one animal within a few seconds pet it together.
+_Avoid_: Action (that is a gesture sent to another Member)
 
 **Bond**:
 How many days a Member has petted or played with one Farm Animal, one a day at most, which never goes down, even after they leave the Room. From five days it follows that Member about the Farm when it can stand beside them. Any Member can rename an animal for the whole Room; an empty name brings back the old one.
