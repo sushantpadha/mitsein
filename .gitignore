@@ -11,3 +11,7 @@ dist
 # factory run state (reports under .factory/*.md are committed)
 .factory/demo/
 .demo.firebase.json
+
+# `npm run play`
+playthrough-out/
+.playthrough-*.firebase.json

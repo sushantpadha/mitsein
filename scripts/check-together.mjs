@@ -6,6 +6,7 @@ import { mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { launch } from "./browser.mjs";
+import { assert, button, db, dialog, gone, inRoom, joinFocus, MIN, NS, roomIdOf, running, seen, setTimers, settle, SIZES, sign, signMin, sleep, startBreak, startFocus, tab, timerOf, travel, until, use, useDatabase } from "./two-people.mjs";
 
 const flags = process.argv.slice(2).filter((a) => a.startsWith("--"));
 const wanted = process.argv.slice(2).filter((a) => !a.startsWith("--"));
@@ -15,64 +16,9 @@ if (!["localhost", "127.0.0.1"].includes(url.hostname)) {
   process.exit(1);
 }
 const base = `${url.origin}/`;
-const DB = `http://${url.hostname}:9000`, NS = "demo-mitsein-default-rtdb";
+const DB = `http://${url.hostname}:9000`;
+useDatabase(DB);
 const SHOTS = join(tmpdir(), "mitsein-check-together");
-const MIN = 60_000;
-const SIZES = {
-  desktop: { viewport: { width: 1440, height: 900 } },
-  phone: { viewport: { width: 360, height: 740 }, hasTouch: true, isMobile: true },
-};
-
-// The emulator's database, as its owner (no rules). For setup, moving time, and reading what was stored.
-async function rest(method, path, body) {
-  const r = await fetch(`${DB}/${path}.json?ns=${NS}`, { method, headers: { Authorization: "Bearer owner" }, body: body === undefined ? undefined : JSON.stringify(body) });
-  if (!r.ok) throw new Error(`database ${method} ${path}: ${r.status} ${await r.text()}`);
-  return r.json();
-}
-const db = { get: (p) => rest("GET", p), put: (p, v) => rest("PUT", p, v), patch: (p, v) => rest("PATCH", p, v) };
-
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-function assert(ok, what) {
-  if (!ok) throw new Error(what);
-}
-/** Waits for `f` to return something truthy. */
-async function until(f, what, ms = 8000) {
-  const end = Date.now() + ms;
-  let last;
-  for (;;) {
-    try {
-      const v = await f();
-      if (v) return v;
-    } catch (e) {
-      last = e;
-    }
-    if (Date.now() > end) throw new Error(`${what}${last ? ` (${last.message.split("\n")[0]})` : ""}`);
-    await sleep(100);
-  }
-}
-const seen = (locator, what, ms) => until(() => locator.first().isVisible(), `not shown: ${what}`, ms);
-const gone = (locator, what, ms) => until(async () => !(await locator.first().isVisible()), `still shown: ${what}`, ms);
-
-const button = (scope, name) => scope.getByRole("button", { name, exact: typeof name === "string" });
-/** Opens a tab of the side panel. Pressing the open one folds it away, so that is left alone. */
-async function tab(page, name) {
-  const t = page.getByRole("tab", { name, exact: true });
-  if ((await t.getAttribute("aria-selected")) !== "true" || !(await page.getByRole("tabpanel").isVisible())) await t.click();
-}
-const sign = (page) => page.getByRole("timer", { name: "Your Focus" });
-/** Uses a thing by its button in the scene, or goes to a scene by Room · Garden · Farm. */
-const use = (page, thing) => page.locator(`.scene [data-thing="${thing}"]`).dispatchEvent("click");
-const travel = (page, scene) => page.locator(`[data-scene-to="${scene}"]`).click();
-const dialog = (page, name) => page.getByRole("dialog", { name, exact: true });
-
-/** A newcomer picks a look, in the popup that then becomes the welcome. */
-async function settle(page) {
-  await button(page, "That's me").click();
-  await button(page, "I'll look around myself").click();
-}
-const inRoom = (page) => page.waitForURL(/#\/r\//);
-const roomIdOf = (page) => page.url().match(/#\/r\/([^/?]+)/)[1];
-
 /** One check's browser side: its people, their pages and what went wrong on them. */
 function stage(browser, check) {
   const tag = Array.from({ length: 3 }, () => "abcdefghijklmnopqrstuvwxyz"[Math.floor(Math.random() * 26)]).join("");
@@ -144,32 +90,7 @@ function stage(browser, check) {
   return t;
 }
 
-const timerOf = (p) => db.get(`rooms/${p.id}/timers/${p.uid}`);
-/** Moves time for these people's timers: they all started together and have `leftMs` of `lengthMin` left. */
-async function setTimers(people, lengthMin, leftMs) {
-  const endsAt = Date.now() + leftMs;
-  for (const p of people) await db.patch(`rooms/${p.id}/timers/${p.uid}`, { startedAt: endsAt - lengthMin * MIN, endsAt });
-}
-const running = (p, phase) => until(async () => (await timerOf(p))?.phase === phase, `${p.name} has no running ${phase}`);
-
-async function startFocus(p) {
-  await tab(p.page, "Timer");
-  await button(p.page, "Start Focus").click();
-  await running(p, "focus");
-}
-async function startBreak(p) {
-  await tab(p.page, "Timer");
-  await button(p.page, "Start Break").click();
-  await running(p, "break");
-}
-async function joinFocus(p, host) {
-  await tab(p.page, "Timer");
-  // The card over the Room offers the same.
-  await button(p.page.locator("#room-panel"), `Focus with ${host.name}`).click();
-  await running(p, "focus");
-}
 const titleMin = async (page) => Number((await page.title()).match(/^(\d+) min · Check /)?.[1]);
-const signMin = async (page) => Number((await sign(page).innerText()).match(/(\d+) min/)?.[1]);
 
 /** On a Break: walks to the Arcade and picks `game` from its list. */
 async function arcade(p, game) {
