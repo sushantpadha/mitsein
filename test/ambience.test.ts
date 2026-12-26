@@ -45,7 +45,7 @@ describe("the tuning", () => {
 describe("the player", () => {
   const started: { file: string; stopped: boolean }[] = [];
   const param = () => ({ value: 0, setValueAtTime() {}, linearRampToValueAtTime() {}, setTargetAtTime() {} });
-  const node = () => ({ gain: param(), pan: param(), connect: (to: unknown) => to, disconnect() {} });
+  const node = () => ({ gain: param(), pan: param(), to: undefined as any, connect(to: any) { return (this.to = to); }, disconnect() { this.to = undefined; } });
   const c = {
     state: "running",
     currentTime: 0,
@@ -59,6 +59,8 @@ describe("the player", () => {
     decodeAudioData: async (file: string) => ({ file, duration: 1 }),
   };
   const sounding = () => started.filter((s) => !s.stopped).map((s) => s.file);
+  /** Whether a source is still wired to the speakers, fading or not. */
+  const wired = (n: any): boolean => n === c.destination || (!!n && wired(n.to));
   const page = { hidden: false };
   const make = () => ambiencePlayer({ context: () => c as unknown as AudioContext, url: (f) => f, volume: () => 0.3, random: () => 0 });
   const wait = async (seconds: number) => {
@@ -92,6 +94,17 @@ describe("the player", () => {
     player.mute();
     expect(sounding()).toEqual([]);
     expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("cuts a scene that is still fading out on mute", async () => {
+    const player = make();
+    player.play("office", day);
+    await wait(1);
+    player.play("garden", day);
+    const office = started.filter((s) => s.file.startsWith("office"));
+    expect(office.some(wired)).toBe(true);
+    player.mute();
+    expect(office.some(wired)).toBe(false);
   });
 
   it("plays effects, none in a hidden tab, where the bed plays on", async () => {
