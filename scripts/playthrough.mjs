@@ -137,8 +137,21 @@ async function play(browser, base, name, timezoneId) {
     return { page, id: a.id, uid, name: "Bob" };
   };
 
+  // A third person, for what takes three. Their screen is not photographed or recorded.
+  let third;
+  const carol = async (a) => {
+    third = await browser.newContext({ ...SIZES.phone, timezoneId, locale: "en-GB" });
+    third.setDefaultTimeout(10_000);
+    const page = await third.newPage();
+    page.on("console", (m) => m.type() === "error" && !m.text().includes("permission_denied") && problems.push(`carol console error: ${m.text().slice(0, 200)}`));
+    page.on("pageerror", (e) => problems.push(`carol uncaught: ${e.message.slice(0, 200)}`));
+    await page.goto(`${base}?as=carol${new URL(a.link).hash}`);
+    await inRoom(page);
+    await settle(page);
+    return { page, id: a.id, name: "Carol" };
+  };
   try {
-    await run({ step, alice, bob });
+    await run({ step, alice, bob, carol });
   } catch (e) {
     result.error = e.message.split("\n").slice(0, 3).join(" ").slice(0, 400);
     const last = { name: "Where it stopped" };
@@ -147,7 +160,7 @@ async function play(browser, base, name, timezoneId) {
   }
   if (problems.length) result.error = [result.error, ...new Set(problems)].filter(Boolean).join("\n");
   // Together, so that the two videos end at one time, which is what the page lines them up by.
-  await Promise.all(screens.map((s) => s.context.close()));
+  await Promise.all([...screens.map((s) => s.context.close()), third?.close()]);
   if (video) {
     for (const { page, size } of screens) {
       await page.video().saveAs(join(dir, `${size}.webm`));

@@ -68,6 +68,34 @@ describe("Desk Hop from a results screen", () => {
     hop.dispose();
   });
 
+  // Firebase calls my own listeners inside a write, so standing up updates the Room before the call returns.
+  it("joins a run that starts while I wait, when the Room updates as I stand up", async () => {
+    const { alice, bob, roomId, hop, look, refresh } = await onARun();
+    games[0].over = true;
+    advance(30_000);
+    alice.client.sitAtTable(roomId, "hop");
+    const view = await look();
+    useClient({
+      ...bob.client,
+      sitAtTable: (...a) => {
+        const stand = bob.client.sitAtTable(...a);
+        let heard = false;
+        return () => {
+          const stood = stand();
+          // Only the first write changes anything, so only it is heard.
+          if (!heard) (heard = true), hop.update(view);
+          return stood;
+        };
+      },
+    });
+    await refresh();
+    hop.play();
+    await alice.client.startHop(roomId, 8, 3000);
+    await refresh();
+    expect(games.map((g) => [g.seed, g.open])).toEqual([[7, false], [8, true]]);
+    hop.dispose();
+  });
+
   it("leaves a run that is still going", async () => {
     const { hop } = await onARun();
     hop.play();
