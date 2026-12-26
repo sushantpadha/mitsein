@@ -1,8 +1,10 @@
 # Factory: running a batch
 
-One orchestrator at a time, in the `factory` worktree (`~/.t3/worktrees/mitsein/factory`, reused between batches). It writes no code. The human appears at the opening grilling and the final demo. Design: #166.
+One orchestrator at a time, in the `factory` worktree (`~/.t3/worktrees/mitsein/factory`, reused between batches). It writes no code. The human appears at the opening grilling and the final demo. Why it is this way: `docs/adr/0006-one-orchestrator-factory.md`.
 
 ## Start or resume
+
+`<thread id>` is your own T3 thread: `parentThreadId` from `orchestrator_capabilities`.
 
 1. `scripts/factory/lock.sh take <thread id>`. Run it again on every wake and before every spawn, merge, push or demo. Anything but `OK` means stop and say so.
 2. Find the batch: the open tracking issue labelled `factory`, its sub-issues and its ledger comment. No such issue means a new batch: grill the human once, then file it.

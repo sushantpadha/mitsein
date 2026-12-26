@@ -5,6 +5,6 @@ metadata:
   type: project
 ---
 
-Tracking issue #162 (sub-issues #163-#168), filed 2026-12-26. Nothing is to be built or deployed until the human says so.
+Tracking #162. v1 is built and pushed: `docs/agents/factory.md`, decisions in `docs/adr/0006-one-orchestrator-factory.md`. Deploy still only when asked. Open: the first real batch, demo Room data, unattended restart.
 
-The human's requirements (2026-12-26): one orchestrator at a time, reusing one worktree; subagents worktree off it; the demo is presented merged in that worktree; the human is there for the initial grilling and final demo only; design choices get saved alternatives shown at demo time. Open product questions are at the end of #166.
+The human's requirements (2026-12-26): one orchestrator at a time in one reused worktree, subagents branch off it, the demo is merged there; they appear for the opening grilling and final demo, and may drop feedback at any time. Stay on the batch in hand and park the rest as stubs.
