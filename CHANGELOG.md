@@ -9,6 +9,7 @@ All notable changes to Mitsein are recorded here. The format follows [Keep a Cha
 - Joining a Focus with no end no longer fails when your device's clock is a little behind your friend's.
 - A harvest, catch or Dish used straight away still counts towards the Season goals.
 - The last game at the Games table stays on the board's page until you've seen how it ended, even after a rematch is under way.
+- An update to Mitsein no longer clears the offline files of other apps on the same web address.
 
 ## [v0.5.0] - 2026-12-26
 
