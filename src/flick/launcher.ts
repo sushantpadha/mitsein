@@ -1,11 +1,10 @@
 // Football for one open Room: the shared team-game launcher with its steps and screen.
+import type { GameLauncher } from "../arcade";
 import { client } from "../client";
 import type { SoundId } from "../sound-policy";
-import { createMatchLauncher, type MatchLauncher } from "../team-match-launcher";
+import { createMatchLauncher } from "../team-match-launcher";
 import { flickScreen } from "./game";
 import { nextStep, type RawFlick, type Step } from "./play";
-
-export type FlickLauncher = MatchLauncher;
 
 export interface FlickOpts {
   roomId: string;
@@ -17,7 +16,7 @@ export interface FlickOpts {
   onBack(): void;
 }
 
-export function createFlickLauncher(o: FlickOpts): FlickLauncher {
+export function createFlickLauncher(o: FlickOpts): GameLauncher {
   const warn = (what: string) => (e: unknown) => console.warn(`Football: ${what}:`, e);
   return createMatchLauncher<RawFlick, Exclude<Step, null>>({
     roomId: o.roomId,

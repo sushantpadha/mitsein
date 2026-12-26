@@ -1,30 +1,11 @@
 // A team game for one open Room, whatever the game: it watches the match's state, keeps the match moving whoever has the
 // screen open (settling a shot, handing on a stuck turn), opens the game screen, and notes that I'm at the table.
 // A game gives it how to watch and what to do about a step, and draws its own screen.
+import type { GameLauncher } from "./arcade";
 import { client } from "./client";
 import { openGameFrame, type GameFrame } from "./game-frame";
-import type { Seat } from "./seats";
 import { paused, savedTeam, tableWatch, type Available, type RawLobbyState, type TableGame, type Team } from "./team-match";
 import type { RoomView } from "./view-model";
-
-export interface MatchLauncher {
-  /** Opens the game screen: the lobby, or the match to watch or play. */
-  open(): void;
-  close(): void;
-  isOpen(): boolean;
-  /** The screen has a match of mine on it, running or just over, so the end of my Break doesn't close it. */
-  holds(): boolean;
-  /** The seat the game has for me now (`seats.ts`); null until the match's state has arrived. */
-  seat(): Seat;
-  /** A match of mine is on screen and going, which no card may cover. */
-  playing(): boolean;
-  /** Opens the screen and takes the saved seat: joins the empty team before a match. My Break must show the game. */
-  sit(): void;
-  update(view: RoomView): void;
-  /** What the game's popup offers. */
-  label(): string;
-  dispose(): void;
-}
 
 export interface MatchScreen<S> {
   el: HTMLElement;
@@ -56,7 +37,7 @@ export interface MatchOpts<S extends RawLobbyState & { turn?: { n: number; k: nu
   label(state: S, onTeam: boolean): string;
 }
 
-export function createMatchLauncher<S extends RawLobbyState & { turn?: { n: number; k: number; kicker: string } }, Step extends string>(o: MatchOpts<S, Step>): MatchLauncher {
+export function createMatchLauncher<S extends RawLobbyState & { turn?: { n: number; k: number; kicker: string } }, Step extends string>(o: MatchOpts<S, Step>): GameLauncher {
   let state = {} as S;
   let loaded = false;
   let view: RoomView | null = null;
@@ -136,12 +117,13 @@ export function createMatchLauncher<S extends RawLobbyState & { turn?: { n: numb
   );
 
   return {
-    open,
+    play: open,
     close,
     isOpen: () => !!screen,
     holds: () => held,
     seat: () => (!loaded ? null : state.phase !== "play" ? "lobby" : state.teams?.[o.me] ? "mine" : null),
     playing: () => !!screen && state.phase === "play" && !!state.teams?.[o.me] && !paused(state.teams, available),
+    running: () => false,
     sit() {
       open();
       if (state.phase === "play") return;
@@ -155,7 +137,7 @@ export function createMatchLauncher<S extends RawLobbyState & { turn?: { n: numb
       frame?.update(next);
       void drive();
     },
-    label: () => o.label(state, !!state.teams?.[o.me]),
+    label: () => ({ text: o.label(state, !!state.teams?.[o.me]) }),
     dispose() {
       stop();
       close();

@@ -1,11 +1,10 @@
 // Pool for one open Room: the shared team-game launcher with pool's steps and screen.
+import type { GameLauncher } from "../arcade";
 import { client } from "../client";
 import type { SoundId } from "../sound-policy";
-import { createMatchLauncher, type MatchLauncher } from "../team-match-launcher";
+import { createMatchLauncher } from "../team-match-launcher";
 import { poolScreen } from "./game";
 import { nextStep, type RawPool, type Step } from "./play";
-
-export type PoolLauncher = MatchLauncher;
 
 export interface PoolOpts {
   roomId: string;
@@ -17,7 +16,7 @@ export interface PoolOpts {
   onBack(): void;
 }
 
-export function createPoolLauncher(o: PoolOpts): PoolLauncher {
+export function createPoolLauncher(o: PoolOpts): GameLauncher {
   const warn = (what: string) => (e: unknown) => console.warn(`Pool: ${what}:`, e);
   return createMatchLauncher<RawPool, Exclude<Step, null>>({
     roomId: o.roomId,

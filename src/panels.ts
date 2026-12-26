@@ -517,10 +517,6 @@ export function sendPanel(ctx: RoomContext): Panel {
   };
 }
 
-export function actionsPanel(ctx: RoomContext): Panel {
-  return sendPanel(ctx);
-}
-
 /** Says who a section's settings are for, beside its heading; screen readers hear it with the section too. */
 function tagged(el: HTMLElement, tag: string) {
   const title = el.querySelector("h2")!;

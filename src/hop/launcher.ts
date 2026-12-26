@@ -1,5 +1,6 @@
 // Starting and joining Desk Hop runs. One launcher per open Room: it watches the Room's `hop` data, tells the Arcade's
 // list what its button should say, waits a little for a partner before a new run, and opens the game overlay.
+import type { GameLauncher } from "../arcade";
 import { client } from "../client";
 import { h } from "../dom";
 import { hopWait, nameList } from "../seats";
@@ -11,23 +12,9 @@ import { openHopGame, type HopGame } from "./game";
 import { hopBrief, hopSeen, setHopSeen } from "./brief";
 import { liveRun } from "./live";
 
-export interface HopLauncher {
-  /** What the Timer panel's button says. `join` when it would join someone else's run. */
-  label(): { text: string; join: boolean; disabled: boolean };
-  /** Joins the live run, or starts a new one, after a wait if a partner could come. */
-  play(): void;
-  update(view: RoomView): void;
-  /** Closes the game screen if it's open. */
-  close(): void;
-  /** True while the game screen is open, waiting or playing. */
-  isOpen(): boolean;
-  /** A run is on my screen and not over: taps are hops. */
-  running(): boolean;
-  /** The live run's seed, if one is on. */
-  liveSeed(): number | null;
+export interface HopLauncher extends GameLauncher {
   /** Each Member's best score, by uid. */
   best(): Record<string, number>;
-  dispose(): void;
 }
 
 export interface LauncherOpts {
@@ -204,13 +191,22 @@ export function createHopLauncher(o: LauncherOpts): HopLauncher {
     (e) => console.warn("Desk Hop data:", e),
   );
 
+  const isOpen = () => !!game || !!waiting || !!brief;
+  const liveSeed = () => liveRun(hop, client.now())?.run.seed ?? null;
+
   return {
     label() {
-      if (game || waiting || brief) return { text: "Playing Desk Hop", join: false, disabled: true };
       const live = liveRun(hop, client.now());
-      return live && live.by !== o.me ? { text: `Join ${nameOf(live.by)}'s run`, join: true, disabled: false } : { text: "Play Desk Hop", join: false, disabled: false };
+      return !isOpen() && live && live.by !== o.me ? { text: `Join ${nameOf(live.by)}'s run`, join: true } : { text: "Desk Hop" };
     },
     play,
+    // The seat is taken by waiting at it, or the run itself.
+    sit: play,
+    seat: () => "lobby",
+    holds: () => false,
+    playing: () => isOpen() && liveSeed() !== null,
+    // A run of theirs, or their wait for one.
+    news: (them) => liveSeed() ?? them.sittings.hop?.[0] ?? null,
     update(next) {
       view = next;
       announce();
@@ -231,9 +227,8 @@ export function createHopLauncher(o: LauncherOpts): HopLauncher {
       stopWaiting();
       closeQuietly();
     },
-    isOpen: () => !!game || !!waiting || !!brief,
+    isOpen,
     running: () => !!game && !game.done(),
-    liveSeed: () => liveRun(hop, client.now())?.run.seed ?? null,
     best: () => hop.best ?? {},
     dispose() {
       disposed = true;

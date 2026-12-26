@@ -25,26 +25,28 @@ import { partyAsk, partyCalls, partyFinishes, partyStart, partyWaiting, PARTY_LA
 import { partySounds, timerSound, type SoundId } from "./sound-policy";
 import type { Timer } from "./timers";
 import { sounds } from "./sounds";
-import { actionsPanel, mePanel, sendPanel, timerPanel, type Panel } from "./panels";
+import { mePanel, sendPanel, timerPanel, type Panel } from "./panels";
 import { signOf, tabTitle, timerText } from "./focus-sign";
 import { focusEnd, type EndState } from "./focus-end";
 import { endCardView, focusSignView } from "./focus-ui";
 import { awakeOn, canWake, wakeKeeper } from "./wake-lock";
 import { actionArt, gameBadges, icons } from "./assets";
 import { chatPanel } from "./chat-panel";
-import { towerRoom, type TowerRoom } from "./tower-room";
+import { createTowerLauncher } from "./tower-launcher";
+import { ARCADE_GAMES, arcadeList, createArcade, type ArcadeGame } from "./arcade";
+import { endCard as endPlace, offerCards, tourCalm } from "./card-order";
+import { panelFold } from "./panel-fold";
 import { barTargets, barTime, gameBar } from "./game-bar";
 import { closeTop, onBack, OVER } from "./back";
-import { GAME_SCREEN, openGameFrame, type GameFrame } from "./game-frame";
+import { GAME_SCREEN } from "./game-frame";
 import { noEndOn, roundCardView } from "./round-cards";
-import { crossedStart, roundCard, startToShare, type RoundCard } from "./rounds";
+import { crossedStart, startToShare, type RoundCard } from "./rounds";
 import { sayNotNow, seatCardsView, takeBreak } from "./seat-cards";
-import { decline, nameList, seatCards, sitAnswer, waitingAt, type Answers, type SeatCard } from "./seats";
+import { decline, nameList, sitAnswer, waitingAt, type Answers, type SeatCard } from "./seats";
 import type { TableGame } from "./team-match";
 import { RITUAL_WINDOW, type ReactionKind, type RoomState, type Vessel } from "./room-client";
 import { drinkGroups, drinkInfo, drinkName, type DrinkKind } from "./drinks";
 import { createScene, fitScale, ROOM_H, ROOM_W } from "./room-scene";
-import { atArcade } from "./timers";
 import { createStrip } from "./status-strip";
 import { createHopLauncher } from "./hop/launcher";
 import { createFlickLauncher } from "./flick/launcher";
@@ -151,11 +153,16 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     for (const uid of prev.keys()) if (!next.has(uid)) hear("leave", uid);
     if (kicked && v.football.by) hear("kick", v.football.by);
   }
-  // Desk Hop plays over the Room stage (declared below), and asks for it as its game screen opens.
-  const hopLauncher = createHopLauncher({ roomId, me: me.uid, host: () => (cover(), stage), hear, onLeave: () => leaveGame() });
-  // Football (the flicking game) and Pool, from the Arcade's list, the same.
-  const flick = createFlickLauncher({ roomId, me: me.uid, host: () => (cover(), stage), hear, onBack: () => leaveGame() });
-  const pool = createPoolLauncher({ roomId, me: me.uid, host: () => (cover(), stage), hear, onBack: () => leaveGame() });
+  // The Arcade's minigames, one lifecycle each (arcade.ts). Each plays over the Room stage (declared below), and asks
+  // for it as its game screen opens.
+  const gameOpts = { roomId, me: me.uid, host: () => (cover(), stage), hear };
+  const hop = createHopLauncher({ ...gameOpts, onLeave: () => leaveGame() });
+  const arcade = createArcade({
+    tower: createTowerLauncher({ ...gameOpts, onBack: () => leaveGame() }),
+    hop,
+    pool: createPoolLauncher({ ...gameOpts, onBack: () => leaveGame() }),
+    flick: createFlickLauncher({ ...gameOpts, onBack: () => leaveGame() }),
+  });
   const ctx = {
     use: (id: "stand" | "decorate") => things.use(id),
     following: () => following,
@@ -204,7 +211,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
   }, () => phone() && !!stage.querySelector(".game-frame") && !bar.chatOpen());
   const timer = timerPanel(ctx);
   const panels: Record<Tab, Panel> = {
-    actions: actionsPanel(ctx),
+    actions: sendPanel(ctx),
     timer,
     chat,
   };
@@ -225,7 +232,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     const them = v.members.find((m) => m.uid === following);
     if (!them || !mine) return void (following = null);
     // A run of theirs, or their wait for one, is news.
-    follow.see(them, hopLauncher.liveSeed() ?? them.sittings.hop?.[0] ?? null);
+    follow.see(them, arcade.news(them));
     if (followBusy || Date.now() < followRetryAt) return;
     // The view drops joinedBreakOf once the host has gone; the stored timer keeps it.
     const orphan = !!state?.room?.timers?.[them.uid]?.joinedBreakOf && !them.timer.joinedBreakOf;
@@ -237,16 +244,13 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     };
     if (step && "join" in step) return done(client.joinBreak(roomId, step.join, step.at));
     // Never out of a match: the strip over it asks instead, and this waits for the match to be left.
-    if (step && "joinFocus" in step && inGame()) return;
+    if (step && "joinFocus" in step && arcade.inGame()) return;
     if (step && "joinFocus" in step) return done(client.joinFocus(roomId, step.joinFocus));
     if (step && "walk" in step) return done(client.walkTo(roomId, step.walk));
     if (step) return done(client.setBreakActivity(roomId, step.activity));
     // Same Break and Activity: step into their game too. One held at a table past their Break has nothing to follow.
     if (them.timer.phase !== "break") return;
-    if (them.activity === "tower") openTower();
-    else if (them.activity === "hop" && (hopLauncher.liveSeed() !== null || them.sittings.hop)) hopLauncher.play();
-    else if (them.activity === "pool") pool.open();
-    else if (them.activity === "flick") flick.open();
+    arcade.follow(them);
   }
 
   // Who my next Action goes to: the partner in a 2-person Room, else my pick.
@@ -262,7 +266,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     picked = uid;
     store.set(TARGET_KEY, uid);
     // Folded away, the panel comes back to send them something.
-    if (isFolded()) return setFold(false), selectTab("actions");
+    if (fold.folded()) return setFold(false), selectTab("actions");
     refresh();
   };
 
@@ -348,85 +352,49 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     sheet.hidden = true;
     gear.focus();
   }
-  // The Tower's game screen, while open.
-  let tower: { card: TowerRoom; frame: GameFrame } | null = null;
-  function closeTower() {
-    if (!tower) return;
-    tower.card.close();
-    tower.frame.close();
-    tower = null;
-  }
-  function openTower() {
-    if (tower) return;
-    cover();
-    const frame = openGameFrame(stage, { title: "Tower", game: "tower", onBack: () => (closeTower(), leaveGame()) });
-    const card = towerRoom({ me: me.uid, write: (t) => client.writeTower(roomId, t), addTime: () => client.addBreakTime(roomId, "tower") });
-    frame.body.append(card.el);
-    tower = { card, frame };
-    if (view) (frame.update(view), card.update(view));
-    card.el.focus();
-  }
   /** Back to Room from a game: I stay at the Arcade but stop counting as that game's player. */
   const leaveGame = () => {
     // With my Break over there's nothing to set: closing the screen is leaving.
     if (view?.members.find((m) => m.isMe)?.timer.phase !== "break") return;
     void client.setBreakActivity(roomId, "arcade").catch((e) => console.warn("Activity not set:", e));
   };
-  /** Set when I asked for the Arcade; the list of minigames pops once my Character stops walking there. */
-  let arcadeAsked = false;
-  /** Set once my Activity shows the Arcade after I asked; leaving it after that drops the ask. */
-  let arcadeReached = false;
-  /** The Activity I asked from, which is no new pick while the "arcade" write is still landing. */
-  let arcadeFrom: import("./timers").BreakActivity | undefined;
+  const list = arcadeList();
   /** "Play minigames": walks me to the Arcade unless I'm there, then pops the list. */
   function openArcade() {
     const mine = view?.members.find((m) => m.isMe);
     if (mine?.timer.phase !== "break") return;
-    // Playing already. After a reload my Activity can be a game with no screen open: then I go back to the list.
-    if (mine.activity !== "arcade" && atArcade(mine.activity) && (tower || hopLauncher.isOpen() || flick.isOpen() || pool.isOpen())) return;
-    arcadeAsked = true;
-    arcadeReached = false;
-    arcadeFrom = mine.activity;
-    if (mine.activity !== "arcade") client.setBreakActivity(roomId, "arcade").catch((e) => ((arcadeAsked = false), console.warn("Activity not set:", e)));
-    else refresh();
+    const step = list.ask(mine.activity, arcade.inGame());
+    if (step === "go") client.setBreakActivity(roomId, "arcade").catch((e) => (list.refused(), console.warn("Activity not set:", e)));
+    else if (step === "there") refresh();
   }
   const arcadeScores = () =>
-    h("div", { class: "arcade-scores", tabindex: -1, "aria-label": "High scores" }, ...arcadeLines(view!.members, view!.tower.best, hopLauncher.best()).map((l) => h("p", {}, l)));
-  type ArcadeGame = "tower" | "hop" | "pool" | "flick";
-  /** The game the menu's "Try it out" asked for, until the Arcade is reached. */
-  let wantGame: ArcadeGame | undefined;
+    h("div", { class: "arcade-scores", tabindex: -1, "aria-label": "High scores" }, ...arcadeLines(view!.members, view!.tower.best, hop.best()).map((l) => h("p", {}, l)));
   /** True while "Try it out" is using a thing: that use must not drop the ask it is making. */
   let trying = false;
-  const playGame = (game: ArcadeGame) =>
+  const playGame = (g: ArcadeGame) =>
     client
-      .setBreakActivity(roomId, game)
-      .then(() => (game === "tower" ? openTower() : game === "pool" ? pool.open() : game === "flick" ? flick.open() : hopLauncher.play()))
+      .setBreakActivity(roomId, g)
+      .then(() => arcade.games[g].play())
       .catch((e) => console.warn("Activity not set:", e));
-  /** The seat a game has for me; the Tower has none. */
-  const seatOf = (game: TableGame) => (game === "pool" ? pool.seat() : game === "flick" ? flick.seat() : "lobby");
-  function waitingAtArcade(game: ArcadeGame) {
-    const names = game === "tower" ? [] : waitingAt(view!.members, game, seatOf(game)).map((m) => m.name);
+  /** The seat a game has for me. */
+  const seatOf = (g: TableGame) => arcade.games[g].seat();
+  function waitingAtArcade(g: ArcadeGame) {
+    // The Tower has no table to wait at.
+    const names = g === "tower" ? [] : waitingAt(view!.members, g, seatOf(g)).map((m) => m.name);
     return names.length ? h("small", { class: "arcade-waiting" }, `${nameList(names)} ${names.length > 1 ? "are" : "is"} waiting`) : null;
   }
-  /** Pops every minigame, each with its icon, with the high scores. */
-  function popArcade() {
+  /** Pops every minigame, each with its icon, with the high scores; or plays the one the menu's "Try it out" asked for. */
+  function popArcade(only?: ArcadeGame) {
     if (!view) return;
-    // The menu's "Try it out" asked for one game: no list, that game.
-    if (wantGame) {
-      const game = wantGame;
-      wantGame = undefined;
-      return playGame(game);
-    }
-    const play = (game: ArcadeGame) => () => {
-      popup.close();
-      playGame(game);
-    };
-    const hop = hopLauncher.label();
-    const games: [ArcadeGame, string][] = [["tower", "Tower"], ["hop", hop.join ? hop.text : "Desk Hop"], ["pool", pool.label()], ["flick", flick.label()]];
+    if (only) return playGame(only);
     const content = h(
       "div",
       { class: "popup-list" },
-      ...games.map(([g, label]) => h("button", { class: `btn small arcade-game${g === "hop" && hop.join ? " hop-join" : ""}`, onclick: play(g) }, h("span", { class: "arcade-icon", "aria-hidden": "true" }, svg(gameBadges[g])), label, waitingAtArcade(g))),
+      ...ARCADE_GAMES.map((g) => {
+        const { text, join } = arcade.games[g].label();
+        const play = () => (popup.close(), playGame(g));
+        return h("button", { class: `btn small arcade-game${join ? " hop-join" : ""}`, onclick: play }, h("span", { class: "arcade-icon", "aria-hidden": "true" }, svg(gameBadges[g])), text, waitingAtArcade(g));
+      }),
       arcadeScores(),
     );
     const popup = popups.modal({ title: "Choose a minigame", content });
@@ -613,7 +581,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
   /** Pops the Drink choice out at the coffee machine; `pick` gets the choice, `same` is what the Mug holds now (a big button refills it). Closing it without a pick runs `cancel`. */
   function pickDrink(pick: (d: DrinkKind) => void, same: DrinkKind, cancel?: () => void) {
     // The Room screen has closed, or something is over it: no choice to offer.
-    if (closed || covered || !sheet.hidden || tower || hopLauncher.isOpen() || flick.isOpen() || pool.isOpen()) return cancel?.();
+    if (closed || covered || !sheet.hidden || arcade.inGame()) return cancel?.();
     // Opening closes any popup already there, which cancels its trip so it doesn't stay stuck at the machine.
     let popCancel = cancel;
     const choose = (d: DrinkKind) => () => ((popCancel = undefined), popup.close(), pick(d));
@@ -701,7 +669,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
       }
     };
     inGarden = undefined;
-    if (game) return ((wantGame = game), use("arcade"));
+    if (game) return (list.want(game), use("arcade"));
     if (id === "collection") return openTome();
     const t = tryThing[id];
     if (!t) return;
@@ -765,9 +733,9 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
   /** Celebrates what is found before my eyes, and keeps the rest for the card. */
   function newInCollection(v: RoomView, now: number) {
     // Finds wait behind the end card, and are sorted once it goes.
-    if (cardFirst()) return;
+    if (endPlaceNow().first) return;
     const mine = v.members.find((m) => m.isMe);
-    const covered = !sheet.hidden || !!tower || hopLauncher.isOpen() || flick.isOpen() || pool.isOpen();
+    const covered = !sheet.hidden || arcade.inGame();
     const present = !covered && (!document.hidden || !!pip) && mine?.presence === "online";
     // One still on its way to the server may yet be refused.
     const news = v.newFinds.filter((f) => !client.findPending(roomId, f.kind));
@@ -803,7 +771,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     decorate: useDecor,
     fish: () => angler?.focus(),
     cook: useCampfire,
-    onuse: () => (trying || ((wantGame = undefined), (inGarden = undefined)), taps.cancel(), errands.cancel()),
+    onuse: () => (trying || (list.forget(), (inGarden = undefined)), taps.cancel(), errands.cancel()),
   });
   // A tap on the floor uses a thing near it, else walks my Character there. One on a popup's backdrop never reaches the scene.
   const taps = floorTaps(scene.el, {
@@ -893,20 +861,16 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
       if (mine.timer.phase === "break") await client.setBreakActivity(roomId, card.game);
       else await takeBreak(client, roomId, view.members, card);
       if (closed) return;
-      closeTower();
-      if (card.game === "hop") hopLauncher.play();
-      else (card.game === "pool" ? pool : flick).sit();
+      arcade.games.tower.close();
+      arcade.games[card.game].sit();
       refresh();
     } catch (e) {
       console.warn("Not seated:", e);
       remember(Object.fromEntries(Object.entries(answers()).filter(([k]) => !card.keys.includes(k))));
     }
   }
-  /** A game's screen is up. */
-  const inGame = () => !!tower || hopLauncher.isOpen() || flick.isOpen() || pool.isOpen();
   // The bar under a game (game-bar.ts), moved into whichever game screen is up. Its Chat is the Chat tab's own panel, lent.
-  const gameOn = () => (tower ? "tower" : hopLauncher.isOpen() ? "hop" : flick.isOpen() ? "flick" : pool.isOpen() ? "pool" : undefined);
-  const sendsTo = () => (view ? barTargets(view.members, gameOn(), target(view)) : []);
+  const sendsTo = () => (view ? barTargets(view.members, arcade.current(), target(view)) : []);
   const bar = gameBar({
     send: (kind) => {
       const to = sendsTo();
@@ -927,7 +891,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     if (!game || !phone()) bar.closeChat();
     if (!game || !view) return void (bar.hush(), bar.el.remove());
     if (bar.el.parentElement !== game) (bar.hush(), game.append(bar.el));
-    bar.update({ time: barTime(view.members.find((m) => m.isMe)?.timer), to: sendsTo().map((m) => m.name), alone: view.members.length < 2, running: hopLauncher.running() });
+    bar.update({ time: barTime(view.members.find((m) => m.isMe)?.timer), to: sendsTo().map((m) => m.name), alone: view.members.length < 2, running: arcade.running() });
   }
   // After the game that opened or closed has settled.
   stage.addEventListener(GAME_SCREEN, () => queueMicrotask(() => !closed && drawBar()));
@@ -973,8 +937,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
         () => {
           answerRound(card);
           // The match screens stay for a Break that ran out, but not for a Focus I chose.
-          closeTower();
-          for (const game of [hopLauncher, flick, pool]) game.close();
+          arcade.close();
           refresh();
         },
         (e) => console.warn("Focus not started:", e),
@@ -988,8 +951,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     },
   });
   /** Draws it. A Break to join is offered at the foot of the scene, so the two can both be up. */
-  function drawRound(v: RoomView, home: Element, held: boolean) {
-    const card = held ? undefined : roundCard({ members: v.members, raw: state?.room?.timers?.[me.uid], now: client.now(), answered: [...roundAnswers(), ...roundsHere], following, playing: inGame(), noEnd: noEndOn() });
+  function drawRound(card: RoundCard | undefined, home: Element) {
     if (rounds.update(card)) {
       seatSays.replaceChildren(h("p", {}, card!.text));
       if (!card!.host) notifier.system(card!.text);
@@ -998,38 +960,44 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
   }
   /** My Character is on its way somewhere I can see. */
   const walkingHome = () => (!document.hidden || !!pip) && scene.walking(me.uid);
-  /** The card, and the Break offers where there is none. */
+  /** The seat card or the next round's, and the Break offers, in the order card-order.ts gives them. */
   function drawOffers(v: RoomView) {
-    const seats = seatCards({
+    const next = offerCards({
       members: v.members,
       seat: seatOf,
       following,
-      playing: pool.playing() || flick.playing() || (hopLauncher.isOpen() && hopLauncher.liveSeed() !== null),
-      // Unseen, a walk is slow to end and there is nothing to wait for. Behind the end card a new one waits unheard,
-      // unless I'm elsewhere and would miss the seat.
-      walking: walkingHome() || (cardFirst() && notifier.looking()),
+      playing: arcade.playing(),
+      inGame: arcade.inGame(),
+      walking: walkingHome(),
+      looking: notifier.looking(),
+      endFirst: endPlaceNow().first,
       answers: answers(),
+      raw: state?.room?.timers?.[me.uid],
+      now: client.now(),
+      answeredRounds: [...roundAnswers(), ...roundsHere],
+      noEnd: noEndOn(),
+      invitations: v.invitations,
     });
-    remember(seats.answers);
-    for (const card of seats.fresh) {
+    remember(next.answers);
+    for (const card of next.fresh) {
       hear("join", card.from[0], false, true);
       notifier.notify(card.text, loadAlertPrefs().invite);
     }
-    if (seats.fresh.length) seatSays.replaceChildren(h("p", {}, seats.fresh.map((c) => c.text).join(" ")));
-    seatView.update(cardFirst() ? [] : seats.cards);
+    if (next.fresh.length) seatSays.replaceChildren(h("p", {}, next.fresh.map((c) => c.text).join(" ")));
+    seatView.update(next.seats);
     // Over the scene, or under a game screen's header, where it covers nothing.
-    const game = stage.querySelector(".game-frame");
-    const home = game ?? cards;
-    if (seatEl.parentElement !== home) home.insertBefore(seatEl, game ? game.querySelector(".game-body") : rounds.el.parentElement === cards ? rounds.el : banner);
-    drawRound(v, home, cardFirst() || seats.cards.length > 0);
-    const offers = seats.cards.length ? [] : v.invitations.filter((i) => !seats.held.has(i.host));
+    const frame = stage.querySelector(".game-frame");
+    const home = frame ?? cards;
+    if (seatEl.parentElement !== home) home.insertBefore(seatEl, frame ? frame.querySelector(".game-body") : rounds.el.parentElement === cards ? rounds.el : banner);
+    drawRound(next.round, home);
+    const offers = next.breaks;
     const inv = JSON.stringify(offers.map((i) => i.host));
     if (inv !== bannerKey) {
       bannerKey = inv;
       banner.replaceChildren(...offers.map((i) => h("button", { class: "btn primary", onclick: () => void client.joinBreak(roomId, i.host) }, `Join ${i.hostName}'s Break`)));
       bannerUnseen = !!offers.length;
     }
-    banner.hidden = !offers.length || cardFirst();
+    banner.hidden = !next.breaksShown;
     // The drawer under the Room scrolls: a new invitation may be above where I am. Focus stays.
     if (bannerUnseen && !banner.hidden && banner.getClientRects().length) {
       bannerUnseen = false;
@@ -1040,8 +1008,9 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
   const sign = focusSignView();
   const endings = focusEnd(me.uid, store, `mitsein:focus:${me.uid}:${roomId}`);
   let ending: EndState = { pending: false };
-  /** The card holds its place unless a game screen is over the Room, where it can't be seen. */
-  const cardFirst = () => ending.pending && !stage.querySelector(".game-frame");
+  /** Where the end card stands among what else asks for an answer (card-order.ts). */
+  const endPlaceNow = () =>
+    endPlace({ pending: ending.pending, gameScreen: !!stage.querySelector(".game-frame"), inboxOpen: !!inboxPop, focusing: view?.members.find((m) => m.isMe)?.timer.phase === "focus" });
   /** An Inbox card was due while the end card held its place. */
   let inboxHeld = false;
   const endCard = endCardView({
@@ -1133,39 +1102,30 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
   screen.addEventListener("focusin", checkTyping);
   // A moment later, so a tap on Send lands before anything moves.
   screen.addEventListener("focusout", () => setTimeout(() => !closed && checkTyping(), 150));
-  // The panel folds away: when I say so (kept on this device), and by itself while the send menu on a Character is up, or on
-  // a phone any popup or the fishing line. Then it comes back, unless I opened it meanwhile.
+  // The panel folds away (panel-fold.ts).
   const FOLD_KEY = "mitsein:panel-folded";
-  let foldedByMe = store.get(FOLD_KEY) === "1", crowded = false, overruled = false, popped = false;
+  const fold = panelFold({ saved: store.get(FOLD_KEY) === "1", save: (on) => store.set(FOLD_KEY, on ? "1" : "") });
   const phone = () => (stage.ownerDocument.defaultView?.innerWidth ?? innerWidth) < 600;
-  const isFolded = () => foldedByMe || (crowded && !overruled);
   function drawFold() {
-    const on = isFolded();
+    const on = fold.folded();
     screen.classList.toggle("folded", on);
-    // Only for a popup: the scene keeps its place, so nothing moves under the bubble or the finger.
-    screen.classList.toggle("steady", on && !foldedByMe && popped);
+    screen.classList.toggle("steady", fold.steady());
     foldButton.setAttribute("aria-expanded", String(!on));
     foldButton.setAttribute("aria-label", on ? "Show the panel" : "Hide the panel");
     foldButton.title = on ? "Show the panel" : "Hide the panel";
   }
-  function setFold(fold: boolean) {
-    foldedByMe = fold;
-    overruled = !fold && crowded;
-    store.set(FOLD_KEY, fold ? "1" : "");
-    drawFold();
-  }
-  const toggleFold = () => setFold(!isFolded());
+  const setFold = (on: boolean) => (fold.set(on), drawFold());
+  const toggleFold = () => (fold.toggle(), drawFold());
   /** Something on the Room wants the space: a popup, or the line at the Pond. */
   function crowd() {
-    const next = shape === "wide" ? !!sendPop : !!screen.querySelector(":scope > .fishing-panel");
-    if (next !== crowded) (crowded = next), (overruled = false);
+    fold.crowd({ wide: shape === "wide", sendMenu: !!sendPop, fishing: !!screen.querySelector(":scope > .fishing-panel") });
     drawFold();
   }
   /** A tab opens its panel; on a phone, the open one's tab closes it. */
   function pressTab(t: Tab) {
-    if (isFolded()) setFold(false);
-    else if (t === tab && shape !== "wide") return setFold(true);
-    selectTab(t);
+    const show = fold.press(t === tab, shape === "wide");
+    drawFold();
+    if (show) selectTab(t);
   }
   drawFold();
   /** Where popups open when the Room stays put: under it, or in the column beside it. */
@@ -1174,7 +1134,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     const s = screen.getBoundingClientRect(), r = stage.getBoundingClientRect();
     return shape === "side" ? new DOMRect(r.right, s.top, s.right - r.right, s.height) : new DOMRect(s.left, r.bottom, s.width, s.bottom - r.bottom);
   }
-  const popups = createPopups(screen, { scene: scene.el, area: stage, quiet: cards, dock, onopen: (open) => ((popped = open), crowd()), home: () => tabButtons.find((b) => b.dataset.tab === tab) ?? gear });
+  const popups = createPopups(screen, { scene: scene.el, area: stage, quiet: cards, dock, onopen: (open) => (fold.popup(open), crowd()), home: () => tabButtons.find((b) => b.dataset.tab === tab) ?? gear });
 
   // The first-time welcome and the walkthroughs: only they know when one is due (src/tour.ts).
   const tour = createTour({
@@ -1183,7 +1143,8 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     storage: { get: store.get, set: store.set },
     joinedAt: () => state?.room?.members?.[me.uid]?.joinedAt,
     now: client.now,
-    calm: () => !cardFirst() && !popups.busy() && sheet.hidden && !tower && !hopLauncher.isOpen() && !flick.isOpen() && !pool.isOpen() && !stage.querySelector(".game-frame, .fishing-panel") && !screen.querySelector(":scope > .fishing-panel"),
+    calm: () =>
+      tourCalm({ endFirst: endPlaceNow().first, popup: popups.busy(), sheet: !sheet.hidden, inGame: arcade.inGame(), gameScreen: !!stage.querySelector(".game-frame"), fishing: !!(stage.querySelector(".fishing-panel") ?? screen.querySelector(":scope > .fishing-panel")) }),
     here: () => {
       const m = view?.members.find((x) => x.isMe);
       return view && m && { scene: scene.shown(), phase: m.timer.phase, activity: m.timer.phase === "break" ? m.activity : undefined, others: view.members.length - 1, merchant: view.merchant.here, festival: !!view.festival, found: Object.keys(view.found).length > 0 };
@@ -1310,21 +1271,18 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     const mineNow = view.members.find((m) => m.isMe);
     ending = state.room ? endings.see({ view, room: state.room, now, walking: walkingHome() }) : { pending: false };
     sign.update(signOf(view.members));
-    // Not over an Inbox card already being read.
-    endCard.update(inboxPop ? undefined : ending.card);
+    endCard.update(endPlaceNow().shown ? ending.card : undefined);
     if (ending.fresh && ending.card) {
       endSays.replaceChildren(h("p", {}, [ending.card.sentence, ending.card.grew].join(" ")));
       notifier.system(`Your Focus is done. ${ending.card.sentence}`);
     }
     notifier.setTitle(tabTitle(view.name, mineNow?.timer, ending.pending));
     wake.want(mineNow?.timer.phase === "focus" && awakeOn() && canWake());
-    if (inboxHeld && !cardFirst() && mineNow?.timer.phase !== "focus") ((inboxHeld = false), showInbox());
+    if (inboxHeld && endPlaceNow().inboxDue) ((inboxHeld = false), showInbox());
     sounds.ambience(mine && scene.shown() === "room" ? shown.theme : undefined);
     strip.update(view, sel, now);
     drawInvite(view);
-    hopLauncher.update(view);
-    flick.update(view);
-    pool.update(view);
+    arcade.update(view);
     if (following) followUp(view);
     for (const p of [...Object.values(panels), settings]) p.update(view);
     drawDrawer(view);
@@ -1348,26 +1306,12 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     tour.see();
     jamChip.hidden = !view.jamLink;
     if (view.jamLink) jamChip.href = view.jamLink;
-    // A game screen opens for my Break Activity, and closes when I pick another or start a timer.
+    // A game screen closes when I pick another Activity or start a timer.
     const playing = mine?.timer.phase === "break" ? mine.activity : undefined;
     // My Break ran out and I've sent my Character nowhere: a match on screen, or the Tower, stays.
-    const ranOut = mine?.timer.phase === "none" && !mine.place;
-    if (tower) {
-      if (playing === "tower" || ranOut) (tower.frame.update(view), tower.card.update(view));
-      else closeTower();
-    }
-    // A Desk Hop run outlasts the Break it started in; it closes only when I pick another Activity.
-    if (playing && playing !== "hop") hopLauncher.close();
-    // Football's and Pool's, while I'm playing that one.
-    if (playing !== "flick" && !(ranOut && flick.holds())) flick.close();
-    if (playing !== "pool" && !(ranOut && pool.holds())) pool.close();
-    // Kept while the "arcade" write is still landing; dropped only when my Break ends.
-    // The list pops only while I'm at the Arcade still picking; another pick (mine or Follow's) drops the ask.
-    if (!playing) arcadeAsked = false;
-    else if (arcadeAsked && playing === "arcade") {
-      arcadeReached = true;
-      if (!scene.walking(me.uid)) ((arcadeAsked = false), popArcade());
-    } else if (arcadeAsked && (arcadeReached || (atArcade(playing) && playing !== arcadeFrom))) arcadeAsked = false;
+    arcade.settle(playing, mine?.timer.phase === "none" && !mine.place);
+    const pop = list.see(playing, scene.walking(me.uid));
+    if (pop) popArcade(pop.game);
     // Last, once the game screens above are as they'll stay.
     drawOffers(view);
     drawBar();
@@ -1429,7 +1373,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     inboxKey = key;
     if (!view || (!view.inbox.length && !view.physical.length && !posted.length && !finds.length)) return inboxPop?.close();
     // Not over the end of a Focus: it opens after.
-    if (!inboxPop && cardFirst()) return void ((inboxHeld = true), (inboxKey = null));
+    if (!endPlaceNow().inboxMayOpen) return void ((inboxHeld = true), (inboxKey = null));
     // Drawn here, they needn't open the card again.
     if (finds.length) findsNew = false;
     const held = inboxBody.contains(inboxBody.ownerDocument.activeElement);
@@ -1518,10 +1462,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     popups.dispose();
     pip?.close();
     stop();
-    hopLauncher.dispose();
-    flick.dispose();
-    pool.dispose();
-    closeTower();
+    arcade.dispose();
     bar.closeChat();
     offSheet();
     chat.dispose();
