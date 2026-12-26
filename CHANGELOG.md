@@ -4,7 +4,7 @@ All notable changes to Mitsein are recorded here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
-## [v0.7.0] - TBD
+## [v0.7.0] - 2026-12-26
 
 Sounds for every Room, and a tidier phone.
 
