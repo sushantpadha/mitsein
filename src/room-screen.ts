@@ -5,6 +5,7 @@ import type { User } from "firebase/auth";
 import { h, svg } from "./dom";
 import { firstLook, isDefault } from "./look";
 import { createPopups, type Popup } from "./popup";
+import { createErrands, live } from "./popup-life";
 import { onCouch } from "./couch";
 import { cuddleMenu } from "./couch-ui";
 import { client } from "./client";
@@ -330,11 +331,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
   /** The sheet or a game screen is opening: the popup goes, and a walk to the machine or a Plot no longer opens one. */
   function cover() {
     covered = true;
-    gardenAsk++;
-    garden?.cancel();
-    cancelBook();
-    cancelCook();
-    cancelDecor();
+    errands.cancel();
     popups.close();
   }
   let offSheet = () => {};
@@ -503,7 +500,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     onUse: (id) => things.use(id),
     ritualAudio: sounds.ritualAudio,
     onDecor: (place) => things.place(place),
-    onLantern: (uid) => withGarden((g) => g.lantern(uid, scene.el.querySelector<HTMLElement>(`[data-lantern="${uid}"]`)!)),
+    onLantern: (uid) => garden.use((g) => g.lantern(uid, scene.el.querySelector<HTMLElement>(`[data-lantern="${uid}"]`)!)),
     // A bubble points at something in the scene just left. A tap not yet sent was meant for it too.
     onView: (s) => {
       queueMicrotask(() => view && drawDrawer(view));
@@ -538,26 +535,24 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
   }
   /** The bell's list, over the bell. It has the last 20 sent to me and the Actions still waiting for a Reaction. */
   let bellPop: Popup | undefined;
-  let bellKey = "";
   const bellBody = h("div", { tabindex: -1, role: "group", "aria-label": "Sent to you" });
-  function drawBell() {
+  const waitingNow = () => view?.members.find((m) => m.isMe)?.pending ?? [];
+  const drawBellList = live(
+    bellBody,
+    () => JSON.stringify([sent.list().map((i) => i.id), waitingNow().map((g) => g.ids), Math.floor(client.now() / 60_000)]),
+    () => [sentCard(sent.list(), waitingNow(), view!.members, client.now(), openReaction)],
+    { mark: "bundle" },
+  );
+  function drawBell(force = false) {
     const n = sent.unread();
     bell.classList.toggle("unread", n > 0);
     bellDot.textContent = n && view?.members.find((m) => m.isMe)?.timer.phase !== "focus" ? String(n) : "";
     bell.setAttribute("aria-label", n ? `Sent to you, ${n} new` : "Sent to you");
-    if (!bellPop || !view) return;
-    const waiting = view.members.find((m) => m.isMe)?.pending ?? [];
-    const key = JSON.stringify([sent.list().map((i) => i.id), waiting.map((g) => g.ids), Math.floor(client.now() / 60_000)]);
-    if (key === bellKey) return;
-    bellKey = key;
-    const held = bellBody.contains(bellBody.ownerDocument.activeElement) ? (bellBody.ownerDocument.activeElement as HTMLElement).dataset.bundle : undefined;
-    bellBody.replaceChildren(sentCard(sent.list(), waiting, view.members, client.now(), openReaction));
-    if (held) (bellBody.querySelector<HTMLElement>(`[data-bundle="${held}"]`) ?? bellBody).focus({ preventScroll: true });
+    if (bellPop && view) drawBellList(force);
   }
   function openBell() {
     if (bellPop) return bellPop.close();
     sent.show();
-    bellKey = "";
     bellPop = popups.bubble({
       target: bell,
       side: "below",
@@ -566,7 +561,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
       focus: bellBody,
       onclose: () => ((bellPop = undefined), sent.hide(), drawBell()),
     });
-    drawBell();
+    drawBell(true);
   }
   /** The send menu: the Send panel in a bubble on `from`, for `uid`. It is a second copy of the panel, not a second copy of its code. */
   let sendPop: { popup: Popup; panel: Panel } | undefined;
@@ -645,29 +640,14 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     const popup: Popup = popups.bubble({ target: thing(t.id), label: t.label, content });
     phased = { popup, phase: "none" };
   }
-  // The Garden's popups are their own chunk, fetched when a Plot or the Pantry is first used.
-  let garden: import("./garden/ui").GardenUi | undefined;
-  /** Bumped when something else is used meanwhile. */
-  let gardenAsk = 0;
-  function withGarden(f: (g: import("./garden/ui").GardenUi) => void) {
-    const ask = ++gardenAsk;
-    void import("./garden/ui").then((m) => {
-      if (closed || ask !== gardenAsk) return;
-      garden ??= m.gardenUi({ roomId, popups, view: () => onScreen, walking: (uid) => scene.walking(uid), target: thing, hear: (s, pitch) => !closed && hear(s, me.uid, false, false, pitch), mailbox: () => withLetters((l) => l.mailbox()), decorate: () => useDecor() });
-      f(garden);
-    }, (e) => console.warn("The Garden didn't load:", e));
-  }
-  const useGarden = (t: Thing) => withGarden((g) => g.use(t));
-  // Letters are their own chunk too, fetched when I have one or first use the Mailbox.
-  let letters: import("./garden/letters-ui").LettersUi | undefined;
-  function withLetters(f: (l: import("./garden/letters-ui").LettersUi) => void) {
-    if (letters) return f(letters);
-    void import("./garden/letters-ui").then((m) => {
-      if (closed) return;
-      letters ??= m.lettersUi({ roomId, popups, view: () => onScreen, scene: scene.el });
-      f(letters);
-    }, (e) => console.warn("Letters didn't load:", e));
-  }
+  /** The popups that are chunks of their own, fetched when first needed. Using something else calls off the walk to one. */
+  const errands = createErrands({ view: () => onScreen, walking: (uid) => scene.walking(uid), walkTo: (spot) => client.walkTo(roomId, spot) });
+  const garden = errands.lazy("The Garden didn't load:", () =>
+    import("./garden/ui").then((m) => (errand) =>
+      m.gardenUi({ roomId, popups, view: () => onScreen, errand, target: thing, hear: (s, pitch) => !closed && hear(s, me.uid, false, false, pitch), mailbox: () => letters.with((l) => l.mailbox()), decorate: () => useDecor() })));
+  const useGarden = (t: Thing) => garden.use((g) => g.use(t));
+  const letters = errands.lazy("Letters didn't load:", () =>
+    import("./garden/letters-ui").then((m) => () => m.lettersUi({ roomId, popups, view: () => onScreen, scene: scene.el })));
   /** Letters the Inbox card has opened for: only a new one opens it again. */
   const mail = new Set<string>();
   // The line at the Pond is its own chunk too, fetched when I first fish.
@@ -687,49 +667,23 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
       (e) => (console.warn("Fishing didn't load:", e), (anglerAsked = false)),
     );
   }
-  // Cooking is a chunk of its own too, fetched when I first go to the Campfire to cook.
-  let cooking: import("./garden/cooking-ui").CookingUi | undefined;
-  /** Bumped when something else is used meanwhile. */
-  let cookAsk = 0;
-  const cancelCook = () => (cookAsk++, cooking?.cancel());
-  function useCampfire() {
-    const ask = ++cookAsk;
-    void import("./garden/cooking-ui").then((m) => {
-      if (closed || ask !== cookAsk) return;
-      cooking ??= m.cookingUi({ roomId, popups, view: () => onScreen, walking: (uid) => scene.walking(uid), hear: (s) => !closed && hear(s, me.uid) });
-      cooking.use();
-    }, (e) => console.warn("Cooking didn't load:", e));
-  }
-  // The Collection's book and its celebrations are a chunk of their own too, fetched when first needed.
-  let collection: import("./collection-ui").CollectionUi | undefined;
-  /** Bumped when something else is used meanwhile. */
-  let bookAsk = 0;
-  // The Games table's board is a chunk of its own as well. Using something else calls off the walk to it, as to the tome.
-  let gamesTable: import("./table/ui").TableUi | undefined;
-  let tableAsk = 0;
-  function useTable() {
-    const ask = ++tableAsk;
-    void import("./table/ui").then((m) => {
-      if (closed || ask !== tableAsk) return;
-      gamesTable ??= m.tableUi({ roomId, popups, view: () => onScreen, walking: (uid) => scene.walking(uid), hear: (s) => !closed && hear(s, me.uid), table: () => scene.el.querySelector<HTMLElement>('[data-thing="table"]') });
-      gamesTable.use();
-    }, (e) => console.warn("The Games table didn't load:", e));
-  }
-  const cancelBook = () => (bookAsk++, collection?.cancel(), tableAsk++, gamesTable?.cancel());
-  const withCollection = (f: (c: import("./collection-ui").CollectionUi) => void) =>
-    void import("./collection-ui").then((m) => {
-      if (closed) return;
-      collection ??= m.collectionUi({ roomId, popups, stage, view: () => onScreen, walking: (uid) => scene.walking(uid), hear: (s) => !closed && hear(s, me.uid) });
-      f(collection);
-    }, (e) => console.warn("The Collection didn't load:", e));
+  const cooking = errands.lazy("Cooking didn't load:", () =>
+    import("./garden/cooking-ui").then((m) => (errand) => m.cookingUi({ roomId, popups, view: () => onScreen, errand, hear: (s) => !closed && hear(s, me.uid) })));
+  const useCampfire = () => cooking.use((c) => c.use());
+  // The Collection's book and its celebrations.
+  const collection = errands.lazy("The Collection didn't load:", () =>
+    import("./collection-ui").then((m) => (errand) => m.collectionUi({ roomId, popups, stage, view: () => onScreen, errand, hear: (s) => !closed && hear(s, me.uid) })));
+  const gamesTable = errands.lazy("The Games table didn't load:", () =>
+    import("./table/ui").then((m) => (errand) =>
+      m.tableUi({ roomId, popups, view: () => onScreen, errand, hear: (s) => !closed && hear(s, me.uid), table: () => scene.el.querySelector<HTMLElement>('[data-thing="table"]') })));
+  const useTable = () => gamesTable.use((t) => t.use());
   /** The tome, opened for the menu's "Try it out": walks there like a tap, but is no tap for the secret. */
   function openTome() {
-    gardenAsk++;
-    garden?.cancel();
-    cancelCook();
-    cancelDecor();
-    const ask = ++bookAsk, at = Date.now();
-    withCollection((c) => ask === bookAsk && c.use(at, 0));
+    garden.cancel();
+    cooking.cancel();
+    decorating.cancel();
+    const at = Date.now();
+    collection.use((c) => c.use(at, 0));
   }
   /** What waits until I am in the Garden: the Merchant's trail, or a word about the festival. */
   let inGarden: (() => void) | undefined;
@@ -784,27 +738,18 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
   const BURST_END = 1500;
   let bookTaps = 0, tapped = -Infinity, ignoreUntil = -Infinity;
   function useBook() {
-    const ask = ++bookAsk, at = Date.now();
+    const at = Date.now();
     if (at < ignoreUntil) return void (ignoreUntil = at + BURST_END);
     bookTaps = at - tapped < TAP_GAP ? bookTaps + 1 : 1;
     tapped = at;
     if (bookTaps === SECRET) return (bookTaps = 0), (ignoreUntil = at + BURST_END), startParty();
     if (bookTaps > 1) scene.stirTome();
-    withCollection((c) => ask === bookAsk && c.use(at, TAP_GAP));
+    collection.use((c) => c.use(at, TAP_GAP));
   }
-  // Decorating is a chunk of its own as well, fetched when first used.
-  let decorating: import("./decor-ui").DecorUi | undefined;
-  /** Bumped when something else is used meanwhile. */
-  let decorAsk = 0;
-  const cancelDecor = () => (decorAsk++, decorating?.cancel());
-  function useDecor(place?: string) {
-    const ask = ++decorAsk;
-    void import("./decor-ui").then((m) => {
-      if (closed || ask !== decorAsk) return;
-      decorating ??= m.decorUi({ roomId, popups, view: () => onScreen, walking: (uid) => scene.walking(uid), shown: () => scene.shown(), desk: () => thing("desk"), scene: scene.el, cards, pick: (id) => things.place(id) });
-      decorating.use(place);
-    }, (e) => console.warn("Decorating didn't load:", e));
-  }
+  const decorating = errands.lazy("Decorating didn't load:", () =>
+    import("./decor-ui").then((m) => (errand) =>
+      m.decorUi({ roomId, popups, view: () => onScreen, errand, shown: () => scene.shown(), desk: () => thing("desk"), scene: scene.el, cards, pick: (id) => things.place(id) })));
+  const useDecor = (place?: string) => decorating.use((d) => d.use(place));
   /** First finds waiting for the card, and every kind already celebrated or put there since the Room opened. */
   let finds: NewFind[] = [];
   let findsDone: Set<string> | undefined;
@@ -833,7 +778,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     for (const f of [...celebrate, ...waiting]) findsDone.add(f.kind);
     if (celebrate.length) {
       for (const f of celebrate) hear("find", f.by);
-      withCollection((c) => c.celebrate(celebrate));
+      collection.with((c) => c.celebrate(celebrate));
       client.seenFinds(roomId, celebrate.map((f) => f.kind)).catch((e) => console.warn("Find not marked seen:", e));
     }
     findsNew ||= waiting.length > 0;
@@ -857,17 +802,13 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     decorate: useDecor,
     fish: () => angler?.focus(),
     cook: useCampfire,
-    onuse: () => (trying || ((wantGame = undefined), (inGarden = undefined)), taps.cancel(), gardenAsk++, garden?.cancel(), cancelBook(), cancelCook(), cancelDecor()),
+    onuse: () => (trying || ((wantGame = undefined), (inGarden = undefined)), taps.cancel(), errands.cancel()),
   });
   // A tap on the floor uses a thing near it, else walks my Character there. One on a popup's backdrop never reaches the scene.
   const taps = floorTaps(scene.el, {
     // A tap on the floor also calls off a Plot I was still walking to.
     tap: (at, k) => {
-      gardenAsk++;
-      garden?.cancel();
-      cancelBook();
-      cancelCook();
-      cancelDecor();
+      errands.cancel();
       return things.tap(at, k);
     },
   });
@@ -1400,15 +1341,15 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     drawDrawer(view);
     if (sendPop) (sendPop.panel.update(view), popups.place());
     drawBell();
-    garden?.update();
-    cooking?.update();
-    if (shown.letters.length || letters) withLetters((l) => l.update());
+    garden.ui?.update();
+    cooking.ui?.update();
+    if (shown.letters.length || letters.ui) letters.with((l) => l.update());
     const news = view.letters.filter((l) => l.inbox && !mail.has(l.id));
     // In a Focus nothing asks for attention: it waits for the Focus to end. A card already open just takes it in.
     if (news.length && (mine?.timer.phase !== "focus" || inboxKey !== null)) (news.forEach((l) => mail.add(l.id)), showInbox());
-    collection?.update();
-    gamesTable?.update();
-    decorating?.update();
+    collection.ui?.update();
+    gamesTable.ui?.update();
+    decorating.ui?.update();
     fishingUp();
     joinParty(view, now);
     newInCollection(view, now);
@@ -1519,7 +1460,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
           await Promise.all([client.dismissInbox(roomId), client.seenFinds(roomId, kinds)]);
         },
         posted,
-        (id) => withLetters((l) => l.read(id)),
+        (id) => letters.with((l) => l.read(id)),
         finds,
         finder,
       ),
@@ -1586,11 +1527,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     closed = true;
     calls.stop();
     scene.dispose();
-    garden?.dispose();
-    cooking?.dispose();
-    collection?.dispose();
-    gamesTable?.cancel();
-    decorating?.dispose();
+    errands.dispose();
     angler?.dispose();
     popups.dispose();
     pip?.close();

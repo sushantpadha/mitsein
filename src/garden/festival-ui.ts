@@ -5,6 +5,7 @@ import { decorationOf } from "../content/decorations";
 import { itemOf } from "../content/items";
 import { snowParts, WISH_MAX, type SnowPart } from "../content/festivals";
 import { h } from "../dom";
+import { dropped, live, refocus } from "../popup-life";
 import { cleanWish, partsOn, type Contribution, type FestivalView } from "../festivals";
 import type { RoomView } from "../view-model";
 import type { Gave, GiftOf } from "./festival-client";
@@ -26,10 +27,8 @@ export function festivalPanel(o: { roomId: string; view(): RoomView | null; name
   let pending: { owned: boolean } | undefined;
   /** The Room got its keepsake with my gift. */
   let won = false;
-  let shown = "";
 
   const button = (act: string, label: string, onclick: () => void, cls = "btn small") => h("button", { type: "button", class: cls, "data-act": act, onclick }, label);
-  const focus = (act: string | undefined) => ((act && el.querySelector<HTMLElement>(`[data-act="${act}"]:not(:disabled)`)) || el).focus({ preventScroll: true });
 
   async function give(gift: GiftOf, act: string) {
     const view = o.view()!, f = view.festival;
@@ -58,10 +57,9 @@ export function festivalPanel(o: { roomId: string; view(): RoomView | null; name
     note = why[result];
     if (result === "gone") picked.clear();
     if (result === "given" || won) wish.value = "";
-    const doc = el.ownerDocument, now = doc.activeElement;
-    const lost = el.isConnected && (!now || now === doc.body || el.contains(now));
+    const lost = dropped(el);
     draw();
-    if (lost) focus(won ? "decorate" : act);
+    if (lost) refocus(el, won ? "decorate" : act);
   }
 
   /** My go, for whichever thing this festival takes. */
@@ -112,9 +110,9 @@ export function festivalPanel(o: { roomId: string; view(): RoomView | null; name
     ];
   }
 
-  function draw() {
-    const view = o.view();
-    if (!view) return;
+  /** What the popup shows now. */
+  function seen() {
+    const view = o.view()!;
     const f = view.festival;
     const me = view.members.find((m) => m.isMe)?.uid;
     // While mine is on its way it isn't counted yet.
@@ -122,29 +120,39 @@ export function festivalPanel(o: { roomId: string; view(): RoomView | null; name
     const mine = entries.find((x) => x.uid === me);
     const owned = !!f && (pending ? pending.owned : !!view.decorations[f.keepsake]);
     const waiting = view.members.filter((m) => !entries.some((x) => x.uid === m.uid)).map((m) => (m.isMe ? "you" : m.name));
-    const key = JSON.stringify([f?.week, f?.lastDay, entries.map((x) => [x.uid, x.kind, x.size, x.wish, x.part, o.name(x.uid)]), waiting, owned, !!pending, note, won, [...picked], !mine && f?.gift === "item" && view.pantry.map((x) => [x.id, o.name(x.by)])]);
-    if (key === shown) return;
-    shown = key;
-    const held = el.ownerDocument.activeElement as HTMLElement | null, inside = el.contains(held);
-    const scrolled = el.querySelector(".cook-pick")?.scrollTop ?? 0;
-    if (!f) el.replaceChildren(h("p", {}, "The festival is over. It comes round again in four weeks."));
-    else {
-      const keepsake = decorationOf(f.keepsake)!.name;
-      const Name = (uid: string) => (uid === me ? "You" : o.name(uid));
-      el.replaceChildren(
-        h("p", {}, `${f.ask} ${f.lastDay ? "It ends tonight." : "On until Sunday night."} Everyone gets one go.`),
-        entries.length ? h("ul", { "aria-label": "Taken part" }, ...entries.map((x) => h("li", {}, h("b", {}, Name(x.uid)), ` ${gave(f, x)}`))) : h("p", {}, "Nobody has taken part yet."),
-        ...(entries.length && waiting.length ? [h("p", { class: "muted" }, `Still to come: ${new Intl.ListFormat("en-GB").format(waiting)}.`)] : []),
-        ...(mine ? [h("p", {}, "You've had your go this weekend.")] : form(view, f)),
-        ...(pending ? [h("p", { role: "status" }, "Sending…")] : note ? [h("p", { role: "status" }, note)] : []),
-        ...(won
-          ? [h("p", { role: "status" }, `The Room has a new Decoration: ${keepsake}.`), button("decorate", "Decorate", o.decorate, "btn small primary")]
-          : [h("p", { class: "muted" }, owned ? `The Room has this festival's keepsake: ${keepsake}.` : `The first to take part wins the Room its keepsake: ${keepsake}.`)]),
-      );
-    }
-    const list = el.querySelector(".cook-pick");
-    if (list) list.scrollTop = scrolled;
-    if (inside) focus(held!.dataset.act);
+    return { view, f, me, entries, mine, owned, waiting };
+  }
+
+  function content(): Node[] {
+    const { view, f, me, entries, mine, owned, waiting } = seen();
+    if (!f) return [h("p", {}, "The festival is over. It comes round again in four weeks.")];
+    const keepsake = decorationOf(f.keepsake)!.name;
+    const Name = (uid: string) => (uid === me ? "You" : o.name(uid));
+    return [
+      h("p", {}, `${f.ask} ${f.lastDay ? "It ends tonight." : "On until Sunday night."} Everyone gets one go.`),
+      entries.length ? h("ul", { "aria-label": "Taken part" }, ...entries.map((x) => h("li", {}, h("b", {}, Name(x.uid)), ` ${gave(f, x)}`))) : h("p", {}, "Nobody has taken part yet."),
+      ...(entries.length && waiting.length ? [h("p", { class: "muted" }, `Still to come: ${new Intl.ListFormat("en-GB").format(waiting)}.`)] : []),
+      ...(mine ? [h("p", {}, "You've had your go this weekend.")] : form(view, f)),
+      ...(pending ? [h("p", { role: "status" }, "Sending…")] : note ? [h("p", { role: "status" }, note)] : []),
+      ...(won
+        ? [h("p", { role: "status" }, `The Room has a new Decoration: ${keepsake}.`), button("decorate", "Decorate", o.decorate, "btn small primary")]
+        : [h("p", { class: "muted" }, owned ? `The Room has this festival's keepsake: ${keepsake}.` : `The first to take part wins the Room its keepsake: ${keepsake}.`)]),
+    ];
+  }
+
+  const follow = live(
+    el,
+    () => {
+      if (!o.view()) return;
+      const { view, f, entries, mine, owned, waiting } = seen();
+      return JSON.stringify([f?.week, f?.lastDay, entries.map((x) => [x.uid, x.kind, x.size, x.wish, x.part, o.name(x.uid)]), waiting, owned, !!pending, note, won, [...picked], !mine && f?.gift === "item" && view.pantry.map((x) => [x.id, o.name(x.by)])]);
+    },
+    content,
+    { scroll: ".cook-pick" },
+  );
+  /** A function, as `form` calls it before it is made. */
+  function draw() {
+    follow();
   }
 
   draw();

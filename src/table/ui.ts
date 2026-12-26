@@ -2,12 +2,12 @@
 import { client } from "../client";
 import { GAMES_TABLE_SPOT } from "../desk-layout";
 import { h, svg } from "../dom";
-import type { Popup, Popups } from "../popup";
+import type { Popups } from "../popup";
+import { live, popupSlot, type Errand } from "../popup-life";
 import { characterSprite } from "../room-scene";
 import type { SoundId } from "../sound-policy";
 import { memberColor } from "../theme";
 import type { MemberView, RoomView } from "../view-model";
-import { untilThere } from "../walk-end";
 import { free, games, gameSig, gone, otherPlayer, plays, replay, resultDue, STALE, type GameKind, type PastGame, type Position, type RawTable, type Side } from "./game";
 import { sawGame, sawResult, seenResult, tableMark } from "./mark";
 
@@ -15,7 +15,8 @@ export interface TableUiOptions {
   roomId: string;
   popups: Popups;
   view(): RoomView | null;
-  walking(uid: string): boolean;
+  /** Walks me to the table before the board opens. */
+  errand: Errand;
   /** Plays a sound on this device. */
   hear?(sound: SoundId): void;
   /** The Games table in the scene, whose mark goes once its end has been seen. */
@@ -33,10 +34,7 @@ const rules: Record<GameKind, string> = {
 };
 
 export function tableUi(o: TableUiOptions) {
-  let waiting: (() => void) | undefined;
-  const cancel = () => (waiting?.(), (waiting = undefined));
-  let open: { popup: Popup; body: HTMLElement } | undefined;
-  let shown = "";
+  const slot = popupSlot();
   /** "Put it away" was pressed once on a game still being played. */
   let asking = false;
   let busy = false;
@@ -61,24 +59,38 @@ export function tableUi(o: TableUiOptions) {
 
   function update() {
     const view = o.view(), me = view?.members.find((m) => m.isMe);
-    if (!open || !view || !me) return;
     // A Focus is quiet: the board goes.
-    if (me.timer.phase === "focus") return open.popup.close();
-    const t = view.gamesTable;
-    const stale = !!t && !t.over && t.at + STALE < client.now();
-    const next = JSON.stringify([t, view.members.map((m) => [m.uid, m.name, m.desk, m.character]), asking, failed, stale]);
-    if (next === shown) return;
-    shown = next;
-    const { body } = open;
-    const active = body.ownerDocument.activeElement as HTMLElement | null;
-    const held = body.contains(active) ? (active!.dataset.key ?? "") : undefined;
-    body.replaceChildren(...content(view, me, t));
-    if (held !== undefined) (body.querySelector<HTMLElement>(`[data-key="${held}"]`) ?? body).focus({ preventScroll: true });
-    if (t?.over && plays(t, me.uid)) {
-      sawGame(o.roomId, me.uid, t.at);
-      const el = o.table();
-      if (el) tableMark(el, view);
-    }
+    if (me?.timer.phase === "focus") return slot.close();
+    slot.redraw();
+  }
+
+  /** The board's body, redrawn as the game moves on. */
+  function board(body: HTMLElement) {
+    const state = () => {
+      const view = o.view(), me = view?.members.find((m) => m.isMe);
+      return view && me ? { view, me, t: view.gamesTable } : undefined;
+    };
+    return live(
+      body,
+      () => {
+        const s = state();
+        if (!s) return;
+        const { view, t } = s;
+        const stale = !!t && !t.over && t.at + STALE < client.now();
+        return JSON.stringify([t, view.members.map((m) => [m.uid, m.name, m.desk, m.character]), asking, failed, stale]);
+      },
+      () => {
+        const { view, me, t } = state()!;
+        const els = content(view, me, t);
+        if (t?.over && plays(t, me.uid)) {
+          sawGame(o.roomId, me.uid, t.at);
+          const el = o.table();
+          if (el) tableMark(el, view);
+        }
+        return els;
+      },
+      { mark: "key" },
+    );
   }
 
   function content(view: RoomView, me: MemberView, t: RawTable | undefined): HTMLElement[] {
@@ -227,39 +239,19 @@ export function tableUi(o: TableUiOptions) {
 
   function popup() {
     const body = h("div", { class: "gt", tabindex: -1, role: "group", "aria-label": "Board" });
-    shown = "";
     asking = failed = false;
     drawn = showing = undefined;
-    const p = o.popups.modal({ title: "Games table", content: body, focus: body, onclose: () => open?.popup === p && (open = undefined) });
-    open = { popup: p, body };
+    slot.show((onclose) => o.popups.modal({ title: "Games table", content: body, focus: body, onclose }), board(body));
     update();
   }
 
   return {
-    cancel,
     update,
     /** Walks me to the table, then opens the board. */
     use() {
-      cancel();
-      const me = () => o.view()?.members.find((m) => m.isMe);
-      if (!me()) return;
-      const since = Date.now(), spot = GAMES_TABLE_SPOT;
-      const there = () => {
-        const m = me()!;
-        return m.where.scene === "room" && ((m.place?.scene === "room" && m.place.x === spot.x && m.place.y === spot.y) || Math.hypot(m.where.at.x - spot.x, m.where.at.y - spot.y) <= 2);
-      };
-      // Appearing Away, I can't walk, so it opens where I am.
-      const away = me()!.manualAway;
-      if (!away && !there()) void client.walkTo(o.roomId, { scene: "room", ...spot }).catch((e) => console.warn("Not there:", e));
-      const check = () => {
-        const m = me();
-        if (!m || m.timer.phase === "focus" || Date.now() - since > 20_000) return cancel();
-        if (!away && (!there() || o.walking(m.uid))) return;
-        cancel();
-        popup();
-      };
-      waiting = untilThere(check);
-      check();
+      const spot = GAMES_TABLE_SPOT;
+      const there = (m: MemberView) => m.where.scene === "room" && ((m.place?.scene === "room" && m.place.x === spot.x && m.place.y === spot.y) || Math.hypot(m.where.at.x - spot.x, m.where.at.y - spot.y) <= 2);
+      o.errand.go({ walk: { scene: "room", ...spot }, there }, popup);
     },
   };
 }

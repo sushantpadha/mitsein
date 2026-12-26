@@ -10,10 +10,10 @@ import { h, svg } from "./dom";
 import type { NewFind } from "./finds";
 import { namer } from "./garden/names";
 import type { Popups } from "./popup";
+import { popupSlot, type Errand } from "./popup-life";
 import { scrapbookLinks, scrapbookModel, scrapbookPages, type ScrapbookModel } from "./scrapbook-pages";
 import type { SoundId } from "./sound-policy";
-import type { RoomView } from "./view-model";
-import { untilThere } from "./walk-end";
+import type { MemberView, RoomView } from "./view-model";
 
 export interface CollectionUiOptions {
   roomId: string;
@@ -21,7 +21,8 @@ export interface CollectionUiOptions {
   /** Where the celebration shows: over the scene, whichever one is on screen. */
   stage: HTMLElement;
   view(): RoomView | null;
-  walking(uid: string): boolean;
+  /** Walks me to the tome before it opens. */
+  errand: Errand;
   /** Plays a sound on this device. */
   hear?(sound: SoundId): void;
 }
@@ -77,22 +78,20 @@ function bookPages(view: RoomView, name: (uid: string) => string, open: (id: str
 const SHOWN_FOR = 4000;
 
 export function collectionUi(o: CollectionUiOptions) {
-  let waiting: (() => void) | undefined;
-  let draw: (() => void) | undefined;
-  const name = namer(o.view, () => draw?.());
-  const cancel = () => (waiting?.(), (waiting = undefined));
+  const slot = popupSlot();
+  const name = namer(o.view, () => slot.redraw());
 
   function book() {
     const pages = createBook("Collection entries", "collection", () => o.hear?.("pageTurn")), body = pages.el;
     let shown = "";
-    const mine = () => {
+    // The book keeps the keyboard itself, so only the key is needed here.
+    const draw = () => {
       const view = o.view()!, scrap = scrapbookModel(view, name, client.now());
       const key = JSON.stringify([view.day, view.tz, view.found, Object.values(view.found).map((f) => [name(f.by), f.sizeBy && name(f.sizeBy)]), scrap]);
       if (key !== shown) ((shown = key), pages.set(bookPages(view, name, pages.open, scrap)));
     };
-    mine();
-    draw = mine;
-    o.popups.modal({ title: "Collection", content: body, focus: body, onclose: () => (pages.close(), draw === mine && (draw = undefined)) });
+    draw();
+    slot.show((onclose) => o.popups.modal({ title: "Collection", content: body, focus: body, onclose: () => (pages.close(), onclose()) }), draw);
   }
 
   // First finds, one at a time.
@@ -118,29 +117,11 @@ export function collectionUi(o: CollectionUiOptions) {
   }
 
   return {
-    cancel,
     /** Walks me to the tome, then opens it, but not before `wait` ms from `since`: another tap may be on its way. */
     use(since: number, wait: number) {
-      cancel();
-      const me = () => o.view()?.members.find((m) => m.isMe);
-      if (!me()) return;
-      const there = () => {
-        const m = me()!;
-        return m.where.scene === "room" && ((m.place?.scene === "room" && m.place.x === BOOK_SPOT.x && m.place.y === BOOK_SPOT.y) || Math.hypot(m.where.at.x - BOOK_SPOT.x, m.where.at.y - BOOK_SPOT.y) <= 2);
-      };
-      // Appearing Away, I can't walk, so it opens where I am.
-      const away = me()!.manualAway;
-      if (!away && !there()) void client.walkTo(o.roomId, { scene: "room", ...BOOK_SPOT }).catch((e) => console.warn("Not there:", e));
-      const check = () => {
-        const m = me();
-        if (!m || m.timer.phase === "focus" || Date.now() - since > 20_000) return cancel();
-        if (!away && (!there() || o.walking(m.uid))) return;
-        if (Date.now() - since < wait) return;
-        cancel();
-        book();
-      };
-      waiting = untilThere(check);
-      check();
+      const there = (m: MemberView) =>
+        m.where.scene === "room" && ((m.place?.scene === "room" && m.place.x === BOOK_SPOT.x && m.place.y === BOOK_SPOT.y) || Math.hypot(m.where.at.x - BOOK_SPOT.x, m.where.at.y - BOOK_SPOT.y) <= 2);
+      o.errand.go({ walk: { scene: "room", ...BOOK_SPOT }, there, since, wait }, book);
     },
     celebrate(finds: NewFind[]) {
       queue.push(...finds);
@@ -148,8 +129,8 @@ export function collectionUi(o: CollectionUiOptions) {
     },
     /** Call with each new view. */
     update() {
-      draw?.();
+      slot.redraw();
     },
-    dispose: () => (cancel(), clearTimeout(timer), toast?.remove()),
+    dispose: () => (clearTimeout(timer), toast?.remove()),
   };
 }

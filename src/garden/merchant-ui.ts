@@ -8,6 +8,7 @@ import { cropOf } from "../content/crops";
 import { goodOf } from "../content/goods";
 import type { Want } from "../content/offers";
 import { h, svg } from "../dom";
+import { dropped, live, refocus, type LiveOptions } from "../popup-life";
 import { gives, onOffer, picks, visitDay, type Offer } from "../merchant";
 import type { RoomView } from "../view-model";
 import type { PantryItem } from "./growth";
@@ -38,19 +39,15 @@ export function merchantShop(o: { roomId: string; view(): RoomView | null; name(
   const notes = new Map<string, string>();
   /** The offer being traded for, drawn as it was until the write lands or is refused. */
   let pending = "";
-  let shown = "";
 
   /** What fits `want`: oldest first, fish the smallest first. */
   const fitting = (pantry: PantryItem[], want: Want) => pantry.filter((x) => gives(want, x)).sort((a, b) => (a.size ?? 0) - (b.size ?? 0) || a.at - b.at || a.id.localeCompare(b.id));
 
   const button = (act: string, label: string, onclick: () => void, cls = "btn small", more: Record<string, string> = {}) =>
     h("button", { type: "button", class: cls, "data-act": act, onclick, ...more }, label);
-  /** Turns to a button's page and puts the focus on it. */
-  const focus = (act: string) => {
-    const to = el.querySelector<HTMLElement>(`[data-act="${act}"]:not(:disabled)`);
-    if (to) book.find(to);
-    (to ?? el).focus({ preventScroll: true });
-  };
+  /** Turns to a button's page as it takes the focus. */
+  const turning: LiveOptions = { within: ".book-page", reveal: (to) => book.find(to) };
+  const focus = (act: string) => refocus(el, act, turning);
 
   async function trade(kind: string, ids: string[]) {
     const view = o.view()!;
@@ -76,8 +73,7 @@ export function merchantShop(o: { roomId: string; view(): RoomView | null; name(
     };
     notes.set(kind, why[result]);
     if (result === "gone" || result === "unfit") for (const key of picked.keys()) if (key.startsWith(`${kind} `)) picked.delete(key);
-    const doc = el.ownerDocument, now = doc.activeElement;
-    const lost = el.isConnected && (!now || now === doc.body || el.contains(now));
+    const lost = dropped(el);
     draw();
     if (lost) focus(result === "traded" ? `decorate-${kind}` : `trade-${kind}`);
   }
@@ -151,15 +147,9 @@ export function merchantShop(o: { roomId: string; view(): RoomView | null; name(
     return { card, choices };
   }
 
-  function draw() {
-    const view = o.view();
-    if (!view) return;
+  function redraw() {
+    const view = o.view()!;
     const { here, next } = view.merchant, offers = onOffer(view.merchant);
-    // While trading, hold the offers as they are.
-    const key = JSON.stringify([here, next, view.tz, pending || [offers, view.pantry.map((x) => [x.id, o.name(x.by)])], [...picked].map(([k, v]) => [k, ...v]), [...choosing], [...notes], offers.map((x) => x.owner && o.name(x.owner))]);
-    if (key === shown) return;
-    shown = key;
-    const held = el.ownerDocument.activeElement as HTMLElement | null, inside = !!held?.closest(".book-page") && el.contains(held);
     const text = !here
       ? `The Merchant has moved on. It comes back ${visitDay(next, view.tz, client.now())}.`
       : offers.length
@@ -172,7 +162,23 @@ export function merchantShop(o: { roomId: string; view(): RoomView | null; name(
       ...cards.slice(1).map((c, i) => ({ id: `offers ${i + 1}`, body: [c] })),
       ...drawn.flatMap((x) => x.choices),
     ]);
-    if (inside) focus(held!.dataset.act ?? "");
+  }
+
+  const follow = live(
+    el,
+    () => {
+      const view = o.view();
+      if (!view) return;
+      const { here, next } = view.merchant, offers = onOffer(view.merchant);
+      // While trading, hold the offers as they are.
+      return JSON.stringify([here, next, view.tz, pending || [offers, view.pantry.map((x) => [x.id, o.name(x.by)])], [...picked].map(([k, v]) => [k, ...v]), [...choosing], [...notes], offers.map((x) => x.owner && o.name(x.owner))]);
+    },
+    redraw,
+    turning,
+  );
+  /** A function, as `offer` calls it before it is made. */
+  function draw() {
+    follow();
   }
 
   draw();

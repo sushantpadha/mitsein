@@ -4,19 +4,19 @@ import { client } from "../client";
 import { itemOf } from "../content/items";
 import { dishes, type Dish, type DishKind } from "../content/recipes";
 import { h, svg } from "../dom";
-import type { Popup, Popups } from "../popup";
+import type { Popups } from "../popup";
+import { live, popupSlot, refocus, type Errand } from "../popup-life";
 import type { RoomView } from "../view-model";
 import { cookable, dropped, goesIn, makeFrom, POT_MAX, POT_MIN, prune } from "./cooking";
 import { namer } from "./names";
 import { itemPicker } from "./ui";
-import { untilThere } from "../walk-end";
 
 export interface CookingUiOptions {
   roomId: string;
   popups: Popups;
   view(): RoomView | null;
-  /** Whether a Member's Character is on its way somewhere. */
-  walking(uid: string): boolean;
+  /** Waits for my Character to be at the Campfire. */
+  errand: Errand;
   hear(sound: "drop" | "ready"): void;
 }
 export type CookingUi = ReturnType<typeof cookingUi>;
@@ -24,13 +24,11 @@ export type CookingUi = ReturnType<typeof cookingUi>;
 const art = (markup: string) => h("span", { class: "item-art", "aria-hidden": "true" }, svg(markup));
 
 export function cookingUi(o: CookingUiOptions) {
-  let waiting: (() => void) | undefined;
   /** The modal under way. */
-  let open: { popup: Popup; draw(force?: boolean): void } | undefined;
-  const name = namer(o.view, () => open?.draw(true));
+  const slot = popupSlot();
+  const name = namer(o.view, () => slot.redraw(true));
   const me = () => o.view()?.members.find((m) => m.isMe);
   const atFire = () => me()?.timer.phase === "break" && me()!.activity === "cook";
-  const cancel = () => (waiting?.(), (waiting = undefined));
 
   function pot() {
     const body = h("div", { class: "cooking", tabindex: -1, role: "group", "aria-label": "Cooking pot" });
@@ -41,9 +39,9 @@ export function cookingUi(o: CookingUiOptions) {
       if (dropped(inPot, chosen)) o.hear("drop");
       inPot = new Set(chosen);
     };
-    let note = "", busy = false, shown = "";
+    let note = "", busy = false;
     let made: { kind: DishKind; first: boolean } | undefined;
-    const focus = (act: string | undefined) => ((act && body.querySelector<HTMLElement>(`[data-act="${act}"]:not(:disabled)`)) || body).focus({ preventScroll: true });
+    const focus = (act: string | undefined) => refocus(body, act);
     const button = (act: string, label: string, cls: string, onclick: () => void) => h("button", { type: "button", class: cls, "data-act": act, onclick }, label);
 
     function cook() {
@@ -80,7 +78,7 @@ export function cookingUi(o: CookingUiOptions) {
           h("span", {}, "It's in the Pantry."),
         ),
         button("again", "Cook more", "btn primary", () => ((made = undefined), draw(true), focus(undefined))),
-        button("done", "Done", "btn small", () => open?.popup.close()),
+        button("done", "Done", "btn small", () => slot.close()),
       ];
     }
 
@@ -126,48 +124,27 @@ export function cookingUi(o: CookingUiOptions) {
       ];
     }
 
-    /** Redraws when what it shows changes, keeping the keyboard and the list's scroll where they were. */
-    function draw(force = false) {
-      const view = o.view()!;
-      const key = JSON.stringify([view.day, view.pantry.map((x) => [x.id, name(x.by)]), Object.keys(view.found), made]);
-      if (key === shown && !force) return;
-      shown = key;
-      const held = body.ownerDocument.activeElement as HTMLElement | null, inside = body.contains(held), act = held?.dataset.act;
-      const scrolled = body.querySelector(".cook-pick")?.scrollTop ?? 0;
-      body.replaceChildren(...(made ? card(made) : choosing(view)));
-      const list = body.querySelector(".cook-pick");
-      if (list) list.scrollTop = scrolled;
-      if (inside) focus(act);
-    }
+    const draw = live(
+      body,
+      () => {
+        const view = o.view()!;
+        return JSON.stringify([view.day, view.pantry.map((x) => [x.id, name(x.by)]), Object.keys(view.found), made]);
+      },
+      () => (made ? card(made) : choosing(o.view()!)),
+      { scroll: ".cook-pick" },
+    );
 
     draw();
-    let popup: Popup;
-    const onclose = () => open?.popup === popup && (open = undefined);
-    popup = o.popups.modal({ title: "Campfire", content: body, onclose, focus: body.querySelector<HTMLElement>(".item") ?? body });
-    open = { popup, draw };
+    slot.show((onclose) => o.popups.modal({ title: "Campfire", content: body, onclose, focus: body.querySelector<HTMLElement>(".item") ?? body }), draw);
   }
 
   return {
-    cancel,
     /** Opens the pot once my Character is at the Campfire: call it when I go there to cook. */
-    use() {
-      cancel();
-      const since = Date.now();
-      const check = () => {
-        const m = me();
-        if (!m || m.timer.phase === "focus" || Date.now() - since > 20_000) return cancel();
-        if (!atFire() || o.walking(m.uid)) return;
-        cancel();
-        pot();
-      };
-      waiting = untilThere(check);
-      check();
-    },
+    use: () => o.errand.go({ there: atFire }, pot),
     /** Call with each new view. The pot closes when I stop cooking. */
     update() {
-      if (open && !atFire()) return open.popup.close();
-      open?.draw();
+      if (slot.popup() && !atFire()) return slot.close();
+      slot.redraw();
     },
-    dispose: cancel,
   };
 }

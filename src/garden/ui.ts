@@ -7,7 +7,7 @@ import { goodOf } from "../content/goods";
 import { itemOf } from "../content/items";
 import { isDish } from "../content/recipes";
 import { h, svg } from "../dom";
-import type { Popup, Popups } from "../popup";
+import type { Popups } from "../popup";
 import type { SoundId } from "../sound-policy";
 import type { Thing } from "../things";
 import type { RoomView } from "../view-model";
@@ -18,14 +18,14 @@ import { merchantShop } from "./merchant-ui";
 import { visitDay } from "../merchant";
 import { namer, signText } from "./names";
 import { boosts, PANTRY_CAP, plotName, STAGES, type PantryItem, type PlotView } from "./growth";
-import { untilThere } from "../walk-end";
+import { dropped, live, popupSlot, refocus, type Errand, type PopupSlot } from "../popup-life";
 
 export interface GardenUiOptions {
   roomId: string;
   popups: Popups;
   view(): RoomView | null;
-  /** Whether a Member's Character is on its way somewhere. */
-  walking(uid: string): boolean;
+  /** Walks me to what I use before it opens. */
+  errand: Errand;
   /** The thing's element in the scene, for a bubble to point at. */
   target(id: Thing["id"]): HTMLElement;
   /** Plays a sound as mine. */
@@ -37,9 +37,7 @@ export interface GardenUiOptions {
 }
 /** What a bubble of another file is made with. */
 export interface BubbleKit extends GardenUiOptions {
-  live(body: HTMLElement, key: () => string, make: () => Node[]): (force?: boolean) => void;
-  show(make: (onclose: () => void) => Popup, draw: () => void): void;
-  refocus(body: HTMLElement, act: string | undefined): void;
+  slot: PopupSlot;
   name(uid: string): string;
 }
 export type GardenUi = ReturnType<typeof gardenUi>;
@@ -148,38 +146,14 @@ export function itemList(items: PantryItem[], o: { view: RoomView; name(uid: str
 const CONFIRM_AFTER = 500;
 
 export function gardenUi(o: GardenUiOptions) {
-  let waiting: (() => void) | undefined;
-  /** The popup under way, redrawn when what it shows changes. */
-  let open: { popup: Popup; draw(): void } | undefined;
-  const name = namer(o.view, () => open?.draw());
+  /** The popup under way. */
+  const slot = popupSlot();
+  const name = namer(o.view, () => slot.redraw());
 
   /** The action a button does: what keeps the keyboard on it across a redraw. */
   const actOf = (el: Element | null) => (el as HTMLElement | null)?.dataset?.act;
-  /** Focuses the button doing `act`, else `body`: never a different action. */
-  const refocus = (body: HTMLElement, act: string | undefined) =>
-    ((act && body.querySelector<HTMLElement>(`[data-act="${act}"]:not(:disabled)`)) || body).focus({ preventScroll: true });
 
-  /** Redraws `body` only when `key` changes, keeping the keyboard in it. */
-  function live(body: HTMLElement, key: () => string, make: () => Node[]) {
-    let shown = "";
-    return (force = false) => {
-      const next = key();
-      if (next === shown && !force) return;
-      shown = next;
-      const held = body.ownerDocument.activeElement, inside = body.contains(held), act = actOf(held);
-      body.replaceChildren(...make());
-      if (inside) refocus(body, act);
-    };
-  }
-
-  function show(make: (onclose: () => void) => Popup, draw: () => void) {
-    let popup: Popup;
-    const onclose = () => open?.popup === popup && (open = undefined);
-    popup = make(onclose);
-    open = { popup, draw };
-  }
-
-  const kit = { ...o, live, show, refocus, name };
+  const kit = { ...o, slot, name };
 
   function plotBubble(i: number) {
     const body = h("div", { class: "popup-list plot-bubble", tabindex: -1, role: "group", "aria-label": `Plot ${i + 1}` });
@@ -187,16 +161,14 @@ export function gardenUi(o: GardenUiOptions) {
     let sure = "", asked = 0;
     let note = "";
     const crop = () => o.view()?.plots[i];
-    const popup = () => open?.popup;
     /** Closes on success; otherwise says why not and shows what is there now. */
     const act = (run: Promise<string>, done: string) => {
-      const mine = popup(), pressed = actOf(body.ownerDocument.activeElement);
+      const mine = slot.popup(), pressed = actOf(body.ownerDocument.activeElement);
       /** Says why not, and hands the keyboard back: disabling the buttons dropped it. */
       const refused = (why: string) => {
         note = why;
         draw(true);
-        const now = body.ownerDocument.activeElement;
-        if (body.isConnected && (!now || now === body.ownerDocument.body || body.contains(now))) refocus(body, pressed);
+        if (dropped(body)) refocus(body, pressed);
       };
       for (const b of body.querySelectorAll("button")) b.disabled = true;
       run.then(
@@ -250,7 +222,7 @@ export function gardenUi(o: GardenUiOptions) {
       return JSON.stringify([p?.id, p?.stage, p?.left, p?.watered, p ? name(p.by) : view.season, view.pantry.length >= PANTRY_CAP]);
     }, () => content(o.view()!, crop()));
     draw();
-    show((onclose) => o.popups.bubble({ target: o.target(`plot-${i + 1}`), label: `Plot ${i + 1}`, content: body, onclose, focus: body.querySelector<HTMLElement>("button:not(:disabled)") ?? body }), () => {
+    slot.show((onclose) => o.popups.bubble({ target: o.target(`plot-${i + 1}`), label: `Plot ${i + 1}`, content: body, onclose, focus: body.querySelector<HTMLElement>("button:not(:disabled)") ?? body }), () => {
       draw();
       const el = body.closest(".popup");
       el?.setAttribute("aria-label", plotName(i, crop()));
@@ -272,7 +244,7 @@ export function gardenUi(o: GardenUiOptions) {
       ];
     });
     draw();
-    show((onclose) => o.popups.modal({ title: "Pantry", content: body, onclose }), () => draw());
+    slot.show((onclose) => o.popups.modal({ title: "Pantry", content: body, onclose }), () => draw());
   }
 
   function sign() {
@@ -280,7 +252,7 @@ export function gardenUi(o: GardenUiOptions) {
     const text = () => signText(o.view()!, name);
     const draw = live(body, text, () => [h("p", {}, text())]);
     draw();
-    show((onclose) => o.popups.bubble({ target: o.target("sign"), label: "Pond's sign", content: body, onclose, focus: body }), () => draw());
+    slot.show((onclose) => o.popups.bubble({ target: o.target("sign"), label: "Pond's sign", content: body, onclose, focus: body }), () => draw());
   }
 
   /** The Merchant's shop, or, while it is away, when it comes back. */
@@ -288,27 +260,24 @@ export function gardenUi(o: GardenUiOptions) {
     const view = o.view()!;
     if (view.merchant.here) {
       const shop = merchantShop({ roomId: o.roomId, view: o.view, name, decorate: o.decorate, turned: () => o.hear("pageTurn") });
-      return show((onclose) => o.popups.modal({ title: "Merchant", content: shop.el, onclose: () => (shop.close(), onclose()) }), shop.draw);
+      return void slot.show((onclose) => o.popups.modal({ title: "Merchant", content: shop.el, onclose: () => (shop.close(), onclose()) }), shop.draw);
     }
     const body = h("div", { class: "popup-list pond-sign", tabindex: -1, role: "group", "aria-label": "Snail's trail" });
     const text = () => (o.view()!.merchant.here ? "The Merchant has arrived." : `A snail's trail. The Merchant comes Wednesday and Thursday: next on ${visitDay(o.view()!.merchant.next, o.view()!.tz, client.now())}.`);
     const draw = live(body, text, () => [h("p", {}, text())]);
     draw();
-    show((onclose) => o.popups.bubble({ target: o.target("merchant"), label: "The Merchant", content: body, onclose, focus: body }), () => draw());
+    slot.show((onclose) => o.popups.bubble({ target: o.target("merchant"), label: "The Merchant", content: body, onclose, focus: body }), () => draw());
   }
 
   function festival() {
     const panel = festivalPanel({ roomId: o.roomId, view: o.view, name, decorate: o.decorate });
-    show((onclose) => o.popups.modal({ title: o.view()!.festival?.name ?? "Festival", content: panel.el, onclose }), panel.draw);
+    slot.show((onclose) => o.popups.modal({ title: o.view()!.festival?.name ?? "Festival", content: panel.el, onclose }), panel.draw);
   }
 
-  const cancel = () => (waiting?.(), (waiting = undefined));
-
   return {
-    cancel,
     /** Whose wish the lantern at `target` carries. Read from wherever I am. */
     lantern(uid: string, target: HTMLElement) {
-      cancel();
+      o.errand.cancel();
       const body = h("div", { class: "popup-list pond-sign", tabindex: -1, role: "group", "aria-label": "Lantern" });
       const text = () => {
         const f = o.view()!.festival, x = f?.entries.find((e) => e.uid === uid);
@@ -316,43 +285,27 @@ export function gardenUi(o: GardenUiOptions) {
       };
       const draw = live(body, text, () => [h("p", {}, text())]);
       draw();
-      show((onclose) => o.popups.bubble({ target, label: "A lantern's wish", content: body, onclose, focus: body }), () => draw());
+      slot.show((onclose) => o.popups.bubble({ target, label: "A lantern's wish", content: body, onclose, focus: body }), () => draw());
     },
     /** Walks me to the animal, the Plot, the Pantry, the Mailbox, the Merchant or the festival, then opens it. */
     use(thing: Thing) {
-      cancel();
+      o.errand.cancel();
       // Read from wherever I am.
       if (thing.id === "sign") return sign();
       // Away, there is nothing to walk up to.
       if (thing.id === "merchant" && !o.view()!.merchant.here) return merchant();
       if (thing.id === "festival" && !o.view()!.festival) return;
-      const me = () => o.view()?.members.find((m) => m.isMe);
       // The Garden's and the Farm's spots are fixed: they need no Desk or Football to work out.
       const spot = thing.spots(null!)[0];
-      // An animal that has come over to me already needs no walk.
-      const near = () => !!me() && (standsAt(me()!, spot, thing.scene) || o.view()!.animals.some((a) => a.id === thing.animal && a.with === me()!.uid));
       const arrive = () => (thing.animal ? animalBubble(thing.animal, kit) : thing.id === "mailbox" ? o.mailbox() : thing.id === "merchant" ? merchant() : thing.id === "festival" ? festival() : thing.plot === undefined ? pantry() : plotBubble(thing.plot));
-      if (!me()) return;
-      // Already there: no write. Appearing Away, I can't walk, so it opens where I am.
-      const away = me()!.manualAway;
-      if (!near() && !away) void client.walkTo(o.roomId, { scene: thing.scene, ...spot }).catch((e) => console.warn("Not there:", e));
-      const since = Date.now();
-      const check = () => {
-        const m = me();
-        if (!m || m.timer.phase === "focus" || Date.now() - since > 20_000) return cancel();
-        if (!away && (!near() || o.walking(m.uid))) return;
-        cancel();
-        arrive();
-      };
-      waiting = untilThere(check);
-      check();
+      // An animal that has come over to me already needs no walk.
+      o.errand.go({ walk: { scene: thing.scene, ...spot }, there: (me) => standsAt(me, spot, thing.scene) || o.view()!.animals.some((a) => a.id === thing.animal && a.with === me.uid) }, arrive);
     },
     /** Call with each new view. */
     update() {
       // No chores in a Focus, even one that Following started.
-      if (open && o.view()?.members.find((m) => m.isMe)?.timer.phase === "focus") return open.popup.close();
-      open?.draw();
+      if (o.view()?.members.find((m) => m.isMe)?.timer.phase === "focus" && slot.popup()) return slot.close();
+      slot.redraw();
     },
-    dispose: cancel,
   };
 }

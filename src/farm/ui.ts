@@ -6,6 +6,7 @@ import { itemOf } from "../content/items";
 import { h } from "../dom";
 import { PANTRY_CAP } from "../garden/growth";
 import type { Popup } from "../popup";
+import { dropped, live, refocus } from "../popup-life";
 import { pic, type BubbleKit } from "../garden/ui";
 import "../close.css";
 import type { AnimalView, RoomView } from "../view-model";
@@ -92,8 +93,7 @@ export function animalBubble(id: AnimalId, o: BubbleKit) {
       note = text;
       draw(true);
       // The buttons going grey dropped the keyboard; what was pressed may be gone.
-      const now = body.ownerDocument.activeElement;
-      if (body.isConnected && (!now || now === body.ownerDocument.body || body.contains(now))) o.refocus(body, pressed);
+      if (dropped(body)) refocus(body, pressed);
     };
     run().then((result) => {
       const sound = mineSound(did, result, animal().species);
@@ -174,12 +174,12 @@ export function animalBubble(id: AnimalId, o: BubbleKit) {
       ...food(a, view),
     ];
   }
-  const draw = o.live(body, () => {
+  const draw = live(body, () => {
     // Held still while a name is typed, so nothing moves under the fingers.
     if (field) return "naming";
     const a = animal(), view = o.view()!, { pantry } = view;
     return JSON.stringify([a.name, a.bond, shared(view), waiting(), a.n, a.left, a.fed, a.fedBy && o.name(a.fedBy), pantry.length >= PANTRY_CAP, pantry.filter((x) => mealFor(a, x.kind)).map((x) => x.id)]);
   }, () => content(animal(), o.view()!));
   draw();
-  o.show((onclose) => (popup = o.popups.bubble({ target: anchor, label: title, content: body, onclose, focus: body.querySelector<HTMLElement>("button:not(:disabled, .animal-rename)") })), () => draw());
+  o.slot.show((onclose) => (popup = o.popups.bubble({ target: anchor, label: title, content: body, onclose, focus: body.querySelector<HTMLElement>("button:not(:disabled, .animal-rename)") })), () => draw());
 }

@@ -5,7 +5,8 @@ import { itemOf } from "../content/items";
 import { furniture, spriteSize } from "../assets";
 import { h, svg } from "../dom";
 import { draftKey, edited, emptyDraft, LETTER_MAX, recipientFor, type Draft, type Enclosed, type LetterBody, type LetterView } from "../letters";
-import type { Popup, Popups } from "../popup";
+import type { Popups } from "../popup";
+import { live, popupSlot } from "../popup-life";
 import type { RoomView } from "../view-model";
 import { ROOM_DOOR } from "./layout";
 import { itemPicker } from "./ui";
@@ -28,7 +29,7 @@ const date = (at: number) => new Date(at).toLocaleDateString("en-GB", { day: "nu
 
 export function lettersUi(o: LettersUiOptions) {
   /** The popup under way, redrawn as the Room changes. */
-  let open: { popup: Popup; draw(): void } | undefined;
+  const slot = popupSlot();
   /** Names of people who have left, which the view doesn't have. */
   const gone = new Map<string, string>();
   const me = () => o.view()?.members.find((m) => m.isMe)?.uid ?? "";
@@ -38,31 +39,13 @@ export function lettersUi(o: LettersUiOptions) {
     const known = gone.get(uid);
     if (known === undefined) {
       gone.set(uid, "someone");
-      void client.profileName(uid).then((n) => (gone.set(uid, n), open?.draw()));
+      void client.profileName(uid).then((n) => (gone.set(uid, n), slot.redraw()));
     }
     return known ?? "someone";
   };
 
-  function show(title: string, content: HTMLElement, draw: () => void, focus?: HTMLElement | null) {
-    let popup: Popup;
-    const onclose = () => open?.popup === popup && (open = undefined);
-    popup = o.popups.modal({ title, content, onclose, focus });
-    open = { popup, draw };
-    return popup;
-  }
-
-  /** Calls `make` again only when `key` changes, keeping the keyboard on the same button. */
-  function live(body: HTMLElement, key: () => string, make: () => Node[]) {
-    let shown: string | undefined;
-    return () => {
-      const next = key();
-      if (next === shown) return;
-      shown = next;
-      const held = body.ownerDocument.activeElement as HTMLElement | null, inside = body.contains(held), act = held?.dataset.act;
-      body.replaceChildren(...make());
-      if (inside) ((act && body.querySelector<HTMLElement>(`[data-act="${act}"]`)) || body).focus({ preventScroll: true });
-    };
-  }
+  const show = (title: string, content: HTMLElement, draw: () => void, focus?: HTMLElement | null) =>
+    slot.show((onclose) => o.popups.modal({ title, content, onclose, focus }), draw);
 
   function mailbox() {
     const body = h("div", { class: "letters", tabindex: -1, role: "group", "aria-label": "Your Letters" });
@@ -86,6 +69,7 @@ export function lettersUi(o: LettersUiOptions) {
             : [h("p", {}, "No Letters to read yet.")]),
         ];
       },
+      { disabled: true },
     );
     draw();
     show("Mailbox", body, draw);
@@ -242,6 +226,7 @@ export function lettersUi(o: LettersUiOptions) {
             : [button("keep", "Keep it", () => popup.close()), button("ask", "Delete", () => ((sure = true), draw(), body.querySelector<HTMLElement>('[data-act="keep"]')?.focus()))]),
         ];
       },
+      { disabled: true },
     );
     const draw = () => {
       // The server wasn't quite there: ask again in a while.
@@ -263,7 +248,7 @@ export function lettersUi(o: LettersUiOptions) {
     update() {
       const view = o.view();
       if (!view) return;
-      open?.draw();
+      slot.redraw();
       const fresh = view.letters.filter((l: LetterView) => l.arrived && !l.read);
       if (!fresh.length) return envelope.remove();
       envelope.dataset.id = fresh[0].id;

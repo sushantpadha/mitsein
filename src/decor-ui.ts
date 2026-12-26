@@ -8,15 +8,16 @@ import { visitDay } from "./merchant";
 import { DESK, decorMarks, decorPlaces, fitting, inSight, pieceName, placeBox, standsAtPlace } from "./decor";
 import { h, svg } from "./dom";
 import type { Popup, Popups } from "./popup";
+import { dropped, live, popupSlot, refocus, type Errand } from "./popup-life";
 import type { SceneId } from "./layout-registry";
 import type { RoomView } from "./view-model";
-import { untilThere } from "./walk-end";
 
 export interface DecorUiOptions {
   roomId: string;
   popups: Popups;
   view(): RoomView | null;
-  walking(uid: string): boolean;
+  /** Walks me to a place before its picker opens. */
+  errand: Errand;
   /** The scene on screen. */
   shown(): SceneId;
   /** My Desk's element, for the picker to point at. */
@@ -33,38 +34,31 @@ export type DecorUi = ReturnType<typeof decorUi>;
 const art = (kind: string) => h("span", { class: "item-art", "aria-hidden": "true" }, decorArt[kind] ? svg(decorArt[kind]) : null);
 
 export function decorUi(o: DecorUiOptions) {
-  let waiting: (() => void) | undefined;
-  let open: { popup: Popup; draw(): void } | undefined;
-  const cancel = () => (waiting?.(), (waiting = undefined));
+  const slot = popupSlot();
   const me = () => o.view()?.members.find((m) => m.isMe);
 
   /** What stands in place `id` now. */
   const at = (view: RoomView, id: string) => (id === DESK ? view.deskDecor[me()!.uid] : view.decor[id]);
   const labelOf = (id: string) => decorPlaces.find((p) => p.id === id)?.label ?? "Your Desk";
 
-  /** Keeps the keyboard in `content`: on the button for `choice`, else on the list itself. */
-  const refocus = (content: HTMLElement, choice: string | undefined) =>
-    ((choice && content.querySelector<HTMLElement>(`[data-choice="${choice}"]:not(:disabled)`)) || content).focus({ preventScroll: true });
-
   /** A popup whose content follows the Room. */
-  function live(show: (content: HTMLElement) => Popup, body: (view: RoomView) => { key: unknown; els: () => HTMLElement[] }) {
+  function follow(show: (content: HTMLElement, onclose: () => void) => Popup, body: (view: RoomView) => { key: unknown; els: () => HTMLElement[] }) {
     const content = h("div", { class: "decor-list", tabindex: -1, role: "group", "aria-label": "Decorations" });
-    let shown = "";
-    const draw = () => {
-      const view = o.view();
-      if (!view || !me()) return;
-      const { key, els } = body(view);
-      const next = JSON.stringify(key);
-      if (next === shown) return;
-      const held = content.ownerDocument.activeElement as HTMLElement | null, inside = content.contains(held);
-      shown = next;
-      content.replaceChildren(...els());
-      if (inside) refocus(content, held!.dataset.choice);
-    };
+    let now: ReturnType<typeof body>;
+    const draw = live(
+      content,
+      () => {
+        const view = o.view();
+        if (!view || !me()) return;
+        now = body(view);
+        return JSON.stringify(now.key);
+      },
+      () => now.els(),
+      { mark: "choice" },
+    );
     draw();
-    const mine = { popup: show(content), draw: () => draw() };
-    open = mine;
-    return { content, redraw: () => draw(), popup: mine.popup };
+    const popup = slot.show((onclose) => show(content, onclose), draw);
+    return { content, redraw: () => draw(), popup };
   }
 
   /** The pieces that fit place `id`, in a bubble by it, or in a modal when it is out of sight. */
@@ -73,9 +67,9 @@ export function decorUi(o: DecorUiOptions) {
     const slot: Slot = place?.slot ?? "desk";
     /** Why the last choice didn't happen. */
     let note = "";
-    const mine = live(
-      (content) => {
-        const label = labelOf(id), onclose = () => (open = undefined);
+    const mine = follow(
+      (content, onclose) => {
+        const label = labelOf(id);
         if (!inSight(place, o.shown())) return o.popups.modal({ title: label, content, onclose });
         const b = place && placeBox(place);
         return o.popups.bubble({ target: b ? { x: b.x0, y: b.y0, w: b.x1 - b.x0, h: b.y1 - b.y0 } : o.desk(), label, content, onclose });
@@ -92,9 +86,8 @@ export function decorUi(o: DecorUiOptions) {
             // The same refusal twice draws nothing new, so free the buttons here.
             for (const b of mine.content.querySelectorAll("button")) b.disabled = false;
             mine.redraw();
-            const now = mine.content.ownerDocument.activeElement;
             // Disabling the buttons dropped the keyboard.
-            if (mine.content.isConnected && (!now || now === mine.content.ownerDocument.body || mine.content.contains(now))) refocus(mine.content, pressed);
+            if (dropped(mine.content)) refocus(mine.content, pressed, { mark: "choice" });
           };
           note = "";
           for (const b of mine.content.querySelectorAll("button")) b.disabled = true;
@@ -178,8 +171,8 @@ export function decorUi(o: DecorUiOptions) {
     const was = mode;
     if (!was) return;
     mode = undefined;
-    cancel();
-    open?.popup.close();
+    o.errand.cancel();
+    slot.close();
     const doc = was.card.ownerDocument, held = doc.activeElement;
     const mine = held === doc.body || was.card.contains(held) || [...was.marks.values()].includes(held as HTMLElement);
     was.offBack();
@@ -190,7 +183,7 @@ export function decorUi(o: DecorUiOptions) {
 
   /** Starts decorating, or walks me to place `id` and opens its picker. My own Desk needs no walk. */
   function use(id?: string) {
-    cancel();
+    o.errand.cancel();
     const m = me();
     if (!m) return;
     if (!id) return start();
@@ -198,29 +191,17 @@ export function decorUi(o: DecorUiOptions) {
     // Appearing Away, I can't walk, so it opens where I am.
     if (!place || m.manualAway) return picker(id);
     const { scene, spot } = place;
-    const there = () => standsAtPlace(me()!, place);
-    if (!there()) void client.walkTo(o.roomId, { scene, ...spot }).catch((e) => console.warn("Not there:", e));
-    const since = Date.now();
-    const check = () => {
-      const m = me();
-      if (!m || m.timer.phase === "focus" || Date.now() - since > 20_000) return cancel();
-      if (!there() || o.shown() !== scene || o.walking(m.uid)) return;
-      cancel();
-      picker(id);
-    };
-    waiting = untilThere(check);
-    check();
+    o.errand.go({ walk: { scene, ...spot }, there: (me) => standsAtPlace(me, place), also: () => o.shown() === scene }, () => picker(id));
   }
 
   return {
     use,
-    cancel,
     /** Call with each new view. Decorating isn't for a Focus: what is open closes. */
     update() {
-      if (me()?.timer.phase === "focus") return mode ? done() : open?.popup.close();
+      if (me()?.timer.phase === "focus") return mode ? done() : slot.close();
       drawMarks();
-      open?.draw();
+      slot.redraw();
     },
-    dispose: () => (done(), cancel()),
+    dispose: () => done(),
   };
 }
