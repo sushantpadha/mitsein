@@ -21,3 +21,7 @@ Create a GitHub issue.
 ## When a skill says "fetch the relevant ticket"
 
 Read it as in **Read an issue** above.
+
+## Skill check-ins
+
+`to-tickets` and `to-spec` publish straight away. Settle ticket splits and test seams yourself; ask only what "When to ask" in `AGENTS.md` covers.

@@ -7,3 +7,7 @@ dist
 .claude/settings.local.json
 .claude/worktrees/
 .agents/memory/local/
+
+# factory run state (reports under .factory/*.md are committed)
+.factory/demo/
+.demo.firebase.json
