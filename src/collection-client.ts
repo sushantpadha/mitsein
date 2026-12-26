@@ -4,6 +4,7 @@ import type { PantryItem } from "./garden/growth";
 import { CELEBRATE_FOR } from "./finds";
 import type { Found } from "./garden/fishing-client";
 import { EXISTS, type Store } from "./store";
+import type { Each } from "./upkeep";
 
 /**
  * Records Pantry item `id` as its kind's first find, if the kind has none: by whoever grew or caught it, and when it got
@@ -41,19 +42,15 @@ export function trackingFinds(store: Store) {
 }
 
 export function collectionClient(store: Store, uid: () => string) {
-  /** Kinds already tried, by Room: one attempt each while this client is open, so a refusal is never retried. */
-  const tried = new Set<string>();
   return {
-    /** Counts Pantry kinds missing from the Collection, the earliest item of each. Call it with every view; `pantry` is newest first. */
-    async backfillFinds(roomId: string, pantry: PantryItem[], found: Record<string, Found>) {
-      const writes: Promise<void>[] = [];
+    /** Counts Pantry kinds missing from the Collection, the earliest item of each; `pantry` is newest first. `each` runs each write (upkeep.ts). */
+    async backfillFinds(roomId: string, pantry: PantryItem[], found: Record<string, Found>, each: Each = async (_, write) => void (await write())) {
+      const writes = new Map<string, string>();
       for (let i = pantry.length - 1; i >= 0; i--) {
-        const { id, kind, gift } = pantry[i], key = `${roomId}/${kind}`;
-        if (gift || found[kind] || tried.has(key)) continue;
-        tried.add(key);
-        writes.push(findFromPantry(store, roomId, id));
+        const { id, kind, gift } = pantry[i];
+        if (!gift && !found[kind] && !writes.has(kind)) writes.set(kind, id);
       }
-      await Promise.all(writes);
+      await Promise.all([...writes].map(([kind, id]) => each(`find:${kind}`, () => findFromPantry(store, roomId, id))));
     },
     /** I have been shown the first finds of `kinds`. */
     async seenFinds(roomId: string, kinds: string[]) {
