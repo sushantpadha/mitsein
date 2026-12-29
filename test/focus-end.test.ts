@@ -1,5 +1,5 @@
 // The end of a Focus: logging it when it runs out, what the card says and when it shows.
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { advance, now, roomWith, signInAs, signInVia, type Person } from "./memory-people";
 import { focusEnd, focusSentence, GRACE_MS, SETTLE_MS, type EndCard } from "../src/focus-end";
 import { signOf } from "../src/focus-sign";
@@ -8,6 +8,9 @@ import { roomView } from "../src/view-model";
 import { waitFor } from "./shared-people";
 
 const MIN = 60_000;
+
+// Start at noon. A Focus that crosses midnight meets a new day's rain, which waters the Plots.
+beforeEach(() => advance(new Date(now()).setHours(12, 0, 0, 0) - now()));
 
 const total = async (roomId: string, p: Person): Promise<number> => (await p.store.get(`rooms/${roomId}/focusTotal`)) ?? 0;
 const room = async (roomId: string, p: Person) => (await p.store.get(`rooms/${roomId}`))!;
