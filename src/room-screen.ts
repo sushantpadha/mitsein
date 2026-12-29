@@ -21,7 +21,9 @@ import { notifier } from "./notifier";
 import { loadAlertPrefs, roomAlerts } from "./room-alerts";
 import { radioFor, trackLabel, tracks } from "./radio";
 import { mediaKeys } from "./media-keys";
-import { jamUrl, MAX_JAMS } from "./jam";
+import { createRadioUI } from "./radio-ui";
+import { createSettingsSheet } from "./settings-sheet";
+import { createSideGrip } from "./side-grip";
 import { playButton, soundButton } from "./play-button";
 import { arcadeLines } from "./arcade-scores";
 import { partyAsk, partyCalls, partyFinishes, partyStart, partyWaiting, PARTY_LATE, PARTY_WAIT } from "./party-start";
@@ -40,7 +42,6 @@ import { ARCADE_GAMES, arcadeList, createArcade, type ArcadeGame } from "./arcad
 import { endCard as endPlace, offerCards, tourCalm } from "./card-order";
 import { panelFold } from "./panel-fold";
 import { barTargets, barTime, gameBar } from "./game-bar";
-import { closeTop, onBack, OVER } from "./back";
 import { GAME_SCREEN } from "./game-frame";
 import { noEndOn, roundCardView } from "./round-cards";
 import { crossedStart, startToShare, type RoundCard } from "./rounds";
@@ -305,7 +306,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
   const foldButton = h("button", { type: "button", class: "tab fold", "aria-controls": "room-panel", onclick: () => toggleFold() }, h("i", { class: "chevron", "aria-hidden": "true" }));
   const tabbar = h("nav", { class: "tabbar", "aria-label": "Panels" }, h("div", { class: "tabs", role: "tablist" }, ...tabButtons), foldButton);
   // The ⋮ button opens shared Room settings; the gear on your Member row opens personal settings (#183).
-  const gear = h("button", { class: "btn small icon-only", "aria-label": "Room settings", title: "Room settings", "aria-haspopup": "dialog", onclick: () => openSheet("room") }, svg(icons.moreVert));
+  const gear = h("button", { class: "btn small icon-only", "aria-label": "Room settings", title: "Room settings", "aria-haspopup": "dialog", onclick: () => settingsSheet.open("room") }, svg(icons.moreVert));
   const help = h("button", { class: "btn small icon-only", "aria-label": "How to use Mitsein", title: "How to use Mitsein", "aria-haspopup": "dialog", onclick: () => openGuide() }, svg(icons.help));
   // The bell: what was sent to me this session. Gold with a count for what I haven't seen, or with a bare dot in a Focus. Nothing here pops up by itself.
   const sent = sentLog();
@@ -323,23 +324,6 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
       (e) => console.warn("The guide didn't load:", e),
     );
   }
-  const sheetTitle = h("h2", {}, "Settings");
-  // Both stay attached, so each keeps listening (the sound bars follow the Room's buttons) while the other shows.
-  const myPage = h("div", {}, settings.el);
-  const roomPage = h("div", { hidden: true }, roomSet.el);
-  const sheetBody = h("div", { class: "sheet-body" }, myPage, roomPage);
-  // Escape closes the Wardrobe before the sheet under it, wherever the focus is.
-  const sheet = h(
-    "div",
-    { class: "sheet", role: "dialog", "aria-modal": "true", "aria-label": "Settings", hidden: true, onkeydown: (e: KeyboardEvent) => e.key === "Escape" && (e.preventDefault(), closeTop() || closeSheet()) },
-    h("div", { class: "sheet-backdrop", onclick: () => closeSheet() }),
-    h(
-      "div",
-      { class: "sheet-card frame" },
-      h("div", { class: "sheet-head" }, sheetTitle, h("button", { class: "btn small icon-only", "aria-label": "Close settings", onclick: () => closeSheet() }, svg(icons.close))),
-      sheetBody,
-    ),
-  );
   /** Set once the sheet or a game screen has opened since I last set off for the machine. */
   let covered = false;
   /** The sheet or a game screen is opening: the popup goes, and a walk to the machine or a Plot no longer opens one. */
@@ -348,25 +332,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     errands.cancel();
     popups.close();
   }
-  let offSheet = () => {};
-  let sheetReturn: HTMLElement | null = null;
-  function openSheet(which: "me" | "room" = "me") {
-    cover();
-    sheetReturn = sheet.ownerDocument.activeElement as HTMLElement | null;
-    sheetTitle.textContent = which === "room" ? "Room settings" : "Your settings";
-    sheet.setAttribute("aria-label", sheetTitle.textContent);
-    myPage.hidden = which === "room";
-    roomPage.hidden = which !== "room";
-    if (sheet.hidden) offSheet = onBack(closeSheet, OVER.sheet);
-    sheet.hidden = false;
-    (sheet.querySelector(".sheet-head button") as HTMLElement).focus();
-  }
-  function closeSheet() {
-    if (sheet.hidden) return;
-    offSheet();
-    sheet.hidden = true;
-    (sheetReturn?.isConnected ? sheetReturn : gear).focus();
-  }
+  const settingsSheet = createSettingsSheet({ myEl: settings.el, roomEl: roomSet.el, fallbackFocus: () => gear, onOpen: cover });
   /** Back to Room from a game: I stay at the Arcade but stop counting as that game's player. */
   const leaveGame = () => {
     // With my Break over there's nothing to set: closing the screen is leaving.
@@ -414,191 +380,6 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     );
     const popup = popups.modal({ title: "Choose a minigame", content });
     phased = { popup, phase: "break" };
-  }
-  /** Expandable Spotify Jams drawer inside the radio popover (#181). Up to 4 Jams, Spotify origins only. */
-  function jamsSection(startOpen = false) {
-    const jams = view?.jams ?? [];
-    const active = sounds.activeJam();
-    const drawer = h("div", { class: "radio-jams", hidden: !startOpen });
-    const msg = h("p", { class: "muted jam-msg", role: "status" });
-    const say = (t: string) => {
-      msg.textContent = t;
-      setTimeout(() => msg.textContent === t && (msg.textContent = ""), 2500);
-    };
-    const arrow = h(
-      "button",
-      {
-        type: "button",
-        class: "btn small jam-toggle",
-        "aria-expanded": String(startOpen),
-        onclick: () => {
-          drawer.hidden = !drawer.hidden;
-          arrow.setAttribute("aria-expanded", String(!drawer.hidden));
-          arrow.textContent = `Spotify Jams (${jams.length}/${MAX_JAMS}) ${drawer.hidden ? "▸" : "▾"}`;
-        },
-      },
-      `Spotify Jams (${jams.length}/${MAX_JAMS}) ${startOpen ? "▾" : "▸"}`,
-    );
-    const list = h("div", { class: "jam-list" });
-    const fill = () => {
-      const curJams = view?.jams ?? [];
-      const curActive = sounds.activeJam();
-      arrow.textContent = `Spotify Jams (${curJams.length}/${MAX_JAMS}) ${drawer.hidden ? "▸" : "▾"}`;
-      list.replaceChildren(
-        ...curJams.map((j) => {
-          const isOn = curActive === j.url;
-          return h(
-            "div",
-            { class: `jam-row${isOn ? " on" : ""}` },
-            h("span", { class: "jam-name", title: j.url }, j.label),
-            h(
-              "button",
-              {
-                type: "button",
-                class: `btn small${isOn ? "" : " primary"}`,
-                onclick: () => {
-                  if (isOn) {
-                    sounds.leaveJam();
-                    say("Left Jam. Audio restored.");
-                  } else {
-                    window.open(j.url, "_blank", "noopener,noreferrer");
-                    sounds.enterJam(j.url);
-                    say("In Jam. Game audio muted.");
-                  }
-                  syncJamChip();
-                  fill();
-                },
-              },
-              isOn ? "Leave" : curActive ? "Switch" : "Join",
-            ),
-            h(
-              "button",
-              {
-                type: "button",
-                class: "btn small icon-only",
-                "aria-label": `Remove ${j.label}`,
-                title: `Remove ${j.label}`,
-                onclick: () => {
-                  if (sounds.activeJam() === j.url) sounds.leaveJam();
-                  void client.setJam(roomId, j.slot, null).then(() => (say("Removed."), syncJamChip(), fill()), () => say("Couldn't remove."));
-                },
-              },
-              svg(icons.close),
-            ),
-          );
-        }),
-      );
-      addForm.hidden = curJams.length >= MAX_JAMS;
-      leaveAll.hidden = !curActive;
-    };
-    const labelIn = h("input", { class: "input", maxLength: 40, placeholder: "Name (optional)", "aria-label": "Jam name" });
-    const urlIn = h("input", { class: "input", type: "url", maxLength: 500, placeholder: "https://open.spotify.com/...", "aria-label": "Spotify Jam link" });
-    const addForm = h(
-      "form",
-      {
-        class: "jam-form",
-        onsubmit: async (e: Event) => {
-          e.preventDefault();
-          const url = urlIn.value.trim();
-          if (!jamUrl(url)) return say("Use an https://open.spotify.com or spotify.link URL.");
-          const used = new Set((view?.jams ?? []).map((j) => j.slot));
-          const slot = [0, 1, 2, 3].find((s) => !used.has(s));
-          if (slot === undefined) return say("Max 4 Jams.");
-          await client.setJam(roomId, slot, { label: labelIn.value, url }).then(
-            () => {
-              labelIn.value = "";
-              urlIn.value = "";
-              say("Jam added.");
-              fill();
-            },
-            () => say("Couldn't save Jam."),
-          );
-        },
-      },
-      labelIn,
-      urlIn,
-      h("button", { class: "btn small", type: "submit" }, "Add"),
-    );
-    const leaveAll = h(
-      "button",
-      {
-        type: "button",
-        class: "btn small",
-        hidden: !active,
-        onclick: () => {
-          sounds.leaveJam();
-          syncJamChip();
-          fill();
-          say("Left Jam. Audio restored.");
-        },
-      },
-      "Leave Jam & restore audio",
-    );
-    drawer.append(list, addForm, leaveAll, msg);
-    fill();
-    return h("div", { class: "radio-jams-wrap" }, arrow, drawer, h("hr", { class: "set-sep" }));
-  }
-
-  /**
-   * Pops the music tracks beside the radio, with play/pause, next track and Spotify Jams (#181). On a Break it tunes me
-   * in, and a pick plays for everyone listening; otherwise it is only for me, and with no timer it offers a Break together.
-   */
-  function popRadio(openJams = false) {
-    const mine = view?.members.find((m) => m.isMe);
-    if (!mine) return;
-    if (mine.timer.phase !== "break") return popMyMusic(mine.timer.phase, openJams);
-    const hearing = radioFor(mine, view!.radio);
-    if (!hearing) sounds.play();
-    if (!hearing) client.setBreakActivity(roomId, "radio").catch((e) => console.warn("Radio:", e));
-    const now = hearing?.track ?? 0;
-    const control = playButton(true);
-    const nextBtn = h(
-      "button",
-      {
-        type: "button",
-        class: "btn small",
-        onclick: () => {
-          const next = (now + 1) % tracks.length;
-          popup.close();
-          sounds.play();
-          (hearing ? Promise.resolve() : client.setBreakActivity(roomId, "radio")).then(() => client.setRadio(roomId, next)).catch((e) => console.warn("Radio:", e));
-        },
-      },
-      "Next track",
-    );
-    const play = (t: number) => () => {
-      popup.close();
-      sounds.play();
-      if (t === now) return;
-      (hearing ? Promise.resolve() : client.setBreakActivity(roomId, "radio")).then(() => client.setRadio(roomId, t)).catch((e) => console.warn("Radio:", e));
-    };
-    const content = h(
-      "div",
-      { class: "popup-list" },
-      jamsSection(openJams),
-      h("div", { class: "row radio-controls" }, control, nextBtn),
-      ...tracks.map((_, t) => trackButton(t, t === now, play(t))),
-    );
-    const popup = popups.bubble({ target: thing("radio"), label: "Choose a track", content, focus: content.querySelector<HTMLElement>(".now"), onclose: control.dispose });
-    phased = { popup, phase: "break" };
-  }
-  const trackButton = (t: number, now: boolean, onclick: () => void) =>
-    h("button", { class: `btn small radio-track${now ? " now" : ""}`, "aria-pressed": String(now), onclick }, `${now ? "♪ " : ""}${trackLabel(t)}`);
-  function popMyMusic(phase: Timer["phase"], openJams = false) {
-    const now = sounds.track(), control = playButton(true);
-    const nextBtn = h("button", { type: "button", class: "btn small", onclick: () => (popup.close(), sounds.play((now + 1) % tracks.length), popMyMusic(phase)) }, "Next track");
-    const content = h(
-      "div",
-      { class: "popup-list" },
-      jamsSection(openJams),
-      h("div", { class: "row radio-controls" }, control, nextBtn),
-      ...tracks.map((_, t) => trackButton(t, t === now, () => (popup.close(), sounds.play(t)))),
-      phase === "none"
-        ? h("button", { class: "btn small", onclick: () => (popup.close(), sounds.play(), client.startBreak(roomId, "radio").catch((e) => console.warn("Radio:", e))) }, "Listen together on a Break")
-        : null,
-    );
-    const popup = popups.bubble({ target: thing("radio"), label: "Music", content, onclose: control.dispose });
-    phased = { popup, phase };
   }
   function popCouch() {
     if (!view || onCouch(view.members).length < 2) return;
@@ -743,7 +524,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
   /** Pops the Drink choice out at the coffee machine; `pick` gets the choice, `same` is what the Mug holds now (a big button refills it). Closing it without a pick runs `cancel`. */
   function pickDrink(pick: (d: DrinkKind) => void, same: DrinkKind, cancel?: () => void) {
     // The Room screen has closed, or something is over it: no choice to offer.
-    if (closed || covered || !sheet.hidden || arcade.inGame()) return cancel?.();
+    if (closed || covered || settingsSheet.isOpen() || arcade.inGame()) return cancel?.();
     // Opening closes any popup already there, which cancels its trip so it doesn't stay stuck at the machine.
     let popCancel = cancel;
     const choose = (d: DrinkKind) => () => ((popCancel = undefined), popup.close(), pick(d));
@@ -897,7 +678,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     // Finds wait behind the end card, and are sorted once it goes.
     if (endPlaceNow().first) return;
     const mine = v.members.find((m) => m.isMe);
-    const covered = !sheet.hidden || arcade.inGame();
+    const covered = settingsSheet.isOpen() || arcade.inGame();
     const present = !covered && (!document.hidden || !!pip) && mine?.presence === "online";
     // One still on its way to the server may yet be refused.
     const news = v.newFinds.filter((f) => !client.findPending(roomId, f.kind));
@@ -923,7 +704,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     scene: () => scene.shown(),
     offer: offerBreak,
     refill: { mug: refillMug, bottle: refillBottle },
-    radio: popRadio,
+    radio: () => radioUI.popRadio(),
     arcade: openArcade,
     kick: () => scene.kick(),
     couch: popCouch,
@@ -974,23 +755,20 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     (m) => timerText(m.timer),
     (away) => void client.setManualAway(roomId, away).catch((e) => console.warn("Away not saved:", e)),
     () => openInvite("strip"),
-    () => openSheet("me"),
+    () => settingsSheet.open("me"),
   );
   // Zoom steps away from the fitted scale; zoomed in, the Room scrolls inside its own box.
   let zoom = Math.min(ZOOM_MAX, Number(store.get(ZOOM_KEY)) || 0);
   // Pinch or Ctrl+wheel zooms; a plain wheel zooms too while the Room isn't scrolling. Reset shows only when zoomed.
   const zoomReset = h("button", { class: "btn small icon-only", "aria-label": "Reset zoom", title: "Reset zoom", hidden: true, onclick: () => setZoom(0) }, svg(icons.resetZoom));
-  // Floating eighth-note chip shown while subscribed to a Spotify Jam (#181); clicking reopens Jams.
-  const jamChip = h(
-    "button",
-    { type: "button", class: "btn small jam-chip", "aria-label": "Spotify Jam active — reopen Jams", title: "In Spotify Jam (click to switch or leave)", hidden: true, onclick: () => popRadio(true) },
-    h("span", { class: "jam-note", "aria-hidden": "true" }, svg(icons.notes)),
-  );
-  const syncJamChip = () => {
-    const on = !!sounds.activeJam();
-    jamChip.hidden = !on;
-    scene.el.querySelector('[data-thing="radio"]')?.classList.toggle("spotify-on", on);
-  };
+  const radioUI = createRadioUI({
+    roomId,
+    view: () => view,
+    target: () => thing("radio"),
+    popups: { bubble: (o) => popups.bubble(o) },
+    onPopup: (popup, phase) => (phased = { popup, phase }),
+    radioEl: () => scene.el.querySelector('[data-thing="radio"]'),
+  });
   const showMedia = mediaKeys({
     play: () => sounds.play(),
     pause: () => sounds.pause(),
@@ -1004,7 +782,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     },
   });
   const syncMedia = () => showMedia(sounds.activeJam() ? null : { title: trackLabel(sounds.track()), playing: sounds.playing() });
-  const offJamSound = sounds.onChange(() => (screen.isConnected ? (syncJamChip(), syncMedia()) : offJamSound()));
+  const offJamSound = sounds.onChange(() => (screen.isConnected ? (radioUI.syncJamChip(), syncMedia()) : offJamSound()));
   const setZoom = (z: number) => {
     zoom = Math.min(ZOOM_MAX, z);
     fit();
@@ -1232,62 +1010,16 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
   const travel = h("div", { class: "travel", role: "group", "aria-label": "Scenes" }, ...travelButtons);
   const endEarly = h("button", { type: "button", class: "btn end-early", hidden: true, onclick: () => (setFold(false), selectTab("timer"), timer.ask(), panel.scrollIntoView({ block: "nearest" })) }, "End Focus early");
   const drawer = h("div", { class: "drawer" }, endEarly, panel);
-  const SIDE_KEY = "mitsein:side-height";
-  let sideH = Number(store.get(SIDE_KEY)) || 0;
-  function applySideH() {
-    if (shape !== "tall" || !sideH) {
-      screen.classList.remove("sized");
-      screen.style.removeProperty("--side-h");
-      return;
-    }
-    const max = Math.max(140, screen.clientHeight - 130);
-    const clamped = Math.max(110, Math.min(max, Math.round(sideH)));
-    screen.classList.add("sized");
-    screen.style.setProperty("--side-h", `${clamped}px`);
-  }
-  const grip = h("div", {
-    class: "side-grip",
-    role: "separator",
-    tabIndex: 0,
-    "aria-orientation": "horizontal",
-    "aria-label": "Resize bottom panel",
-    title: "Drag to resize (double-tap to reset)",
-    ondblclick: () => ((sideH = 0), store.set(SIDE_KEY, ""), applySideH(), fit()),
-    onkeydown: (e: KeyboardEvent) => {
-      if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
-      e.preventDefault();
-      const base = sideH || side.getBoundingClientRect().height;
-      sideH = base + (e.key === "ArrowUp" ? 24 : -24);
-      applySideH();
-      store.set(SIDE_KEY, String(Math.round(side.getBoundingClientRect().height)));
-      fit();
-    },
+  const sideGrip = createSideGrip({
+    screen: () => screen,
+    side: () => side,
+    shape: () => shape,
+    store,
+    onResize: () => fit(),
+    onDrag: () => popups.place(),
   });
-  let dragging = false, dragY = 0, dragH = 0;
-  grip.addEventListener("pointerdown", (e) => {
-    if (e.button !== 0 || shape !== "tall") return;
-    dragging = true;
-    dragY = e.clientY;
-    dragH = side.getBoundingClientRect().height;
-    grip.setPointerCapture(e.pointerId);
-    e.preventDefault();
-  });
-  grip.addEventListener("pointermove", (e) => {
-    if (!dragging) return;
-    sideH = dragH + (dragY - e.clientY);
-    applySideH();
-    popups.place();
-  });
-  const endDrag = () => {
-    if (!dragging) return;
-    dragging = false;
-    store.set(SIDE_KEY, String(Math.round(side.getBoundingClientRect().height)));
-    fit();
-  };
-  grip.addEventListener("pointerup", endDrag);
-  grip.addEventListener("pointercancel", endDrag);
-  const side = h("aside", { class: "side" }, grip, stripEl, plus, drawer, tabbar);
-  const header = h("header", { class: "room-header" }, title, jamChip, zoomReset, help, bell, gear);
+  const side = h("aside", { class: "side" }, sideGrip.el, stripEl, plus, drawer, tabbar);
+  const header = h("header", { class: "room-header" }, title, radioUI.jamChip, zoomReset, help, bell, gear);
   const screen = h(
     "div",
     { class: "room-screen" },
@@ -1298,7 +1030,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     band,
     stage,
     side,
-    sheet,
+    settingsSheet.el,
   );
   root.append(screen);
   let shape: Shape = "wide";
@@ -1320,7 +1052,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     drawer.prepend(cards);
     if (!short) return void band.append(sound, travel, sign.el, music);
     stage.append(sign.el);
-    grip.after(travel);
+    sideGrip.el.after(travel);
     tabbar.insertBefore(sound, foldButton);
     tabbar.insertBefore(music, foldButton);
   }
@@ -1391,7 +1123,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     joinedAt: () => state?.room?.members?.[me.uid]?.joinedAt,
     now: client.now,
     calm: () =>
-      tourCalm({ endFirst: endPlaceNow().first, popup: popups.busy(), sheet: !sheet.hidden, inGame: arcade.inGame(), gameScreen: !!stage.querySelector(".game-frame"), fishing: !!(stage.querySelector(".fishing-panel") ?? screen.querySelector(":scope > .fishing-panel")) }),
+      tourCalm({ endFirst: endPlaceNow().first, popup: popups.busy(), sheet: settingsSheet.isOpen(), inGame: arcade.inGame(), gameScreen: !!stage.querySelector(".game-frame"), fishing: !!(stage.querySelector(".fishing-panel") ?? screen.querySelector(":scope > .fishing-panel")) }),
     here: () => {
       const m = view?.members.find((x) => x.isMe);
       return view && m && { scene: scene.shown(), phase: m.timer.phase, activity: m.timer.phase === "break" ? m.activity : undefined, others: view.members.length - 1, merchant: view.merchant.here, festival: !!view.festival, found: Object.keys(view.found).length > 0 };
@@ -1465,7 +1197,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     roomK = shape === "side" ? Math.min(height / ROOM_H, (w - 260) / ROOM_W) : fitScale(w, height - 200);
     screen.style.setProperty("--room-w", `${ROOM_W * roomK}px`);
     screen.style.setProperty("--room-h", `${ROOM_H * roomK}px`);
-    applySideH();
+    sideGrip.apply();
     if (changed) crowd();
   }
   const fit = () => {
@@ -1554,7 +1286,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     // A bubble follows a Character that has moved.
     popups.place();
     tour.see();
-    syncJamChip();
+    radioUI.syncJamChip();
     // A game screen closes when I pick another Activity or start a timer.
     const playing = mine?.timer.phase === "break" ? mine.activity : undefined;
     // My Break ran out and I've sent my Character nowhere: a match on screen, or the Tower, stays.
@@ -1713,7 +1445,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     stop();
     arcade.dispose();
     bar.closeChat();
-    offSheet();
+    settingsSheet.dispose();
     chat.dispose();
     (clearInterval(tick), offWalk(), sounds.stop(), showMedia(null));
     wake.want(false);

@@ -53,7 +53,10 @@ What each file is for, one row each. Search it for the area at hand (`grep -i <w
 | `src/farm/bond.ts` | Animal names and Bonds (#129), and petting at the same time. Pure. |
 | `src/arcade-scores.ts`, `src/lighting.ts` | The Arcade's high-score lines, and the Lighting phase from the local clock. Pure. |
 | `src/desk-layout.ts` | Pixel Desk layouts, `propPlaces`, seats, Couch spots, Break Activity spots, walking routes. Draw anything on a Desk against `propPlaces`. |
-| `src/room-screen.ts` | Wires the shell: tabs, target selection, what each popup holds, presence activity, Pop out, Football kicks. What it decides by rule lives in `arcade.ts`, `card-order.ts` and `panel-fold.ts`. |
+| `src/room-screen.ts` | Wires the shell: tabs, target selection, what each popup holds, presence activity, Pop out, Football kicks. What it decides by rule lives in `arcade.ts`, `card-order.ts` and `panel-fold.ts`; extracted shell UI lives in `radio-ui.ts`, `side-grip.ts` and `settings-sheet.ts`. |
+| `src/radio-ui.ts` | The Radio popups (on a Break and personal music), the expandable Spotify Jams drawer and the header Jam chip (#181). |
+| `src/side-grip.ts` | The phone bottom-panel resize handle (`side-grip`), its drag/keyboard/double-tap sizing and saved height (`mitsein:side-height`). |
+| `src/settings-sheet.ts` | The settings modal sheet holding both personal and Room settings pages attached in the DOM (toggled with `hidden`). |
 | `src/arcade.ts` | The Arcade's four games as one list, pure. Every game's launcher (`hop/`, `pool/`, `flick/` `launcher.ts`, `tower-launcher.ts`) is a `GameLauncher`; `createArcade` answers for all of them (which screen is up, what Follow steps into, which screens a timer or Activity change closes: the `keeps` table). `arcadeList` says when "Play minigames" pops the list, or the game "Try it out" asked for. A new minigame is a launcher, a name in `ARCADE_GAMES` and a `keeps` line. |
 | `src/card-order.ts` | Who goes first over the Room, pure: the end of a Focus, then the Inbox card, a saved seat, the next round, the Break offers; and when the tour may start (`tourCalm`). |
 | `src/panel-fold.ts` | When the panel is folded away: by me (kept on the device) or for the send menu or fishing line, and what a tab press does. Pure. |
