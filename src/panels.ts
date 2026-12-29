@@ -16,7 +16,7 @@ import { alertLabels, loadAlertPrefs, saveAlertPrefs, type AlertKind } from "./r
 import type { DrinkKind } from "./drinks";
 import { actionKinds, BOTTLE_FULL, physicalKinds, type Character, type Vessel } from "./room-client";
 import { serveControls } from "./serve-ui";
-import { groups, groupVolume, soundIds, soundLabels, type SoundGroup } from "./sound-policy";
+import { defaultSettings, groups, groupVolume, soundIds, soundLabels, type SoundGroup } from "./sound-policy";
 import { easyMode, setEasyMode } from "./easy";
 import { glowOn, setGlow } from "./things-look";
 import { sounds } from "./sounds";
@@ -279,7 +279,10 @@ function soundsSection(): Panel {
         "data-group": g,
         onclick: () => {
           const s = sounds.settings();
-          sounds.set({ ...s, groups: { ...s.groups, [g]: !s.groups[g] } });
+          const on = s.groups[g] && groupVolume(s, g) > 0;
+          // Unmuting a bar dragged to nothing brings it back to the default level.
+          const level = groupVolume(s, g) || defaultSettings().volume;
+          sounds.set({ ...s, groups: { ...s.groups, [g]: !on }, groupVolumes: { ...s.groupVolumes, [g]: level } });
         },
       },
       svg(g === "music" ? icons.notes : icons.speaker),
@@ -323,8 +326,8 @@ function soundsSection(): Panel {
     const s = sounds.settings();
     next.title = `Now: ${sounds.trackName()}`;
     for (const r of channelRows) {
-      const on = s.groups[r.g];
       const v = Math.round(groupVolume(s, r.g) * 100);
+      const on = s.groups[r.g] && v > 0;
       r.muteBtn.setAttribute("aria-pressed", String(!on));
       r.muteBtn.setAttribute("aria-label", on ? `Mute ${groupLabel[r.g]}` : `Unmute ${groupLabel[r.g]}`);
       r.muteBtn.title = on ? `Mute ${groupLabel[r.g]}` : `Unmute ${groupLabel[r.g]}`;
@@ -332,7 +335,7 @@ function soundsSection(): Panel {
         h("i", { class: "notes", "aria-hidden": "true" }, svg(r.g === "music" ? icons.notes : icons.speaker), ...(on ? [] : [svg(icons.notesStrike)])),
       );
       r.slider.value = String(on ? v : 0);
-      r.pct.textContent = on && v > 0 ? `${v}%` : "Off";
+      r.pct.textContent = on ? `${v}%` : "Off";
     }
     for (const e of effects) e.toggle.setAttribute("aria-pressed", String(!s.off.includes(e.id)));
   };

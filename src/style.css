@@ -25,7 +25,9 @@
 }
 :root[data-variant="night"] { color-scheme: dark; }
 * { box-sizing: border-box; }
-html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; }
+html, body { margin: 0; height: 100%; }
+/* Only the Room is locked to the screen: the landing page, My Rooms and the changelog scroll. */
+html:has(.room-screen), html:has(.room-screen) body { overflow: hidden; overscroll-behavior: none; }
 body {
   background: var(--bg);
   color: var(--ink);

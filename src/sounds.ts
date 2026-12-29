@@ -204,6 +204,9 @@ function load(): SoundSettings {
 }
 
 let settings = load();
+let jam: string | null = null;
+/** What may be heard now: my settings, with every group off while I am in a Jam. */
+const audible = (): SoundSettings => (jam ? { ...settings, groups: { effects: false, music: false, ambience: false } } : settings);
 const listeners = new Set<() => void>();
 let ctx: AudioContext | null = null;
 let noiseBuf: AudioBuffer | null = null;
@@ -349,8 +352,8 @@ function ritualAudio(elapsed: number) {
   const sources: AudioBufferSourceNode[] = [];
   const musicGain = c.createGain(), effectGain = c.createGain();
   const adjust = () => {
-    musicGain.gain.value = settings.groups.music && wanted !== false ? groupVolume(settings, "music") * .72 : 0;
-    effectGain.gain.value = settings.groups.effects ? groupVolume(settings, "effects") : 0;
+    musicGain.gain.value = audible().groups.music && wanted !== false ? groupVolume(settings, "music") * .72 : 0;
+    effectGain.gain.value = audible().groups.effects ? groupVolume(settings, "effects") : 0;
   };
   adjust();
   listeners.add(adjust);
@@ -396,7 +399,7 @@ function bed() {
     musicEl?.pause();
     return;
   }
-  if (musicPlays(settings, focusing, !!radio, wanted)) {
+  if (musicPlays(audible(), focusing, !!radio, wanted)) {
     musicEl ??= newMusic();
     const src = new URL(file(tracks[radio ? radio.track : track]), location.href).href;
     // The Radio loops its pick and joins it where the others are; my Focus music moves on.
@@ -429,7 +432,7 @@ let resting = false;
 let place: string | undefined;
 let conditions: Env = { time: "day", weather: "clear", cooking: false, forenoon: false };
 
-const ambienceOn = () => !quiet && !inRitual && settings.groups.ambience && groupVolume(settings, "ambience") > 0;
+const ambienceOn = () => !quiet && !inRitual && audible().groups.ambience && groupVolume(settings, "ambience") > 0;
 
 const player = ambiencePlayer({ context, url: file, volume: () => groupVolume(settings, "ambience") });
 // The effects stop in a hidden tab; the beds play on.
@@ -509,9 +512,6 @@ function ambientClip(name: string) {
   return stop;
 }
 
-let activeJamUrl: string | null = null;
-let savedBeforeJam: { settings: SoundSettings; quiet: boolean } | null = null;
-
 export const sounds = {
   ritualAudio,
   ambientClip,
@@ -526,9 +526,10 @@ export const sounds = {
   },
   unlock,
   /** Whether the sound button shows on: ambience, or outside a Focus effects, can be heard. */
-  soundOn: () => !quiet && ((settings.groups.ambience && groupVolume(settings, "ambience") > 0) || (!focusing && settings.groups.effects && groupVolume(settings, "effects") > 0)),
+  soundOn: () => !quiet && !jam && ((settings.groups.ambience && groupVolume(settings, "ambience") > 0) || (!focusing && settings.groups.effects && groupVolume(settings, "effects") > 0)),
   /** The sound button. Turning on also turns up whatever kept it silent. */
   toggleSound() {
+    if (jam) return; // silent until I leave the Jam
     const on = !sounds.soundOn();
     quiet = !on;
     if (quiet) endShow();
@@ -548,27 +549,18 @@ export const sounds = {
     syncAmbience();
     listeners.forEach((l) => l());
   },
-  activeJam: () => activeJamUrl,
-  /** Subscribe to a Spotify Jam: save current audio settings once and mute all game audio. */
+  activeJam: () => jam,
+  /** I joined a Spotify Jam: every game sound is silent until I leave. My saved settings stay as they are. */
   enterJam(url: string) {
-    if (!savedBeforeJam) savedBeforeJam = { settings: { ...settings, groups: { ...settings.groups }, ...(settings.groupVolumes ? { groupVolumes: { ...settings.groupVolumes } } : {}) }, quiet };
-    activeJamUrl = url;
-    quiet = true;
+    jam = url;
     endShow();
-    settings = { ...settings, groups: { effects: false, music: false, ambience: false } };
     syncAmbience();
     bed();
     listeners.forEach((l) => l());
   },
-  /** Leave the current Spotify Jam and restore the audio settings saved before entering. */
   leaveJam() {
-    if (!activeJamUrl) return;
-    activeJamUrl = null;
-    if (savedBeforeJam) {
-      settings = savedBeforeJam.settings;
-      quiet = savedBeforeJam.quiet;
-      savedBeforeJam = null;
-    }
+    if (!jam) return;
+    jam = null;
     syncAmbience();
     bed();
     listeners.forEach((l) => l());
@@ -602,7 +594,7 @@ export const sounds = {
   trackName: () => tracks[track],
   /** The music track that plays, or would: the Radio's on a Radio Break, else my own. */
   track: () => radio?.track ?? track,
-  playing: () => musicPlays(settings, focusing, !!radio, wanted),
+  playing: () => musicPlays(audible(), focusing, !!radio, wanted),
   state: () => musicState(sounds.playing(), music),
   /** The play button. Turns up whatever kept the music silent. Works at any time, for this device only. */
   play(next = track) {
@@ -635,13 +627,7 @@ export const sounds = {
     endShow();
     player.mute();
     sounds.ambience();
-    if (activeJamUrl) {
-      activeJamUrl = null;
-      if (savedBeforeJam) {
-        settings = savedBeforeJam.settings;
-        savedBeforeJam = null;
-      }
-    }
+    jam = null;
     wanted = radio = null;
     focusing = quiet = resting = false;
     music.blocked = false;
@@ -651,12 +637,7 @@ export const sounds = {
   settings: () => settings,
   /** Change settings and keep them on this device. */
   set(next: SoundSettings) {
-    if (activeJamUrl && savedBeforeJam) {
-      savedBeforeJam.settings = next;
-      settings = { ...next, groups: { effects: false, music: false, ambience: false } };
-    } else {
-      settings = next;
-    }
+    settings = next;
     syncAmbience();
     try {
       localStorage.setItem(KEY, JSON.stringify(next));
@@ -670,7 +651,7 @@ export const sounds = {
   },
   /** An event in the Room: the policy decides whether it is heard. */
   event(e: SoundEvent) {
-    const p = soundPolicy(e, settings, quiet);
+    const p = soundPolicy(e, audible(), quiet);
     if (!p.play) return;
     const out = playNow(e.as ?? e.sound, p.volume, p.pan, e.pitch);
     if (e.sound.startsWith("party")) (endShow(), (showOut = out));

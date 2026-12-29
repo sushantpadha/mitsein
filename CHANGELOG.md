@@ -10,6 +10,7 @@ All notable changes to Mitsein are recorded here. The format follows [Keep a Cha
 - **Text size options** (`Small`, `Normal`, `Large`) in Appearance settings (#181).
 - **Up to 4 Spotify Jams** inside the Radio popover's expandable section, restricted to Spotify links (`open.spotify.com` / `spotify.link`); joining mutes game audio and leaving restores your previous settings, with a bobbing `♪` chip in the header to reopen Jams (#181, #104).
 - **Next track** button right inside the Radio popover.
+- **Resizable bottom panel** on upright phones: drag the handle above the Member list, or double-tap it to reset.
 
 ### Changed
 

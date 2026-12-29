@@ -124,7 +124,7 @@ Every week brings a new season, and every weekend a festival in the Garden.
 
 - Blossom Picnic, Lantern Night, Harvest Feast and Snow Day take turns. If you miss one, it comes round again four weeks later.
 - Come by whenever suits you that weekend and take part. The first time you celebrate each one, the Room gets a keepsake, which you can put up with Decorate under Timer.
-- The weather changes every day, and so do the fish. A new day starts at midnight in the Room's time zone, which you can change in Settings.
+- The weather changes every day, and so do the fish. A new day starts at midnight in the Room's time zone, which you can change in Room settings, behind ⋮.
 
 ### The Collection
 
@@ -143,10 +143,10 @@ The tome also holds a little list for this week, and the story of your Room so f
 
 ### Making it yours
 
-Open Settings, the gear at the top, and make yourself at home.
+Open the gear on your own row for your settings, or ⋮ at the top for the Room's, and make yourself at home.
 
 - Pick a look for your Room: Lofi night, the Punder Meowfflin office, Christmas, Beach, Doom Castle, a Rooftop at sunset or an Eclipse Observatory under a black sun. Everyone in the Room sees the change.
 - Change your Character, the sounds, the font and the text size to suit you.
 - Add your birthday, and there will be a cake on your Desk when the day comes.
-- Turn on "Highlight things you can use" under Accessibility, and a soft glow shows you what you can use right now.
+- Turn on "Highlight interactive items" under Accessibility, and a soft glow shows you what you can use right now.
 - Turn on alerts if you'd like to know when a friend comes online or starts a Break. They arrive as long as Mitsein is open.

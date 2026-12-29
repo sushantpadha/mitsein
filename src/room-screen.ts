@@ -323,7 +323,10 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     );
   }
   const sheetTitle = h("h2", {}, "Settings");
-  const sheetBody = h("div", { class: "sheet-body" }, settings.el);
+  // Both stay attached, so each keeps listening (the sound bars follow the Room's buttons) while the other shows.
+  const myPage = h("div", {}, settings.el);
+  const roomPage = h("div", { hidden: true }, roomSet.el);
+  const sheetBody = h("div", { class: "sheet-body" }, myPage, roomPage);
   // Escape closes the Wardrobe before the sheet under it, wherever the focus is.
   const sheet = h(
     "div",
@@ -351,7 +354,8 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     sheetReturn = sheet.ownerDocument.activeElement as HTMLElement | null;
     sheetTitle.textContent = which === "room" ? "Room settings" : "Your settings";
     sheet.setAttribute("aria-label", sheetTitle.textContent);
-    sheetBody.replaceChildren(which === "room" ? roomSet.el : settings.el);
+    myPage.hidden = which === "room";
+    roomPage.hidden = which !== "room";
     if (sheet.hidden) offSheet = onBack(closeSheet, OVER.sheet);
     sheet.hidden = false;
     (sheet.querySelector(".sheet-head button") as HTMLElement).focus();
@@ -581,7 +585,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     h("button", { class: `btn small radio-track${now ? " now" : ""}`, "aria-pressed": String(now), onclick }, `${now ? "♪ " : ""}${trackLabel(t)}`);
   function popMyMusic(phase: Timer["phase"], openJams = false) {
     const now = sounds.track(), control = playButton(true);
-    const nextBtn = h("button", { type: "button", class: "btn small", onclick: () => sounds.nextTrack() }, "Next track");
+    const nextBtn = h("button", { type: "button", class: "btn small", onclick: () => (popup.close(), sounds.play((now + 1) % tracks.length), popMyMusic(phase)) }, "Next track");
     const content = h(
       "div",
       { class: "popup-list" },

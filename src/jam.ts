@@ -20,7 +20,7 @@ export function jamUrl(link: string | undefined): string | null {
   }
 }
 
-/** Validated Jams in slot order (0..3), falling back to legacy `jamLink` as slot 0 if `jams` is empty. */
+/** Validated Jams in slot order (0..3). A legacy `jamLink` fills slot 0 while nothing else has. */
 export function parseJams(
   raw: Record<string, { label?: string; url?: string } | null | undefined> | undefined,
   legacyLink: string | undefined,
@@ -33,9 +33,9 @@ export function parseJams(
       if (url) out.push({ slot, label: entry?.label?.trim() || `Jam ${slot + 1}`, url });
     }
   }
-  if (!out.length) {
+  if (out[0]?.slot !== 0) {
     const url = jamUrl(legacyLink);
-    if (url) out.push({ slot: 0, label: "Spotify Jam", url });
+    if (url) out.unshift({ slot: 0, label: "Spotify Jam", url });
   }
   return out;
 }
