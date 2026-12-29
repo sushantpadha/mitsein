@@ -1,5 +1,5 @@
 // The only module that knows about Rooms. It reads and writes them through a Store (Firebase or in memory).
-import { jamUrl } from "./jam";
+import { jamUrl, MAX_JAMS } from "./jam";
 import { validBirthday } from "./birthdays";
 import { deviceZone, isZone } from "./calendar";
 import { EXISTS, serverTimestamp, type Expect, type Store } from "./store";
@@ -450,6 +450,35 @@ export function roomClient(auth: SignedIn, raw: Store, zone: () => string | unde
       if (!url) throw new Error("not a Spotify link");
       const label = entry.label.trim().slice(0, 40) || `Jam ${slot + 1}`;
       await store.set(`rooms/${roomId}/meta/jams/${slot}`, { label, url });
+    },
+
+    /** Adds a Spotify Jam in the first free slot (0..3) atomically. Returns the slot, or null when all 4 are full. */
+    async addJam(roomId: string, entry: { label: string; url: string }): Promise<number | null> {
+      const url = jamUrl(entry.url);
+      if (!url) throw new Error("not a Spotify link");
+      const hasLegacy = !!jamUrl((await store.get(`rooms/${roomId}/meta/jamLink`)) ?? undefined);
+      let picked: number | null = null;
+      const { committed } = await store.transaction(`rooms/${roomId}/meta/jams`, (old) => {
+        const next: Record<string, { label?: string; url: string }> = {};
+        if (old && typeof old === "object") {
+          for (let s = 0; s < MAX_JAMS; s++) {
+            const e = (old as Record<string, any>)[s];
+            const eUrl = e && jamUrl(e.url);
+            if (eUrl) next[String(s)] = { url: eUrl, ...(typeof e.label === "string" ? { label: e.label.slice(0, 40) } : {}) };
+          }
+        }
+        const used = new Set(Object.keys(next).map(Number));
+        if (hasLegacy) used.add(0);
+        const slot = [0, 1, 2, 3].find((s) => !used.has(s));
+        if (slot === undefined) {
+          picked = null;
+          return;
+        }
+        picked = slot;
+        const label = entry.label.trim().slice(0, 40) || `Jam ${slot + 1}`;
+        return { ...next, [String(slot)]: { label, url } };
+      });
+      return committed ? picked : null;
     },
 
     /** Replaces the share link; the old one stops working. Returns the new joinKey. */

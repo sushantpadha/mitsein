@@ -1267,6 +1267,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     arcade.update(view);
     if (following) followUp(view);
     for (const p of [...Object.values(panels), settings, roomSet]) p.update(view);
+    radioUI.update(view);
     drawDrawer(view);
     if (sendPop) (sendPop.panel.update(view), popups.place());
     drawBell();

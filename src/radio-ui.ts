@@ -2,7 +2,8 @@
 import { icons } from "./assets";
 import { client } from "./client";
 import { h, svg } from "./dom";
-import { jamUrl, MAX_JAMS } from "./jam";
+import { jamUrl, MAX_JAMS, type JamEntry } from "./jam";
+import type { Panel } from "./panels";
 import { playButton } from "./play-button";
 import type { Popup, Popups } from "./popup";
 import { radioFor, trackLabel, tracks } from "./radio";
@@ -19,6 +20,136 @@ export interface RadioUIOpts {
   radioEl: () => Element | null;
 }
 
+/** Expandable Spotify Jams drawer inside the radio popover (#181). Up to 4 Jams, Spotify origins only. */
+export function createJamsPanel(roomId: string, startOpen = false, onChange?: () => void): Panel {
+  let jams: JamEntry[] = [];
+  let lastKey = "";
+  const drawer = h("div", { class: "radio-jams", hidden: !startOpen });
+  const msg = h("p", { class: "muted jam-msg", role: "status" });
+  const say = (t: string) => {
+    msg.textContent = t;
+    setTimeout(() => msg.textContent === t && (msg.textContent = ""), 2500);
+  };
+  const labelText = () => `Spotify Jams (${jams.length}/${MAX_JAMS}) ${drawer.hidden ? "▸" : "▾"}`;
+  const arrow = h(
+    "button",
+    {
+      type: "button",
+      class: "btn small jam-toggle",
+      "aria-expanded": String(startOpen),
+      onclick: () => {
+        drawer.hidden = !drawer.hidden;
+        arrow.setAttribute("aria-expanded", String(!drawer.hidden));
+        arrow.textContent = labelText();
+      },
+    },
+    labelText(),
+  );
+  const list = h("div", { class: "jam-list" });
+  const labelIn = h("input", { class: "input", maxLength: 40, placeholder: "Name (optional)", "aria-label": "Jam name" });
+  const urlIn = h("input", { class: "input", type: "url", maxLength: 500, placeholder: "https://open.spotify.com/...", "aria-label": "Spotify Jam link" });
+  const addForm = h(
+    "form",
+    {
+      class: "jam-form",
+      onsubmit: async (e: Event) => {
+        e.preventDefault();
+        const url = urlIn.value.trim();
+        if (!jamUrl(url)) return say("Use an https://open.spotify.com or spotify.link URL.");
+        await client.addJam(roomId, { label: labelIn.value, url }).then(
+          (slot) => {
+            if (slot === null) return say("Max 4 Jams.");
+            labelIn.value = "";
+            urlIn.value = "";
+            say("Jam added.");
+          },
+          () => say("Couldn't save Jam."),
+        );
+      },
+    },
+    labelIn,
+    urlIn,
+    h("button", { class: "btn small", type: "submit" }, "Add"),
+  );
+  const leaveAll = h(
+    "button",
+    {
+      type: "button",
+      class: "btn small",
+      hidden: !sounds.activeJam(),
+      onclick: () => {
+        sounds.leaveJam();
+        onChange?.();
+        fill();
+        say("Left Jam. Audio restored.");
+      },
+    },
+    "Leave Jam & restore audio",
+  );
+  const fill = () => {
+    const curActive = sounds.activeJam();
+    arrow.textContent = labelText();
+    const key = JSON.stringify([jams, curActive]);
+    if (key === lastKey) return;
+    lastKey = key;
+    list.replaceChildren(
+      ...jams.map((j) => {
+        const isOn = curActive === j.url;
+        return h(
+          "div",
+          { class: `jam-row${isOn ? " on" : ""}` },
+          h("span", { class: "jam-name", title: j.url }, j.label),
+          h(
+            "button",
+            {
+              type: "button",
+              class: `btn small${isOn ? "" : " primary"}`,
+              onclick: () => {
+                if (isOn) {
+                  sounds.leaveJam();
+                  say("Left Jam. Audio restored.");
+                } else {
+                  window.open(j.url, "_blank", "noopener,noreferrer");
+                  sounds.enterJam(j.url);
+                  say("In Jam. Game audio muted.");
+                }
+                onChange?.();
+                fill();
+              },
+            },
+            isOn ? "Leave" : curActive ? "Switch" : "Join",
+          ),
+          h(
+            "button",
+            {
+              type: "button",
+              class: "btn small icon-only",
+              "aria-label": `Remove ${j.label}`,
+              title: `Remove ${j.label}`,
+              onclick: () => {
+                if (sounds.activeJam() === j.url) sounds.leaveJam();
+                void client.setJam(roomId, j.slot, null).then(() => (say("Removed."), onChange?.(), fill()), () => say("Couldn't remove."));
+              },
+            },
+            svg(icons.close),
+          ),
+        );
+      }),
+    );
+    addForm.hidden = jams.length >= MAX_JAMS;
+    leaveAll.hidden = !curActive;
+  };
+  drawer.append(list, addForm, leaveAll, msg);
+  fill();
+  return {
+    el: h("div", { class: "radio-jams-wrap" }, arrow, drawer, h("hr", { class: "set-sep" })),
+    update(v: RoomView) {
+      jams = v.jams;
+      fill();
+    },
+  };
+}
+
 export function createRadioUI({ roomId, view, target, popups, onPopup, radioEl }: RadioUIOpts) {
   // Floating eighth-note chip shown while subscribed to a Spotify Jam (#181); clicking reopens Jams.
   const jamChip = h(
@@ -31,130 +162,14 @@ export function createRadioUI({ roomId, view, target, popups, onPopup, radioEl }
     jamChip.hidden = !on;
     radioEl()?.classList.toggle("spotify-on", on);
   };
-
-  /** Expandable Spotify Jams drawer inside the radio popover (#181). Up to 4 Jams, Spotify origins only. */
-  function jamsSection(startOpen = false) {
-    const jams = view()?.jams ?? [];
-    const active = sounds.activeJam();
-    const drawer = h("div", { class: "radio-jams", hidden: !startOpen });
-    const msg = h("p", { class: "muted jam-msg", role: "status" });
-    const say = (t: string) => {
-      msg.textContent = t;
-      setTimeout(() => msg.textContent === t && (msg.textContent = ""), 2500);
-    };
-    const arrow = h(
-      "button",
-      {
-        type: "button",
-        class: "btn small jam-toggle",
-        "aria-expanded": String(startOpen),
-        onclick: () => {
-          drawer.hidden = !drawer.hidden;
-          arrow.setAttribute("aria-expanded", String(!drawer.hidden));
-          arrow.textContent = `Spotify Jams (${jams.length}/${MAX_JAMS}) ${drawer.hidden ? "▸" : "▾"}`;
-        },
-      },
-      `Spotify Jams (${jams.length}/${MAX_JAMS}) ${startOpen ? "▾" : "▸"}`,
-    );
-    const list = h("div", { class: "jam-list" });
-    const fill = () => {
-      const curJams = view()?.jams ?? [];
-      const curActive = sounds.activeJam();
-      arrow.textContent = `Spotify Jams (${curJams.length}/${MAX_JAMS}) ${drawer.hidden ? "▸" : "▾"}`;
-      list.replaceChildren(
-        ...curJams.map((j) => {
-          const isOn = curActive === j.url;
-          return h(
-            "div",
-            { class: `jam-row${isOn ? " on" : ""}` },
-            h("span", { class: "jam-name", title: j.url }, j.label),
-            h(
-              "button",
-              {
-                type: "button",
-                class: `btn small${isOn ? "" : " primary"}`,
-                onclick: () => {
-                  if (isOn) {
-                    sounds.leaveJam();
-                    say("Left Jam. Audio restored.");
-                  } else {
-                    window.open(j.url, "_blank", "noopener,noreferrer");
-                    sounds.enterJam(j.url);
-                    say("In Jam. Game audio muted.");
-                  }
-                  syncJamChip();
-                  fill();
-                },
-              },
-              isOn ? "Leave" : curActive ? "Switch" : "Join",
-            ),
-            h(
-              "button",
-              {
-                type: "button",
-                class: "btn small icon-only",
-                "aria-label": `Remove ${j.label}`,
-                title: `Remove ${j.label}`,
-                onclick: () => {
-                  if (sounds.activeJam() === j.url) sounds.leaveJam();
-                  void client.setJam(roomId, j.slot, null).then(() => (say("Removed."), syncJamChip(), fill()), () => say("Couldn't remove."));
-                },
-              },
-              svg(icons.close),
-            ),
-          );
-        }),
-      );
-      addForm.hidden = curJams.length >= MAX_JAMS;
-      leaveAll.hidden = !curActive;
-    };
-    const labelIn = h("input", { class: "input", maxLength: 40, placeholder: "Name (optional)", "aria-label": "Jam name" });
-    const urlIn = h("input", { class: "input", type: "url", maxLength: 500, placeholder: "https://open.spotify.com/...", "aria-label": "Spotify Jam link" });
-    const addForm = h(
-      "form",
-      {
-        class: "jam-form",
-        onsubmit: async (e: Event) => {
-          e.preventDefault();
-          const url = urlIn.value.trim();
-          if (!jamUrl(url)) return say("Use an https://open.spotify.com or spotify.link URL.");
-          const used = new Set((view()?.jams ?? []).map((j) => j.slot));
-          const slot = [0, 1, 2, 3].find((s) => !used.has(s));
-          if (slot === undefined) return say("Max 4 Jams.");
-          await client.setJam(roomId, slot, { label: labelIn.value, url }).then(
-            () => {
-              labelIn.value = "";
-              urlIn.value = "";
-              say("Jam added.");
-              fill();
-            },
-            () => say("Couldn't save Jam."),
-          );
-        },
-      },
-      labelIn,
-      urlIn,
-      h("button", { class: "btn small", type: "submit" }, "Add"),
-    );
-    const leaveAll = h(
-      "button",
-      {
-        type: "button",
-        class: "btn small",
-        hidden: !active,
-        onclick: () => {
-          sounds.leaveJam();
-          syncJamChip();
-          fill();
-          say("Left Jam. Audio restored.");
-        },
-      },
-      "Leave Jam & restore audio",
-    );
-    drawer.append(list, addForm, leaveAll, msg);
-    fill();
-    return h("div", { class: "radio-jams-wrap" }, arrow, drawer, h("hr", { class: "set-sep" }));
-  }
+  let openJamsPanel: Panel | undefined;
+  const makeJams = (startOpen: boolean) => {
+    const p = createJamsPanel(roomId, startOpen, syncJamChip);
+    const v = view();
+    if (v) p.update(v);
+    openJamsPanel = p;
+    return p;
+  };
 
   /**
    * Pops the music tracks beside the radio, with play/pause, next track and Spotify Jams (#181). On a Break it tunes me
@@ -170,6 +185,7 @@ export function createRadioUI({ roomId, view, target, popups, onPopup, radioEl }
     if (!hearing) client.setBreakActivity(roomId, "radio").catch((e) => console.warn("Radio:", e));
     const now = hearing?.track ?? 0;
     const control = playButton(true);
+    const jams = makeJams(openJams);
     const nextBtn = h(
       "button",
       {
@@ -193,31 +209,56 @@ export function createRadioUI({ roomId, view, target, popups, onPopup, radioEl }
     const content = h(
       "div",
       { class: "popup-list" },
-      jamsSection(openJams),
+      jams.el,
       h("div", { class: "row radio-controls" }, control, nextBtn),
       ...tracks.map((_, t) => trackButton(t, t === now, play(t))),
     );
-    const popup = popups.bubble({ target: target(), label: "Choose a track", content, focus: content.querySelector<HTMLElement>(".now"), onclose: control.dispose });
+    const popup = popups.bubble({
+      target: target(),
+      label: "Choose a track",
+      content,
+      focus: content.querySelector<HTMLElement>(".now"),
+      onclose: () => {
+        control.dispose();
+        if (openJamsPanel === jams) openJamsPanel = undefined;
+      },
+    });
     onPopup(popup, "break");
   }
   const trackButton = (t: number, now: boolean, onclick: () => void) =>
     h("button", { class: `btn small radio-track${now ? " now" : ""}`, "aria-pressed": String(now), onclick }, `${now ? "♪ " : ""}${trackLabel(t)}`);
   function popMyMusic(phase: Timer["phase"], openJams = false) {
     const now = sounds.track(), control = playButton(true);
+    const jams = makeJams(openJams);
     const nextBtn = h("button", { type: "button", class: "btn small", onclick: () => (popup.close(), sounds.play((now + 1) % tracks.length), popMyMusic(phase)) }, "Next track");
     const content = h(
       "div",
       { class: "popup-list" },
-      jamsSection(openJams),
+      jams.el,
       h("div", { class: "row radio-controls" }, control, nextBtn),
       ...tracks.map((_, t) => trackButton(t, t === now, () => (popup.close(), sounds.play(t)))),
       phase === "none"
         ? h("button", { class: "btn small", onclick: () => (popup.close(), sounds.play(), client.startBreak(roomId, "radio").catch((e) => console.warn("Radio:", e))) }, "Listen together on a Break")
         : null,
     );
-    const popup = popups.bubble({ target: target(), label: "Music", content, onclose: control.dispose });
+    const popup = popups.bubble({
+      target: target(),
+      label: "Music",
+      content,
+      onclose: () => {
+        control.dispose();
+        if (openJamsPanel === jams) openJamsPanel = undefined;
+      },
+    });
     onPopup(popup, phase);
   }
 
-  return { jamChip, syncJamChip, popRadio };
+  return {
+    jamChip,
+    syncJamChip,
+    popRadio,
+    update(v: RoomView) {
+      openJamsPanel?.update(v);
+    },
+  };
 }

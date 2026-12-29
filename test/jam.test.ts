@@ -43,4 +43,36 @@ describe("Jam link", () => {
     expect((await alice.see(roomId, (v) => v.jams.length === 0)).jams).toEqual([]);
     expect(await alice.store.get(`rooms/${roomId}/meta/jamLink`)).toBeNull();
   });
+
+  it("assigns distinct slots when two Members add at once, and refuses a fifth", async () => {
+    const { roomId, people } = await roomWith("alice", "bob");
+    const [alice, bob] = people;
+    const [slotA, slotB] = await Promise.all([
+      alice.client.addJam(roomId, { label: "Alice", url: "https://open.spotify.com/jam/a" }),
+      bob.client.addJam(roomId, { label: "Bob", url: "https://open.spotify.com/jam/b" }),
+    ]);
+    expect(slotA).not.toBeNull();
+    expect(slotB).not.toBeNull();
+    expect(slotA).not.toBe(slotB);
+    const v = await alice.see(roomId, (v) => v.jams.length === 2);
+    expect(v.jams.map((j) => j.label).sort()).toEqual(["Alice", "Bob"]);
+
+    await alice.client.addJam(roomId, { label: "Three", url: "https://open.spotify.com/jam/3" });
+    await bob.client.addJam(roomId, { label: "Four", url: "https://open.spotify.com/jam/4" });
+    expect(await alice.client.addJam(roomId, { label: "Five", url: "https://open.spotify.com/jam/5" })).toBeNull();
+    expect((await bob.see(roomId, (v) => v.jams.length === 4)).jams).toHaveLength(4);
+  });
+
+  it("preserves a legacy jamLink in slot 0 when adding another Jam", async () => {
+    const { roomId, people } = await roomWith("alice");
+    const [alice] = people;
+    await alice.store.set(`rooms/${roomId}/meta/jamLink`, "https://open.spotify.com/jam/legacy");
+    const slot = await alice.client.addJam(roomId, { label: "Second", url: "https://open.spotify.com/jam/2" });
+    expect(slot).toBe(1);
+    const v = await alice.see(roomId, (v) => v.jams.length === 2);
+    expect(v.jams.map((j) => [j.slot, j.url])).toEqual([
+      [0, "https://open.spotify.com/jam/legacy"],
+      [1, "https://open.spotify.com/jam/2"],
+    ]);
+  });
 });
