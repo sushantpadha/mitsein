@@ -4,7 +4,7 @@ All notable changes to Mitsein are recorded here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
-## [v0.8.0] - TBD
+## [v0.8.0] - 2026-12-29
 
 Your own settings, Spotify Jams, and a phone layout with more room.
 
