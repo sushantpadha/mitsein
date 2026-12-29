@@ -553,6 +553,9 @@ export const sounds = {
   /** I joined a Spotify Jam: every game sound is silent until I leave. My saved settings stay as they are. */
   enterJam(url: string) {
     jam = url;
+    // A paused track would still take the play key from Spotify, so let go of it.
+    musicEl?.removeAttribute("src");
+    musicEl?.load();
     endShow();
     syncAmbience();
     bed();

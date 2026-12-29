@@ -20,6 +20,7 @@ import { namer } from "./garden/names";
 import { notifier } from "./notifier";
 import { loadAlertPrefs, roomAlerts } from "./room-alerts";
 import { radioFor, trackLabel, tracks } from "./radio";
+import { mediaKeys } from "./media-keys";
 import { jamUrl, MAX_JAMS } from "./jam";
 import { playButton, soundButton } from "./play-button";
 import { arcadeLines } from "./arcade-scores";
@@ -990,7 +991,20 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     jamChip.hidden = !on;
     scene.el.querySelector('[data-thing="radio"]')?.classList.toggle("spotify-on", on);
   };
-  const offJamSound = sounds.onChange(() => (screen.isConnected ? syncJamChip() : offJamSound()));
+  const showMedia = mediaKeys({
+    play: () => sounds.play(),
+    pause: () => sounds.pause(),
+    // On a Radio Break this changes the Room's track for everyone, as "Next track" in the popup does.
+    step: (by) => {
+      const mine = view?.members.find((m) => m.isMe);
+      const shared = mine && radioFor(mine, view!.radio);
+      const next = ((shared?.track ?? sounds.track()) + by + tracks.length) % tracks.length;
+      sounds.play(next);
+      if (shared) client.setRadio(roomId, next).catch((e) => console.warn("Radio:", e));
+    },
+  });
+  const syncMedia = () => showMedia(sounds.activeJam() ? null : { title: trackLabel(sounds.track()), playing: sounds.playing() });
+  const offJamSound = sounds.onChange(() => (screen.isConnected ? (syncJamChip(), syncMedia()) : offJamSound()));
   const setZoom = (z: number) => {
     zoom = Math.min(ZOOM_MAX, z);
     fit();
@@ -1493,6 +1507,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     sounds.focus(mine?.timer.phase === "focus");
     sounds.rest(mine?.timer.phase === "break");
     sounds.radio(mine ? radioFor(mine, view.radio) : null);
+    syncMedia();
     music.sync();
     sound.sync();
     let shown = devHolds ? devHolds(view) : view;
@@ -1700,7 +1715,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     bar.closeChat();
     offSheet();
     chat.dispose();
-    (clearInterval(tick), offWalk(), sounds.stop());
+    (clearInterval(tick), offWalk(), sounds.stop(), showMedia(null));
     wake.want(false);
     sound.dispose(), music.dispose();
     ro.disconnect();
