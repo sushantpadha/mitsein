@@ -1,13 +1,12 @@
 // The Send, Timer and Me panels. Each is built once and updated with the
 // latest view, so inputs keep focus while the Room streams changes.
-import { jamUrl } from "./jam";
 import { namer } from "./garden/names";
-import { currentLook, DEFAULT_LOOK, fontSizes, fonts, panelThemes, setLook, type FontId, type PanelTheme } from "./theme";
+import { currentLook, DEFAULT_LOOK, fontSizes, fonts, panelThemes, setLook, TEXT_SCALES, type FontId, type PanelTheme } from "./theme";
 import { WORKING_ON_MAX } from "./working-on";
 import { hoursText, inAllLines, inAllWith, togetherTime, weekStart } from "./together";
 import { birthdayPanel } from "./birthday-view";
-import { accessories, actionArt, baseNames, tints, type AccessoryPlace } from "./assets";
-import { h } from "./dom";
+import { accessories, actionArt, baseNames, icons, tints, type AccessoryPlace } from "./assets";
+import { h, svg } from "./dom";
 import { inviteCard, roomLink, tellCard } from "./invite";
 import { deviceZone } from "./calendar";
 import { client } from "./client";
@@ -17,7 +16,7 @@ import { alertLabels, loadAlertPrefs, saveAlertPrefs, type AlertKind } from "./r
 import type { DrinkKind } from "./drinks";
 import { actionKinds, BOTTLE_FULL, physicalKinds, type Character, type Vessel } from "./room-client";
 import { serveControls } from "./serve-ui";
-import { groups, soundIds, soundLabels, type SoundGroup } from "./sound-policy";
+import { groups, groupVolume, soundIds, soundLabels, type SoundGroup } from "./sound-policy";
 import { easyMode, setEasyMode } from "./easy";
 import { glowOn, setGlow } from "./things-look";
 import { sounds } from "./sounds";
@@ -140,12 +139,17 @@ function characterEditor(): Panel {
   };
 }
 
+/** Shared Room settings (editable by any Member), shown behind the `⋮` Room menu (#183). */
+export function roomSettingsPanel(ctx: RoomContext): Panel {
+  const banner = h("p", { class: "set-banner", role: "note" }, "Changes here are for everyone in the Room.");
+  const room = roomSettings(ctx);
+  room.el.prepend(banner);
+  return room;
+}
+
 function roomSettings(ctx: RoomContext): Panel {
   const name = h("input", { class: "input", maxLength: 60, "aria-label": "Room name" });
   const status = h("p", { class: "muted", role: "status" });
-  const jam = h("input", { class: "input", type: "url", placeholder: "Spotify, YouTube or other music link", maxLength: 500, "aria-label": "Jam link" });
-  const jamHost = h("span", { class: "muted" });
-  const joinJam = h("a", { class: "btn small", target: "_blank", rel: "noopener noreferrer", hidden: true }, "Join jam");
   const themes = ([["lofi", "Lofi night"], ["office", "Punder Meowfflin"], ["christmas", "Christmas"], ["beach", "Beach"], ["court", "Doom Castle"], ["rooftop", "Rooftop"], ["eclipse", "Eclipse Observatory"]] as const).map(
     ([t, label]) => [t, h("button", { class: "btn small choice", onclick: () => client.setTheme(ctx.roomId, t).catch((e) => console.warn("Theme not set:", e)) }, themePicture(t), h("span", {}, label))] as const,
   );
@@ -171,62 +175,47 @@ function roomSettings(ctx: RoomContext): Panel {
     },
     "Make a new invite link",
   );
+  const sep = () => h("hr", { class: "set-sep" });
   const el = h(
     "div",
     { class: "panel-stack" },
     section("Theme", h("div", { class: "theme-grid", role: "group", "aria-label": "Room theme" }, ...themes.map(([, b]) => b))),
+    sep(),
     section(
       "Name",
-    h(
-      "form",
-      {
-        class: "row",
-        onsubmit: async (e: Event) => {
-          e.preventDefault();
-          const v = name.value.trim();
-          if (v) await client.renameRoom(ctx.roomId, v);
-          say("Renamed.");
+      h(
+        "form",
+        {
+          class: "row",
+          onsubmit: async (e: Event) => {
+            e.preventDefault();
+            const v = name.value.trim();
+            if (v) await client.renameRoom(ctx.roomId, v);
+            say("Renamed.");
+          },
         },
-      },
-      name,
-      h("button", { class: "btn small", type: "submit" }, "Rename"),
+        name,
+        h("button", { class: "btn small", type: "submit" }, "Rename"),
+      ),
     ),
-    ),
-    section(
-      "Jam link",
-    h(
-      "form",
-      {
-        class: "row",
-        onsubmit: async (e: Event) => {
-          e.preventDefault();
-          const v = jam.value.trim();
-          if (v && !jamUrl(v)) return say("Use a Spotify, YouTube, Apple Music or other music link.");
-          await client.setJamLink(ctx.roomId, v || null).then(() => say(v ? "Jam link set." : "Jam link cleared."), () => say("Jam link not set."));
-        },
-      },
-      jam,
-      h("button", { class: "btn small", type: "submit" }, "Set"),
-      h("button", { class: "btn small", type: "button", onclick: () => ((jam.value = ""), client.setJamLink(ctx.roomId, null).then(() => say("Jam link cleared."))) }, "Clear"),
-    ),
-    h("div", { class: "row" }, jamHost, joinJam),
-    ),
+    sep(),
     section(
       "Time zone",
-    h(
-      "form",
-      {
-        class: "row",
-        onsubmit: async (e: Event) => {
-          e.preventDefault();
-          await client.setTimeZone(ctx.roomId, zone.value).then(() => say("Time zone saved."), () => say("Time zone not saved."));
+      h(
+        "form",
+        {
+          class: "row",
+          onsubmit: async (e: Event) => {
+            e.preventDefault();
+            await client.setTimeZone(ctx.roomId, zone.value).then(() => say("Time zone saved."), () => say("Time zone not saved."));
+          },
         },
-      },
-      zone,
-      h("button", { class: "btn small", type: "submit" }, "Save"),
+        zone,
+        h("button", { class: "btn small", type: "submit" }, "Save"),
+      ),
+      h("p", { class: "muted" }, "Sets today's garden, farm, visitors and festival."),
     ),
-    h("p", { class: "muted" }, "Changing the time zone can change today's garden, farm, visitors and festival."),
-    ),
+    sep(),
     h("div", { class: "row" }, newLink),
     status,
   );
@@ -240,12 +229,6 @@ function roomSettings(ctx: RoomContext): Panel {
         seenZone = v.tz;
         zone.replaceChildren(...zones(v.tz).map((z) => h("option", { value: z }, z)));
         zone.value = v.tz;
-      }
-      if (name.ownerDocument.activeElement !== jam) jam.value = v.jamLink ?? "";
-      joinJam.hidden = jamHost.hidden = !v.jamLink;
-      if (v.jamLink) {
-        joinJam.href = v.jamLink;
-        jamHost.textContent = (() => { try { return new URL(v.jamLink).host; } catch { return ""; } })();
       }
     },
   };
@@ -265,10 +248,8 @@ function accessibilitySection(): Panel {
   return {
     el: section(
       "Accessibility",
-      h("label", { class: "check" }, glow, " Highlight things you can use"),
-      h("p", { class: "muted" }, "Adds a soft, slow glow to everything you can use right now. This setting stays on this device."),
-      h("label", { class: "check" }, easy, " Easy mode"),
-      h("p", { class: "muted" }, "Makes some games gentler for you: easier fishing, a wider green zone in the Tower, more room to dodge in Desk Hop and a longer aim line in Pool. This setting stays on this device."),
+      h("label", { class: "check" }, glow, " Highlight interactive items"),
+      h("label", { class: "check" }, easy, " Easy mode (gentler mini-games)"),
     ),
     update: () => void ((easy.checked = easyMode()), (glow.checked = glowOn())),
   };
@@ -286,19 +267,41 @@ function screenSection(): Panel {
   return { el, update: () => void (awake.checked = awakeOn()) };
 }
 
-/** Master volume, group toggles, and a toggle plus play button per effect. Saved on this device. */
+/** Per-channel volume bars (effects, ambience, music) with click-icon mute (#181). Saved on this device. */
 function soundsSection(): Panel {
-  const volume = h("input", {
-    type: "range",
-    min: 0,
-    max: 100,
-    "aria-label": "Master volume",
-    oninput: () => sounds.set({ ...sounds.settings(), volume: Number(volume.value) / 100 }),
+  const groupLabel: Record<SoundGroup, string> = { effects: "Effects", ambience: "Ambience", music: "Music" };
+  const channelRows = groups.map((g) => {
+    const muteBtn = h(
+      "button",
+      {
+        type: "button",
+        class: "btn small vol-mute",
+        "data-group": g,
+        onclick: () => {
+          const s = sounds.settings();
+          sounds.set({ ...s, groups: { ...s.groups, [g]: !s.groups[g] } });
+        },
+      },
+      svg(g === "music" ? icons.notes : icons.speaker),
+    );
+    const slider = h("input", {
+      type: "range",
+      min: 0,
+      max: 100,
+      "aria-label": `${groupLabel[g]} volume`,
+      oninput: () => {
+        const s = sounds.settings();
+        const v = Number(slider.value) / 100;
+        sounds.set({
+          ...s,
+          groups: { ...s.groups, [g]: v > 0 },
+          groupVolumes: { ...s.groupVolumes, [g]: v },
+        });
+      },
+    });
+    const pct = h("span", { class: "vol-pct muted" });
+    return { g, muteBtn, slider, pct, el: h("div", { class: "vol-row" }, muteBtn, h("span", { class: "vol-label" }, groupLabel[g]), slider, pct) };
   });
-  const groupLabel: Record<SoundGroup, string> = { effects: "Effects", music: "Music", ambience: "Ambience" };
-  const groupBtns = groups.map((g) =>
-    h("button", { class: "btn small", "data-group": g, onclick: () => sounds.set({ ...sounds.settings(), groups: { ...sounds.settings().groups, [g]: !sounds.settings().groups[g] } }) }, groupLabel[g]),
-  );
   const effects = soundIds.map((id) => ({
     id,
     toggle: h(
@@ -319,19 +322,30 @@ function soundsSection(): Panel {
   const sync = () => {
     const s = sounds.settings();
     next.title = `Now: ${sounds.trackName()}`;
-    volume.value = String(Math.round(s.volume * 100));
-    for (const b of groupBtns) b.setAttribute("aria-pressed", String(s.groups[b.dataset.group as SoundGroup]));
+    for (const r of channelRows) {
+      const on = s.groups[r.g];
+      const v = Math.round(groupVolume(s, r.g) * 100);
+      r.muteBtn.setAttribute("aria-pressed", String(!on));
+      r.muteBtn.setAttribute("aria-label", on ? `Mute ${groupLabel[r.g]}` : `Unmute ${groupLabel[r.g]}`);
+      r.muteBtn.title = on ? `Mute ${groupLabel[r.g]}` : `Unmute ${groupLabel[r.g]}`;
+      r.muteBtn.replaceChildren(
+        h("i", { class: "notes", "aria-hidden": "true" }, svg(r.g === "music" ? icons.notes : icons.speaker), ...(on ? [] : [svg(icons.notesStrike)])),
+      );
+      r.slider.value = String(on ? v : 0);
+      r.pct.textContent = on && v > 0 ? `${v}%` : "Off";
+    }
     for (const e of effects) e.toggle.setAttribute("aria-pressed", String(!s.off.includes(e.id)));
   };
   sync();
   // The section lives as long as the Room; drop the listener once it is gone.
   const off = sounds.onChange(() => (el.isConnected ? sync() : off()));
   const el = section(
-      "Sounds",
-      h("div", { class: "row" }, h("span", { class: "label" }, "Volume"), volume),
-      h("div", { class: "row", role: "group", "aria-label": "Sound groups" }, ...groupBtns),
-      h("div", { class: "row" }, next, h("span", { class: "muted" }, "Music starts by itself when your Focus does. You can play or pause it any time with the button in the Room.")),
-      h("details", { class: "advanced" }, h("summary", {}, "Advanced: each effect"), h("div", { class: "sound-list" }, ...effects.map((e) => h("div", { class: "sound-row" }, e.toggle, e.play)))),
+    "Sounds",
+    ...channelRows.map((r) => r.el),
+    h("hr", { class: "set-sep" }),
+    h("div", { class: "row" }, next, h("span", { class: "muted" }, "Music starts with Focus.")),
+    h("hr", { class: "set-sep" }),
+    h("details", { class: "advanced" }, h("summary", {}, "Advanced: each effect"), h("div", { class: "sound-list" }, ...effects.map((e) => h("div", { class: "sound-row" }, e.toggle, e.play)))),
   );
   return {
     el,
@@ -339,23 +353,31 @@ function soundsSection(): Panel {
   };
 }
 
-/** Appearance, per device: the interface font, its size (only sizes on the font's pixel grid) and the panel theme. */
+/** Appearance, per device: the interface font, its size, text scale (#181) and the panel theme. */
 function appearanceSection(): Panel {
   const fontBtns = (Object.keys(fonts) as FontId[]).map((f) =>
     h("button", { class: "btn small choice", "data-font": f, style: `font-family: ${fonts[f].family}; letter-spacing: ${fonts[f].ls}px`, onclick: () => (setLook({ ...currentLook(), font: f }), sync()) }, fonts[f].label),
   );
   const sizeRow = h("div", { class: "row", role: "group", "aria-label": "Text size" });
+  const scaleRow = h("div", { class: "row", role: "group", "aria-label": "Font scale" });
   const panelBtns = (Object.keys(panelThemes) as PanelTheme[]).map((t) =>
     h("button", { class: "btn small choice", "data-panels": t, onclick: () => (setLook({ ...currentLook(), panels: t }), sync()) }, panelThemes[t].label),
   );
   function sync() {
     const l = currentLook();
+    const curScale = l.textScale ?? 1;
     for (const b of fontBtns) b.setAttribute("aria-pressed", String(b.dataset.font === l.font));
     for (const b of panelBtns) b.setAttribute("aria-pressed", String(b.dataset.panels === l.panels));
     sizeRow.replaceChildren(
-      h("span", { class: "label" }, "Size"),
+      h("span", { class: "label" }, "Grid"),
       ...fontSizes(l.font).map((px) =>
         h("button", { class: "btn small choice", "aria-pressed": String(px === l.size), onclick: () => (setLook({ ...l, size: px }), sync()) }, `${px} px`),
+      ),
+    );
+    scaleRow.replaceChildren(
+      h("span", { class: "label" }, "Text"),
+      ...TEXT_SCALES.map((ts) =>
+        h("button", { class: "btn small choice", "aria-pressed": String(Math.abs(curScale - ts.id) < 0.01), onclick: () => (setLook({ ...l, textScale: ts.id }), sync()) }, ts.label),
       ),
     );
   }
@@ -365,16 +387,21 @@ function appearanceSection(): Panel {
       "Appearance",
       h("div", { class: "row", role: "group", "aria-label": "Font" }, h("span", { class: "label" }, "Font"), ...fontBtns),
       sizeRow,
+      scaleRow,
       h("div", { class: "row", role: "group", "aria-label": "Panels" }, h("span", { class: "label" }, "Panels"), ...panelBtns),
       h("div", { class: "row" }, h("button", { class: "btn reset-look", onclick: () => (setLook({ ...DEFAULT_LOOK }), sync()) }, "Reset look")),
-      h("p", { class: "muted" }, "Saved on this device."),
     ),
     update: () => {},
   };
 }
 
 function stack(...panels: Panel[]): Panel {
-  return { el: h("div", { class: "panel-stack" }, ...panels.map((p) => p.el)), update: (v) => panels.forEach((p) => p.update(v)) };
+  const kids: (Node | string)[] = [];
+  panels.forEach((p, i) => {
+    if (i > 0) kids.push(h("hr", { class: "set-sep" }));
+    kids.push(p.el);
+  });
+  return { el: h("div", { class: "panel-stack" }, ...kids), update: (v) => panels.forEach((p) => p.update(v)) };
 }
 
 /** The Account tab: alerts (with the opt-in Room alerts), Pop out, My Rooms, Sign out, and Leave Room set apart. */
@@ -535,25 +562,20 @@ let tags = 0;
 
 const tag = (p: Panel, text: string): Panel => (tagged(p.el, text), p);
 
-/** Settings: the invite while there is room, then four tabs. */
+/** Personal settings (#183): opened from the gear on your Member row. Four tabs: You, Appearance, Sounds, Account. */
 export function mePanel(ctx: RoomContext): Panel {
-  const banner = h("p", { class: "set-banner", role: "note", id: "set-banner" }, "Changes here are for everyone in the Room.");
-  const room = roomSettings(ctx);
-  room.el.prepend(banner);
   const tabs: [id: string, label: string, panel: Panel][] = [
-    ["you", "You", stack(tag(characterEditor(), "Everyone sees it"), tag(birthdayPanel(ctx), "Everyone sees it"), tag(appearanceSection(), "This device"), tag(accessibilitySection(), "This device"), tag(screenSection(), "This device"))],
-    ["sound", "Sound", stack(tag(soundsSection(), "This device"))],
-    ["room", "This Room", room],
+    ["you", "You", stack(tag(characterEditor(), "Everyone sees it"), tag(birthdayPanel(ctx), "Everyone sees it"))],
+    ["appearance", "Appearance", stack(tag(appearanceSection(), "This device"), tag(accessibilitySection(), "This device"), tag(screenSection(), "This device"))],
+    ["sound", "Sounds", stack(tag(soundsSection(), "This device"))],
     ["account", "Account", account(ctx)],
   ];
   const buttons = tabs.map(([id, label], i) =>
     h("button", { class: "set-tab", type: "button", role: "tab", id: `set-tab-${id}`, "aria-controls": `set-panel-${id}`, onclick: () => show(i) }, label),
   );
-  const pages = tabs.map(([id, , p]) => {
-    const page = h("div", { class: "set-page", role: "tabpanel", id: `set-panel-${id}`, "aria-labelledby": `set-tab-${id}` }, p.el);
-    if (id === "room") page.setAttribute("aria-describedby", banner.id);
-    return page;
-  });
+  const pages = tabs.map(([id, , p]) =>
+    h("div", { class: "set-page", role: "tabpanel", id: `set-panel-${id}`, "aria-labelledby": `set-tab-${id}` }, p.el),
+  );
   function show(at: number) {
     buttons.forEach((b, i) => {
       b.setAttribute("aria-selected", String(i === at));
@@ -567,7 +589,7 @@ export function mePanel(ctx: RoomContext): Panel {
     {
       class: "set-tabs",
       role: "tablist",
-      "aria-label": "Settings",
+      "aria-label": "Your settings",
       onkeydown: (e: KeyboardEvent) => {
         const at = buttons.indexOf(e.target as HTMLButtonElement), n = buttons.length;
         const next = { ArrowRight: (at + 1) % n, ArrowLeft: (at + n - 1) % n, Home: 0, End: n - 1 }[e.key];

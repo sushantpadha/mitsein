@@ -1,26 +1,13 @@
-// Which Jam links are allowed: music and listening-together sites only. The same hosts are in
-// database.rules.json (`meta/jamLink`), and test/jam.test.ts checks that the two agree.
-export const JAM_HOSTS = [
-  "open.spotify.com",
-  "spotify.link",
-  "youtube.com",
-  "www.youtube.com",
-  "m.youtube.com",
-  "music.youtube.com",
-  "youtu.be",
-  "music.apple.com",
-  "soundcloud.com",
-  "on.soundcloud.com",
-  "tidal.com",
-  "listen.tidal.com",
-  "deezer.com",
-  "www.deezer.com",
-  "link.deezer.com",
-  "music.amazon.com",
-  "music.amazon.in",
-  "w2g.tv",
-  "www.stationhead.com",
-];
+// Which Jam links are allowed: Spotify only (Q3 / #104). The same hosts are in
+// database.rules.json (`meta/jamLink` and `meta/jams`), and test/jam.test.ts checks that the two agree.
+export const JAM_HOSTS = ["open.spotify.com", "spotify.link"];
+export const MAX_JAMS = 4;
+
+export interface JamEntry {
+  slot: number;
+  label: string;
+  url: string;
+}
 
 /** The link as it is saved and opened, or null if it isn't `https` on one of `JAM_HOSTS`. */
 export function jamUrl(link: string | undefined): string | null {
@@ -31,4 +18,24 @@ export function jamUrl(link: string | undefined): string | null {
   } catch {
     return null;
   }
+}
+
+/** Validated Jams in slot order (0..3), falling back to legacy `jamLink` as slot 0 if `jams` is empty. */
+export function parseJams(
+  raw: Record<string, { label?: string; url?: string } | null | undefined> | undefined,
+  legacyLink: string | undefined,
+): JamEntry[] {
+  const out: JamEntry[] = [];
+  if (raw) {
+    for (let slot = 0; slot < MAX_JAMS; slot++) {
+      const entry = raw[String(slot)];
+      const url = jamUrl(entry?.url);
+      if (url) out.push({ slot, label: entry?.label?.trim() || `Jam ${slot + 1}`, url });
+    }
+  }
+  if (!out.length) {
+    const url = jamUrl(legacyLink);
+    if (url) out.push({ slot: 0, label: "Spotify Jam", url });
+  }
+  return out;
 }

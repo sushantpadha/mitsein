@@ -21,6 +21,12 @@
 .panel-section .set-head h2 { margin: 0; }
 .set-tag { color: var(--ink-soft); }
 .set-banner { margin: 0; padding: 8px; color: var(--on-dark); background: var(--frame); }
+.set-sep { border: 0; border-top: var(--px) solid var(--paper-lo); margin: 4px 0; }
+.vol-row { display: grid; grid-template-columns: auto 74px minmax(0, 1fr) 36px; align-items: center; gap: 6px; }
+.vol-row input[type="range"] { width: 100%; min-width: 0; }
+.vol-mute { min-width: 32px; min-height: 32px; padding: 2px; display: inline-flex; align-items: center; justify-content: center; }
+.vol-mute[aria-pressed="true"] { opacity: 0.65; }
+.vol-pct { text-align: right; font-variant-numeric: tabular-nums; }
 .leaving { margin-top: 12px; padding-top: 12px; border-top: var(--px) solid var(--paper-lo); }
 
 /* Themes as small pictures of the Room (176x144, at half size). */

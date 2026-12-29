@@ -77,12 +77,15 @@ export type SoundGroup = (typeof groups)[number];
 export const groupOf = (_: SoundId): SoundGroup => "effects";
 
 export interface SoundSettings {
-  /** Master volume, 0..1. */
+  /** Master/fallback volume, 0..1. */
   volume: number;
   groups: Record<SoundGroup, boolean>;
+  /** Per-channel volume, 0..1. Falls back to `volume` when unset. */
+  groupVolumes?: Partial<Record<SoundGroup, number>>;
   /** Effects switched off one by one. */
   off: SoundId[];
 }
+export const groupVolume = (s: SoundSettings, g: SoundGroup): number => Math.max(0, Math.min(1, s.groupVolumes?.[g] ?? s.volume));
 export const defaultSettings = (): SoundSettings => ({ volume: 0.3, groups: { effects: true, music: true, ambience: true }, off: [] });
 
 /**
@@ -91,7 +94,7 @@ export const defaultSettings = (): SoundSettings => ({ volume: 0.3, groups: { ef
  * itself in my Focus or on my Radio Break. `sounds.focus` clears the press whenever my Focus starts or ends.
  */
 export const musicPlays = (s: SoundSettings, myFocus: boolean, radio = false, wanted: boolean | null = null) =>
-  (wanted ?? (myFocus || radio)) && s.groups.music && s.volume > 0;
+  (wanted ?? (myFocus || radio)) && s.groups.music && groupVolume(s, "music") > 0;
 
 export type MusicState = "off" | "loading" | "playing" | "failed";
 /**
@@ -140,13 +143,15 @@ const timerSounds: SoundId[] = ["focusStart", "focusEnd", "breakStart", "breakEn
 /** `quiet`: the sound button is off. It leaves my timer's chimes alone. */
 export function soundPolicy(e: SoundEvent, s: SoundSettings, quiet = false): Playback {
   const mine = e.by === e.me;
-  if (!e.visible || !s.groups[groupOf(e.sound)] || s.off.includes(e.sound) || s.volume <= 0) return SILENT;
+  const g = groupOf(e.sound);
+  const vol = groupVolume(s, g);
+  if (!e.visible || !s.groups[g] || s.off.includes(e.sound) || vol <= 0) return SILENT;
   if (mine && e.viaMeTab) return SILENT;
   if (quiet && !timerSounds.includes(e.sound)) return SILENT;
   // In a Focus, only my own timer ringing gets through.
   if (e.myFocus && !(mine && timerSounds.includes(e.sound))) return SILENT;
   const pan = mine ? 0 : Math.max(-1, Math.min(1, (e.at ?? 0.5) * 2 - 1)) * MAX_PAN;
-  return { play: true, volume: Math.min(1, s.volume) * (mine ? 1 : OTHERS_GAIN) * (e.soft ? SOFT_GAIN : 1), pan };
+  return { play: true, volume: vol * (mine ? 1 : OTHERS_GAIN) * (e.soft ? SOFT_GAIN : 1), pan };
 }
 
 /** The sound for a Member's timer going from `prev` to `next` at `now`, if any. */

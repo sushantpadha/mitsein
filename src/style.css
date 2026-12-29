@@ -25,7 +25,7 @@
 }
 :root[data-variant="night"] { color-scheme: dark; }
 * { box-sizing: border-box; }
-html, body { margin: 0; height: 100%; }
+html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; }
 body {
   background: var(--bg);
   color: var(--ink);
@@ -108,7 +108,7 @@ h1, h2 { font-size: var(--fs); margin: 0.6em 0; }
 .room-list { list-style: none; padding: 0; display: grid; gap: 6px; }
 
 /* Room screen: Compact by default, Wide from 600px. */
-.room-screen { position: relative; height: 100%; display: flex; flex-direction: column; }
+.room-screen { position: relative; height: 100%; height: 100dvh; overflow: hidden; display: flex; flex-direction: column; }
 /* The top bar is wood (stone in the Stone panel theme). */
 .room-header { display: flex; align-items: center; gap: 8px; padding: 2px 4px; order: 0; color: var(--on-dark); border: calc(3 * var(--px)) solid transparent; border-image: var(--pf-wood) 3 fill / calc(3 * var(--px)) stretch; }
 .room-name { flex: 1; font-size: var(--fs); margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -698,7 +698,7 @@ html.page-hidden .wx-cloud { animation: none; }
 .popup-modal { inset: 0; margin: auto; width: fit-content; height: fit-content; min-width: min(260px, 100% - 16px); max-width: min(440px, 100% - 16px); max-height: calc(100% - 16px); }
 /* The quiet card: at the top of the stage, clear of the Break offers at the bottom, under the game screens. */
 .popup-quiet.popup-modal { inset: 8px 8px auto; margin: 0 auto; z-index: 5; max-height: calc(100% - 64px); }
-.popup-scroll { min-height: 0; overflow-y: auto; padding: 4px; }
+.popup-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; touch-action: pan-y; padding: 4px; }
 .popup-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
 .popup-title { margin: 0; min-width: 0; color: var(--ink); }
 .popup-bubble .popup-title { color: var(--ink-soft); }
@@ -730,7 +730,7 @@ html.page-hidden .wx-cloud { animation: none; }
 /* Two equal boxes on a phone; three or more scroll, each wide enough for "You" beside Away. */
 .docked .chip { flex-basis: 164px; }
 .docked .chip:first-child:nth-last-child(2), .docked .chip:first-child:nth-last-child(2) ~ .chip { flex-shrink: 1; }
-.docked .drawer { display: flex; flex-direction: column; gap: 6px; flex: 1 1 0; min-height: 0; overflow-y: auto; }
+.docked .drawer { display: flex; flex-direction: column; gap: 6px; flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
 .docked .drawer > * { flex: none; }
 .docked .drawer .cards { display: flex; flex-direction: column; gap: 6px; padding: 0 8px; }
 .docked .drawer .cards:not(:has(> :not([hidden]))) { display: none; }
@@ -770,7 +770,7 @@ html.page-hidden .wx-cloud { animation: none; }
 .docked.typing :is(.band, .strip, .invite-plus, .travel, .cards) { display: none !important; }
 .docked.typing:not(.sideways) .side { flex-basis: min(190px, 50%); }
 /* Popups open in the drawer, never on the Room. */
-.popup.popup-docked { inset: auto; margin: 0; min-width: 0; max-width: none; height: fit-content; }
+.popup.popup-docked { inset: auto; margin: 0; min-width: 0; max-width: none; box-sizing: border-box; overflow: hidden; }
 .popup-docked .popup-scroll { padding: 4px 12px; }
 .popup-docked .popup-scroll > * { width: 100%; }
 .popup-docked :is(.popup-title, h3) { text-decoration: underline; text-underline-offset: 3px; }
@@ -788,10 +788,11 @@ html.page-hidden .wx-cloud { animation: none; }
 
 /* A phone: the Members are one ledger, a row each, and the tapped row opens in place (#169). The frame is drawn over the padding, so the
    first and last rows' tap areas aren't clipped. */
-.docked .side > .strip { flex: 0 1 auto; min-height: 0; flex-direction: column; gap: 0; overflow: hidden auto; margin: 6px 8px 0; padding: calc((var(--panel-slice) - 1) * var(--px)) calc((var(--panel-slice) - 1) * var(--px)); border: var(--px) solid transparent; border-image: var(--pf-panel) var(--panel-slice) fill / calc(var(--panel-slice) * var(--px)) stretch; }
+.docked .side > .strip { flex: 0 1 auto; min-height: 0; flex-direction: column; gap: 0; overflow: hidden auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; margin: 6px 8px 0; padding: calc((var(--panel-slice) - 1) * var(--px)) calc((var(--panel-slice) - 1) * var(--px)); border: var(--px) solid transparent; border-image: var(--pf-panel) var(--panel-slice) fill / calc(var(--panel-slice) * var(--px)) stretch; }
 .docked .side > .strip:empty { display: none; }
-/* Short or sideways: about two rows, scrolling in place, so the panel keeps its height. */
-.docked:is(.short, .sideways) .side > .strip { flex: none; max-height: 84px; }
+/* Phone: 1.5-row peek (#175) so Members stay visible without crowding the panel. */
+.docked .side > .strip { flex: none; max-height: 62px; }
+.docked:is(.short, .sideways) .side > .strip { flex: none; max-height: 58px; }
 .docked .strip > .chip { flex: none; flex-wrap: wrap; gap: 0 6px; padding: 0 4px; border: 0; }
 .docked .strip > .chip + .chip { box-shadow: inset 0 1px color-mix(in srgb, var(--ink) 12%, transparent); }
 .docked .strip > .chip:is(.selected, .open) { outline: 0; background: color-mix(in srgb, var(--accent) 20%, transparent); }
@@ -829,10 +830,38 @@ html.page-hidden .wx-cloud { animation: none; }
 .end-ask .btn { min-height: 44px; }
 .end-ask-row { display: grid; grid-template-columns: repeat(3, auto); gap: 6px; }
 .end-ask-row .btn { min-width: 0; padding-inline: 4px; }
-@media (max-width: 599.98px) { .timer-row > .btn { min-height: 44px; } }
-.away-toggle { flex: none; align-self: flex-start; padding: 0 2px; font: inherit; color: inherit; background: none; border: calc(3 * var(--px)) solid transparent; border-image: var(--pf-btn) 3 3 4 fill / calc(3 * var(--px)) calc(3 * var(--px)) calc(4 * var(--px)); border-bottom-width: calc(4 * var(--px)); cursor: pointer; opacity: 0.6; }
+@media (max-width: 599.98px) {
+  .timer-row > .btn { min-height: 44px; }
+  /* Tighter phone chrome & text (#176). */
+  .room-header { gap: 4px; padding: 2px; }
+  .room-header .btn.small { min-height: 34px; padding-inline: 6px; font-size: calc(0.9 * var(--fs)); }
+  .docked .chip-select { height: 32px; }
+  .docked .chip-name, .docked .chip-state, .docked .chip-timer { font-size: calc(0.9 * var(--fs)); }
+  .docked .tabbar .tab { font-size: calc(0.9 * var(--fs)); padding-inline: 6px; }
+}
+.icon-only { display: inline-flex; align-items: center; justify-content: center; min-width: 32px; padding-inline: 6px; }
+.icon-only svg { display: block; width: 14px; height: 14px; }
+.me-gear { flex: none; align-self: center; padding: 2px 4px; font: inherit; color: inherit; background: none; border: calc(3 * var(--px)) solid transparent; border-image: var(--pf-btn) 3 3 4 fill / calc(3 * var(--px)) calc(3 * var(--px)) calc(4 * var(--px)); border-bottom-width: calc(4 * var(--px)); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+.me-gear svg { display: block; width: 14px; height: 14px; }
+.away-toggle { flex: none; align-self: flex-start; padding: 0 2px; font: inherit; color: inherit; background: none; border: calc(3 * var(--px)) solid transparent; border-image: var(--pf-btn) 3 3 4 fill / calc(3 * var(--px)) calc(3 * var(--px)) calc(4 * var(--px)); border-bottom-width: calc(4 * var(--px)); cursor: pointer; opacity: 0.6; display: inline-flex; align-items: center; justify-content: center; }
+.away-toggle svg { display: block; width: 12px; height: 12px; }
 .away-toggle[aria-pressed="true"] { opacity: 1; border-image-source: var(--pf-btn-down); }
-.jam-chip { white-space: nowrap; }
+.jam-chip { white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; padding: 2px 6px; }
+.jam-note { display: inline-flex; animation: jam-bob 1.8s ease-in-out infinite; }
+.jam-note svg { display: block; width: 11px; height: 13px; }
+@keyframes jam-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-2px); } }
+.radio-controls { gap: 6px; }
+.radio-jams-wrap { display: grid; gap: 4px; }
+.radio-jams { display: grid; gap: 6px; }
+.jam-list { display: grid; gap: 4px; }
+.jam-row { display: flex; align-items: center; gap: 4px; }
+.jam-row.on .jam-name { color: var(--accent); font-weight: 700; }
+.jam-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.jam-form { display: grid; gap: 4px; }
+.jam-msg:empty { display: none; }
+.radio-spotify { display: none; position: absolute; right: -4px; top: -6px; pointer-events: none; animation: jam-bob 1.8s ease-in-out infinite; }
+.radio-spotify svg { display: block; width: 10px; height: 10px; }
+.spotify-on .radio-spotify { display: block; }
 .wardrobe { position: fixed; inset: 0; z-index: 60; overflow-y: auto; border-radius: 0; display: flex; flex-direction: column; gap: 8px; }
 .wardrobe[hidden] { display: none; }
 .wardrobe .preview { align-self: center; zoom: 3; }

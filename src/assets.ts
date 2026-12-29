@@ -681,6 +681,29 @@ export const icons = {
   mug: pix(["o....o.", "o....oo", "o....o.o", "o....oo", "o....o.", ".oooo..", "......."]),
   // A Water Bottle, 4x8; its fill is drawn by CSS from the level.
   bottle: pix([".oo.", "oooo", "o..o", "o..o", "o..o", "o..o", "o..o", "oooo"]),
+  // Small chrome icons (currentColor via `b`).
+  gear: pix(["..b.b..", ".bbbbb.", "bb...bb", ".b...b.", "bb...bb", ".bbbbb.", "..b.b.."]),
+  moreVert: pix([".b.", ".b.", "...", ".b.", ".b.", "...", ".b.", ".b."]),
+  help: pix([".bbb.", "b...b", "...b.", "..b..", "..b..", ".....", "..b.."]),
+  close: pix(["b...b", ".b.b.", "..b..", ".b.b.", "b...b"]),
+  resetZoom: pix(["bbb.bbb", "b.....b", "b.b.b.b", ".......", "b.b.b.b", "b.....b", "bbb.bbb"]),
+  zzz: pix(["bbbb..", "..b...", ".b....", "bbbb..", "...bbb", "....b.", "...bbb"]),
+  // Pixelated Spotify badge, 10x10.
+  spotify: pix(
+    [
+      "..oooooo..",
+      ".oggggggo.",
+      "ogggbbgggo",
+      "oggbbbbggo",
+      "ogggbbgggo",
+      "oggbbbbbgo",
+      "oggggggggo",
+      "ogggbbbggo",
+      ".oggggggo.",
+      "..oooooo..",
+    ],
+    { g: "#1ed760", b: "#15111a" },
+  ),
 };
 
 // Action and Reaction icons, 16x16, drawn like the usual emoji. b is currentColor, so a Reaction's

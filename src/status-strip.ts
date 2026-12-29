@@ -33,7 +33,14 @@ export type TimerText = (m: MemberView, now: number) => string;
 export const rowState = (presence: MemberView["presence"], gone: string, timer: string) =>
   presence === "offline" ? (gone ? `Last seen ${gone}` : "Offline") : timer ? "" : presence === "away" ? "Away" : "Here";
 
-export function createStrip(el: HTMLElement, onSelect: (uid: string) => void, timerText: TimerText = () => "", onAway: (away: boolean) => void = () => {}, onInvite: () => void = () => {}) {
+export function createStrip(
+  el: HTMLElement,
+  onSelect: (uid: string) => void,
+  timerText: TimerText = () => "",
+  onAway: (away: boolean) => void = () => {},
+  onInvite: () => void = () => {},
+  onSettings: () => void = () => {},
+) {
   const chips = new Map<string, Chip>();
   let away = false;
   /** The ledger row that is open. */
@@ -46,7 +53,8 @@ export function createStrip(el: HTMLElement, onSelect: (uid: string) => void, ti
       else c.select.removeAttribute("aria-expanded");
     }
   };
-  const awayBtn = h("button", { class: "away-toggle", title: "Appear Away", onclick: () => onAway(!away) }, "💤");
+  const awayBtn = h("button", { class: "away-toggle", title: "Appear Away", onclick: () => onAway(!away) }, svg(icons.zzz));
+  const meGearBtn = h("button", { class: "me-gear", type: "button", title: "Your settings", "aria-label": "Your settings", "aria-haspopup": "dialog", onclick: () => onSettings() }, svg(icons.gear));
 
   // Where the friend's chip will be, while I'm alone.
   const invite = h("div", { class: "chip invite-chip", role: "listitem" }, h("button", { class: "btn small primary", "aria-haspopup": "dialog", onclick: () => onInvite() }, "Invite a friend"));
@@ -94,7 +102,7 @@ export function createStrip(el: HTMLElement, onSelect: (uid: string) => void, ti
           away = !!m.manualAway;
           awayBtn.setAttribute("aria-pressed", String(away));
           awayBtn.setAttribute("aria-label", away ? "Appearing Away, tap to appear Online" : "Appear Away");
-          if (awayBtn.parentElement !== c.el) c.select.after(awayBtn);
+          if (awayBtn.parentElement !== c.el) c.select.after(awayBtn, meGearBtn);
         }
         const key = JSON.stringify(m.character);
         if (key !== c.key) {

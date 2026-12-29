@@ -223,6 +223,7 @@ export function createScene(handlers: SceneHandlers) {
   let ballAt: Pt = { x: 0, y: 0 };
   // The arcade cabinet: where Members off playing a game stand. Tapping it opens my game.
   const radio = named(usable(stand(furniture.radio, RADIO.x, RADIO.y), "radio", "Radio", use("radio")), "radio");
+  radio.append(h("span", { class: "radio-spotify", "aria-hidden": "true", title: "Spotify Jam playing" }, svg(icons.spotify)));
   // The Collection's tome: it floats over a rune circle with a few sparks; a new find lights it (see update).
   const tomeFx = (art: string, cls: string) => h("i", { class: cls, "aria-hidden": "true" }, svg(art));
   let ritual: ReturnType<typeof incursion> | undefined;

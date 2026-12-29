@@ -137,18 +137,27 @@ export const fontSizes = (f: FontId) => [1, 2].map((k) => k * fonts[f].unit).fil
 /** `size` if the font offers it, else the largest offered size under it, else the smallest. */
 const fitSize = (f: FontId, size: number) => fontSizes(f).filter((px) => px <= size).pop() ?? fontSizes(f)[0];
 
+export const TEXT_SCALES = [
+  { id: 0.9, label: "Small" },
+  { id: 1, label: "Normal" },
+  { id: 1.15, label: "Large" },
+] as const;
+
 export interface Look {
   font: FontId;
   /** In css px; one of `fontSizes(font)`. */
   size: number;
   panels: PanelTheme;
+  /** Multiplier for readable text size options (#181). */
+  textScale?: number;
 }
 export const DEFAULT_LOOK: Look = { font: "m6x11", size: 16, panels: "notes" };
 
 /** The CSS variables for a Look's type. A size the font doesn't offer falls back to one it does. */
 export function lookVars(l: Look): Record<string, string> {
   const f = fonts[l.font];
-  const size = fitSize(l.font, l.size);
+  const scale = typeof l.textScale === "number" && l.textScale >= 0.8 && l.textScale <= 1.3 ? l.textScale : 1;
+  const size = Math.round(fitSize(l.font, l.size) * scale);
   return { "--font": `${f.family}, ui-monospace, monospace`, "--fs": `${size}px`, "--fs-2": `${size * 2}px`, "--lh": `${(f.lh * size) / f.unit}px`, "--ls": `${(f.ls * size) / f.unit}px` };
 }
 

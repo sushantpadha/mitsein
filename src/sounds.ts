@@ -4,7 +4,7 @@ import { ambiencePlayer } from "./ambience";
 import type { Env } from "./ambience-schedule";
 import { ambientVariation } from "./ambient-events";
 import { now } from "./clock";
-import { defaultSettings, groups, musicPlays, musicState, soundIds, soundPolicy, type SoundEvent, type SoundId, type SoundSettings } from "./sound-policy";
+import { defaultSettings, groupVolume, groups, musicPlays, musicState, soundIds, soundPolicy, type SoundEvent, type SoundGroup, type SoundId, type SoundSettings } from "./sound-policy";
 
 const KEY = "mitsein:sounds";
 
@@ -188,9 +188,14 @@ function load(): SoundSettings {
   try {
     const s = JSON.parse(localStorage.getItem(KEY) ?? "null");
     if (!s || typeof s !== "object") return d;
+    const rawGV = s.groupVolumes && typeof s.groupVolumes === "object" ? s.groupVolumes : {};
+    const groupVolumes = Object.fromEntries(
+      groups.filter((g) => typeof rawGV[g] === "number").map((g) => [g, Math.max(0, Math.min(1, rawGV[g]))]),
+    ) as Partial<Record<SoundGroup, number>>;
     return {
       volume: typeof s.volume === "number" ? Math.max(0, Math.min(1, s.volume)) : d.volume,
       groups: { ...d.groups, ...Object.fromEntries(groups.filter((g) => typeof s.groups?.[g] === "boolean").map((g) => [g, s.groups[g]])) },
+      ...(Object.keys(groupVolumes).length ? { groupVolumes } : {}),
       off: Array.isArray(s.off) ? s.off.filter((x: unknown) => soundIds.includes(x as SoundId)) : [],
     };
   } catch {
@@ -344,8 +349,8 @@ function ritualAudio(elapsed: number) {
   const sources: AudioBufferSourceNode[] = [];
   const musicGain = c.createGain(), effectGain = c.createGain();
   const adjust = () => {
-    musicGain.gain.value = settings.groups.music && wanted !== false ? settings.volume * .72 : 0;
-    effectGain.gain.value = settings.groups.effects ? settings.volume : 0;
+    musicGain.gain.value = settings.groups.music && wanted !== false ? groupVolume(settings, "music") * .72 : 0;
+    effectGain.gain.value = settings.groups.effects ? groupVolume(settings, "effects") : 0;
   };
   adjust();
   listeners.add(adjust);
@@ -401,7 +406,7 @@ function bed() {
       music.sounding = music.failed = false;
       musicEl.addEventListener("loadedmetadata", joinRadio, { once: true });
     }
-    musicEl.volume = settings.volume;
+    musicEl.volume = groupVolume(settings, "music");
     // Refused before a gesture: the next tick retries. A failed load waits for a press.
     if (musicEl.paused && !music.failed) {
       joinRadio();
@@ -424,9 +429,9 @@ let resting = false;
 let place: string | undefined;
 let conditions: Env = { time: "day", weather: "clear", cooking: false, forenoon: false };
 
-const ambienceOn = () => !quiet && !inRitual && settings.groups.ambience && settings.volume > 0;
+const ambienceOn = () => !quiet && !inRitual && settings.groups.ambience && groupVolume(settings, "ambience") > 0;
 
-const player = ambiencePlayer({ context, url: file, volume: () => settings.volume });
+const player = ambiencePlayer({ context, url: file, volume: () => groupVolume(settings, "ambience") });
 // The effects stop in a hidden tab; the beds play on.
 addEventListener("visibilitychange", () => syncAmbience());
 
@@ -445,7 +450,7 @@ function ambientClip(name: string) {
   if (!c || c.state !== "running" || !ambienceOn() || document.hidden) return;
   // Each visit is a little different: level, pitch and side.
   const { volume, rate, pan } = ambientVariation(Math.random);
-  const level = () => settings.volume * volume;
+  const level = () => groupVolume(settings, "ambience") * volume;
   const abort = new AbortController();
   const gain = c.createGain();
   gain.gain.value = 0;
@@ -504,6 +509,9 @@ function ambientClip(name: string) {
   return stop;
 }
 
+let activeJamUrl: string | null = null;
+let savedBeforeJam: { settings: SoundSettings; quiet: boolean } | null = null;
+
 export const sounds = {
   ritualAudio,
   ambientClip,
@@ -518,15 +526,51 @@ export const sounds = {
   },
   unlock,
   /** Whether the sound button shows on: ambience, or outside a Focus effects, can be heard. */
-  soundOn: () => !quiet && settings.volume > 0 && (settings.groups.ambience || (!focusing && settings.groups.effects)),
+  soundOn: () => !quiet && ((settings.groups.ambience && groupVolume(settings, "ambience") > 0) || (!focusing && settings.groups.effects && groupVolume(settings, "effects") > 0)),
   /** The sound button. Turning on also turns up whatever kept it silent. */
   toggleSound() {
     const on = !sounds.soundOn();
     quiet = !on;
     if (quiet) endShow();
-    if (on && !sounds.soundOn())
-      return sounds.set({ ...settings, volume: settings.volume || defaultSettings().volume, groups: { ...settings.groups, ambience: true, effects: settings.groups.effects || !focusing } });
+    if (on && !sounds.soundOn()) {
+      const def = defaultSettings().volume;
+      return sounds.set({
+        ...settings,
+        volume: settings.volume || def,
+        groupVolumes: {
+          ...settings.groupVolumes,
+          ambience: groupVolume(settings, "ambience") || def,
+          effects: groupVolume(settings, "effects") || def,
+        },
+        groups: { ...settings.groups, ambience: true, effects: settings.groups.effects || !focusing },
+      });
+    }
     syncAmbience();
+    listeners.forEach((l) => l());
+  },
+  activeJam: () => activeJamUrl,
+  /** Subscribe to a Spotify Jam: save current audio settings once and mute all game audio. */
+  enterJam(url: string) {
+    if (!savedBeforeJam) savedBeforeJam = { settings: { ...settings, groups: { ...settings.groups }, ...(settings.groupVolumes ? { groupVolumes: { ...settings.groupVolumes } } : {}) }, quiet };
+    activeJamUrl = url;
+    quiet = true;
+    endShow();
+    settings = { ...settings, groups: { effects: false, music: false, ambience: false } };
+    syncAmbience();
+    bed();
+    listeners.forEach((l) => l());
+  },
+  /** Leave the current Spotify Jam and restore the audio settings saved before entering. */
+  leaveJam() {
+    if (!activeJamUrl) return;
+    activeJamUrl = null;
+    if (savedBeforeJam) {
+      settings = savedBeforeJam.settings;
+      quiet = savedBeforeJam.quiet;
+      savedBeforeJam = null;
+    }
+    syncAmbience();
+    bed();
     listeners.forEach((l) => l());
   },
   /** Tell the audio whether I am on a Break; called every tick. */
@@ -568,8 +612,15 @@ export const sounds = {
     track = next;
     music.blocked = false;
     forgetFailure();
-    if (!settings.groups.music || settings.volume <= 0)
-      return sounds.set({ ...settings, volume: settings.volume || defaultSettings().volume, groups: { ...settings.groups, music: true } });
+    if (!settings.groups.music || groupVolume(settings, "music") <= 0) {
+      const def = defaultSettings().volume;
+      return sounds.set({
+        ...settings,
+        volume: settings.volume || def,
+        groupVolumes: { ...settings.groupVolumes, music: groupVolume(settings, "music") || def },
+        groups: { ...settings.groups, music: true },
+      });
+    }
     bed();
     listeners.forEach((l) => l());
   },
@@ -612,8 +663,8 @@ export const sounds = {
     const out = playNow(e.as ?? e.sound, p.volume, p.pan, e.pitch);
     if (e.sound.startsWith("party")) (endShow(), (showOut = out));
   },
-  /** The preview button: plays at the master volume whatever the toggles say. */
+  /** The preview button: plays at the effects volume whatever the toggles say. */
   preview(sound: SoundId) {
-    playNow(sound, Math.max(0.05, settings.volume), 0);
+    playNow(sound, Math.max(0.05, groupVolume(settings, "effects")), 0);
   },
 };

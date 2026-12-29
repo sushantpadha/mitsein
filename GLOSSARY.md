@@ -219,7 +219,7 @@ How long a Member focused while at least one other Member of the Room was also o
 _Avoid_: Co-working time, shared time, stats
 
 **Season**:
-Spring, summer, autumn or winter. Each lasts one week, Monday to Sunday in the Room's time zone, and they come round every four weeks. Every Room has the same Season. A Room's days, weeks and Seasons follow its time zone, which any Member can change in Settings (the days Together time is kept by are UTC).
+Spring, summer, autumn or winter. Each lasts one week, Monday to Sunday in the Room's time zone, and they come round every four weeks. Every Room has the same Season. A Room's days, weeks and Seasons follow its time zone, which any Member can change in **Room settings** (`⋮`), distinct from **Your settings** on your Member row (the days Together time is kept by are UTC).
 
 **Weather**:
 What it is like outside a Room for one day: clear, cloudy, rain or wind, with snow instead of rain in winter. Everyone in the Room sees the same, through the window.
@@ -240,6 +240,10 @@ _Avoid_: Emote, pose
 **Break Activity**:
 What a Character does during a Break: sit on the Couch (the default), play with the Football, stand (beside the Couch, or at its Place), sit at its own Desk, listen to the Radio, play minigames at the Arcade (picking one, then the Tower, Desk Hop, Pool or a Football match), fish at the Pond, or cook at the Campfire. Tapping the matching thing walks there; a Follower takes it up too.
 _Avoid_: Action (that is a gesture sent to another Member), break action
+
+**Jam**:
+A shared Spotify listening session linked from the Radio. Each Room can keep up to four Jams for any Member to join, switch between or remove. Joining one opens Spotify and silences game audio for that Member until they leave, which restores their previous levels.
+_Avoid_: Radio (that is the built-in track list), music link
 
 **Place**:
 Where a Member last sent their Character, in the Room, the Garden or the Farm, by tapping the floor, the Door or the Farm Gate, or by Following someone who did. It holds with no timer, or on a Break spent standing, while the Member is Online. Starting or stopping a timer, a Focus or Break running out, going Away and going Offline all send the Character back to where it would be otherwise.

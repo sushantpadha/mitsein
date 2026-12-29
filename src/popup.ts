@@ -167,19 +167,22 @@ export function createPopups(
     const dock = (d: DOMRect) => {
       const base = layer.getBoundingClientRect();
       const area = { x: d.x - base.x, y: d.y - base.y, w: d.width, h: d.height };
+      const top = Math.max(MARGIN, Math.round(area.y + MARGIN));
+      // Never overflow below the screen's bottom edge, even on short phones or when the content grows.
+      const maxH = Math.max(80, Math.min(area.h - 2 * MARGIN, layer.clientHeight - top - MARGIN));
       box.style.right = "auto";
-      box.style.maxHeight = `${area.h - 2 * MARGIN}px`;
+      box.style.maxHeight = `${maxH}px`;
       if (!loose) {
         const w = Math.min(area.w - 2 * MARGIN, 520);
         box.style.width = `${w}px`;
         box.style.left = `${Math.round(area.x + (area.w - w) / 2)}px`;
-        box.style.top = `${Math.round(area.y + MARGIN)}px`;
+        box.style.top = `${top}px`;
         if (wedge) wedge.style.display = "none";
         return;
       }
       const at = locate();
       if (!at || !wedge) return;
-      const size = { w: box.offsetWidth, h: box.offsetHeight };
+      const size = { w: box.offsetWidth, h: Math.min(box.offsetHeight, maxH) };
       point(placeBubble({ ...at, x: at.x - area.x, y: at.y - area.y }, size, area, side), size, area.x, area.y);
     };
     const point = (p: ReturnType<typeof placeBubble>, size: Size, dx = 0, dy = 0) => {

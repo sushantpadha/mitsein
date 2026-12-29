@@ -4,6 +4,19 @@ All notable changes to Mitsein are recorded here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Added
+
+- **Per-channel volume bars** for Effects, Ambience and Music in Sounds settings — clicking a channel icon mutes/unmutes while keeping its saved level (#181).
+- **Text size options** (`Small`, `Normal`, `Large`) in Appearance settings (#181).
+- **Up to 4 Spotify Jams** inside the Radio popover's expandable section, restricted to Spotify links (`open.spotify.com` / `spotify.link`); joining mutes game audio and leaving restores your previous settings, with a bobbing `♪` chip in the header to reopen Jams (#181, #104).
+- **Next track** button right inside the Radio popover.
+
+### Changed
+
+- **Split Settings** (#183): shared Room settings now live behind the `⋮` button in the header; personal settings (`You`, `Appearance`, `Sounds`, `Account`) live behind the gear icon on your Member row, with thin dividers between sections and shorter Accessibility copy (#181).
+- **Phone layout** (#175, #176): capped the Member list at a 1.5-row peek and tightened header/tab/chip sizing on narrow screens.
+- Swapped remaining header and away Unicode symbols for crisp pixel SVG icons.
+
 ## [v0.7.0] - 2026-12-26
 
 Sounds for every Room, and a tidier phone.

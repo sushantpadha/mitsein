@@ -84,7 +84,7 @@ export type RawEvent =
   | { type: "reaction"; from: string; to: string; kind: ReactionKind; at: number; replyTo: string };
 
 export interface RawRoom {
-  meta: { name: string; createdAt: number; joinKey: string; theme?: RoomTheme; ritual?: Ritual; jamLink?: string; /** The IANA zone the Room's dates are in. Any Member can change it. */ tz?: string };
+  meta: { name: string; createdAt: number; joinKey: string; theme?: RoomTheme; ritual?: Ritual; jamLink?: string; jams?: Record<string, { label?: string; url: string }>; /** The IANA zone the Room's dates are in. Any Member can change it. */ tz?: string };
   desks: Record<string, string> | string[];
   members: Record<string, RawMember>;
   connections?: Record<string, Record<string, RawConnection>>;
@@ -444,6 +444,16 @@ export function roomClient(auth: SignedIn, raw: Store, zone: () => string | unde
       const url = link === null ? null : jamUrl(link);
       if (link !== null && !url) throw new Error("not a music link");
       await store.set(`rooms/${roomId}/meta/jamLink`, url);
+    },
+
+    /** Any Member can set or clear one of the 4 Spotify Jam slots (0..3). */
+    async setJam(roomId: string, slot: number, entry: { label: string; url: string } | null) {
+      if (slot < 0 || slot > 3) throw new Error("invalid jam slot");
+      if (entry === null) return void (await store.set(`rooms/${roomId}/meta/jams/${slot}`, null));
+      const url = jamUrl(entry.url);
+      if (!url) throw new Error("not a Spotify link");
+      const label = entry.label.trim().slice(0, 40) || `Jam ${slot + 1}`;
+      await store.set(`rooms/${roomId}/meta/jams/${slot}`, { label, url });
     },
 
     /** Replaces the share link; the old one stops working. Returns the new joinKey. */
