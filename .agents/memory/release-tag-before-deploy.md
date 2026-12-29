@@ -15,3 +15,4 @@ The human wants each deploy tied to a new release tag. See `docs/release.md` for
 **How to apply:** when the human mentions deploying, or work wraps up and a deploy is next, remind them to cut the tag and move the changelog entries first. Add each user-visible change to `[Unreleased]` as it lands.
 
 2026-12-29: v0.8.0 is released and deployed (it also carried v0.7.0, which never shipped alone). Release tests can fail if a test crosses midnight by the real clock; pin the clock rather than retry.
+2026-12-30: v0.8.1 is released and deployed.
