@@ -4,6 +4,10 @@ All notable changes to Mitsein are recorded here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+## [v0.8.0] - TBD
+
+Your own settings, Spotify Jams, and a phone layout with more room.
+
 ### Added
 
 - **Per-channel volume bars** for Effects, Ambience and Music in Sounds settings — clicking a channel icon mutes/unmutes while keeping its saved level (#181).
@@ -19,6 +23,7 @@ All notable changes to Mitsein are recorded here. The format follows [Keep a Cha
 - **Phone layout** (#175, #176): capped the height of the Member list and tightened header/tab/chip sizing on narrow screens.
 - An Offline friend's row says "Last online 2h ago", and on a phone two Members show in full.
 - Swapped remaining header and away Unicode symbols for crisp pixel SVG icons.
+- **Jam links are Spotify only now.** A YouTube or other music link saved in a Room no longer shows.
 
 ## [v0.7.0] - 2026-12-26
 
