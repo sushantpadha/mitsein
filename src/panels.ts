@@ -16,7 +16,7 @@ import { alertLabels, loadAlertPrefs, saveAlertPrefs, type AlertKind } from "./r
 import type { DrinkKind } from "./drinks";
 import { actionKinds, BOTTLE_FULL, physicalKinds, type Character, type Vessel } from "./room-client";
 import { serveControls } from "./serve-ui";
-import { defaultSettings, groups, groupVolume, soundIds, soundLabels, type SoundGroup } from "./sound-policy";
+import { DEFAULT_VOLUME, groups, groupVolume, soundIds, soundLabels, type SoundGroup } from "./sound-policy";
 import { easyMode, setEasyMode } from "./easy";
 import { glowOn, setGlow } from "./things-look";
 import { sounds } from "./sounds";
@@ -281,7 +281,7 @@ function soundsSection(): Panel {
           const s = sounds.settings();
           const on = s.groups[g] && groupVolume(s, g) > 0;
           // Unmuting a bar dragged to nothing brings it back to the default level.
-          const level = groupVolume(s, g) || defaultSettings().volume;
+          const level = groupVolume(s, g) || DEFAULT_VOLUME;
           sounds.set({ ...s, groups: { ...s.groups, [g]: !on }, groupVolumes: { ...s.groupVolumes, [g]: level } });
         },
       },

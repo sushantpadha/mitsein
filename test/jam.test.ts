@@ -10,7 +10,7 @@ describe("Jam link", () => {
   it("is absent on a Room that never set one", async () => {
     const { roomId, people } = await roomWith("alice");
     const v = await people[0].see(roomId, (v) => v.members.length === 1);
-    expect(v.jamLink).toBeUndefined();
+    expect(v.jams).toEqual([]);
   });
 
   it("is allowed on music sites only, by the app and the rules alike", () => {
@@ -29,6 +29,18 @@ describe("Jam link", () => {
   it("saved earlier on another site is not offered", async () => {
     const { roomId, people } = await roomWith("alice");
     await people[0].store.set(`rooms/${roomId}/meta/jamLink`, "https://example.com/jam");
-    expect((await people[0].see(roomId, (v) => v.members.length === 1)).jamLink).toBeUndefined();
+    expect((await people[0].see(roomId, (v) => v.members.length === 1)).jams).toEqual([]);
+  });
+
+  it("reads a legacy meta/jamLink as slot 0 and clears it when slot 0 is removed", async () => {
+    const { roomId, people } = await roomWith("alice");
+    const [alice] = people;
+    await alice.store.set(`rooms/${roomId}/meta/jamLink`, "https://open.spotify.com/jam/old");
+    expect((await alice.see(roomId, (v) => v.jams.length === 1)).jams).toEqual([
+      { slot: 0, label: "Spotify Jam", url: "https://open.spotify.com/jam/old" },
+    ]);
+    await alice.client.setJam(roomId, 0, null);
+    expect((await alice.see(roomId, (v) => v.jams.length === 0)).jams).toEqual([]);
+    expect(await alice.store.get(`rooms/${roomId}/meta/jamLink`)).toBeNull();
   });
 });

@@ -439,13 +439,6 @@ export function roomClient(auth: SignedIn, raw: Store, zone: () => string | unde
       await store.set(`rooms/${roomId}/meta/tz`, tz);
     },
 
-    /** Any Member can set the Jam link (only what `jamUrl` allows) or clear it with null. */
-    async setJamLink(roomId: string, link: string | null) {
-      const url = link === null ? null : jamUrl(link);
-      if (link !== null && !url) throw new Error("not a music link");
-      await store.set(`rooms/${roomId}/meta/jamLink`, url);
-    },
-
     /** Any Member can set or clear one of the 4 Spotify Jam slots (0..3). */
     async setJam(roomId: string, slot: number, entry: { label: string; url: string } | null) {
       if (slot < 0 || slot > 3) throw new Error("invalid jam slot");

@@ -76,17 +76,21 @@ export type SoundGroup = (typeof groups)[number];
 /** Every sound effect is in the Effects group; Music is the audio files in `sounds.ts`. */
 export const groupOf = (_: SoundId): SoundGroup => "effects";
 
+export const DEFAULT_VOLUME = 0.3;
+
 export interface SoundSettings {
-  /** Master/fallback volume, 0..1. */
-  volume: number;
   groups: Record<SoundGroup, boolean>;
-  /** Per-channel volume, 0..1. Falls back to `volume` when unset. */
-  groupVolumes?: Partial<Record<SoundGroup, number>>;
+  /** Per-channel volume, 0..1. */
+  groupVolumes: Record<SoundGroup, number>;
   /** Effects switched off one by one. */
   off: SoundId[];
 }
-export const groupVolume = (s: SoundSettings, g: SoundGroup): number => Math.max(0, Math.min(1, s.groupVolumes?.[g] ?? s.volume));
-export const defaultSettings = (): SoundSettings => ({ volume: 0.3, groups: { effects: true, music: true, ambience: true }, off: [] });
+export const groupVolume = (s: SoundSettings, g: SoundGroup): number => Math.max(0, Math.min(1, s.groupVolumes[g] ?? DEFAULT_VOLUME));
+export const defaultSettings = (): SoundSettings => ({
+  groups: { effects: true, music: true, ambience: true },
+  groupVolumes: { effects: DEFAULT_VOLUME, music: DEFAULT_VOLUME, ambience: DEFAULT_VOLUME },
+  off: [],
+});
 
 /**
  * Whether the music plays on this device: its toggle is on, the volume is up, and it has a reason to. `wanted` is the

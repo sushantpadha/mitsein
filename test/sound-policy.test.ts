@@ -36,7 +36,8 @@ describe("sound policy", () => {
     expect(soundPolicy(ev(), { ...settings(), groups: { effects: true, music: false, ambience: true } }).play).toBe(true);
   });
   it("is silent at zero volume", () => {
-    expect(soundPolicy(ev(), { ...settings(), volume: 0 }).play).toBe(false);
+    const s = settings();
+    expect(soundPolicy(ev(), { ...s, groupVolumes: { ...s.groupVolumes, effects: 0 } }).play).toBe(false);
   });
   it("plays the Kiss and Hug end sounds for others at the lower volume, with their own switch", () => {
     for (const sound of ["kissEnd", "hugEnd"] as const) {
@@ -74,7 +75,7 @@ describe("music", () => {
     expect(musicPlays(s, false)).toBe(false);
     expect(musicPlays(s, false, true)).toBe(true);
     expect(musicPlays({ ...s, groups: { ...s.groups, music: false } }, true)).toBe(false);
-    expect(musicPlays({ ...s, volume: 0 }, true)).toBe(false);
+    expect(musicPlays({ ...s, groupVolumes: { ...s.groupVolumes, music: 0 } }, true)).toBe(false);
   });
   it("the play and pause buttons beat the timer", () => {
     const s = settings();

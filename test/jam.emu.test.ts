@@ -9,12 +9,12 @@ describe("Jam link", () => {
   it("any Member can set it, change it and clear it, and the others see that", async () => {
     const { roomId, people } = await roomWith("alice", "bob");
     const [alice, bob] = people;
-    await alice.client.setJamLink(roomId, "https://open.spotify.com/jam/1");
-    expect((await bob.see(roomId, (v) => v.jamLink === "https://open.spotify.com/jam/1")).jamLink).toBe("https://open.spotify.com/jam/1");
-    await bob.client.setJamLink(roomId, "https://open.spotify.com/jam/2");
-    await alice.see(roomId, (v) => v.jamLink === "https://open.spotify.com/jam/2");
-    await bob.client.setJamLink(roomId, null);
-    expect((await alice.see(roomId, (v) => v.jamLink === undefined)).jamLink).toBeUndefined();
+    await alice.client.setJam(roomId, 0, { label: "One", url: "https://open.spotify.com/jam/1" });
+    expect((await bob.see(roomId, (v) => v.jams[0]?.url === "https://open.spotify.com/jam/1")).jams[0]).toEqual({ slot: 0, label: "One", url: "https://open.spotify.com/jam/1" });
+    await bob.client.setJam(roomId, 0, { label: "Two", url: "https://open.spotify.com/jam/2" });
+    await alice.see(roomId, (v) => v.jams[0]?.url === "https://open.spotify.com/jam/2");
+    await bob.client.setJam(roomId, 0, null);
+    expect((await alice.see(roomId, (v) => v.jams.length === 0)).jams).toEqual([]);
   });
 
   it("accepts https links to music sites only", async () => {

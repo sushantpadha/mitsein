@@ -201,7 +201,30 @@ describe("saved settings", () => {
     const saved = { volume: 0.7, groups: { effects: false, music: true, ambient: false }, off: ["sip", "weather", "nope"] };
     vi.stubGlobal("localStorage", { getItem: () => JSON.stringify(saved), setItem: () => {} });
     const { sounds: fresh } = await import("../src/sounds");
-    expect(fresh.settings()).toEqual({ volume: 0.7, groups: { effects: false, music: true, ambience: true }, off: ["sip"] });
+    expect(fresh.settings()).toEqual({
+      groups: { effects: false, music: true, ambience: true },
+      groupVolumes: { effects: 0.7, music: 0.7, ambience: 0.7 },
+      off: ["sip"],
+    });
+    vi.unstubAllGlobals();
+  });
+
+  it("seeds channel volumes from legacy master volume, keeping 0 silent", async () => {
+    vi.resetModules();
+    vi.stubGlobal("addEventListener", () => {});
+    vi.stubGlobal("localStorage", { getItem: () => JSON.stringify({ volume: 0 }), setItem: () => {} });
+    const { sounds: fresh } = await import("../src/sounds");
+    expect(fresh.settings().groupVolumes).toEqual({ effects: 0, music: 0, ambience: 0 });
+    vi.unstubAllGlobals();
+  });
+
+  it("lets saved groupVolumes win over legacy master volume, including 0", async () => {
+    vi.resetModules();
+    vi.stubGlobal("addEventListener", () => {});
+    const saved = { volume: 0.8, groupVolumes: { effects: 0, music: 0.25 } };
+    vi.stubGlobal("localStorage", { getItem: () => JSON.stringify(saved), setItem: () => {} });
+    const { sounds: fresh } = await import("../src/sounds");
+    expect(fresh.settings().groupVolumes).toEqual({ effects: 0, music: 0.25, ambience: 0.8 });
     vi.unstubAllGlobals();
   });
 });

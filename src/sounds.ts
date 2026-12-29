@@ -4,7 +4,7 @@ import { ambiencePlayer } from "./ambience";
 import type { Env } from "./ambience-schedule";
 import { ambientVariation } from "./ambient-events";
 import { now } from "./clock";
-import { defaultSettings, groupVolume, groups, musicPlays, musicState, soundIds, soundPolicy, type SoundEvent, type SoundGroup, type SoundId, type SoundSettings } from "./sound-policy";
+import { DEFAULT_VOLUME, defaultSettings, groupVolume, groups, musicPlays, musicState, soundIds, soundPolicy, type SoundEvent, type SoundGroup, type SoundId, type SoundSettings } from "./sound-policy";
 
 const KEY = "mitsein:sounds";
 
@@ -188,14 +188,16 @@ function load(): SoundSettings {
   try {
     const s = JSON.parse(localStorage.getItem(KEY) ?? "null");
     if (!s || typeof s !== "object") return d;
+    const clampVol = (n: number) => Math.max(0, Math.min(1, n));
+    // Older saves had one master `volume`; seed each channel from it (preserving 0) unless already set.
+    const legacyVol = typeof s.volume === "number" && Number.isFinite(s.volume) ? clampVol(s.volume) : DEFAULT_VOLUME;
     const rawGV = s.groupVolumes && typeof s.groupVolumes === "object" ? s.groupVolumes : {};
     const groupVolumes = Object.fromEntries(
-      groups.filter((g) => typeof rawGV[g] === "number").map((g) => [g, Math.max(0, Math.min(1, rawGV[g]))]),
-    ) as Partial<Record<SoundGroup, number>>;
+      groups.map((g) => [g, typeof rawGV[g] === "number" && Number.isFinite(rawGV[g]) ? clampVol(rawGV[g]) : legacyVol]),
+    ) as Record<SoundGroup, number>;
     return {
-      volume: typeof s.volume === "number" ? Math.max(0, Math.min(1, s.volume)) : d.volume,
       groups: { ...d.groups, ...Object.fromEntries(groups.filter((g) => typeof s.groups?.[g] === "boolean").map((g) => [g, s.groups[g]])) },
-      ...(Object.keys(groupVolumes).length ? { groupVolumes } : {}),
+      groupVolumes,
       off: Array.isArray(s.off) ? s.off.filter((x: unknown) => soundIds.includes(x as SoundId)) : [],
     };
   } catch {
@@ -534,10 +536,9 @@ export const sounds = {
     quiet = !on;
     if (quiet) endShow();
     if (on && !sounds.soundOn()) {
-      const def = defaultSettings().volume;
+      const def = DEFAULT_VOLUME;
       return sounds.set({
         ...settings,
-        volume: settings.volume || def,
         groupVolumes: {
           ...settings.groupVolumes,
           ambience: groupVolume(settings, "ambience") || def,
@@ -602,16 +603,13 @@ export const sounds = {
   /** The play button. Turns up whatever kept the music silent. Works at any time, for this device only. */
   play(next = track) {
     wanted = true;
-    // Turning the volume up from nothing for the music mustn't bring the other sounds with it.
-    if (settings.volume <= 0) quiet = true;
     track = next;
     music.blocked = false;
     forgetFailure();
     if (!settings.groups.music || groupVolume(settings, "music") <= 0) {
-      const def = defaultSettings().volume;
+      const def = DEFAULT_VOLUME;
       return sounds.set({
         ...settings,
-        volume: settings.volume || def,
         groupVolumes: { ...settings.groupVolumes, music: groupVolume(settings, "music") || def },
         groups: { ...settings.groups, music: true },
       });
