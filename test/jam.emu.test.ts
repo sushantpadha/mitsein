@@ -36,3 +36,44 @@ describe("Jam link", () => {
     for (const host of JAM_HOSTS) await set(ref(people[0].db, `rooms/${roomId}/meta/jamLink`), `https://${host}/x`);
   });
 });
+
+describe("meta/jams", () => {
+  it("any Member can add and remove a Jam, and concurrent adds get distinct slots", async () => {
+    const { roomId, people } = await roomWith("alice", "bob");
+    const [alice, bob] = people;
+    const [slotA, slotB] = await Promise.all([
+      alice.client.addJam(roomId, { label: "Alice", url: "https://open.spotify.com/jam/a" }),
+      bob.client.addJam(roomId, { label: "Bob", url: "https://spotify.link/b" }),
+    ]);
+    expect(slotA).not.toBeNull();
+    expect(slotB).not.toBeNull();
+    expect(slotA).not.toBe(slotB);
+    const v = await alice.see(roomId, (v) => v.jams.length === 2);
+    expect(v.jams.map((j) => j.label).sort()).toEqual(["Alice", "Bob"]);
+
+    await bob.client.setJam(roomId, slotA!, null);
+    expect((await alice.see(roomId, (v) => v.jams.length === 1)).jams.map((j) => j.label)).toEqual(["Bob"]);
+  });
+
+  it("refuses a non-Spotify or http URL, a slot outside 0..3, an extra field, and an over-long label", async () => {
+    const { roomId, people } = await roomWith("alice");
+    const [alice] = people;
+    const base = `rooms/${roomId}/meta/jams`;
+
+    for (const bad of ["http://open.spotify.com/jam/1", "https://example.com/jam", "https://youtu.be/x", "https://open.spotify.com.evil.test/x", "https://open.spotify.com@evil.test"]) {
+      await expect(set(ref(alice.db, `${base}/0`), { label: "Bad", url: bad })).rejects.toThrow(denied);
+    }
+    for (const slot of ["-1", "4", "foo"]) {
+      await expect(set(ref(alice.db, `${base}/${slot}`), { label: "Bad", url: "https://open.spotify.com/jam/1" })).rejects.toThrow(denied);
+    }
+    await expect(set(ref(alice.db, `${base}/0`), { label: "Extra", url: "https://open.spotify.com/jam/1", extra: true })).rejects.toThrow(denied);
+    await expect(set(ref(alice.db, `${base}/0`), { label: "a".repeat(41), url: "https://open.spotify.com/jam/1" })).rejects.toThrow(denied);
+  });
+
+  it("refuses a non-Member", async () => {
+    const { roomId } = await roomWith("alice");
+    const { signInAs } = await import("./people");
+    const eve = await signInAs("eve");
+    await expect(set(ref(eve.db, `rooms/${roomId}/meta/jams/0`), { label: "Eve", url: "https://open.spotify.com/jam/1" })).rejects.toThrow(denied);
+  });
+});
