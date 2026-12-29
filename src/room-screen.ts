@@ -405,7 +405,6 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     },
     onUse: (id) => things.use(id),
     ritualAudio: sounds.ritualAudio,
-    onDecor: (place) => things.place(place),
     onLantern: (uid) => garden.use((g) => g.lantern(uid, scene.el.querySelector<HTMLElement>(`[data-lantern="${uid}"]`)!)),
     // A bubble points at something in the scene just left. A tap not yet sent was meant for it too.
     onView: (s) => {
@@ -659,9 +658,19 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     collection.use((c) => c.use(at, TAP_GAP));
   }
   const decorating = errands.lazy("Decorating didn't load:", () =>
-    import("./decor-ui").then((m) => (errand) =>
-      m.decorUi({ roomId, popups, view: () => onScreen, errand, shown: () => scene.shown(), desk: () => thing("desk"), scene: scene.el, cards, pick: (id) => things.place(id) })));
-  const useDecor = (place?: string) => decorating.use((d) => d.use(place));
+    import("./decor-ui").then((m) => () =>
+      m.decorUi({
+        roomId,
+        popups,
+        view: () => onScreen,
+        shown: () => scene.shown(),
+        peek: (s) => (scene.peek(s), refresh()),
+        ensureScene: () => scene.loadDecor(),
+        desk: () => thing("desk"),
+        scene: scene.el,
+        cards,
+      })));
+  const useDecor = () => decorating.use((d) => d.use());
   /** First finds waiting for the card, and every kind already celebrated or put there since the Room opened. */
   let finds: NewFind[] = [];
   let findsDone: Set<string> | undefined;
@@ -720,6 +729,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
   const taps = floorTaps(scene.el, {
     // A tap on the floor also calls off a Plot I was still walking to.
     tap: (at, k) => {
+      if (decorating.ui?.active()) return null;
       errands.cancel();
       return things.tap(at, k);
     },
@@ -1005,7 +1015,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
   // with the sound buttons, or my Focus sign in their place.
   const band = h("div", { class: "band" });
   const travelButtons = (["room", "garden", "farm"] as const).map((s) =>
-    h("button", { type: "button", class: "btn small", "data-scene-to": s, "aria-label": `Go to the ${sceneNames[s]}`, onclick: () => things.toScene(s) }, sceneNames[s]),
+    h("button", { type: "button", class: "btn small", "data-scene-to": s, "aria-label": `Go to the ${sceneNames[s]}`, onclick: () => (decorating.ui?.active() ? decorating.ui.peek(s) : things.toScene(s)) }, sceneNames[s]),
   );
   const travel = h("div", { class: "travel", role: "group", "aria-label": "Scenes" }, ...travelButtons);
   const endEarly = h("button", { type: "button", class: "btn end-early", hidden: true, onclick: () => (setFold(false), selectTab("timer"), timer.ask(), panel.scrollIntoView({ block: "nearest" })) }, "End Focus early");

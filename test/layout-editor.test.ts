@@ -98,13 +98,10 @@ const DEFAULTS = {
   "Bramble's gift": { x: 14, y: 121 }, "Bramble's home": { x: 34, y: 116 }, "Bramble's spot": { x: 46, y: 101 },
   "Wisp's home": { x: 84, y: 78 }, "Wisp's spot": { x: 93, y: 63 },
   "Fern's home": { x: 94, y: 112 }, "Fern's spot": { x: 103, y: 97 },
-  // The Decoration places and where to stand at them; on a Desk, `propPlaces.decor`.
+  // On a Desk, `propPlaces.decor`.
   decor: [10, 1],
   // Where a served Dish sits.
   dish: [24, 4],
-  PLACE_WALL_LEFT: { x: 10, y: 25 }, PLACE_WALL_RIGHT: { x: 161, y: 25 }, PLACE_RUG_LEFT: { x: 16, y: 96 }, PLACE_RUG_RIGHT: { x: 160, y: 96 }, PLACE_LAMP_LEFT: { x: 7, y: 74 }, PLACE_LAMP_RIGHT: { x: 169, y: 74 },
-  SPOT_WALL_LEFT: { x: 3, y: 44 }, SPOT_WALL_RIGHT: { x: 157, y: 44 }, SPOT_RUG_LEFT: { x: 8, y: 73 }, SPOT_RUG_RIGHT: { x: 152, y: 73 }, SPOT_LAMP_LEFT: { x: 13, y: 58 }, SPOT_LAMP_RIGHT: { x: 147, y: 58 },
-  SPOT_GARDEN_PATH: { x: 23, y: 68 }, SPOT_GARDEN_LAWN: { x: 24, y: 118 }, SPOT_GARDEN_FENCE: { x: 84, y: 36 },
   DECOR_LAMP: { x: 31, y: 68 }, DECOR_BENCH: { x: 17, y: 137 }, DECOR_FENCE: { x: 92, y: 37 },
   FISHING_SPOTS_1: { x: 102, y: 56 }, FISHING_SPOTS_2: { x: 102, y: 72 }, FISHING_SPOTS_3: { x: 126, y: 86 }, FISHING_SPOTS_4: { x: 148, y: 86 },
   CAMPFIRE_SPOTS_1: { x: 112, y: 106 }, CAMPFIRE_SPOTS_2: { x: 144, y: 106 }, CAMPFIRE_SPOTS_3: { x: 128, y: 99 }, CAMPFIRE_SPOTS_4: { x: 128, y: 122 },

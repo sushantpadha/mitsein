@@ -1,7 +1,6 @@
 // What `npm run check:sandbox` asks each scene's page, besides watching its console and requests.
 // A new page-side check is a function here returning its problems.
 
-import { decorPlaces } from "../decor";
 import { ROOM_W } from "../desk-layout";
 import { gardenFloor, gardenSpots } from "../garden/layout";
 import { farmFloor, farmSpots } from "../farm/layout";
@@ -59,7 +58,7 @@ function popupsOffScreen() {
 /** Every thing in the scene can be walked to, and a tap on its centre means it; so can every spot in the Garden and on the Farm. */
 function things() {
   const scene = document.querySelector<HTMLElement>(".room-screen .scene");
-  if (!scene) return [];
+  if (!scene || scene.classList.contains("decorating")) return [];
   const c = thingsOnScreen(scene);
   if (!c) return ["no things to check: my Desk isn't in the scene"];
   const view = (scene.dataset.view ?? "room") as SceneId;
@@ -103,29 +102,20 @@ function things() {
 /** How far from the open floor a standing spot may be. Seats are a step off it; the top Desk of 3 is the furthest, against the wall. */
 const STEP_OFF = 25;
 
-/** Each Decoration shown takes its own tap (a Character standing on it aside) except a rug, and its spot can be walked to. */
+/** Outside Decorate mode, placed Decorations never take a tap or block anything under them. */
 function decorations() {
   const scene = document.querySelector<HTMLElement>(".room-screen .scene");
-  const c = scene && thingsOnScreen(scene);
-  if (!scene || !c) return [];
-  const view = (scene.dataset.view ?? "room") as SceneId;
-  const floor = sceneFloor(view, c.desks, (scene.dataset.theme ?? "lofi") as RoomTheme);
-  return decorPlaces.flatMap((p) => {
-    const el = scene.querySelector<HTMLElement>(`[data-decor="${p.id}"]`);
-    if (p.scene !== view || !el?.getClientRects().length) return [];
-    const q = nearest(floor, p.spot);
-    const out = Math.hypot(q.x - p.spot.x, q.y - p.spot.y) > 2 ? [`can't be reached on foot: ${p.label}`] : [];
+  if (!scene || scene.classList.contains("decorating")) return [];
+  return [...scene.querySelectorAll<HTMLElement>(".decor-piece")].flatMap((el) => {
+    if (!el.getClientRects().length) return [];
     const r = el.getBoundingClientRect();
     const hit = document.elementsFromPoint(r.x + r.width / 2, r.y + r.height / 2).find((e) => scene.contains(e));
-    if (p.slot === "rug") {
-      if (hit?.closest("[data-decor]") === el) out.push(`the rug at ${p.label} takes a tap meant for the floor`);
-    } else if (!hit?.closest(`.character-btn, [data-mark="${p.id}"]`) && hit?.closest("[data-decor]") !== el) out.push(`a tap on the Decoration at ${p.label} misses it`);
-    return out;
+    return hit?.closest(".decor-piece") === el ? [`the Decoration ${el.dataset.decorKind ?? "?"} takes a tap outside Decorate mode`] : [];
   });
 }
 
 /** What may have a bold outline besides the usable things: Characters, Desks and what is on them, Plots, Decorations and effects. */
-const BOLD_OK = '.party, [data-thing], [data-decor], .character-btn, .desk, .plot, .plot-fx, .animal-fx, .animal-paw, .animal-ball, .animal-gift, .cooking-pot, .sky-lantern, .festival-use, .festival-item, .door-letter, .rod, .football, .chair, .paws, .held, .door-sign, .game-badge, .sticker, .icon';
+const BOLD_OK = '.party, [data-thing], [data-decor-kind], .decor-desk, .decor-ghost, .decor-tile, .character-btn, .desk, .plot, .plot-fx, .animal-fx, .animal-paw, .animal-ball, .animal-gift, .cooking-pot, .sky-lantern, .festival-use, .festival-item, .door-letter, .rod, .football, .chair, .paws, .held, .door-sign, .game-badge, .sticker, .icon';
 /** The first colour in a computed CSS colour list, last layer first: whether it is near-black. */
 const darkCss = (value: string) => {
   const m = [...value.matchAll(/rgb\((\d+), (\d+), (\d+)\)/g)].at(-1);
@@ -162,6 +152,7 @@ function characterTaps() {
   if (!scene) return [];
   const out: string[] = [];
   if (scene.querySelector(".bubbles, .bubble")) out.push("a text bubble floats over a Character");
+  if (scene.classList.contains("decorating")) return out;
   for (const el of scene.querySelectorAll<HTMLElement>(".character-btn:not(.me)")) {
     if (!el.getClientRects().length) continue;
     const r = el.getBoundingClientRect();
@@ -176,7 +167,7 @@ function signClear() {
   const sign = document.querySelector<HTMLElement>(".room-screen .focus-sign:not([hidden])");
   if (!sign) return [];
   const s = sign.getBoundingClientRect();
-  return [...document.querySelectorAll<HTMLElement>(".room-screen .scene :is(.character-btn, button, [data-thing], [data-decor])")].flatMap((el) => {
+  return [...document.querySelectorAll<HTMLElement>(".room-screen .scene :is(.character-btn, button, [data-thing])")].flatMap((el) => {
     const r = el.getBoundingClientRect();
     const over = el.getClientRects().length && r.x < s.right && r.right > s.x && r.y < s.bottom && r.bottom > s.y;
     return over ? [`the sign covers ${el.getAttribute("aria-label") ?? el.dataset.name}`] : [];

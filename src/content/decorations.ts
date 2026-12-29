@@ -1,5 +1,6 @@
-// The Decorations: pieces a Room can own and stand in its places. A kind starts with its slot ("rug-stripes" is a rug),
-// which is what a place takes and what the rules check. A new piece is a row here and its sprite in decor-art.ts.
+// The Decorations: pieces a Room can own and place anywhere in the Room, Garden or Farm. A kind starts with its slot
+// ("rug-stripes" lies under people, "desk-duck" can also sit on a Desk), which is what the rules check for Desks.
+// A new piece is a row here and its sprite in decor-art.ts.
 export const slots = ["wall", "rug", "lamp", "garden", "desk"] as const;
 export type Slot = (typeof slots)[number];
 

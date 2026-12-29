@@ -46,7 +46,7 @@ function user(me: Me = {}) {
     table: say("table"),
     garden: (t) => did.push(`garden ${t.id}`),
     book: say("book"),
-    decorate: (p) => did.push(`decorate ${p ?? ""}`.trim()),
+    decorate: () => did.push("decorate"),
     onuse: () => {},
   });
   return { ...things, did, state, takeUp: async () => (takeUp(), await new Promise((r) => setTimeout(r))) };

@@ -1,113 +1,116 @@
-// The places for Decorations: nine shared ones, and one on each Desk (`propPlaces.decor`). Pure, and in the main bundle;
-// the drawing is decor-scene.ts and the picker decor-ui.ts. No piece is solid, so none changes a walk.
-import { decorationOf, slotOf, type Slot } from "./content/decorations";
-import { DESK_W, iso, propPlaces, type Box } from "./desk-layout";
+// Pooled, anywhere-placeable Decorations: resolving `decorSpots` (with read-only fallback to legacy `decor`),
+// clamping a piece inside the 176×144 scene, stacking depth, and my Desk's personal mark (`propPlaces.decor`).
+// Pure, and in the main bundle; the drawing is decor-scene.ts and Decorate mode is decor-ui.ts. No piece is solid.
+import { decorationOf, slotOf } from "./content/decorations";
+import { DESK_W, floorZ, iso, propPlaces, ROOM_H, ROOM_W, type Box } from "./desk-layout";
 import { DECOR } from "./garden/layout";
-import { registerPoint, type SceneId } from "./layout-registry";
+import type { SceneId } from "./layout-registry";
 import type { MemberView } from "./view-model";
 
 type Pt = { x: number; y: number };
 
-export interface DecorPlace {
-  id: string;
+/** Where a free-placed Decoration stands: its bottom centre, in scene px (integers). */
+export interface DecorSpot {
   scene: SceneId;
-  slot: Exclude<Slot, "desk">;
-  label: string;
-  /** Where the piece stands: its bottom centre. */
-  at: Pt;
-  /** Where a Character stands (its top-left) to change it. */
-  spot: Pt;
+  x: number;
+  y: number;
 }
 
-/** A place's tap box, the largest piece of its slot. */
-export const SLOT_SIZE: Record<DecorPlace["slot"], [number, number]> = { wall: [16, 16], rug: [26, 14], lamp: [12, 22], garden: [14, 18] };
+/** Stored `decorSpots`: a spot, or `false` when explicitly put away (so legacy `decor` does not bring it back). */
+export type RawDecorSpots = Record<string, DecorSpot | false>;
 
-const place = (id: string, label: string, at: Pt, spot: Pt, scene: SceneId = "room"): DecorPlace => ({ id, scene, slot: slotOf(id) as DecorPlace["slot"], label, at, spot });
-/** In the order they're listed, and in which a piece stored twice is shown. The rules name the same ids. */
-export const decorPlaces: DecorPlace[] = [
-  place("wall-left", "Left wall", { x: 10, y: 25 }, { x: 3, y: 44 }),
-  place("wall-right", "Right wall", { x: 161, y: 25 }, { x: 157, y: 44 }),
-  place("rug-left", "Left floor", { x: 16, y: 96 }, { x: 8, y: 73 }),
-  place("rug-right", "Right floor", { x: 160, y: 96 }, { x: 152, y: 73 }),
-  place("lamp-left", "Left corner", { x: 7, y: 74 }, { x: 13, y: 58 }),
-  place("lamp-right", "Right corner", { x: 169, y: 74 }, { x: 147, y: 58 }),
-  place("garden-path", "By the path", DECOR.lamp, { x: 23, y: 68 }, "garden"),
-  place("garden-lawn", "Lawn corner", DECOR.bench, { x: 24, y: 118 }, "garden"),
-  place("garden-fence", "By the fence", DECOR.fence, { x: 84, y: 36 }, "garden"),
+/** A furniture or building box and its own z-index, so a piece whose foot rests on it draws on top. */
+export interface Surface {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+  z: number;
+}
+
+/**
+ * Legacy fixed places, read only as a fallback for pieces with no `decorSpots` entry.
+ * Hand-tuned coordinates: do not move them.
+ */
+export const LEGACY_PLACES: { id: string; scene: SceneId; at: Pt }[] = [
+  { id: "wall-left", scene: "room", at: { x: 10, y: 25 } },
+  { id: "wall-right", scene: "room", at: { x: 161, y: 25 } },
+  { id: "rug-left", scene: "room", at: { x: 16, y: 96 } },
+  { id: "rug-right", scene: "room", at: { x: 160, y: 96 } },
+  { id: "lamp-left", scene: "room", at: { x: 7, y: 74 } },
+  { id: "lamp-right", scene: "room", at: { x: 169, y: 74 } },
+  { id: "garden-path", scene: "garden", at: DECOR.lamp },
+  { id: "garden-lawn", scene: "garden", at: DECOR.bench },
+  { id: "garden-fence", scene: "garden", at: DECOR.fence },
 ];
 
-export const placeBox = ({ at, slot }: DecorPlace): Box => {
-  const [w, h] = SLOT_SIZE[slot];
-  return { x0: at.x - w / 2, y0: at.y - h, x1: at.x + w / 2, y1: at.y };
-};
+const isScene = (s: unknown): s is SceneId => s === "room" || s === "garden" || s === "farm";
 
-/** What each shared place shows: its stored kind, one place to a piece (the first). Places this build lacks are left out. */
-export function shownDecor(stored: Record<string, string> = {}): Record<string, string> {
-  const out: Record<string, string> = {}, used = new Set<string>();
-  for (const { id } of decorPlaces) {
-    const kind = stored[id];
-    if (kind && !used.has(kind)) (used.add(kind), (out[id] = kind));
+/**
+ * Resolves what is currently placed by kind. Explicit `decorSpots` entries always win (`false` means put away).
+ * A piece with no `decorSpots` entry that a legacy `decor` place holds stays at that place's `at` point.
+ * Unknown kinds (from a newer version) are kept so callers don't lose them; `decor-scene.ts` skips drawing them.
+ */
+export function resolveDecor(spots: RawDecorSpots = {}, legacy: Record<string, string> = {}): Record<string, DecorSpot> {
+  const out: Record<string, DecorSpot> = {};
+  for (const [kind, spot] of Object.entries(spots)) {
+    if (spot && typeof spot === "object" && isScene(spot.scene) && Number.isFinite(spot.x) && Number.isFinite(spot.y)) {
+      out[kind] = { scene: spot.scene, x: Math.round(spot.x), y: Math.round(spot.y) };
+    }
+  }
+  const used = new Set<string>();
+  for (const p of LEGACY_PLACES) {
+    const kind = legacy[p.id];
+    if (!kind || used.has(kind)) continue;
+    used.add(kind);
+    if (!Object.hasOwn(spots, kind)) out[kind] = { scene: p.scene, x: p.at.x, y: p.at.y };
   }
   return out;
 }
 
-/** My Desk's place, beside the shared ones. */
+/** Clamps a piece's bottom centre `(x, y)` so its entire `size` sprite stays inside the 176×144 scene, as integers. */
+export function clampSpot(x: number, y: number, size: { w: number; h: number }): Pt {
+  const left = Math.max(0, Math.min(ROOM_W - size.w, Math.round(x - size.w / 2)));
+  const top = Math.max(0, Math.min(ROOM_H - size.h, Math.round(y - size.h)));
+  return { x: left + Math.floor(size.w / 2), y: top + size.h };
+}
+
+/**
+ * Depth for a Decoration with bottom centre `(x, y)`. Rugs always lie under people (`z = 1`); everything else stacks
+ * by its bottom edge (`floorZ`), raised just above any furniture surface its foot rests on.
+ */
+export function decorZ(kind: string, x: number, y: number, surfaces: Surface[]): number {
+  if (slotOf(kind) === "rug") return 1;
+  let z = floorZ(y);
+  for (const s of surfaces) {
+    if (x >= s.x0 && x <= s.x1 && y >= s.y0 && y <= s.y1 && s.z >= z) z = s.z + 1;
+  }
+  return z;
+}
+
+/** My Desk's personal Decoration spot, kept alongside free placement. */
 export const DESK = "desk";
-/** A Desk piece is too small to press, so its mark is larger than it. */
+/** A Desk piece is too small to press easily, so its mark is larger than it. */
 const DESK_MARK = 14;
 
 export const pieceName = (kind: string | undefined) => (!kind ? "empty" : (decorationOf(kind)?.name ?? "something newer (reload to see it)"));
 
-/** What is marked while decorating: every shared place and my own Desk, where it is (scene px) and what it's called. */
-export function decorMarks(view: { decor: Record<string, string>; deskDecor: Record<string, string>; members: Pick<MemberView, "uid" | "isMe" | "spot">[] }) {
+/** The owned desk-kind pieces this build knows (for the personal Desk picker). */
+export const deskKinds = (owned: Record<string, unknown>) => Object.keys(owned).filter((k) => slotOf(k) === "desk" && decorationOf(k));
+
+/** The owned pieces this build knows that aren't currently placed in the scene (for the Decorate tray). */
+export const trayKinds = (owned: Record<string, unknown>, placed: Record<string, DecorSpot>) =>
+  Object.keys(owned)
+    .filter((k) => decorationOf(k) && !Object.hasOwn(placed, k))
+    .sort();
+
+/** Where the mark on my own Desk sits (in Room px), or undefined when I'm not in the view. */
+export function deskMark(view: { deskDecor: Record<string, string>; members: Pick<MemberView, "uid" | "isMe" | "spot">[] }): { label: string; box: Box } | undefined {
   const me = view.members.find((m) => m.isMe);
-  const mark = (id: string, scene: SceneId, label: string, kind: string | undefined, box: Box) => ({ id, scene, label: `${label}: ${pieceName(kind)}`, box });
-  const marks = decorPlaces.map((p) => mark(p.id, p.scene, p.label, view.decor[p.id], placeBox(p)));
-  if (!me) return marks;
+  if (!me) return undefined;
   const at = iso(...propPlaces.decor);
   // A right-hand Desk is mirrored.
   const x = me.spot.desk.x + (me.spot.mirror ? DESK_W - at.x : at.x), y = me.spot.desk.y + at.y - 3;
   const half = DESK_MARK / 2;
-  // Before the Garden's, so that the keyboard goes through the Room first.
-  marks.splice(marks.findIndex((m) => m.scene !== "room"), 0, mark(DESK, "room", "Your Desk", view.deskDecor[me.uid], { x0: x - half, y0: y - half, x1: x + half, y1: y + half }));
-  return marks;
-}
-
-/** The owned kinds this build knows that go in a `slot` place. */
-export const fitting = (owned: Record<string, unknown>, slot: Slot) => Object.keys(owned).filter((k) => slotOf(k) === slot && decorationOf(k));
-
-/**
- * The place a floor tap at `p` in `scene` opens: one it is inside that shows a piece. An empty place takes no tap, nor
- * does a rug, which people walk on: those are changed while decorating (Timer's "Decorate").
- */
-export function placeAt(view: { decor: Record<string, string> }, scene: SceneId, p: Pt) {
-  return decorPlaces.find((d) => {
-    const kind = view.decor[d.id];
-    if (d.scene !== scene || d.slot === "rug" || !kind || !decorationOf(kind)) return false;
-    const b = placeBox(d);
-    return p.x >= b.x0 && p.x <= b.x1 && p.y >= b.y0 && p.y <= b.y1;
-  });
-}
-
-/** Whether what belongs to `scene` is in sight, to point a bubble at; a Desk's (no place) is in the Room. */
-export const inSight = (place: DecorPlace | undefined, shown: SceneId) => (place?.scene ?? "room") === shown;
-
-/**
- * Whether my Character stands at `d`'s spot, or on the way there: it really is there, or my Place is the spot and in
- * effect (beside it, when the spot is taken). A stored Place a Break Activity has since overridden doesn't count.
- */
-export const standsAtPlace = ({ where, place }: Pick<MemberView, "where" | "place">, d: DecorPlace) =>
-  where.scene === d.scene && ((where.placed && place?.x === d.spot.x && place.y === d.spot.y) || Math.hypot(where.at.x - d.spot.x, where.at.y - d.spot.y) <= 2);
-
-if (import.meta.env.DEV) {
-  const file = "src/decor.ts";
-  for (const d of decorPlaces) {
-    const name = d.id.replace("-", "_").toUpperCase();
-    // Either handle prints the place's whole line.
-    const pt = (v: Pt) => `{ x: ${v.x}, y: ${v.y} }`;
-    const code = () => `  place("${d.id}", "${d.label}", ${d.scene === "garden" ? `DECOR.${d.id === "garden-lawn" ? "bench" : d.id.slice(7)}, ${pt(d.spot)}, "garden"` : `${pt(d.at)}, ${pt(d.spot)}`}),`;
-    // The Garden's three are where `DECOR` already registers them.
-    if (d.scene === "room") registerPoint(`PLACE_${name}`, d.at, { anchor: "feet", file, size: SLOT_SIZE[d.slot], el: `decor ${d.id}`, group: "decorPlaces", code });
-    registerPoint(`SPOT_${name}`, d.spot, { anchor: "topleft", layer: "spots", size: [16, 16], file, scene: d.scene, group: "decorPlaces", code });
-  }
+  return { label: `Your Desk: ${pieceName(view.deskDecor[me.uid])}`, box: { x0: x - half, y0: y - half, x1: x + half, y1: y + half } };
 }

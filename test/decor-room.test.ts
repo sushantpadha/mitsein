@@ -1,6 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { decorPlaces, standsAtPlace } from "../src/decor";
-import type { RoomView } from "../src/view-model";
 import { now, roomWith, signInAs } from "./memory-people";
 
 async function two() {
@@ -11,76 +9,61 @@ async function two() {
 }
 
 describe("Decorations in a Room", () => {
-  it("any Member changes a shared place, and a piece taken down is kept", async () => {
+  it("any Member can place, move or put away any owned piece across scenes, and the Room keeps it", async () => {
     const { roomId, alice, bob } = await two();
-    expect(await alice.client.placeDecoration(roomId, "wall-left", "wall-shelf")).toBe("placed");
-    await bob.see(roomId, (v) => v.decor["wall-left"] === "wall-shelf", now);
-    await bob.client.takeDown(roomId, "wall-left");
-    const v = await alice.see(roomId, (v) => !v.decor["wall-left"], now);
+    expect(await alice.client.placeDecorSpot(roomId, "wall-shelf", { scene: "room", x: 40, y: 30 })).toBe("placed");
+    await bob.see(roomId, (v) => v.decorSpots["wall-shelf"]?.x === 40 && v.decorSpots["wall-shelf"]?.scene === "room", now);
+    expect(await bob.client.placeDecorSpot(roomId, "wall-shelf", { scene: "farm", x: 88, y: 92 })).toBe("placed");
+    await alice.see(roomId, (v) => v.decorSpots["wall-shelf"]?.scene === "farm" && v.decorSpots["wall-shelf"]?.x === 88, now);
+    await bob.client.putAwayDecor(roomId, "wall-shelf");
+    const v = await alice.see(roomId, (v) => !v.decorSpots["wall-shelf"], now);
     expect(Object.keys(v.decorations).sort()).toEqual(["desk-duck", "wall-pennant", "wall-shelf"]);
   });
 
   it("only a piece the Room owns can be placed", async () => {
     const { roomId, alice } = await two();
-    expect(await alice.client.placeDecoration(roomId, "rug-left", "rug-daisy")).toBe("not-owned");
+    expect(await alice.client.placeDecorSpot(roomId, "rug-daisy", { scene: "room", x: 50, y: 50 })).toBe("not-owned");
   });
 
-  it("two people changing one place at once leave one of the two pieces there, and both still owned", async () => {
-    const { roomId, alice, bob } = await two();
-    await Promise.all([alice.client.placeDecoration(roomId, "wall-left", "wall-shelf"), bob.client.placeDecoration(roomId, "wall-left", "wall-pennant")]);
-    const a = await alice.see(roomId, (v) => !!v.decor["wall-left"], now);
-    const b = await bob.see(roomId, (v) => !!v.decor["wall-left"], now);
-    expect(a.decor).toEqual(b.decor);
-    expect(["wall-shelf", "wall-pennant"]).toContain(a.decor["wall-left"]);
-    expect(a.decorations["wall-shelf"] && a.decorations["wall-pennant"]).toBeTruthy();
+  it("falls back to legacy decor until a piece is moved or put away, and never writes legacy decor", async () => {
+    const { roomId, alice } = await two();
+    await alice.store.set(`rooms/${roomId}/decor/wall-left`, "wall-shelf");
+    await alice.store.set(`rooms/${roomId}/decor/wall-right`, "wall-pennant");
+    let v = await alice.see(roomId, (v) => !!v.decorSpots["wall-shelf"], now);
+    expect(v.decorSpots["wall-shelf"]).toEqual({ scene: "room", x: 10, y: 25 });
+    expect(v.decorSpots["wall-pennant"]).toEqual({ scene: "room", x: 161, y: 25 });
+    // Put away writes `false`, suppressing legacy `decor` without touching it.
+    await alice.client.putAwayDecor(roomId, "wall-shelf");
+    await alice.client.placeDecorSpot(roomId, "wall-pennant", { scene: "garden", x: 60, y: 90 });
+    v = await alice.see(roomId, (v) => !v.decorSpots["wall-shelf"] && v.decorSpots["wall-pennant"]?.scene === "garden", now);
+    expect(await alice.store.get(`rooms/${roomId}/decor`)).toEqual({ "wall-left": "wall-shelf", "wall-right": "wall-pennant" });
   });
 
-  it("a piece stands in one place: two people putting it in two at once leave it in one", async () => {
-    const { roomId, alice, bob } = await two();
-    await Promise.all([alice.client.placeDecoration(roomId, "wall-left", "wall-shelf"), bob.client.placeDecoration(roomId, "wall-right", "wall-shelf")]);
-    const stored = await alice.store.get(`rooms/${roomId}/decor`);
-    expect(Object.values(stored)).toEqual(["wall-shelf"]);
-  });
-
-  it("each Desk shows its own Member's choice, gone when they leave; the Room keeps the rest", async () => {
+  it("a desk-kind piece can be on Desks and placed freely at the same time, independently", async () => {
     const { roomId, joinKey, alice, bob } = await two();
     await alice.client.setDeskDecor(roomId, "desk-duck");
     await bob.client.setDeskDecor(roomId, "desk-duck");
-    await bob.client.placeDecoration(roomId, "wall-left", "wall-shelf");
+    await bob.client.placeDecorSpot(roomId, "desk-duck", { scene: "garden", x: 50, y: 100 });
     await bob.client.grantDecoration(roomId, "lamp-lantern");
-    let v = await alice.see(roomId, (v) => !!v.deskDecor[bob.uid], now);
+    let v = await alice.see(roomId, (v) => !!v.deskDecor[bob.uid] && !!v.decorSpots["desk-duck"], now);
     expect(v.deskDecor).toEqual({ [alice.uid]: "desk-duck", [bob.uid]: "desk-duck" });
+    expect(v.decorSpots["desk-duck"]).toEqual({ scene: "garden", x: 50, y: 100 });
     await bob.client.leaveRoom(roomId);
     v = await alice.see(roomId, (v) => v.members.length === 1, now);
     expect(v.deskDecor).toEqual({ [alice.uid]: "desk-duck" });
-    expect(v.decor["wall-left"]).toBe("wall-shelf");
+    expect(v.decorSpots["desk-duck"]).toEqual({ scene: "garden", x: 50, y: 100 });
     expect(v.decorations["lamp-lantern"]).toBeDefined();
     const again = await signInAs("bob");
     await again.client.joinRoom(joinKey);
     expect((await again.see(roomId, (v) => v.members.length === 2, now)).deskDecor[bob.uid]).toBeUndefined();
   });
 
-  it("keeps a kind from a newer version when this one changes places", async () => {
+  it("keeps a kind from a newer version when this one changes spots", async () => {
     const { roomId, alice } = await two();
     await alice.store.set(`rooms/${roomId}/decorations/wall-hologram`, { at: 1, by: alice.uid });
-    await alice.store.set(`rooms/${roomId}/decor/wall-left`, "wall-hologram");
-    await alice.client.placeDecoration(roomId, "wall-right", "wall-shelf");
-    const v = await alice.see(roomId, (v) => !!v.decor["wall-right"], now);
-    expect(v.decor["wall-left"]).toBe("wall-hologram");
-  });
-
-  it("a Place a Break Activity has overridden is not standing there", async () => {
-    const { roomId, alice } = await two();
-    const wall = decorPlaces.find((p) => p.id === "wall-left")!;
-    const me = (v: RoomView) => v.members.find((m) => m.isMe)!;
-    const presence = alice.client.connect(roomId, "desktop");
-    await alice.client.startBreak(roomId, "stand");
-    await alice.client.walkTo(roomId, { scene: "room", ...wall.spot });
-    await alice.see(roomId, (v) => standsAtPlace(me(v), wall), now);
-    await alice.client.setBreakActivity(roomId, "couch");
-    const v = await alice.see(roomId, (v) => me(v).activity === "couch", now);
-    expect(me(v).place).toMatchObject(wall.spot);
-    expect(standsAtPlace(me(v), wall)).toBe(false);
-    await presence.disconnect();
+    await alice.store.set(`rooms/${roomId}/decorSpots/wall-hologram`, { scene: "room", x: 44, y: 28 });
+    await alice.client.placeDecorSpot(roomId, "wall-shelf", { scene: "garden", x: 60, y: 80 });
+    const v = await alice.see(roomId, (v) => !!v.decorSpots["wall-shelf"], now);
+    expect(v.decorSpots["wall-hologram"]).toEqual({ scene: "room", x: 44, y: 28 });
   });
 });

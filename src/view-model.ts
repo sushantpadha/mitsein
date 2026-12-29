@@ -1,7 +1,7 @@
 // Pure functions: raw Room state + who I am + `now` -> what the UI shows.
 import { parseJams, type JamEntry } from "./jam";
 import type { RawTable } from "./table/game";
-import { shownDecor } from "./decor";
+import { resolveDecor, type DecorSpot } from "./decor";
 import { festivalOn, type Festivals, type FestivalView } from "./festivals";
 import { merchantOn, type MerchantView } from "./merchant";
 import { isBirthday, validBirthday } from "./birthdays";
@@ -190,8 +190,8 @@ export interface RoomView {
   /** This weekend's festival, on a Saturday or Sunday only; and everything stored of them. */
   festival?: FestivalView;
   festivals: Festivals;
-  /** What stands in each shared place (see decor.ts), and on each Member's Desk, by kind. */
-  decor: Record<string, string>;
+  /** Where each placed Decoration stands (see decor.ts), and on each Member's Desk, by kind. */
+  decorSpots: Record<string, DecorSpot>;
   deskDecor: Record<string, string>;
   /** First finds I haven't been shown yet, oldest first. */
   newFinds: NewFind[];
@@ -224,7 +224,7 @@ export function roomView(state: RoomState, me: string, now: number): RoomView {
   const room = state.room, roomId = state.roomId ?? "";
   const tz = zoneOr(room?.meta.tz), day = dayOf(now, tz), season = seasonOf(day);
   const date = { roomId, tz, day, season, weather: weatherOn(roomId, day) };
-  if (!room) return { ...date, name: "", theme: "lofi", joinKey: "", members: [], events: [], inbox: [], physical: [], invitations: [], ritual: null, party: null, football: FOOTBALL_HOME, tower: towerOf(undefined), lastRead: {}, focusSpans: {}, together: {}, goals: {}, focusTotal: 0, plots: Array(PLOT_COUNT).fill(undefined), animals: [], farmPlay: {}, cuddle: null, cuddleOver: false, throws: [], pantry: [], found: {}, decorations: {}, merchant: merchantOn(roomId, day, tz), festivals: {}, festival: festivalOn(day), decor: {}, deskDecor: {}, letters: [], newFinds: [], jams: [] };
+  if (!room) return { ...date, name: "", theme: "lofi", joinKey: "", members: [], events: [], inbox: [], physical: [], invitations: [], ritual: null, party: null, football: FOOTBALL_HOME, tower: towerOf(undefined), lastRead: {}, focusSpans: {}, together: {}, goals: {}, focusTotal: 0, plots: Array(PLOT_COUNT).fill(undefined), animals: [], farmPlay: {}, cuddle: null, cuddleOver: false, throws: [], pantry: [], found: {}, decorations: {}, merchant: merchantOn(roomId, day, tz), festivals: {}, festival: festivalOn(day), decorSpots: {}, deskDecor: {}, letters: [], newFinds: [], jams: [] };
   const sky = { roomId, tz, day, focusTotal: room.focusTotal ?? 0 };
   const timers = timersNow(room.timers, room.focusLog);
   const plots = Array.from({ length: PLOT_COUNT }, (_, i) => {
@@ -354,7 +354,7 @@ export function roomView(state: RoomState, me: string, now: number): RoomView {
   const [biggest] = Object.entries(room.found ?? {})
     .flatMap(([kind, f]) => (f.size ? [{ kind, size: f.size, by: f.sizeBy!, at: f.at }] : []))
     .sort((a, b) => b.size - a.size || a.at - b.at);
-  return { ...date, ...(room.gamesTable && { gamesTable: room.gamesTable }), party: room.party ?? null, decorations: room.decorations ?? {}, merchant: merchantOn(roomId, day, tz, room.decorations), festivals: room.festivals ?? {}, festival: festivalOn(day, room.festivals), decor: shownDecor(room.decor), deskDecor: room.deskDecor ?? {}, found: room.found ?? {}, newFinds: newFinds(room.found, room.members[me]), biggest: biggest && { kind: biggest.kind, size: biggest.size, by: biggest.by }, name: room.meta.name, theme: room.meta.theme ?? "lofi", ritual: room.meta.ritual ?? null, jams: parseJams(room.meta.jams, room.meta.jamLink), joinKey: room.meta.joinKey, members, events, inbox, physical, invitations, football: room.football ?? FOOTBALL_HOME, tower: towerOf(room.tower), groupChat: room.chat?.group, lastRead: room.members[me]?.lastRead ?? {}, focusSpans: Object.fromEntries(members.map((m) => [m.uid, focusSpans(room.focusLog?.[m.uid], timers[m.uid], now)])), together: room.together ?? {}, createdAt: room.meta.createdAt, goals: room.goals ?? {}, focusTotal: room.focusTotal ?? 0, radio: room.radio, plots, animals: animals.map((a) => ({ ...a, name: room.petNames?.[a.id] ?? a.name, bond: room.bonds?.[me]?.[a.id]?.days ?? 0, ...stands[a.id], ...raise(a, room.farm?.[a.id], sky), fetch: fetching(state.throws ?? [], roomId, a.id, now) })), farmPlay: room.farmPlay ?? {}, cuddle: cuddleOn(room.cuddle, members), cuddleOver: cuddleOver(room.cuddle, members), throws: counting(state.throws ?? []), pantry, letters: lettersView(state.letters, state.lettersRead, (u) => state.profiles[u]?.name ?? "Someone", now, clearedAt) };
+  return { ...date, ...(room.gamesTable && { gamesTable: room.gamesTable }), party: room.party ?? null, decorations: room.decorations ?? {}, merchant: merchantOn(roomId, day, tz, room.decorations), festivals: room.festivals ?? {}, festival: festivalOn(day, room.festivals), decorSpots: resolveDecor(room.decorSpots, room.decor), deskDecor: room.deskDecor ?? {}, found: room.found ?? {}, newFinds: newFinds(room.found, room.members[me]), biggest: biggest && { kind: biggest.kind, size: biggest.size, by: biggest.by }, name: room.meta.name, theme: room.meta.theme ?? "lofi", ritual: room.meta.ritual ?? null, jams: parseJams(room.meta.jams, room.meta.jamLink), joinKey: room.meta.joinKey, members, events, inbox, physical, invitations, football: room.football ?? FOOTBALL_HOME, tower: towerOf(room.tower), groupChat: room.chat?.group, lastRead: room.members[me]?.lastRead ?? {}, focusSpans: Object.fromEntries(members.map((m) => [m.uid, focusSpans(room.focusLog?.[m.uid], timers[m.uid], now)])), together: room.together ?? {}, createdAt: room.meta.createdAt, goals: room.goals ?? {}, focusTotal: room.focusTotal ?? 0, radio: room.radio, plots, animals: animals.map((a) => ({ ...a, name: room.petNames?.[a.id] ?? a.name, bond: room.bonds?.[me]?.[a.id]?.days ?? 0, ...stands[a.id], ...raise(a, room.farm?.[a.id], sky), fetch: fetching(state.throws ?? [], roomId, a.id, now) })), farmPlay: room.farmPlay ?? {}, cuddle: cuddleOn(room.cuddle, members), cuddleOver: cuddleOver(room.cuddle, members), throws: counting(state.throws ?? []), pantry, letters: lettersView(state.letters, state.lettersRead, (u) => state.profiles[u]?.name ?? "Someone", now, clearedAt) };
 }
 
 /** A chat's messages, oldest first. */

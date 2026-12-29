@@ -573,6 +573,16 @@
             ".validate": "$place.matches(/^(wall-left|wall-right|rug-left|rug-right|lamp-left|lamp-right|garden-path|garden-lawn|garden-fence)$/) && newData.isString() && newData.val().matches(/^(wall|rug|lamp|garden)-[a-z][a-z-]{0,18}$/) && ((newData.val().beginsWith('wall-') && $place.beginsWith('wall-')) || (newData.val().beginsWith('rug-') && $place.beginsWith('rug-')) || (newData.val().beginsWith('lamp-') && $place.beginsWith('lamp-')) || (newData.val().beginsWith('garden-') && $place.beginsWith('garden-'))) && newData.parent().parent().child('decorations').child(newData.val()).exists() && ($place == 'wall-left' || newData.parent().child('wall-left').val() != newData.val()) && ($place == 'wall-right' || newData.parent().child('wall-right').val() != newData.val()) && ($place == 'rug-left' || newData.parent().child('rug-left').val() != newData.val()) && ($place == 'rug-right' || newData.parent().child('rug-right').val() != newData.val()) && ($place == 'lamp-left' || newData.parent().child('lamp-left').val() != newData.val()) && ($place == 'lamp-right' || newData.parent().child('lamp-right').val() != newData.val()) && ($place == 'garden-path' || newData.parent().child('garden-path').val() != newData.val()) && ($place == 'garden-lawn' || newData.parent().child('garden-lawn').val() != newData.val()) && ($place == 'garden-fence' || newData.parent().child('garden-fence').val() != newData.val())"
           }
         },
+        "decorSpots": {
+          "$kind": {
+            ".write": "auth != null && root.child('rooms').child($roomId).child('members').child(auth.uid).exists() && newData.exists()",
+            ".validate": "newData.parent().parent().child('decorations').child($kind).exists() && ((newData.isBoolean() && newData.val() == false) || (newData.hasChildren(['scene', 'x', 'y']) && newData.child('scene').isString() && (newData.child('scene').val() == 'room' || newData.child('scene').val() == 'garden' || newData.child('scene').val() == 'farm') && newData.child('x').isNumber() && newData.child('x').val() >= 0 && newData.child('x').val() <= 176 && newData.child('x').val() % 1 == 0 && newData.child('y').isNumber() && newData.child('y').val() >= 0 && newData.child('y').val() <= 144 && newData.child('y').val() % 1 == 0))",
+            "scene": { ".validate": "newData.isString()" },
+            "x": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 176 && newData.val() % 1 == 0" },
+            "y": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 144 && newData.val() % 1 == 0" },
+            "$other": { ".validate": false }
+          }
+        },
         "deskDecor": {
           "$uid": {
             ".write": "auth != null && auth.uid == $uid && (root.child('rooms').child($roomId).child('members').child(auth.uid).exists() || newData.parent().parent().child('members').child(auth.uid).exists())",

@@ -27,7 +27,7 @@ describe("a Room from before the Garden", () => {
     for (const who of [alice, bob]) {
       const v = await see(who);
       expect(Object.entries(v).filter(([k, x]) => x === undefined && !["light", "radio", "groupChat", "biggest", "festival"].includes(k))).toEqual([]);
-      expect(v).toMatchObject({ name: "Old Room", theme: "office", tz: "UTC", day: "2026-03-04", focusTotal: 1234, pantry: [], letters: [], found: {}, decorations: {}, decor: {}, deskDecor: {}, newFinds: [] });
+      expect(v).toMatchObject({ name: "Old Room", theme: "office", tz: "UTC", day: "2026-03-04", focusTotal: 1234, pantry: [], letters: [], found: {}, decorations: {}, decorSpots: {}, deskDecor: {}, newFinds: [] });
       expect(v.plots).toEqual(Array(6).fill(undefined));
       expect(v.merchant.offers).toHaveLength(3);
       expect(v.members.map((m) => [m.name, m.where.scene, m.where.placed, m.dish])).toEqual([["Alice", "room", false, undefined], ["Bob", "room", false, undefined]]);
@@ -140,12 +140,12 @@ describe("a Room from before the Garden", () => {
     expect(await alice.client.trade(roomId, offer.kind, paid)).toBe("traded");
     await alice.client.grantDecoration(roomId, "desk-duck");
     await alice.client.grantDecoration(roomId, "rug-daisy");
-    await alice.client.placeDecoration(roomId, "rug-left", "rug-daisy");
+    await alice.client.placeDecorSpot(roomId, "rug-daisy", { scene: "room", x: 16, y: 96 });
     await bob.client.setDeskDecor(roomId, "desk-duck");
     await alice.client.setBirthday(roomId, (await see(alice)).day.slice(5));
     v = await see(bob);
     expect(Object.keys(v.decorations)).toContain(offer.kind);
-    expect(v.decor).toEqual({ "rug-left": "rug-daisy" });
+    expect(v.decorSpots).toEqual({ "rug-daisy": { scene: "room", x: 16, y: 96 } });
     expect(v.deskDecor).toEqual({ [bob.uid]: "desk-duck" });
     expect(of(v, alice).isBirthday).toBe(true);
 

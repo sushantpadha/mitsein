@@ -1359,19 +1359,41 @@ html.page-hidden .wx-cloud { animation: none; }
   .stage > .find-toast, .find-toast::before, .find-toast::after { animation: none; }
 }
 
-/* Decorations: a button for each shared place that holds one, and the picker. */
-.decor-piece { margin: 0; padding: 0; border: 0; background: none; box-shadow: none; line-height: 0; cursor: pointer; }
-.decor-piece[hidden] { display: none; }
-/* People walk on rugs: a tap goes through to the floor. The keyboard still reaches them. */
-.decor-rug { pointer-events: none; }
-.decor-piece[aria-disabled="true"] { cursor: default; }
+/* Decorations: non-interactive sprites outside Decorate mode; overlay handles and compact tray while decorating. */
+.decor-piece { pointer-events: none; line-height: 0; }
+.decor-piece.is-dropping { opacity: 0.45; }
 .decor-desk { line-height: 0; }
-/* The Beach has no back wall: what hangs stands on a post in the sea. */
-.scene[data-theme="beach"] .decor-wall::before { content: ""; position: absolute; left: 50%; top: 100%; width: 2px; height: 13px; margin-left: -1px; background: #8a5a3b; }
-/* While decorating: a dashed mark over each place, above everyone so that it takes the tap. */
-.decor-mark { position: absolute; z-index: 999; box-sizing: border-box; margin: 0; padding: 0; border: 1px dashed #fff; border-radius: 3px; background: #0002; box-shadow: 0 0 0 0.5px #0008; cursor: pointer; }
+.decor-ghost { pointer-events: none; line-height: 0; opacity: 0.85; z-index: 998; filter: drop-shadow(0 1px 0 #0008); }
+.decor-ghost[hidden] { display: none; }
+.scene.decorating { touch-action: none; }
+/* Overlay above everything in the scene while decorating, so clicks/drags never trigger walks or things. */
+.decor-layer { position: absolute; inset: 0; z-index: 980; touch-action: none; user-select: none; -webkit-user-select: none; }
+.decor-layer.is-placing { cursor: crosshair; }
+.decor-handle { position: absolute; box-sizing: border-box; margin: 0; padding: 0; border: 1px dashed #fffd; border-radius: 2px; background: #0001; filter: drop-shadow(0 0 0.5px #000b); cursor: grab; touch-action: none; }
+.decor-handle::before { content: ""; position: absolute; inset: -3px; }
+.decor-handle:hover, .decor-handle:focus-visible { border-color: var(--accent); outline: 1px solid var(--accent); outline-offset: 1px; }
+.decor-handle[aria-pressed="true"] { border: 1px solid var(--accent); background: color-mix(in srgb, var(--accent) 18%, transparent); }
+.decor-handle.is-dragging { cursor: grabbing; z-index: 999; }
+.decor-handle.is-dropping { border-color: var(--danger, #e5484d); background: #e5484d33; }
+/* The personal Desk mark while decorating. */
+.decor-mark { position: absolute; z-index: 985; box-sizing: border-box; margin: 0; padding: 0; border: 1px dashed #fff; border-radius: 3px; background: #0002; box-shadow: 0 0 0 0.5px #0008; cursor: pointer; }
 .decor-mark::before { content: ""; position: absolute; inset: -2px; }
 .decor-mark:focus-visible { outline: 1px solid var(--accent); outline-offset: 1px; }
+/* Compact Decorate bar + single-row tray under the Room on desktop and upright phone. */
+.room-screen:not(.docked) .stage:has(.decor-bar) { grid-template-rows: minmax(0, 1fr) auto; }
+.room-screen:not(.docked) .decor-bar { grid-row: 2; justify-self: stretch; padding-right: 100px; }
+.decor-bar { display: flex; flex-direction: column; gap: 4px; color: var(--ink); padding: 4px 6px; pointer-events: auto; }
+.decor-bar[data-drop] { outline: 2px dashed var(--accent); outline-offset: -2px; }
+.decor-bar-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 32px; }
+.decor-status { margin: 0; min-width: 0; flex: 1; font-size: var(--fs); color: var(--ink-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.decor-bar-actions { display: flex; align-items: center; gap: 4px; flex: none; }
+.decor-bar-actions .btn { min-height: 36px; white-space: nowrap; }
+.decor-tray { display: flex; align-items: center; gap: 4px; overflow-x: auto; overflow-y: hidden; touch-action: pan-x; padding: 2px; }
+.decor-tile { flex: none; width: 44px; height: 44px; padding: 2px; display: grid; place-items: center; touch-action: pan-x; }
+.decor-tile:focus-visible, .decor-tile[aria-pressed="true"] { outline: 2px solid var(--accent); outline-offset: -2px; }
+.decor-tile .item-art { display: grid; place-items: center; width: 32px; height: 32px; }
+.decor-tile .item-art svg { max-width: 100%; max-height: 100%; image-rendering: pixelated; }
+.decor-empty { padding: 4px 2px; white-space: nowrap; }
 .decor-list { width: min(32ch, 100%); }
 .decor-list p { margin: 0 0 6px; color: var(--ink-soft); }
 .decor-list h3 { margin: 8px 0 2px; font-size: inherit; }

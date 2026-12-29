@@ -1,7 +1,6 @@
 // Using a thing (a tap on or near it, or its button by keyboard): walk over and use it, or offer to start a Break there
 // first. Standing up and decorating have no thing of their own, and are buttons in Timer.
 import { client } from "./client";
-import { placeAt } from "./decor";
 import { standSpot } from "./desk-layout";
 import { landing } from "./places";
 import type { Vessel } from "./room-client";
@@ -32,8 +31,8 @@ export function thingUser(o: {
   book?(thing: Thing): void;
   /** The Games table: walk there and open the board. */
   table?(): void;
-  /** The Decorations: start decorating, or the picker of one place (walking there first). */
-  decorate?(place?: string): void;
+  /** The Decorations: start decorating. */
+  decorate?(): void;
   /** The Pond, already fishing: to the line. */
   fish?(): void;
   /** The Campfire, on a Break: walk there and open the pot. */
@@ -82,14 +81,6 @@ export function thingUser(o: {
     else if (row.activity === "fish") o.fish?.();
   }
 
-  /** A Decoration place: tapped. Allowed wherever walking is. */
-  function place(id?: string) {
-    const me = o.view()?.members.find((m) => m.isMe);
-    if (!me || canUse("walk", me.timer.phase) === "no") return;
-    o.onuse();
-    o.decorate?.(id);
-  }
-
   /** Off to a scene, by its Doors and Gates: the Room · Garden · Farm row. */
   function toScene(to: SceneId) {
     const me = o.view()?.members.find((m) => m.isMe);
@@ -115,14 +106,10 @@ export function thingUser(o: {
     const there = sceneThings[scene].filter((t) => (t.id !== "merchant" || view.merchant.here) && (t.id !== "festival" || !!view.festival));
     const ctx = { desk: me.spot, ball: view.football, animals: Object.fromEntries(view.animals.map((a) => [a.id, a.at])) };
     const thing = pickThing(there, ctx, me.timer.phase, at, REACH / k);
-    const on = (t: Thing) => ((b) => at.x >= b.x0 && at.x <= b.x1 && at.y >= b.y0 && at.y <= b.y1)(t.box(ctx));
-    // Inside a Decoration place beats a thing merely near, never one the tap is on.
-    const decor = canUse("walk", me.timer.phase) === "yes" && !(thing && on(thing)) ? placeAt(view, scene, at) : undefined;
-    if (decor) return { run: () => place(decor.id) };
     if (thing) return { run: () => use(thing.id) };
     const to = landing(view, at, scene);
     return to && { mark: to, run: () => void client.walkTo(o.roomId, to).catch(warn) };
   }
 
-  return { use, toScene, tap, place };
+  return { use, toScene, tap };
 }

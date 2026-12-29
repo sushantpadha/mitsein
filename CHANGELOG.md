@@ -4,6 +4,10 @@ All notable changes to Mitsein are recorded here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Changed
+
+- **Place Decorations anywhere.** Any Member can drag owned pieces anywhere in the Room, Garden or Farm (walls, on furniture, or in walk paths), put them back in the tray, or nudge them with arrow keys in Decorate mode. Rugs always lie under people, and everything else stacks by depth and on top of furniture. Outside Decorate mode, pieces ignore taps. Desk-sized pieces still have their personal Desk spot and can be placed freely too. Existing placed pieces stay where they were.
+
 ## [v0.8.0] - 2026-12-29
 
 Your own settings moved to your row, and the Radio holds Spotify Jams.

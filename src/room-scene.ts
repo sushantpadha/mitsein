@@ -111,8 +111,6 @@ export interface SceneHandlers {
   onUse?(id: ThingId): void;
   /** A lantern in the Garden was pressed. */
   onLantern?(uid: string): void;
-  /** Pressed a Decoration. */
-  onDecor?(place: string): void;
   /** A kick of the Football while my Break Activity is Football (see `kick`): its roll, bounce points then resting spot (Room px, its feet). */
   onKick?(path: Pt[]): void;
   /** My Character's working motion took a sip from my Mug or Water Bottle, or a bite of my Dish. */
@@ -338,8 +336,7 @@ export function createScene(handlers: SceneHandlers) {
     decorAsked = true;
     import("./decor-scene").then(
       (m) => {
-        decor = m.decorScene((place) => handlers.onDecor?.(place));
-        el.append(...decor.els);
+        decor = m.decorScene(el);
         if (last) drawDecor(last);
       },
       (e) => (console.warn("The Decorations didn't load:", e), setTimeout(() => (decorAsked = false), 10_000)),
@@ -400,10 +397,11 @@ export function createScene(handlers: SceneHandlers) {
   function hearFarm(uid: string, sound: SoundId, pitch?: number) {
     if (shown() === "farm" && hearable(heardAt, uid, sound, Date.now())) handlers.onHear?.(sound, uid, pitch);
   }
-  /** My uid, and the scene `?edit` holds on screen instead of my Character's. */
+  /** My uid, the scene `?edit` holds on screen, and the scene Decorate mode peeks at without walking. */
   let mine = "";
   let held: SceneId | undefined;
-  const shown = (): SceneId => held ?? parts.get(mine)?.scene ?? "room";
+  let peeking: SceneId | undefined;
+  const shown = (): SceneId => held ?? peeking ?? parts.get(mine)?.scene ?? "room";
   /** Shows the scene my Character is in. A focus left behind goes to the Door or Gate I came by. */
   function follow() {
     const scene = shown();
@@ -495,6 +493,13 @@ export function createScene(handlers: SceneHandlers) {
 
   return {
     el,
+    /** Ensures the Decorations drawing chunk is loaded (used when entering Decorate mode on an empty Room). */
+    loadDecor,
+    /** Peeks at `scene` without walking (used while decorating), or clears the override with undefined. */
+    peek(scene?: SceneId) {
+      peeking = scene;
+      follow();
+    },
     /** Starts my Mug refill trip, from wherever I am: false if I'm not in the scene, or mid trip or Physical Action. */
     startRefill: (uid: string) => startRefill(stage, uid),
     /** On a refill trip or in a Physical Action: a plain walk can be cut short, these can't. */
@@ -708,7 +713,7 @@ export function createScene(handlers: SceneHandlers) {
         p.trip?.();
         parts.delete(uid);
       }
-      if (Object.keys(view.decor).length || Object.keys(view.deskDecor).length) loadDecor();
+      if (Object.keys(view.decorSpots).length || Object.keys(view.deskDecor).length) loadDecor();
       drawDecor(view);
       drawCuddle();
       dress(view);

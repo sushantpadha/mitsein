@@ -137,14 +137,17 @@ export const quests: Topic[] = [
   {
     title: "The Merchant and Decorations",
     about: "Every Wednesday and Thursday, a snail with a shop on its shell visits the Garden.",
-    points: ["Trade things from the Pantry for decorations for the Room, the Garden and your own Desk.", "To put a decoration up, open Timer, choose Decorate and tap a dashed place, then Done when you're happy. The Room keeps every piece, so you can change your mind any time."],
+    points: [
+      "Trade things from the Pantry for decorations to keep in the Room. Small desk pieces can also go on your own Desk, and every friend can display the same one.",
+      "To arrange things, open Timer and choose Decorate. Drag a piece anywhere in the Room, the Garden or the Farm, or pick one from the tray and tap where it should go, then Done when you're happy. Put a piece away and the Room keeps it for later.",
+    ],
   },
   {
     title: "Seasons and festivals",
     about: "Every week brings a new season, and every weekend a festival in the Garden.",
     points: [
       `${list(Object.values(festivals).map((f) => f.name))} take turns. If you miss one, it comes round again four weeks later.`,
-      "Come by whenever suits you that weekend and take part. The first time you celebrate each one, the Room gets a keepsake, which you can put up with Decorate under Timer.",
+      "Come by whenever suits you that weekend and take part. The first time you celebrate each one, the Room gets a keepsake, which you can place from Decorate under Timer.",
       "The weather changes every day, and so do the fish. A new day starts at midnight in the Room's time zone, which you can change in Room settings, behind ⋮.",
     ],
   },

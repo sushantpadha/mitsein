@@ -31,6 +31,7 @@ import { collectionClient, trackingFinds } from "./collection-client";
 import { goalsClient } from "./goals-client";
 import type { GoalLog } from "./seasonal-goals";
 import { decorClient } from "./decor-client";
+import type { RawDecorSpots } from "./decor";
 import { poolClient } from "./pool/client";
 import { flickClient } from "./flick/client";
 import { tableClient } from "./team-match-client";
@@ -142,7 +143,9 @@ export interface RawRoom {
   found?: Record<string, Found>;
   /** The Decorations the Room owns, by kind. */
   decorations?: Record<string, { at: number; by: string }>;
-  /** What stands in each shared place, and on each Member's Desk, by kind. */
+  /** Where each Decoration stands (`{ scene, x, y }`, or `false` when put away). */
+  decorSpots?: RawDecorSpots;
+  /** Legacy fixed places, read only as a fallback for pieces with no `decorSpots` entry. */
   decor?: Record<string, string>;
   deskDecor?: Record<string, string>;
 }

@@ -15,7 +15,7 @@ import type { PantryItem } from "./growth";
 import type { Trade } from "./merchant-client";
 import { byKind, itemPicker } from "./ui";
 
-const slotNames: Record<Slot, string> = { wall: "for a wall", rug: "a rug", lamp: "a lamp", garden: "for the Garden", desk: "for a Desk" };
+const slotNames: Record<Slot, string> = { wall: "hanging", rug: "a rug", lamp: "a lamp", garden: "outdoor", desk: "also fits a Desk" };
 const named = (w: Want) => cropOf(w)?.name ?? goodOf(w)?.name;
 const noun = (w: Want) => named(w) ?? (w === "dish" ? "Dish" : w);
 /** "2 more crops". A name from the tables stays as it is there. */
@@ -64,7 +64,7 @@ export function merchantShop(o: { roomId: string; view(): RoomView | null; name(
     pending = "";
     const name = decorationOf(kind)!.name;
     const why: Record<typeof result, string> = {
-      traded: `The ${name} is the Room's now. Put it out from Decorate.`,
+      traded: `The ${name} is the Room's now. Place it from Decorate.`,
       sold: "Someone got there first. Your things are still in the Pantry.",
       gone: "One of those things was just used, so nothing was traded. Choose again.",
       unfit: "Those aren't what the Merchant asks. Choose again.",

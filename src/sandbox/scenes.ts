@@ -9,7 +9,6 @@ import { basics } from "../content/guide";
 import { PANTRY_CAP, PLOT_COUNT, type PantryItem } from "../garden/growth";
 import { crops, type CropKind } from "../content/crops";
 import { decorations } from "../content/decorations";
-import { decorPlaces, fitting } from "../decor";
 import { gives, merchantOn } from "../merchant";
 import { GAMES_TABLE_SPOT } from "../desk-layout";
 import { replay, type GameKind, type RawTable } from "../table/game";
@@ -304,16 +303,24 @@ async function everyPiece({ roomId, people: { alice } }: Stage) {
   for (const kind of Object.keys(decorations)) await alice.client.grantDecoration(roomId, kind);
 }
 
-/** Every shared place and both Desks filled. */
+/** A handful of pieces placed across the Room, Garden and Farm, and both Desks filled. */
 async function everyPlace(s: Stage) {
   const { roomId, people: { alice, bob } } = s;
   await everyPiece(s);
-  const used = new Set<string>();
-  for (const p of decorPlaces) {
-    const kind = fitting(decorations, p.slot).find((k) => !used.has(k))!;
-    used.add(kind);
-    await alice.client.placeDecoration(roomId, p.id, kind);
-  }
+  const placed: [string, "room" | "garden" | "farm", number, number][] = [
+    ["wall-painting", "room", 12, 25],
+    ["wall-wreath", "room", 161, 25],
+    ["rug-stripes", "room", 22, 96],
+    ["rug-daisy", "room", 156, 96],
+    ["lamp-mushroom", "room", 12, 74],
+    ["lamp-reading", "room", 166, 74],
+    ["desk-duck", "room", 90, 118],
+    ["garden-gnome", "garden", 31, 68],
+    ["garden-birdbath", "garden", 22, 132],
+    ["garden-pinwheel", "garden", 92, 37],
+    ["garden-scarecrow", "farm", 70, 95],
+  ];
+  for (const [kind, scene, x, y] of placed) await alice.client.placeDecorSpot(roomId, kind, { scene, x, y });
   await alice.client.setDeskDecor(roomId, "desk-cactus");
   await bob.client.setDeskDecor(roomId, "desk-duck");
 }
@@ -1040,9 +1047,9 @@ export const scenes: Scene[] = [
     ...market("merchant-away-winter", "The Merchant's trail on snow", async () => {}),
     at: "2026-03-20T14:00:00",
   },
-  { name: "decor-empty", title: "Decorating, with every place empty", people: ["alice", "bob"], build: everyPiece, clicks: ['.tab[data-tab="timer"]', ".decorate", ".decor-mark"] },
-  { name: "decor-marks", title: "Decorating, with every place filled", people: ["alice", "bob"], build: everyPlace, clicks: ['.tab[data-tab="timer"]', ".decorate", '[data-mark="wall-left"]', ".popup-bubble", ".popup-close"] },
-  { name: "decor-full", title: "Every Decoration place filled", people: ["alice", "bob"], build: everyPlace },
+  { name: "decor-empty", title: "Decorating, with every piece in the tray", people: ["alice", "bob"], build: everyPiece, clicks: ['.tab[data-tab="timer"]', ".decorate", ".decor-tile"] },
+  { name: "decor-marks", title: "Decorating, with pieces placed in the Room", people: ["alice", "bob"], build: everyPlace, clicks: ['.tab[data-tab="timer"]', ".decorate", '[data-decor-handle="wall-painting"]'] },
+  { name: "decor-full", title: "Decorations placed across the Room", people: ["alice", "bob"], build: everyPlace },
   {
     name: "decor-garden",
     title: "The Garden's Decorations",
@@ -1052,7 +1059,15 @@ export const scenes: Scene[] = [
       await s.people.alice.client.walkTo(s.roomId, { scene: "garden", x: 56, y: 110 });
     },
   },
-  { name: "decor-choosing", title: "Choosing a Decoration (attached bubble)", people: ["alice", "bob"], build: everyPlace, clicks: ['[data-decor="wall-left"]', ".popup-bubble"] },
+  {
+    name: "decor-farm",
+    title: "The Farm's Decorations",
+    people: ["alice", "bob"],
+    async build(s) {
+      await everyPlace(s);
+      await s.people.alice.client.walkTo(s.roomId, { scene: "farm", x: 80, y: 90 });
+    },
+  },
   {
     name: "decor-desk",
     title: "Choosing my Desk's Decoration",

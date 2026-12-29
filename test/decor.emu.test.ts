@@ -17,21 +17,56 @@ async function refused(who: Person, roomId: string, path: string, values: unknow
 }
 
 describe("Decoration rules", () => {
-  it("a round trip: given, placed, moved, taken down, put on a Desk, and cleared on leaving", async () => {
+  it("a round trip: bought, placed freely across scenes, moved, put away, put on a Desk, and Desk cleared on leaving", async () => {
     const { roomId, alice, bob } = await two();
     await buy(alice, roomId, "wall-shelf");
     await buy(bob, roomId, "desk-duck");
-    expect(await bob.client.placeDecoration(roomId, "wall-left", "wall-shelf")).toBe("placed");
-    expect(await alice.client.placeDecoration(roomId, "wall-right", "wall-shelf")).toBe("placed");
-    await bob.see(roomId, (v) => v.decor["wall-right"] === "wall-shelf" && !v.decor["wall-left"]);
-    await bob.client.takeDown(roomId, "wall-right");
+    expect(await bob.client.placeDecorSpot(roomId, "wall-shelf", { scene: "room", x: 44, y: 28 })).toBe("placed");
+    expect(await alice.client.placeDecorSpot(roomId, "wall-shelf", { scene: "farm", x: 100, y: 90 })).toBe("placed");
+    await bob.see(roomId, (v) => v.decorSpots["wall-shelf"]?.scene === "farm" && v.decorSpots["wall-shelf"]?.x === 100);
+    await bob.client.putAwayDecor(roomId, "wall-shelf");
+    await alice.see(roomId, (v) => !v.decorSpots["wall-shelf"] && !!v.decorations["wall-shelf"]);
+    expect((await get(at(alice, roomId, "decorSpots/wall-shelf"))).val()).toBe(false);
+    // Desk piece can be both placed freely and on a Desk independently.
+    await bob.client.placeDecorSpot(roomId, "desk-duck", { scene: "garden", x: 60, y: 110 });
     await bob.client.setDeskDecor(roomId, "desk-duck");
-    await alice.see(roomId, (v) => v.deskDecor[bob.uid] === "desk-duck" && !!v.decorations["wall-shelf"]);
-    // Taking down an empty place, and clearing an empty Desk, are fine.
-    await alice.client.takeDown(roomId, "rug-left");
+    await alice.see(roomId, (v) => v.deskDecor[bob.uid] === "desk-duck" && v.decorSpots["desk-duck"]?.scene === "garden");
     await alice.client.setDeskDecor(roomId, null);
     await bob.client.leaveRoom(roomId);
-    await alice.see(roomId, (v) => v.members.length === 1 && !v.deskDecor[bob.uid] && !!v.decorations["desk-duck"]);
+    await alice.see(roomId, (v) => v.members.length === 1 && !v.deskDecor[bob.uid] && v.decorSpots["desk-duck"]?.scene === "garden" && !!v.decorations["wall-shelf"]);
+  });
+
+  it("decorSpots accept valid spots across all scenes and false, and refuse invalid writes", async () => {
+    const { roomId, alice, bob, mallory } = await two();
+    await buy(alice, roomId, "wall-shelf");
+    await buy(alice, roomId, "desk-duck");
+    // Accept valid scenes, edge bounds, and false.
+    await set(at(alice, roomId, "decorSpots/wall-shelf"), { scene: "room", x: 0, y: 0 });
+    await set(at(bob, roomId, "decorSpots/wall-shelf"), { scene: "garden", x: 176, y: 144 });
+    await set(at(alice, roomId, "decorSpots/wall-shelf"), { scene: "farm", x: 88, y: 72 });
+    await set(at(bob, roomId, "decorSpots/wall-shelf"), false);
+    // Non-member refused.
+    await refused(mallory, roomId, "decorSpots/wall-shelf", [{ scene: "room", x: 50, y: 50 }, false]);
+    // Unowned kind refused.
+    await refused(alice, roomId, "decorSpots/rug-daisy", [{ scene: "room", x: 50, y: 50 }, false]);
+    // Bad shapes, unknown scene, out-of-bounds, non-integers, extra keys, true, null refused.
+    await refused(alice, roomId, "decorSpots/wall-shelf", [
+      true,
+      null,
+      "wall-shelf",
+      {},
+      { scene: "room", x: 50 },
+      { scene: "attic", x: 50, y: 50 },
+      { scene: "room", x: -1, y: 50 },
+      { scene: "room", x: 177, y: 50 },
+      { scene: "room", x: 50, y: -1 },
+      { scene: "room", x: 50, y: 145 },
+      { scene: "room", x: 50.5, y: 50 },
+      { scene: "room", x: 50, y: 50.2 },
+      { scene: "room", x: "50", y: 50 },
+      { scene: "room", x: 50, y: 50, extra: 1 },
+    ]);
+    await expect(remove(at(alice, roomId, "decorSpots/wall-shelf"))).rejects.toThrow(denied);
   });
 
   it("are for Members only", async () => {
@@ -61,7 +96,7 @@ describe("Decoration rules", () => {
     await expect(remove(at(alice, roomId, "decorations/rug-daisy"))).rejects.toThrow(denied);
   });
 
-  it("hold a shared place to an owned piece of its slot, in one place at a time", async () => {
+  it("still holds legacy decor places to an owned piece of its slot, in one place at a time", async () => {
     const { roomId, alice, bob } = await two();
     for (const kind of ["wall-shelf", "rug-daisy", "garden-gnome", "desk-duck"]) await buy(alice, roomId, kind);
     await refused(bob, roomId, "decor/wall-left", ["wall-pennant", "rug-daisy", "desk-duck", "wall-shelf/by", 5]);
@@ -84,31 +119,12 @@ describe("Decoration rules", () => {
     await refused(alice, roomId, `deskDecor/${alice.uid}`, ["desk-globe", "wall-shelf", true]);
   });
 
-  it("refuse a move made on stale reads, which would take down what was put there since", async () => {
+  it("still refuses a legacy decor move made on stale reads", async () => {
     const { roomId, alice, bob } = await two();
     for (const kind of ["wall-shelf", "wall-pennant"]) await buy(alice, roomId, kind);
     await set(at(alice, roomId, "decor/wall-left"), "wall-shelf");
-    // Bob has read the shelf at wall-left; Alice then stands the pennant there.
     await set(at(alice, roomId, "decor/wall-left"), "wall-pennant");
     await expect(update(at(bob, roomId, "decor"), { "wall-right": "wall-shelf", "wall-left": null })).rejects.toThrow(denied);
     expect((await get(at(alice, roomId, "decor"))).val()).toEqual({ "wall-left": "wall-pennant" });
-  });
-
-  it("allow a take-down, a move, and a move onto a filled place", async () => {
-    const { roomId, alice, bob } = await two();
-    for (const kind of ["wall-shelf", "wall-pennant", "garden-gnome"]) await buy(alice, roomId, kind);
-    const stored = async () => (await get(at(alice, roomId, "decor"))).val();
-    await set(at(alice, roomId, "decor/wall-left"), "wall-shelf");
-    await set(at(bob, roomId, "decor/wall-left"), null);
-    expect(await stored()).toBeNull();
-    await set(at(alice, roomId, "decor/wall-left"), "wall-shelf");
-    await update(at(bob, roomId, "decor"), { "wall-right": "wall-shelf", "wall-left": null });
-    expect(await stored()).toEqual({ "wall-right": "wall-shelf" });
-    await set(at(alice, roomId, "decor/wall-left"), "wall-pennant");
-    await set(at(alice, roomId, "decor/garden-path"), "garden-gnome");
-    await update(at(bob, roomId, "decor"), { "wall-right": "wall-pennant", "wall-left": null });
-    expect(await stored()).toEqual({ "wall-right": "wall-pennant", "garden-path": "garden-gnome" });
-    await update(at(bob, roomId, "decor"), { "garden-lawn": "garden-gnome", "garden-path": null });
-    expect(await stored()).toEqual({ "wall-right": "wall-pennant", "garden-lawn": "garden-gnome" });
   });
 });
