@@ -193,7 +193,7 @@ One of four things for the Room to do together in a Season's week: harvest three
 _Avoid_: Quest, challenge, achievement
 
 **Decoration**:
-A piece the Room owns for one kind of place: a wall, a rug, a lamp, a Garden or a Desk piece. There are nine shared places in the Room and the Garden, which any Member can change, and one on each Desk, which only its Member can. Taking a piece down keeps it. A shared piece stands in one place at a time; any number of Desks can show a Desk piece. A Decoration never blocks a walk, and only a filled wall, lamp or Garden place takes a tap; the rest are changed from Timer's "Decorate".
+A piece the Room owns, one of each. Any Member can stand it anywhere in the Room, the Garden or the Farm, move it, or put it away again; putting it away keeps it. A small (desk-sized) piece can also go on a Desk, which only that Desk's Member can change, and any number of Desks can show it at once. A Decoration never blocks a walk and takes a tap only while someone is decorating.
 _Avoid_: Furniture, item (that is the Pantry's), skin
 
 **Merchant**:
