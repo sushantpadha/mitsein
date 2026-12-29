@@ -31,7 +31,7 @@ export type TimerText = (m: MemberView, now: number) => string;
 
 /** What a ledger row says beside the timer. Offline always says how long; otherwise a timer says enough. */
 export const rowState = (presence: MemberView["presence"], gone: string, timer: string) =>
-  presence === "offline" ? (gone ? `Last seen ${gone}` : "Offline") : timer ? "" : presence === "away" ? "Away" : "Here";
+  presence === "offline" ? (gone ? `Last online ${gone}` : "Offline") : timer ? "" : presence === "away" ? "Away" : "Here";
 
 export function createStrip(
   el: HTMLElement,
@@ -119,7 +119,7 @@ export function createStrip(
         // The square's colour says which timer it is, and the dot and the greying whether they're here; the label says it all in words.
         c.timer.textContent = timer.replace(/^(Focus|Break) | and counting$/g, "");
         const gone = m.presence === "offline" && m.lastSeen ? ago(now - m.lastSeen) : "";
-        c.note.textContent = [gone, outside.replace(/^, (in|at) the /, ""), m.workingOn].filter(Boolean).join(" · ");
+        c.note.textContent = [gone && `Last online ${gone}`, outside.replace(/^, (in|at) the /, ""), m.workingOn].filter(Boolean).join(" · ");
         c.state.textContent = rowState(m.presence, gone, timer);
         c.work.replaceChildren(...(m.workingOn ? ["Working on: ", h("b", {}, m.workingOn)] : []));
         const at = outside.replace(/^, /, "");

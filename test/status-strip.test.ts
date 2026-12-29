@@ -3,8 +3,8 @@ import { rowState } from "../src/status-strip";
 
 describe("a ledger row's word beside the timer", () => {
   it("says when an offline Member was last seen, even with a timer running", () => {
-    expect(rowState("offline", "3h ago", "")).toBe("Last seen 3h ago");
-    expect(rowState("offline", "2m ago", "12:00")).toBe("Last seen 2m ago");
+    expect(rowState("offline", "3h ago", "")).toBe("Last online 3h ago");
+    expect(rowState("offline", "2m ago", "12:00")).toBe("Last online 2m ago");
     expect(rowState("offline", "", "")).toBe("Offline");
   });
 

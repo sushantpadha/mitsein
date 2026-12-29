@@ -15,7 +15,8 @@ All notable changes to Mitsein are recorded here. The format follows [Keep a Cha
 ### Changed
 
 - **Split Settings** (#183): shared Room settings now live behind the `⋮` button in the header; personal settings (`You`, `Appearance`, `Sounds`, `Account`) live behind the gear icon on your Member row, with thin dividers between sections and shorter Accessibility copy (#181).
-- **Phone layout** (#175, #176): capped the Member list at a 1.5-row peek and tightened header/tab/chip sizing on narrow screens.
+- **Phone layout** (#175, #176): capped the height of the Member list and tightened header/tab/chip sizing on narrow screens.
+- An Offline friend's row says "Last online 2h ago", and on a phone two Members show in full.
 - Swapped remaining header and away Unicode symbols for crisp pixel SVG icons.
 
 ## [v0.7.0] - 2026-12-26

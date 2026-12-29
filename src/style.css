@@ -798,8 +798,8 @@ html.page-hidden .wx-cloud { animation: none; }
    first and last rows' tap areas aren't clipped. */
 .docked .side > .strip { flex: 0 1 auto; min-height: 0; flex-direction: column; gap: 0; overflow: hidden auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; margin: 6px 8px 0; padding: calc((var(--panel-slice) - 1) * var(--px)) calc((var(--panel-slice) - 1) * var(--px)); border: var(--px) solid transparent; border-image: var(--pf-panel) var(--panel-slice) fill / calc(var(--panel-slice) * var(--px)) stretch; }
 .docked .side > .strip:empty { display: none; }
-/* Phone: 1.5-row peek (#175) so Members stay visible without crowding the panel. */
-.docked .side > .strip { flex: none; max-height: 62px; }
+/* Phone: two Members in full, so a friend's "Last online" isn't cut off, then a peek at the third (#175). */
+.docked .side > .strip { flex: none; max-height: 88px; }
 .docked:is(.short, .sideways) .side > .strip { flex: none; max-height: 58px; }
 .docked .strip > .chip { flex: none; flex-wrap: wrap; gap: 0 6px; padding: 0 4px; border: 0; }
 .docked .strip > .chip + .chip { box-shadow: inset 0 1px color-mix(in srgb, var(--ink) 12%, transparent); }
