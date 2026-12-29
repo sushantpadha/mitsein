@@ -169,7 +169,8 @@ export function createPopups(
       const area = { x: d.x - base.x, y: d.y - base.y, w: d.width, h: d.height };
       const top = Math.max(MARGIN, Math.round(area.y + MARGIN));
       // Never overflow below the screen's bottom edge, even on short phones or when the content grows.
-      const maxH = Math.max(80, Math.min(area.h - 2 * MARGIN, layer.clientHeight - top - MARGIN));
+      const room = layer.clientHeight > 0 ? Math.min(area.h - 2 * MARGIN, layer.clientHeight - top - MARGIN) : area.h - 2 * MARGIN;
+      const maxH = Math.max(80, room);
       box.style.right = "auto";
       box.style.maxHeight = `${maxH}px`;
       if (!loose) {

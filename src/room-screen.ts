@@ -1214,7 +1214,61 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
   const travel = h("div", { class: "travel", role: "group", "aria-label": "Scenes" }, ...travelButtons);
   const endEarly = h("button", { type: "button", class: "btn end-early", hidden: true, onclick: () => (setFold(false), selectTab("timer"), timer.ask(), panel.scrollIntoView({ block: "nearest" })) }, "End Focus early");
   const drawer = h("div", { class: "drawer" }, endEarly, panel);
-  const side = h("aside", { class: "side" }, stripEl, plus, drawer, tabbar);
+  const SIDE_KEY = "mitsein:side-height";
+  let sideH = Number(store.get(SIDE_KEY)) || 0;
+  function applySideH() {
+    if (shape !== "tall" || !sideH) {
+      screen.classList.remove("sized");
+      screen.style.removeProperty("--side-h");
+      return;
+    }
+    const max = Math.max(140, screen.clientHeight - 130);
+    const clamped = Math.max(110, Math.min(max, Math.round(sideH)));
+    screen.classList.add("sized");
+    screen.style.setProperty("--side-h", `${clamped}px`);
+  }
+  const grip = h("div", {
+    class: "side-grip",
+    role: "separator",
+    tabIndex: 0,
+    "aria-orientation": "horizontal",
+    "aria-label": "Resize bottom panel",
+    title: "Drag to resize (double-tap to reset)",
+    ondblclick: () => ((sideH = 0), store.set(SIDE_KEY, ""), applySideH(), fit()),
+    onkeydown: (e: KeyboardEvent) => {
+      if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+      e.preventDefault();
+      const base = sideH || side.getBoundingClientRect().height;
+      sideH = base + (e.key === "ArrowUp" ? 24 : -24);
+      applySideH();
+      store.set(SIDE_KEY, String(Math.round(side.getBoundingClientRect().height)));
+      fit();
+    },
+  });
+  let dragging = false, dragY = 0, dragH = 0;
+  grip.addEventListener("pointerdown", (e) => {
+    if (e.button !== 0 || shape !== "tall") return;
+    dragging = true;
+    dragY = e.clientY;
+    dragH = side.getBoundingClientRect().height;
+    grip.setPointerCapture(e.pointerId);
+    e.preventDefault();
+  });
+  grip.addEventListener("pointermove", (e) => {
+    if (!dragging) return;
+    sideH = dragH + (dragY - e.clientY);
+    applySideH();
+    popups.place();
+  });
+  const endDrag = () => {
+    if (!dragging) return;
+    dragging = false;
+    store.set(SIDE_KEY, String(Math.round(side.getBoundingClientRect().height)));
+    fit();
+  };
+  grip.addEventListener("pointerup", endDrag);
+  grip.addEventListener("pointercancel", endDrag);
+  const side = h("aside", { class: "side" }, grip, stripEl, plus, drawer, tabbar);
   const header = h("header", { class: "room-header" }, title, jamChip, zoomReset, help, bell, gear);
   const screen = h(
     "div",
@@ -1248,7 +1302,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     drawer.prepend(cards);
     if (!short) return void band.append(sound, travel, sign.el, music);
     stage.append(sign.el);
-    side.prepend(travel);
+    grip.after(travel);
     tabbar.insertBefore(sound, foldButton);
     tabbar.insertBefore(music, foldButton);
   }
@@ -1393,6 +1447,7 @@ export function openRoom(root: HTMLElement, roomId: string, me: User, opts: { go
     roomK = shape === "side" ? Math.min(height / ROOM_H, (w - 260) / ROOM_W) : fitScale(w, height - 200);
     screen.style.setProperty("--room-w", `${ROOM_W * roomK}px`);
     screen.style.setProperty("--room-h", `${ROOM_H * roomK}px`);
+    applySideH();
     if (changed) crowd();
   }
   const fit = () => {

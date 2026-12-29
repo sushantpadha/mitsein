@@ -635,6 +635,13 @@ export const sounds = {
     endShow();
     player.mute();
     sounds.ambience();
+    if (activeJamUrl) {
+      activeJamUrl = null;
+      if (savedBeforeJam) {
+        settings = savedBeforeJam.settings;
+        savedBeforeJam = null;
+      }
+    }
     wanted = radio = null;
     focusing = quiet = resting = false;
     music.blocked = false;
@@ -644,7 +651,12 @@ export const sounds = {
   settings: () => settings,
   /** Change settings and keep them on this device. */
   set(next: SoundSettings) {
-    settings = next;
+    if (activeJamUrl && savedBeforeJam) {
+      savedBeforeJam.settings = next;
+      settings = { ...next, groups: { effects: false, music: false, ambience: false } };
+    } else {
+      settings = next;
+    }
     syncAmbience();
     try {
       localStorage.setItem(KEY, JSON.stringify(next));

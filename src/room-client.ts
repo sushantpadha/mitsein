@@ -449,7 +449,10 @@ export function roomClient(auth: SignedIn, raw: Store, zone: () => string | unde
     /** Any Member can set or clear one of the 4 Spotify Jam slots (0..3). */
     async setJam(roomId: string, slot: number, entry: { label: string; url: string } | null) {
       if (slot < 0 || slot > 3) throw new Error("invalid jam slot");
-      if (entry === null) return void (await store.set(`rooms/${roomId}/meta/jams/${slot}`, null));
+      if (entry === null) {
+        if (slot === 0) return void (await store.update({ [`rooms/${roomId}/meta/jams/0`]: null, [`rooms/${roomId}/meta/jamLink`]: null }));
+        return void (await store.set(`rooms/${roomId}/meta/jams/${slot}`, null));
+      }
       const url = jamUrl(entry.url);
       if (!url) throw new Error("not a Spotify link");
       const label = entry.label.trim().slice(0, 40) || `Jam ${slot + 1}`;
