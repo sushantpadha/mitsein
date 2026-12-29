@@ -6,24 +6,24 @@ All notable changes to Mitsein are recorded here. The format follows [Keep a Cha
 
 ## [v0.8.0] - 2026-12-29
 
-Your own settings, Spotify Jams, and a phone layout with more room.
+Your own settings moved to your row, and the Radio holds Spotify Jams.
 
 ### Added
 
-- **Per-channel volume bars** for Effects, Ambience and Music in Sounds settings — clicking a channel icon mutes/unmutes while keeping its saved level (#181).
-- **Text size options** (`Small`, `Normal`, `Large`) in Appearance settings (#181).
-- **Up to 4 Spotify Jams** inside the Radio popover's expandable section, restricted to Spotify links (`open.spotify.com` / `spotify.link`); joining mutes game audio and leaving restores your previous settings, with a bobbing `♪` chip in the header to reopen Jams (#181, #104).
-- **Next track** button right inside the Radio popover.
-- **Media keys** on a keyboard, headset or lock screen play, pause and skip Mitsein's music. During a Spotify Jam they go to Spotify.
-- **Resizable bottom panel** on upright phones: drag the handle above the Member list, or double-tap it to reset.
+- **Volume bars.** Sounds now has Effects, Ambience and Music bars. Tap a channel's icon to mute or unmute it without losing its level.
+- **Text size.** Pick Small, Normal or Large text under Appearance in Your settings.
+- **Spotify Jams.** Open the Radio and expand Spotify Jams to save up to four Spotify links. Joining opens Spotify and silences Mitsein until you leave, with a note button at the top to reopen Jams and a badge on the Radio. The list updates live for everyone in the Room.
+- **Next track.** Skip to the next track from the Radio popup.
+- **Media keys.** Use keyboard, headset or lock screen controls to play, pause and skip Mitsein's music. During a Jam they stay with Spotify.
+- **Resizable bottom panel.** On an upright phone, drag the handle above the Member list to resize it, or double-tap to reset.
 
 ### Changed
 
-- **Split Settings** (#183): shared Room settings now live behind the `⋮` button in the header; personal settings (`You`, `Appearance`, `Sounds`, `Account`) live behind the gear icon on your Member row, with thin dividers between sections and shorter Accessibility copy (#181).
-- **Phone layout** (#175, #176): capped the height of the Member list and tightened header/tab/chip sizing on narrow screens.
-- An Offline friend's row says "Last online 2h ago", and on a phone two Members show in full.
-- Swapped remaining header and away Unicode symbols for crisp pixel SVG icons.
-- **Jam links are Spotify only now.** A YouTube or other music link saved in a Room no longer shows.
+- **Split settings.** Your own settings moved to the gear on your row, with You, Appearance, Sounds and Account tabs. Shared Room settings sit behind the ⋮ button at the top.
+- **Phone layout.** Narrow screens have a tighter top bar, tabs and rows, with two Members shown in full in the list.
+- An Offline friend's row now says "Last online 2h ago" instead of "Last seen".
+- The top bar, close, Reset zoom and Appear Away buttons now use pixel icons.
+- **Spotify only for Jams.** Saved YouTube or other non-Spotify music links no longer show.
 
 ## [v0.7.0] - 2026-12-26
 
