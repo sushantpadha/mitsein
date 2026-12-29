@@ -81,10 +81,11 @@ export function placePieceEl(el: HTMLElement, kind: string, x: number, y: number
 }
 
 export function decorScene(host: HTMLElement) {
-  const pieces = new Map<string, HTMLElement>();
   return {
     update(view: RoomView) {
       const surfaces = decorSurfaces(view);
+      // The DOM is the only record: Decorate mode adds and removes sprites too, ahead of the store.
+      const pieces = new Map([...host.querySelectorAll<HTMLElement>(".decor-piece")].map((el) => [el.dataset.decorKind!, el]));
       const keep = new Set<string>();
       for (const [kind, spot] of Object.entries(view.decorSpots)) {
         const art = artOf(kind);
@@ -93,7 +94,6 @@ export function decorScene(host: HTMLElement) {
         let el = pieces.get(kind);
         if (!el) {
           el = h("span", { class: `prop decor-piece decor-${slotOf(kind)}`, "data-name": `decor ${kind}`, "data-decor-kind": kind, "aria-hidden": "true" }, svg(art));
-          pieces.set(kind, el);
           host.append(el);
         }
         // Leave elements currently being dragged or awaiting a save where the user put them.
@@ -103,7 +103,6 @@ export function decorScene(host: HTMLElement) {
       for (const [kind, el] of pieces) {
         if (keep.has(kind) || el.dataset.dragging) continue;
         el.remove();
-        pieces.delete(kind);
       }
     },
     /** `kind` on the Desk drawn by `deskTop`; returns its name, or undefined with nothing to show. */

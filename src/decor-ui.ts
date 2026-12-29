@@ -71,7 +71,12 @@ export function decorUi(o: DecorUiOptions) {
     return o.scene.querySelector<HTMLElement>(`[data-decor-kind="${kind}"]`);
   }
 
-  function clearDraggingFlag(kind: string) {
+  /** Hands `kind`'s sprite back to the Room once its write is over, drawing what the store now holds. */
+  function settle(kind: string) {
+    const view = o.view();
+    if (!view) return;
+    const spot = view.decorSpots[kind];
+    setPieceOptimistic(kind, spot ?? false, view);
     const el = findPieceEl(kind);
     if (el) delete el.dataset.dragging;
   }
@@ -201,7 +206,7 @@ export function decorUi(o: DecorUiOptions) {
       (res) => {
         if (pending.get(kind) === spot) {
           pending.delete(kind);
-          clearDraggingFlag(kind);
+          settle(kind);
         }
         if (res === "not-owned") say("The Room doesn't have that piece.");
         else if (mode && mode.note === "That didn't save. Try again.") say("");
@@ -211,7 +216,7 @@ export function decorUi(o: DecorUiOptions) {
         console.warn("Decoration not saved:", e);
         if (pending.get(kind) === spot) {
           pending.delete(kind);
-          clearDraggingFlag(kind);
+          settle(kind);
         }
         say("That didn't save. Try again.");
       },
@@ -234,13 +239,13 @@ export function decorUi(o: DecorUiOptions) {
     }
     client.putAwayDecor(o.roomId, kind).then(
       () => {
-        if (pending.get(kind) === false) pending.delete(kind);
+        if (pending.get(kind) === false) (pending.delete(kind), settle(kind));
         if (mode && mode.note === "That didn't save. Try again.") say("");
         draw();
       },
       (e) => {
         console.warn("Decoration not saved:", e);
-        if (pending.get(kind) === false) pending.delete(kind);
+        if (pending.get(kind) === false) (pending.delete(kind), settle(kind));
         say("That didn't save. Try again.");
       },
     );
