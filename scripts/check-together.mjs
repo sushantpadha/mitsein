@@ -43,13 +43,18 @@ function stage(browser, check) {
       return page;
     },
     /** Alice, signed in, in a Room she has just made. */
-    async alice({ init, welcome = true } = {}) {
-      const context = await t.context("desktop", init);
+    async alice({ init, welcome = true, size = "desktop", copyInvite = false } = {}) {
+      const context = await t.context(size, init);
       const page = await t.page(context, "alice");
       await page.goto(`${base}?as=${t.a}`);
       await page.getByRole("textbox", { name: "Room name" }).fill(`Check ${check} ${tag}`);
       await button(page, "Create").click();
       const link = await page.getByRole("textbox", { name: "Invite link" }).inputValue();
+      if (copyInvite) {
+        await button(page, "Copy link").click();
+        await seen(page.getByText("Link copied. Paste it into your chat with them."), "copy confirmation");
+        assert(await page.evaluate(() => window.copiedInvite) === link, "copied text differs from the invite link");
+      }
       await page.getByRole("link", { name: "Enter Room" }).click();
       await inRoom(page);
       if (welcome) await settle(page);
@@ -501,11 +506,24 @@ const CHECKS = {
   },
 
   async "invite-page"(t) {
-    const alice = await t.alice();
-    const page = await t.page(await t.context("phone"), "guest");
+    const alice = await t.alice({
+      size: "phone",
+      copyInvite: true,
+      init: () => {
+        Object.defineProperty(navigator, "clipboard", {
+          value: { writeText: async (text) => { window.copiedInvite = text; } },
+        });
+      },
+    });
+    const context = await t.context("phone");
+    const page = await t.page(context, "guest");
     await page.goto(alice.link);
     await seen(page.getByRole("heading", { name: `${alice.name} saved you a Desk` }), "the inviter's name");
     await seen(button(page, "Sign in with Google"), "the Sign in button");
+    const signedIn = await t.page(await t.context("phone"), "signed-in guest");
+    await signedIn.goto(`${base}?as=${t.b}${new URL(alice.link).hash}`);
+    await inRoom(signedIn);
+    await seen(button(signedIn, "That's me"), "the guest's Character picker");
   },
 
   async "new-room"(t) {
