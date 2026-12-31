@@ -4,7 +4,7 @@ All notable changes to Mitsein are recorded here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
-## [v0.8.2] - TBD
+## [v0.8.2] - 2026-12-31
 
 ### Changed
 
