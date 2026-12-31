@@ -13,7 +13,7 @@
 
 Mitsein is a shared room for two to four people, usually a couple or close friends who live apart. Each of you sits at a Desk as a cat, a dog or an octopus. You open the Room and see that the other person is there: typing, sipping coffee, or asleep at their Desk because they went offline. You don't have to call or talk.
 
-To start, open [Mitsein](https://sushantpadha.github.io/mitsein/), sign in with Google, make a Room and send the invite link. If a friend sent you a link, sign in, pick a Character and leave the page open.
+To start, open [Mitsein](https://sushantpadha.github.io/mitsein/), choose **Sign in with Google**, then **Create a Room** and send your friend the invite link. If a friend sent you a link, sign in, pick a Character and leave the page open.
 
 ## Features
 
