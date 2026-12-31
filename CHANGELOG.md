@@ -4,6 +4,12 @@ All notable changes to Mitsein are recorded here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+## [v0.8.2] - TBD
+
+### Changed
+
+- The README names the Room creation and invite steps as they appear in the app.
+
 ## [v0.8.1] - 2026-12-30
 
 Decorations can go anywhere.
